@@ -76,6 +76,7 @@
 | [model-catalog.md](model-catalog.md) | 可选 AI 模型目录 |
 | [free-llm-allowance.md](free-llm-allowance.md) | 免费 AI 额度（`deepseek-flash`，每人每周 ¥1） |
 | [mcp-content-admin.md](mcp-content-admin.md) | 内容管理 MCP 服务 |
+| [automation-runs.md](automation-runs.md) | 管理后台自动任务状态与日志上报 |
 | `kolvex-backend-py/docs/macro-data.md` | 宏观指标 |
 | `kolvex-backend-py/app/agent/README.md` | LangGraph AI Agent |
 

@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCallback, useEffect, useState } from "react";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import FearGreedImporter from "@/components/admin/FearGreedImporter";
+import AutomationRunsPanel from "@/components/admin/AutomationRunsPanel";
 import MarketEventManager from "@/components/admin/MarketEventManager";
 import PersonUpdatesManager from "@/components/admin/PersonUpdatesManager";
 import XhsSentimentImporter from "@/components/admin/XhsSentimentImporter";
@@ -30,6 +31,7 @@ const OptionsActivityManager = dynamic(() => import("@/components/admin/OptionsA
 });
 
 const DIRECT_ADMIN_TABS = new Set([
+  "automations",
   "x",
   "events",
   "fear-greed",
@@ -185,6 +187,7 @@ export default function AdminPageClient({ initialTab }: { initialTab?: string })
           <TabsList className="max-w-full flex-wrap h-auto">
             <TabsTrigger value="database">数据库</TabsTrigger>
             <TabsTrigger value="users">用户</TabsTrigger>
+            <TabsTrigger value="automations">{c("Automations", "自动任务")}</TabsTrigger>
             <TabsTrigger value="creators">博主观点</TabsTrigger>
             <TabsTrigger value="youtube">YouTube 导入</TabsTrigger>
             <TabsTrigger value="x">X 内容</TabsTrigger>
@@ -197,6 +200,10 @@ export default function AdminPageClient({ initialTab }: { initialTab?: string })
             <TabsTrigger value="email">邮件设置</TabsTrigger>
             <TabsTrigger value="institutions">超级投资者</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="automations" className="mt-6">
+            <AutomationRunsPanel key={profile.id} adminId={profile.id} />
+          </TabsContent>
 
           <TabsContent value="database" className="mt-6">
             <SettingsGroup label="数据表">

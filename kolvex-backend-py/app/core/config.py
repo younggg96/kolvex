@@ -81,6 +81,8 @@ class Settings:
     # Automatic CNN Fear & Greed sync. A local Mac Playwright script (side-projects/fear-greed)
     # posts CNN's chart data with this shared token; empty = disabled.
     FEAR_GREED_WORKER_TOKEN: str = os.getenv("FEAR_GREED_WORKER_TOKEN", "")
+    AUTOMATION_REPORTER_TOKEN: str = os.getenv("AUTOMATION_REPORTER_TOKEN", "")
+    PERSON_UPDATES_REPORTER_TOKEN: str = os.getenv("PERSON_UPDATES_REPORTER_TOKEN", "")
 
     # Free public government economic statistics.
     ECONOMIC_INDICATORS_WORKER_ENABLED: bool = True
