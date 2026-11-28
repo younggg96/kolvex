@@ -22,11 +22,13 @@ import {
   creatorStocks,
   horizonLabel,
   matchCreators,
+  rankingDirection,
   type CreatorOpinion,
   type CreatorStock,
   type CreatorStockFilter,
   type CreatorStockSort,
   type ReviewCreator,
+  type RankingHorizon,
 } from "@/lib/opinionReview";
 import { cn } from "@/lib/utils";
 import {
@@ -44,9 +46,7 @@ const toneClass = (value: number) => {
 };
 
 /** "与观点一致 / 相反 / 基本持平": the stock's own move against the call's direction. */
-function TrendTag({ call, t }: { call: CreatorOpinion; t: T }) {
-  if (!call.latest) return null;
-  const direction = callDirection(call.sentiment, call.latest.return_pct);
+function TrendTag({ direction, t }: { direction: "match" | "against" | "flat"; t: T }) {
   return (
     <span
       className={cn(
@@ -93,7 +93,7 @@ function SinceFigure({
   return (
     <div className={cn("min-w-0", align === "end" ? "text-right" : "text-left")}>
       <div className={cn("text-base font-semibold tabular-nums", toneClass(since.return_pct))}>
-        {signedPercent(since.return_pct)}
+        {t("youtubeOpinions.review.actualMove", { value: signedPercent(since.return_pct) })}
       </div>
       <div className="whitespace-nowrap text-[0.6875rem] text-muted-foreground tabular-nums">
         <span className="block sm:inline">{sessions}</span>
@@ -133,7 +133,9 @@ function CallRow({
             {formatOpinionDate(call.published_at ?? call.entry_date, locale)}
           </span>
           <SentimentBadge sentiment={call.sentiment} t={t} />
-          <TrendTag call={call} t={t} />
+          {call.latest && (
+            <TrendTag direction={callDirection(call.sentiment, call.latest.return_pct)} t={t} />
+          )}
         </div>
         {reached.length > 0 && (
           <div className="mt-1 flex flex-wrap gap-x-3 text-[0.6875rem] text-muted-foreground tabular-nums">
@@ -186,7 +188,9 @@ function StockRow({
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-sm font-semibold">{stock.ticker}</span>
             <SentimentBadge sentiment={call.sentiment} t={t} />
-            <TrendTag call={call} t={t} />
+            {call.latest && (
+              <TrendTag direction={callDirection(call.sentiment, call.latest.return_pct)} t={t} />
+            )}
           </div>
           {/* Wraps rather than truncates: on a phone the mention count would otherwise be cut off. */}
           <div className="mt-0.5 flex flex-wrap gap-x-1 text-xs text-muted-foreground tabular-nums">
@@ -232,7 +236,122 @@ function StockRow({
   );
 }
 
-function CreatorStocks({ channelId, t }: { channelId: string; t: T }) {
+function FixedHorizonCalls({
+  opinions,
+  horizon,
+  t,
+}: {
+  opinions: CreatorOpinion[];
+  horizon: RankingHorizon;
+  t: T;
+}) {
+  const { locale } = useTranslation();
+  const [filter, setFilter] = useState<"all" | "match" | "against" | "flat">("all");
+  const [shown, setShown] = useState(LIST_STEP);
+  const calls = useMemo(
+    () =>
+      opinions.flatMap((call) => {
+        const move = call.horizons[horizon];
+        if (!move) return [];
+        const result = rankingDirection(call.sentiment, move.return_pct);
+        return filter === "all" || filter === result ? [{ call, move, result }] : [];
+      }),
+    [opinions, horizon, filter],
+  );
+  return (
+    <>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <SegmentedControl
+          label={t("youtubeOpinions.review.rankingResults")}
+          size="sm"
+          value={filter}
+          onChange={(value) => {
+            setFilter(value);
+            setShown(LIST_STEP);
+          }}
+          options={[
+            { value: "all", label: t("youtubeOpinions.review.viewAll") },
+            { value: "match", label: t("youtubeOpinions.review.rankingHit") },
+            { value: "against", label: t("youtubeOpinions.review.rankingMiss") },
+            { value: "flat", label: t("youtubeOpinions.review.trendFlat") },
+          ]}
+        />
+        <span aria-live="polite" className="text-xs text-muted-foreground tabular-nums">
+          {t("youtubeOpinions.review.sample", { count: String(calls.length) })}
+        </span>
+      </div>
+      {calls.length === 0 ? (
+        <ListEmptyState title={t("youtubeOpinions.review.rankingNoCalls")} />
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {calls.slice(0, shown).map(({ call, move, result }) => (
+            <li key={call.id} className="flex min-w-0 items-center gap-2 px-1 py-3 sm:gap-3">
+              <CompanyLogo symbol={call.ticker} size="sm" />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <Link
+                    href={marketStockHref(call.ticker)}
+                    className="text-sm font-semibold hover:underline"
+                  >
+                    {call.ticker}
+                  </Link>
+                  <SentimentBadge sentiment={call.sentiment} t={t} />
+                  <TrendTag direction={result} t={t} />
+                </div>
+                <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                  {formatOpinionDate(call.published_at ?? call.entry_date, locale)}
+                </p>
+              </div>
+              <div className="shrink-0 text-right tabular-nums">
+                <div
+                  className={cn(
+                    "text-sm font-semibold",
+                    result !== "flat" && (move.return_pct > 0 ? "text-positive" : "text-negative"),
+                  )}
+                >
+                  {result === "flat"
+                    ? t("youtubeOpinions.review.actualFlat")
+                    : t(
+                        move.return_pct > 0
+                          ? "youtubeOpinions.review.actualUp"
+                          : "youtubeOpinions.review.actualDown",
+                        { value: `${Math.abs(move.return_pct).toFixed(1)}%` },
+                      )}
+                </div>
+                <div className="text-[0.6875rem] text-muted-foreground">
+                  {horizonLabel(Number(horizon), t)}
+                </div>
+              </div>
+              <VideoLink url={call.video_url} t={t} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {shown < calls.length && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="mt-2"
+          onClick={() => setShown(shown + LIST_STEP)}
+        >
+          {t("youtubeOpinions.review.showMore")}
+        </Button>
+      )}
+    </>
+  );
+}
+
+function CreatorStocks({
+  channelId,
+  horizon,
+  onHorizon,
+  t,
+}: {
+  channelId: string;
+  horizon: RankingHorizon | null;
+  onHorizon: (horizon: RankingHorizon | null) => void;
+  t: T;
+}) {
   const { locale } = useTranslation();
   const [sort, setSort] = useState<CreatorStockSort>("recent");
   const [filter, setFilter] = useState<CreatorStockFilter>("all");
@@ -279,7 +398,9 @@ function CreatorStocks({ channelId, t }: { channelId: string; t: T }) {
             <div className="flex min-w-0 items-center gap-1">
               <h3 className="min-w-0 truncate text-base font-semibold">{name}</h3>
               <InfoTip label={t("youtubeOpinions.review.howLabel")}>
-                {t("youtubeOpinions.review.creatorListHow", { benchmark: data.benchmark })}
+                {horizon
+                  ? t("youtubeOpinions.review.rankingDetailHow")
+                  : t("youtubeOpinions.review.creatorListHow", { benchmark: data.benchmark })}
               </InfoTip>
             </div>
             <p className="text-xs text-muted-foreground tabular-nums">
@@ -297,7 +418,23 @@ function CreatorStocks({ channelId, t }: { channelId: string; t: T }) {
           </Link>
         </div>
 
-        {data.total === 0 ? (
+        <SegmentedControl
+          label={t("youtubeOpinions.review.horizonLabel")}
+          className="mt-4"
+          size="sm"
+          value={horizon ?? "since"}
+          onChange={(value) => onHorizon(value === "since" ? null : value)}
+          options={
+            [
+              { value: "since", label: t("youtubeOpinions.review.sinceLabel") },
+              { value: "5", label: horizonLabel(5, t) },
+              { value: "20", label: horizonLabel(20, t) },
+            ] as const
+          }
+        />
+        {horizon ? (
+          <FixedHorizonCalls key={horizon} opinions={data.opinions} horizon={horizon} t={t} />
+        ) : data.total === 0 ? (
           <ListEmptyState title={t("youtubeOpinions.review.creatorEmpty")} />
         ) : (
           <>
@@ -502,9 +639,13 @@ function CreatorStrip({
 export default function CreatorOpinionsReview({
   channelId,
   onChannel,
+  horizon,
+  onHorizon,
 }: {
   channelId: string | null;
   onChannel: (channelId: string) => void;
+  horizon: RankingHorizon | null;
+  onHorizon: (horizon: RankingHorizon | null) => void;
 }) {
   const { t } = useTranslation();
   const resource = useCachedResource(
@@ -556,7 +697,13 @@ export default function CreatorOpinionsReview({
       <div className="min-w-0 lg:hidden">
         <CreatorStrip creators={creators} selected={selected} onSelect={onChannel} t={t} />
       </div>
-      <CreatorStocks key={selected} channelId={selected} t={t} />
+      <CreatorStocks
+        key={selected}
+        channelId={selected}
+        horizon={horizon}
+        onHorizon={onHorizon}
+        t={t}
+      />
     </section>
   );
 }

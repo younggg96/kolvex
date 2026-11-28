@@ -1,8 +1,7 @@
 """How stocks moved after creator opinions, across every opinion (the 回看 page).
 
-Facts only: for bullish and bearish opinions separately, the stock's return minus SPY's over the
-same sessions. No verdict on any call, no per-creator figures, no ranking. A group with fewer than
-MIN_GROUP opinions shows its count but no statistics.
+The aggregate view compares stock returns with SPY. The creator ranking compares each stock's
+own move with the opinion direction at the same fixed horizons.
 
 Method: app/services/opinion_backtest.py (entry at the first open after the video, completed
 sessions only, 7-day dedupe). Prices for hundreds of tickers take minutes to download, so the
@@ -28,6 +27,8 @@ logger = logging.getLogger(__name__)
 HORIZONS = (5, 20)
 SENTIMENTS = ("bullish", "bearish")
 MIN_GROUP = 30
+MIN_RANKING_SAMPLE = 10
+FLAT_RETURN_PCT = 0.05
 HISTOGRAM_EDGES = (-20, -15, -10, -5, 0, 5, 10, 15, 20)
 CONFIDENCE_EDGES = (0.5, 0.7, 0.85)
 STRENGTH_EDGES = (30, 60, 80)
@@ -501,10 +502,7 @@ def opinions_in_bin(
 def review_creators(
     load_rows: Callable[[], list[dict[str, Any]]], **options: Any
 ) -> dict[str, Any]:
-    """Creators with directional opinions in the snapshot, for the review page's picker.
-
-    Ordered by how many opinions they have, then name: activity only, never performance.
-    """
+    """Activity-ordered creator picker with directional counts for the ranking view."""
     snapshot, building = _snapshot(load_rows, **options)
     by_creator: dict[str, dict[str, Any]] = {}
     for record in snapshot.get("events", []):
@@ -515,16 +513,35 @@ def review_creators(
             channel_id,
             {"channel_id": channel_id, "channel_title": record.get("channel_title"),
              "channel_avatar_url": record.get("channel_avatar_url"), "opinions": 0,
-             "tickers": set()},
+             "tickers": set(),
+             "directional": {
+                 str(days): {"match": 0, "against": 0, "flat": 0} for days in HORIZONS
+             }},
         )  # fmt: skip
         entry["opinions"] += 1
         entry["tickers"].add(record["ticker"])
+        for horizon, move in record["horizons"].items():
+            if horizon not in entry["directional"]:
+                continue
+            value = move["return_pct"]
+            if abs(value) < FLAT_RETURN_PCT:
+                result = "flat"
+            elif (value > 0) == (record["sentiment"] == "bullish"):
+                result = "match"
+            else:
+                result = "against"
+            entry["directional"][horizon][result] += 1
     creators = [
         {**{k: v for k, v in entry.items() if k != "tickers"}, "stocks": len(entry["tickers"])}
         for entry in by_creator.values()
     ]
     creators.sort(key=lambda c: (-c["opinions"], str(c["channel_title"] or c["channel_id"])))
-    return {"creators": creators, "as_of": snapshot["as_of"], "refreshing": building}
+    return {
+        "creators": creators,
+        "min_ranking_sample": MIN_RANKING_SAMPLE,
+        "as_of": snapshot["as_of"],
+        "refreshing": building,
+    }
 
 
 def creator_opinions(

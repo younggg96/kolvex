@@ -214,7 +214,7 @@ async def get_youtube_opinion_review_opinions(
 
 @router.get("/review/creators")
 async def get_youtube_review_creators(service: YouTubeStockOpinionService = Depends(get_service)):
-    """Creators with scored opinions, for picking one on the review page. No figures."""
+    """Creators with scored opinions and fixed-horizon directional counts."""
     try:
         return await asyncio.to_thread(opinion_review.review_creators, service.all_rows)
     except opinion_review.ReviewUnavailable as e:

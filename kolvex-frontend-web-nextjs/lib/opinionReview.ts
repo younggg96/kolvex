@@ -1,7 +1,6 @@
 /**
  * How stocks moved after bullish and bearish creator opinions, across every opinion.
- * Facts only: no verdict on any call, no per-creator figure, no ranking. A group below the
- * sample threshold carries its count but no statistics, and the UI must not invent them.
+ * Aggregate benchmark comparisons and fixed-horizon directional results for the creator ranking.
  */
 
 import { outcomeTone, signedPercent, type OutcomeTone } from "./opinionOutcome";
@@ -103,6 +102,23 @@ export function callDirection(
   const direction = relativeDirection(returnPct);
   if (direction === "same") return "flat";
   return (direction === "more") === (sentiment === "bullish") ? "match" : "against";
+}
+
+/** The 0.05% flat band matches the creator ranking snapshot counts. */
+export function rankingDirection(
+  sentiment: ReviewSentiment,
+  returnPct: number,
+): "match" | "against" | "flat" {
+  if (Math.abs(returnPct) < 0.05) return "flat";
+  return returnPct > 0 === (sentiment === "bullish") ? "match" : "against";
+}
+
+export type RankingHorizon = "5" | "20";
+
+export interface DirectionalCounts {
+  match: number;
+  against: number;
+  flat: number;
 }
 
 /** The holding period as people say it: 5 sessions is a week, 20 a month. */
@@ -268,17 +284,19 @@ export interface ReviewMove {
   excess_return_pct: number;
 }
 
-/** A creator in the review page's picker. Activity only; no performance figure. */
+/** A creator in the review picker, optionally with ranking counts from the current API. */
 export interface ReviewCreator {
   channel_id: string;
   channel_title: string | null;
   channel_avatar_url?: string | null;
   opinions: number;
   stocks: number;
+  directional?: Record<RankingHorizon, DirectionalCounts>;
 }
 
 export interface ReviewCreators {
   creators: ReviewCreator[];
+  min_ranking_sample?: number;
   as_of: string;
   refreshing?: boolean;
 }
@@ -322,22 +340,56 @@ export interface CreatorOpinions {
   refreshing?: boolean;
 }
 
-export type ReviewView = "all" | "creators";
+export function rankedCreators(data: ReviewCreators, horizon: RankingHorizon) {
+  const min = data.min_ranking_sample;
+  const rows = data.creators.flatMap((creator) => {
+    const counts = creator.directional?.[horizon];
+    if (!counts) return [];
+    const total = counts.match + counts.against + counts.flat;
+    const rate = min !== undefined && total >= min ? counts.match / total : null;
+    return [{ creator, counts, total, rate }];
+  });
+  return rows.sort(
+    (a, b) =>
+      (b.rate ?? -1) - (a.rate ?? -1) ||
+      b.total - a.total ||
+      (a.creator.channel_title || a.creator.channel_id).localeCompare(
+        b.creator.channel_title || b.creator.channel_id,
+      ),
+  );
+}
+
+export type ReviewView = "all" | "ranking" | "creators";
 
 /** The review page's view and creator from its query string. */
 export function readReviewRoute(search: string): { view: ReviewView; creator: string | null } {
   const params = new URLSearchParams(search);
   const creator = params.get("creator") || null;
-  const view = params.get("view") === "creators" || creator ? "creators" : "all";
+  const view =
+    params.get("view") === "ranking"
+      ? "ranking"
+      : params.get("view") === "creators" || creator
+        ? "creators"
+        : "all";
   return { view, creator: view === "creators" ? creator : null };
 }
 
 /** Query string for a view; the default view keeps the URL clean. */
-export function reviewRouteSearch(view: ReviewView, creator: string | null): string {
+export function reviewRouteSearch(
+  view: ReviewView,
+  creator: string | null,
+  horizon?: RankingHorizon | null,
+): string {
   if (view === "all") return "";
   const params = new URLSearchParams({ view });
-  if (creator) params.set("creator", creator);
+  if (view === "creators" && creator) params.set("creator", creator);
+  if (horizon) params.set("horizon", horizon);
   return `?${params.toString()}`;
+}
+
+export function readRankingHorizon(search: string): RankingHorizon | null {
+  const horizon = new URLSearchParams(search).get("horizon");
+  return horizon === "5" || horizon === "20" ? horizon : null;
 }
 
 /** One stock a creator talked about: every call on it, newest first. */

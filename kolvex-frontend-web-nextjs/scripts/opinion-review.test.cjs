@@ -145,6 +145,51 @@ test("the creator view is read from and written to the query string", () => {
   assert.equal(review.reviewRouteSearch("all", "UC1"), "");
   assert.equal(review.reviewRouteSearch("creators", null), "?view=creators");
   assert.equal(review.reviewRouteSearch("creators", "UC1"), "?view=creators&creator=UC1");
+  assert.equal(review.reviewRouteSearch("ranking", "UC1", "5"), "?view=ranking&horizon=5");
+  assert.equal(
+    review.reviewRouteSearch("creators", "UC1", "5"),
+    "?view=creators&creator=UC1&horizon=5",
+  );
+  assert.deepEqual(
+    { ...review.readReviewRoute("?view=ranking") },
+    { view: "ranking", creator: null },
+  );
+  assert.equal(review.readRankingHorizon("?view=ranking&horizon=5"), "5");
+  assert.equal(review.readRankingHorizon("?horizon=365"), null);
+});
+
+test("creator ranking uses the selected horizon and includes flat calls in its denominator", () => {
+  const creator = (id, five, twenty) => ({
+    channel_id: id,
+    directional: { 5: five, 20: twenty },
+  });
+  const counts = (match, against, flat = 0) => ({ match, against, flat });
+  const data = {
+    min_ranking_sample: 10,
+    creators: [
+      creator("A", counts(7, 3), counts(4, 5, 1)),
+      creator("B", counts(9, 3, 3), counts(6, 4)),
+      creator("C", counts(9, 0), counts(0, 0)),
+      creator("D", counts(14, 6), counts(0, 10)),
+    ],
+  };
+  const rows = (horizon) =>
+    Array.from(review.rankedCreators(data, horizon), (row) => [row.creator.channel_id, row.rate]);
+  assert.deepEqual(rows("5"), [
+    ["D", 0.7],
+    ["A", 0.7],
+    ["B", 0.6],
+    ["C", null],
+  ]);
+  assert.deepEqual(rows("20"), [
+    ["B", 0.6],
+    ["A", 0.4],
+    ["D", 0],
+    ["C", null],
+  ]);
+  assert.equal(review.rankingDirection("bearish", -0.05), "match");
+  assert.equal(review.rankingDirection("bearish", 0.05), "against");
+  assert.equal(review.rankingDirection("bullish", -0.0499), "flat");
 });
 
 test("creatorStocks groups calls by stock, newest call first", () => {

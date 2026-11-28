@@ -257,12 +257,40 @@ class CreatorOpinionTests(unittest.TestCase):
         review.reset()
         self.dir.cleanup()
 
-    def test_picker_lists_creators_by_activity_with_no_figures(self):
+    def test_picker_keeps_activity_order_and_adds_ranking_counts(self):
         listed = review.review_creators(lambda: self.rows, **self.options)
         self.assertEqual([c["channel_id"] for c in listed["creators"]], ["cA", "cB"])
-        self.assertEqual(listed["creators"][0], {"channel_id": "cA", "channel_title": "cA",
+        creator = listed["creators"][0]
+        self.assertEqual({k: v for k, v in creator.items() if k != "directional"},
+                         {"channel_id": "cA", "channel_title": "cA",
                                                  "channel_avatar_url": None, "opinions": 4,
                                                  "stocks": 3})  # fmt: skip
+        self.assertEqual(listed["min_ranking_sample"], 10)
+        self.assertEqual(creator["directional"]["20"], {"match": 4, "against": 0, "flat": 0})
+
+    def test_ranking_uses_stock_direction_and_only_completed_horizons(self):
+        events = [
+            {
+                "channel_id": "cA",
+                "ticker": "SPY",
+                "sentiment": sentiment,
+                "horizons": {"5": {"return_pct": value, "excess_return_pct": 0}},
+            }
+            for sentiment, value in [
+                ("bullish", 0.05),
+                ("bearish", -0.05),
+                ("bullish", -2),
+                ("bearish", 2),
+                ("bearish", -0.0499),
+            ]
+        ]
+        events.append({**events[0], "horizons": {}, "latest": {"return_pct": 2}})
+        with patch.object(
+            review, "_snapshot", return_value=({"events": events, "as_of": ""}, False)
+        ):
+            creator = review.review_creators(lambda: [])["creators"][0]
+        self.assertEqual(creator["directional"]["5"], {"match": 2, "against": 2, "flat": 1})
+        self.assertEqual(creator["directional"]["20"], {"match": 0, "against": 0, "flat": 0})
 
     def test_lists_each_opinion_with_stock_and_market_newest_first(self):
         found = review.creator_opinions(lambda: self.rows, "cA", **self.options)

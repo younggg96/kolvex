@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import CompanyLogo from "@/components/ui/company-logo";
 import CreatorAvatar from "@/components/youtube/CreatorAvatar";
 import CreatorOpinionsReview from "@/components/youtube/CreatorOpinionsReview";
+import CreatorOpinionRanking from "@/components/youtube/CreatorOpinionRanking";
 import {
   DirectionTile,
   SentimentBadge,
@@ -42,6 +43,8 @@ import {
   type ReviewSentiment,
   type ReviewStats,
   type ReviewView,
+  type RankingHorizon,
+  readRankingHorizon,
   readReviewRoute,
   reviewRouteSearch,
 } from "@/lib/opinionReview";
@@ -634,27 +637,40 @@ export default function OpinionReview() {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [view, setView] = useState<ReviewView>("all");
   const [creator, setCreator] = useState<string | null>(null);
+  const [rankingHorizon, setRankingHorizon] = useState<RankingHorizon>("20");
+  const [creatorHorizon, setCreatorHorizon] = useState<RankingHorizon | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   // ?view=creators&creator=<id> makes a creator's list shareable; read once on mount.
   useEffect(() => {
     const route = readReviewRoute(window.location.search);
     setView(route.view);
     setCreator(route.creator);
+    const horizon = readRankingHorizon(window.location.search);
+    if (horizon) setRankingHorizon(horizon);
+    if (route.view === "creators") setCreatorHorizon(horizon);
   }, []);
-  const showView = (next: ReviewView, channelId: string | null = creator) => {
+  const showView = (
+    next: ReviewView,
+    channelId: string | null = creator,
+    horizon = next === "ranking" ? rankingHorizon : creatorHorizon,
+  ) => {
     setView(next);
     setCreator(channelId);
+    if (next === "ranking" && horizon) setRankingHorizon(horizon);
+    if (next === "creators") setCreatorHorizon(horizon);
     const url = new URL(window.location.href);
-    url.search = reviewRouteSearch(next, channelId);
+    url.search = reviewRouteSearch(next, channelId, horizon);
     window.history.replaceState(null, "", url);
-    if (next === "creators") window.scrollTo({ top: 0 });
+    if (next !== view) scroller.current?.scrollTo({ top: 0 });
   };
-  const openCreator = (channelId: string) => showView("creators", channelId);
+  const openCreator = (channelId: string) => showView("creators", channelId, null);
   const changeDays = (value: string) => {
     setDays(value);
     setSelection(null);
   };
   const resource = useCachedResource("/api/youtube-opinions/review", getYouTubeOpinionReview, {
     ttl: 10 * 60_000,
+    enabled: view === "all",
   });
   const review = resource.data;
   const error = resource.error as (Error & { status?: number }) | null;
@@ -692,19 +708,21 @@ export default function OpinionReview() {
     : undefined;
   return (
     <DashboardLayout title={t("youtubeOpinions.title")}>
-      <div className="relative min-h-0 min-w-0 flex-1 overflow-y-auto">
+      <div ref={scroller} className="relative min-h-0 min-w-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full min-w-0 max-w-[100rem] px-[16px] pb-10 pt-[12px] md:px-8 md:pt-7">
           <header className="mb-6 flex min-h-14 flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-1">
               <h2 className="text-xl font-semibold leading-tight tracking-[-0.02em] md:text-[1.75rem]">
                 {t("youtubeOpinions.review.title")}
               </h2>
-              <InfoTip label={t("youtubeOpinions.review.howLabel")}>
-                {t("youtubeOpinions.review.how", {
-                  benchmark: review?.benchmark ?? "SPY",
-                  min: String(review?.min_group ?? 30),
-                })}
-              </InfoTip>
+              {view === "all" && (
+                <InfoTip label={t("youtubeOpinions.review.howLabel")}>
+                  {t("youtubeOpinions.review.how", {
+                    benchmark: review?.benchmark ?? "SPY",
+                    min: String(review?.min_group ?? 30),
+                  })}
+                </InfoTip>
+              )}
             </div>
             {switcher}
           </header>
@@ -717,14 +735,23 @@ export default function OpinionReview() {
             onChange={(next) => showView(next)}
             options={[
               { value: "all", label: t("youtubeOpinions.review.viewAll") },
+              { value: "ranking", label: t("youtubeOpinions.review.viewRanking") },
               { value: "creators", label: t("youtubeOpinions.review.viewCreator") },
             ]}
           />
 
-          {view === "creators" ? (
+          {view === "ranking" ? (
+            <CreatorOpinionRanking
+              horizon={rankingHorizon}
+              onHorizon={(value) => showView("ranking", creator, value)}
+              onCreator={(channelId) => showView("creators", channelId, rankingHorizon)}
+            />
+          ) : view === "creators" ? (
             <CreatorOpinionsReview
               channelId={creator}
               onChannel={(channelId) => showView("creators", channelId)}
+              horizon={creatorHorizon}
+              onHorizon={(value) => showView("creators", creator, value)}
             />
           ) : review ? (
             <>
