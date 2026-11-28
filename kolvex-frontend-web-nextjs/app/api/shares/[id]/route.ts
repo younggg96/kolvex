@@ -23,6 +23,7 @@ export async function DELETE(_request: Request, { params }: Context) {
   if (response.ok) {
     revalidateTag(`share:${params.id}`);
     revalidatePath(sharePath(params.id));
+    revalidatePath(`${sharePath(params.id)}/image`);
   }
   return response;
 }

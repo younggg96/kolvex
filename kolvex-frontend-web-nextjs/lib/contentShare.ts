@@ -57,6 +57,7 @@ export interface ShareListItem {
 }
 
 export const SHARE_ORIGIN = "https://kolvex.app";
+export const SHARE_POSTER_SIZE = { width: 1080, height: 1350 };
 /** Same limit as the backend's MAX_EXCERPT. */
 export const MAX_SELECTION_CHARS = 4000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -125,6 +126,10 @@ function clip(text: string, limit: number): string {
         .trimEnd() + "…";
 }
 
+function hasAuthorPrefix(title: string, author: string): boolean {
+  return Boolean(author && (title.startsWith(`${author}：`) || title.startsWith(`${author}:`)));
+}
+
 /** One line naming what is shared, used as the post title and link-preview headline. */
 export function shareHeadline(share: Pick<ContentShare, "kind" | "card">, zh: boolean): string {
   const { card, kind } = share;
@@ -144,6 +149,7 @@ export function shareHeadline(share: Pick<ContentShare, "kind" | "card">, zh: bo
     case "x_post":
       return [author, card.author?.handle && `@${card.author.handle}`].filter(Boolean).join(" ");
     case "person_update":
+      if (hasAuthorPrefix(card.title, author)) return card.title;
       return [author, card.title].filter(Boolean).join("：");
     case "options_candidate":
       // The server-built title names the contract and survives the signed-out teaser.
@@ -184,6 +190,35 @@ export function shareBody(share: Pick<ContentShare, "kind" | "card">, zh: boolea
   }
 }
 
+/** The public image always uses the anonymous snapshot, including any access restrictions. */
+export function sharePosterContent(share: ContentShare) {
+  const zh = share.locale !== "en";
+  const { card, kind, locked } = share;
+  const author = zh ? card.author?.name : card.author?.name_en || card.author?.name;
+  const originalAuthor = card.author?.name || "";
+  const personTitle = hasAuthorPrefix(card.title, originalAuthor)
+    ? card.title.slice(originalAuthor.length + 1).trimStart()
+    : card.title;
+  const title = kind === "person_update" && personTitle ? personTitle : shareHeadline(share, zh);
+  const body =
+    kind === "chat"
+      ? markdownToText(str(card.data.answer)).replace(/^\s*[-*+]\s+/gm, "")
+      : shareBody(share, zh);
+
+  return {
+    kind: SHARE_KIND_LABELS[kind][zh ? 1 : 0],
+    title: clip(title.replace(/\s+/g, " ").trim(), 128),
+    author: kind === "person_update" && author ? clip(author, 36) : "",
+    body: locked
+      ? zh
+        ? "登录 Kolvex 查看详情"
+        : "Sign in to Kolvex to read the details"
+      : clip(body.replace(/\s+/g, " ").trim(), 340),
+    tickers: card.tickers.slice(0, 4),
+    url: shareUrl(share.id).replace(/^https:\/\//, ""),
+  };
+}
+
 export function shareSourceUrl(card: ShareCard, origin: string = SHARE_ORIGIN): string {
   if (card.source?.url) return card.source.url;
   if (card.source?.path) return origin.replace(/\/+$/, "") + card.source.path;
@@ -208,22 +243,33 @@ export function shareText(share: ContentShare, zh: boolean, url: string): string
 export function shareSocialLinks(url: string, headline: string) {
   const text = clip(headline, 100);
   return [
-    { name: "X", href: `https://twitter.com/intent/tweet?${new URLSearchParams({ url, text })}` },
     {
+      id: "x",
+      name: "X",
+      href: `https://twitter.com/intent/tweet?${new URLSearchParams({ url, text })}`,
+    },
+    {
+      id: "weibo",
       name: "微博",
       nameEn: "Weibo",
       href: `https://service.weibo.com/share/share.php?${new URLSearchParams({ url, title: text })}`,
     },
-    { name: "Telegram", href: `https://t.me/share/url?${new URLSearchParams({ url, text })}` },
     {
+      id: "telegram",
+      name: "Telegram",
+      href: `https://t.me/share/url?${new URLSearchParams({ url, text })}`,
+    },
+    {
+      id: "whatsapp",
       name: "WhatsApp",
       href: `https://api.whatsapp.com/send?${new URLSearchParams({ text: `${text}\n${url}` })}`,
     },
     {
+      id: "facebook",
       name: "Facebook",
       href: `https://www.facebook.com/sharer/sharer.php?${new URLSearchParams({ u: url })}`,
     },
-  ];
+  ] as const;
 }
 
 export function shareEmailLink(headline: string, text: string): string {

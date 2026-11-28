@@ -1,18 +1,20 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const { EventEmitter } = require("node:events");
 const fs = require("node:fs");
 const path = require("node:path");
+const { Readable } = require("node:stream");
 const vm = require("node:vm");
 const ts = require("typescript");
 
 const ROOT = path.join(__dirname, "..");
-function load(file) {
+function load(file, globals = {}) {
   const module = { exports: {} };
   vm.runInNewContext(
     ts.transpileModule(fs.readFileSync(path.join(ROOT, file), "utf8"), {
       compilerOptions: { module: ts.ModuleKind.CommonJS },
     }).outputText,
-    { exports: module.exports, module, URLSearchParams },
+    { exports: module.exports, module, URLSearchParams, ...globals },
   );
   return module.exports;
 }
@@ -94,4 +96,102 @@ test("social links only prefill the composer", () => {
     "api.whatsapp.com",
     "www.facebook.com",
   ]);
+});
+
+test("portrait image uses a single headline, bounded original excerpt and public link", () => {
+  const title = "SpaceX 算力协议";
+  const poster = share.sharePosterContent({
+    ...chat,
+    kind: "person_update",
+    card: {
+      ...chat.card,
+      title: `马斯克：${title}`,
+      author: { name: "马斯克" },
+      tickers: ["SPCX", "GOOGL", "NVDA", "TSLA", "AMD"],
+      data: { summary: "首段\n\n" + "原文".repeat(250) },
+    },
+  });
+  assert.equal(poster.title, title);
+  assert.equal(poster.author, "马斯克");
+  assert.match(poster.body, /^首段 原文.+…$/u);
+  assert.equal(Array.from(poster.body).length, 340);
+  assert.equal(poster.tickers.join(","), "SPCX,GOOGL,NVDA,TSLA");
+  assert.equal(poster.url, "kolvex.app/share/AbCdEf1234");
+});
+
+test("person update share headline keeps an existing author prefix once", () => {
+  const title = "马斯克：SpaceX 算力协议";
+  assert.equal(
+    share.shareHeadline(
+      { kind: "person_update", card: { ...chat.card, title, author: { name: "马斯克" } } },
+      true,
+    ),
+    title,
+  );
+});
+
+test("portrait image uses the sign-in teaser for a locked share", () => {
+  const poster = share.sharePosterContent({
+    ...chat,
+    kind: "options_candidate",
+    locale: "en",
+    visibility: "signed_in",
+    locked: true,
+    card: { ...chat.card, title: "NVDA Call", data: { thesis_en: "Private thesis" } },
+  });
+  assert.match(poster.title, /NVDA Call/);
+  assert.equal(poster.body, "Sign in to Kolvex to read the details");
+});
+
+test("portrait image embeds approved avatars and skips locked or unapproved sources", async () => {
+  const sharp = require("sharp");
+  const source = fs.readFileSync(path.join(ROOT, "public/person-updates/jensen-huang.jpg"));
+  const calls = [];
+  const assets = load("app/share/[id]/image/assets.ts", {
+    Buffer,
+    URL,
+    AbortSignal,
+    process,
+    require(name) {
+      if (name === "node:https") {
+        return {
+          get(url, _options, resolve) {
+            calls.push(url.href);
+            const redirected = url.pathname.endsWith("/redirect");
+            queueMicrotask(() =>
+              resolve(
+                Object.assign(Readable.from([source]), {
+                  statusCode: redirected ? 302 : 200,
+                  headers: { "content-type": "image/jpeg", location: "https://example.test" },
+                }),
+              ),
+            );
+            return new EventEmitter();
+          },
+        };
+      }
+      if (name === "sharp") return { default: sharp };
+      if (name === "@/lib/brandAssets") return load("lib/brandAssets.ts");
+      if (name === "@/lib/personUpdates") return load("lib/personUpdates.ts");
+      return require(name);
+    },
+  });
+  const withPhoto = (avatar_url) => ({
+    ...chat,
+    kind: "x_post",
+    card: { ...chat.card, author: { name: "作者", avatar_url } },
+  });
+  const allowed = withPhoto("https://pbs.twimg.com/profile_images/avatar.jpg");
+  assert.equal(await assets.loadShareAvatar(withPhoto("https://example.test/avatar.jpg")), null);
+  assert.equal(await assets.loadShareAvatar({ ...allowed, locked: true }), null);
+  assert.equal(calls.length, 0);
+  const photo = await assets.loadShareAvatar(allowed);
+  assert.equal(await assets.loadShareAvatar(withPhoto("https://pbs.twimg.com/redirect")), null);
+  assert.deepEqual(calls, [
+    "https://pbs.twimg.com/profile_images/avatar.jpg",
+    "https://pbs.twimg.com/redirect",
+  ]);
+  assert.match(photo, /^data:image\/png;base64,/);
+  const metadata = await sharp(Buffer.from(photo.split(",")[1], "base64")).metadata();
+  assert.deepEqual([metadata.width, metadata.height], [144, 144]);
 });

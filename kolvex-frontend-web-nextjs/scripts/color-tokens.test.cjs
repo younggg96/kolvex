@@ -9,6 +9,7 @@ const ROOT = path.join(__dirname, "..");
 const ALLOWED = new Set([
   "app/opengraph-image.tsx",
   "app/share/[id]/opengraph-image.tsx",
+  "app/share/[id]/image/route.tsx",
   "lib/brandAssets.ts",
 ]);
 

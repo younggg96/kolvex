@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { SHARE_KIND_LABELS, markdownToText, shareBody, shareHeadline } from "@/lib/contentShare";
+import { cjkFont } from "./cjkFont";
 import { getPublicShare } from "./data";
 
 export const alt = "Kolvex share";
@@ -11,20 +12,6 @@ const clip = (text: string, limit: number) => {
   const chars = Array.from(text.replace(/\s+/g, " ").trim());
   return chars.length <= limit ? chars.join("") : chars.slice(0, limit - 1).join("") + "…";
 };
-
-/** Only the glyphs on the card, so Chinese renders without shipping a full CJK font. */
-async function cjkFont(text: string): Promise<ArrayBuffer | null> {
-  try {
-    const css = await fetch(
-      `https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500&text=${encodeURIComponent(text)}`,
-      { next: { revalidate: 86400 } },
-    ).then((response) => response.text());
-    const url = css.match(/src: url\((.+?)\) format\('(?:opentype|truetype|woff2?)'\)/)?.[1];
-    return url ? await fetch(url).then((response) => response.arrayBuffer()) : null;
-  } catch {
-    return null;
-  }
-}
 
 // Brand art (like app/opengraph-image.tsx): fixed colours are allowed in OG images.
 export default async function ShareImage({ params }: { params: { id: string } }) {

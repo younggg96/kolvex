@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Share2 } from "lucide-react";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -26,10 +26,12 @@ export function ShareButton({
 }) {
   const c = useCopy();
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const label = c("Share", "分享");
   return (
     <>
       <Button
+        ref={triggerRef}
         type="button"
         variant={variant ?? "ghost"}
         size={size ?? (icon ? "icon" : "xs")}
@@ -48,7 +50,15 @@ export function ShareButton({
         <Share2 className={icon ? "h-4 w-4" : "h-3.5 w-3.5"} aria-hidden="true" />
         {!icon && <span>{label}</span>}
       </Button>
-      {open && <ShareDialog open={open} onOpenChange={setOpen} target={target} preview={preview} />}
+      {open && (
+        <ShareDialog
+          open={open}
+          onOpenChange={setOpen}
+          target={target}
+          preview={preview}
+          returnFocusRef={triggerRef}
+        />
+      )}
     </>
   );
 }
