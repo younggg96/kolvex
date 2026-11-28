@@ -211,6 +211,41 @@ def test_opinion_card_uses_verified_video_link():
     assert card["author"]["path"] == "/creators/UC1"
 
 
+def test_person_share_uses_current_timeline_portrait_for_new_and_existing_links():
+    portrait = "https://upload.wikimedia.org/portrait.jpg"
+    source = {
+        "id": "donald-trump-update",
+        "person": "Donald J. Trump",
+        "person_cn": "特朗普",
+        "title": "人物动态",
+        "summary": "已保存的正文",
+        "published_at": "2026-11-19T12:00:00+00:00",
+        "avatar_url": None,
+    }
+    db = FakeDB(
+        person_updates=[source],
+        person_avatars=[{"person_key": "donald trump", "avatar_url": portrait}],
+    )
+    share = shares.create_share(db, USER, "person_update", source["id"], "zh")
+    assert share["card"]["author"]["profile_avatar_url"] == portrait
+    stored = db.tables["content_shares"][0]
+    assert "profile_avatar_url" not in stored["card"]["author"]
+    assert stored["card"]["author"]["avatar_url"] is None
+
+    db.tables["person_updates"].clear()
+    current_portrait = "https://thumb.wikimedia.org/new-portrait.jpg"
+    db.tables["person_avatars"][0]["avatar_url"] = current_portrait
+    reused = shares.create_share(db, USER, "person_update", source["id"], "zh")
+    assert reused["id"] == share["id"]
+    assert reused["card"]["author"]["profile_avatar_url"] == current_portrait
+    current = shares.get_share(db, share["id"])
+    assert current["card"]["author"]["profile_avatar_url"] == current_portrait
+    assert current["card"]["data"]["summary"] == "已保存的正文"
+
+    db.tables["person_avatars"].clear()
+    assert shares.get_share(db, share["id"])["card"] == stored["card"]
+
+
 def test_research_requires_published_report():
     db = FakeDB(
         trading_analyses=[

@@ -51,9 +51,8 @@ type Phase = "confirm" | "creating" | "ready" | "error" | "revoked";
 
 const socialIcons = { weibo: Radio, telegram: Send, whatsapp: MessageCircle, facebook: Facebook };
 const platformClass =
-  "!h-auto min-h-20 w-full flex-col gap-2 !rounded-2xl !px-1 py-2 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgb(var(--focus))]";
-const platformIconClass =
-  "flex h-10 w-10 items-center justify-center rounded-full bg-foreground/[0.07] text-foreground";
+  "!h-[44px] min-w-0 w-full gap-1.5 border border-border !px-1.5 !text-[12px] text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[rgb(var(--focus))] sm:w-auto sm:!px-2";
+const platformIconClass = "flex size-[14px] shrink-0 items-center justify-center";
 
 const canNativeShare = () =>
   typeof navigator !== "undefined" && typeof navigator.share === "function";
@@ -407,11 +406,11 @@ export function ShareDialog({
             >
               <TabsContent value="link" className="space-y-5 motion-reduce:animate-none">
                 <div className="min-w-0 space-y-1.5 rounded-2xl bg-muted/60 px-4 py-3.5">
-                  <p className="line-clamp-2 break-words text-sm font-semibold leading-snug">
+                  <p className="line-clamp-3 break-words text-sm font-semibold leading-snug">
                     {headline}
                   </p>
                   {summary && (
-                    <p className="line-clamp-2 break-words text-sm leading-relaxed text-muted-foreground">
+                    <p className="line-clamp-4 break-words text-sm leading-relaxed text-muted-foreground">
                       {summary}
                     </p>
                   )}
@@ -421,7 +420,7 @@ export function ShareDialog({
                   <h3 id={platformHeadingId} className="text-sm font-semibold">
                     {c("Share to", "分享到")}
                   </h3>
-                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                  <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap">
                     {shareSocialLinks(link, headline).map((platform) => {
                       const Icon = platform.id === "x" ? null : socialIcons[platform.id];
                       return (
@@ -429,13 +428,13 @@ export function ShareDialog({
                           <a href={platform.href} target="_blank" rel="noopener noreferrer">
                             <span className={platformIconClass} aria-hidden="true">
                               {Icon ? (
-                                <Icon className="h-[1.125rem] w-[1.125rem]" />
+                                <Icon className="size-full" />
                               ) : (
                                 <Image
                                   src="/logo/x.svg"
                                   alt=""
-                                  width={17}
-                                  height={17}
+                                  width={14}
+                                  height={14}
                                   className="dark:invert"
                                   unoptimized
                                 />
@@ -449,7 +448,7 @@ export function ShareDialog({
                     <Button variant="ghost" className={platformClass} asChild>
                       <a href={shareEmailLink(headline, text)}>
                         <span className={platformIconClass} aria-hidden="true">
-                          <Mail className="h-[1.125rem] w-[1.125rem]" />
+                          <Mail className="size-full" />
                         </span>
                         {c("Email", "邮件")}
                       </a>

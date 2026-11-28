@@ -5,12 +5,13 @@ import { basename, join } from "node:path";
 import sharp from "sharp";
 import { KOLVEX_WORDMARK } from "@/lib/brandAssets";
 import type { ContentShare } from "@/lib/contentShare";
-import { personAvatar } from "@/lib/personUpdates";
+import { personShareAvatar } from "@/lib/personUpdates";
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const AVATAR_HOSTS = new Set([
   "pbs.twimg.com",
   "upload.wikimedia.org",
+  "thumb.wikimedia.org",
   "commons.wikimedia.org",
   "yt3.ggpht.com",
   "yt3.googleusercontent.com",
@@ -76,31 +77,29 @@ export async function loadWordmark(): Promise<string | null> {
 }
 
 export async function loadShareAvatar(share: ContentShare): Promise<string | null> {
-  const { author, data } = share.card;
+  const { author } = share.card;
   if (share.locked || !author?.name) return null;
-  try {
-    const local =
-      share.kind === "person_update"
-        ? personAvatar({
-            person: author.name_en || author.name,
-            person_cn: author.name,
-            tags: Array.isArray(data.tags)
-              ? data.tags.filter((tag): tag is string => typeof tag === "string")
-              : [],
-          })
-        : null;
-    const bytes = local
-      ? await readFile(join(process.cwd(), "public", "person-updates", basename(local)))
-      : author.avatar_url
-        ? await fetchAvatar(author.avatar_url)
-        : null;
-    if (!bytes) return null;
-    const avatar = await sharp(bytes, { limitInputPixels: 16_000_000 })
-      .resize(144, 144, { fit: "cover" })
-      .png()
-      .toBuffer();
-    return pngDataUrl(avatar);
-  } catch {
-    return null;
+  const sources = new Set(
+    share.kind === "person_update"
+      ? [personShareAvatar(share.card), personShareAvatar(share.card, null), author.avatar_url]
+      : [author.avatar_url],
+  );
+  for (const source of sources) {
+    if (!source) continue;
+    try {
+      const bytes =
+        share.kind === "person_update" && source.startsWith("/person-updates/")
+          ? await readFile(join(process.cwd(), "public", "person-updates", basename(source)))
+          : await fetchAvatar(source);
+      if (!bytes) continue;
+      const avatar = await sharp(bytes, { limitInputPixels: 16_000_000 })
+        .resize(144, 144, { fit: "cover" })
+        .png()
+        .toBuffer();
+      return pngDataUrl(avatar);
+    } catch {
+      continue;
+    }
   }
+  return null;
 }

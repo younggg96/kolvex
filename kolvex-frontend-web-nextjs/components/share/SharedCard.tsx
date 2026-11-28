@@ -10,6 +10,7 @@ import { useTranslation } from "@/lib/i18n";
 import { formatOpinionDate } from "@/lib/opinionDates";
 import { richRemarkPlugins, richUrlTransform, stripEmoji } from "@/lib/markdown/prose";
 import CreatorAvatar from "@/components/youtube/CreatorAvatar";
+import { personShareAvatar } from "@/lib/personUpdates";
 import CompanyLogo from "@/components/ui/company-logo";
 import { describeStrength, toneText } from "@/components/youtube/strength";
 import {
@@ -299,7 +300,11 @@ export function SharedCard({
       <header className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           {author?.name ? (
-            <CreatorAvatar name={authorName} avatarUrl={author.avatar_url} size="md" />
+            <CreatorAvatar
+              name={authorName}
+              avatarUrl={kind === "person_update" ? personShareAvatar(card) : author.avatar_url}
+              size="md"
+            />
           ) : null}
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">

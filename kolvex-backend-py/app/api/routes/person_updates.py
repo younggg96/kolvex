@@ -11,6 +11,7 @@ from pydantic import ValidationError
 from app.api.dependencies.auth import verify_admin
 from app.core.supabase import get_supabase_service
 from app.schemas.person_updates import ID_PATTERN, PersonAvatar, person_key, validate_import
+from app.services.person_avatars import person_avatars
 from supabase import Client
 
 router = APIRouter(prefix="/person-updates", tags=["Person updates"])
@@ -147,13 +148,3 @@ def timeline(db: Client = Depends(get_supabase_service)):
     for item in items:
         item["profile_avatar_url"] = portraits.get(person_key(item["person"]))
     return {"items": items}
-
-
-def person_avatars(db: Client) -> dict[str, str]:
-    """Admin-set portraits by person key. A failure only costs the portraits, not the timeline."""
-    try:
-        rows = db.table("person_avatars").select("person_key,avatar_url").execute().data
-    except APIError:
-        logger.exception("Person avatars unavailable")
-        return {}
-    return {row["person_key"]: row["avatar_url"] for row in rows}

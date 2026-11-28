@@ -1,3 +1,5 @@
+import type { ShareCard } from "@/lib/contentShare";
+
 export interface PersonUpdate {
   id: string;
   person: string;
@@ -115,6 +117,20 @@ export function isFedOfficial({ person, tags }: Pick<PersonUpdate, "person" | "t
     FED_OFFICIALS.has(name) ||
     tags.some((tag) => ["美联储官员", "fed official"].includes(tag.trim().toLowerCase()))
   );
+}
+
+export function personShareAvatar(card: ShareCard, profileUrl = card.author?.profile_avatar_url) {
+  const author = card.author;
+  if (!author) return null;
+  return personAvatar({
+    person: author.name_en || author.name,
+    person_cn: author.name,
+    tags: Array.isArray(card.data.tags)
+      ? card.data.tags.filter((tag): tag is string => typeof tag === "string")
+      : [],
+    avatar_url: author.avatar_url,
+    profile_avatar_url: profileUrl,
+  });
 }
 
 /** Local midnight at the start of yesterday: "new" means published yesterday or today. */

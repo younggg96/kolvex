@@ -12,7 +12,7 @@ function load(file, globals = {}) {
   const module = { exports: {} };
   vm.runInNewContext(
     ts.transpileModule(fs.readFileSync(path.join(ROOT, file), "utf8"), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS },
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2017 },
     }).outputText,
     { exports: module.exports, module, URLSearchParams, ...globals },
   );
@@ -186,9 +186,25 @@ test("portrait image embeds approved avatars and skips locked or unapproved sour
   assert.equal(await assets.loadShareAvatar({ ...allowed, locked: true }), null);
   assert.equal(calls.length, 0);
   const photo = await assets.loadShareAvatar(allowed);
+  const profile = "https://thumb.wikimedia.org/profile/portrait.jpg";
+  const personShare = {
+    ...withPhoto("https://pbs.twimg.com/unused.jpg"),
+    kind: "person_update",
+    card: {
+      ...allowed.card,
+      author: {
+        name: "特朗普",
+        name_en: "Donald Trump",
+        avatar_url: "https://pbs.twimg.com/unused.jpg",
+        profile_avatar_url: profile,
+      },
+    },
+  };
+  assert.equal(await assets.loadShareAvatar(personShare), photo);
   assert.equal(await assets.loadShareAvatar(withPhoto("https://pbs.twimg.com/redirect")), null);
   assert.deepEqual(calls, [
     "https://pbs.twimg.com/profile_images/avatar.jpg",
+    profile,
     "https://pbs.twimg.com/redirect",
   ]);
   assert.match(photo, /^data:image\/png;base64,/);

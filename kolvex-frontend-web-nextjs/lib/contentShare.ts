@@ -15,6 +15,7 @@ export interface ShareAuthor {
   name_en?: string | null;
   handle?: string | null;
   avatar_url?: string | null;
+  profile_avatar_url?: string | null;
   url?: string | null;
   path?: string | null;
 }

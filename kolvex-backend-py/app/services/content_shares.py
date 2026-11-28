@@ -12,6 +12,9 @@ import string
 from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
 
+from app.schemas.person_updates import person_key
+from app.services.person_avatars import person_avatars
+
 ShareKind = Literal["chat", "opinion", "x_post", "person_update", "options_candidate", "research"]
 KINDS: tuple[str, ...] = ShareKind.__args__  # type: ignore[attr-defined]
 TABLE = "content_shares"
@@ -447,7 +450,7 @@ def create_share(
         .execute()
     )
     if existing:
-        return existing
+        return with_person_portrait(db, existing)
     since = (now or datetime.now(timezone.utc)) - timedelta(days=1)
     recent = (
         db.table(TABLE)
@@ -471,7 +474,23 @@ def create_share(
         "card": {"v": 1, **card},
     }
     saved = _one(db.table(TABLE).insert(row).execute())
-    return {key: (saved or row).get(key) for key in CARD_FIELDS.split(",")}
+    view = {key: (saved or row).get(key) for key in CARD_FIELDS.split(",")}
+    return with_person_portrait(db, view)
+
+
+def with_person_portrait(db, row: dict) -> dict:
+    """Attach the public profile portrait to the response, without rewriting stored cards."""
+    if row.get("kind") != "person_update" or row.get("visibility") != "public":
+        return row
+    card = row.get("card") or {}
+    author = card.get("author") or {}
+    person = author.get("name_en") or author.get("name")
+    if not person:
+        return row
+    portrait = person_avatars(db, person).get(person_key(person))
+    if not portrait:
+        return row
+    return {**row, "card": {**card, "author": {**author, "profile_avatar_url": portrait}}}
 
 
 def public_view(row: dict, signed_in: bool) -> dict:
@@ -498,7 +517,7 @@ def public_view(row: dict, signed_in: bool) -> dict:
 def get_share(db, share_id: str) -> Optional[dict]:
     if not SHARE_ID.match(share_id):
         return None
-    return _one(
+    row = _one(
         db.table(TABLE)
         .select(CARD_FIELDS)
         .eq("id", share_id)
@@ -506,6 +525,7 @@ def get_share(db, share_id: str) -> Optional[dict]:
         .limit(1)
         .execute()
     )
+    return with_person_portrait(db, row) if row else None
 
 
 def list_shares(db, user_id: str, limit: int = 50) -> list[dict]:
