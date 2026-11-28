@@ -164,6 +164,19 @@ def test_missing_key_and_http_errors_are_safe_codes():
     failing = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(401)))
     with pytest.raises(digest.DigestError, match="deepseek_http_401"):
         digest.make_digest(raw_run(), "key", failing)
+    detail = {"error": {"message": "Prompt must contain the word 'json'\nto use json_object"}}
+    rejected = httpx.Client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(400, json=detail))
+    )
+    with pytest.raises(
+        digest.DigestError, match=r"^deepseek_http_400:Prompt must contain the word 'json' to use"
+    ):
+        digest.make_digest(raw_run(), "key", rejected)
+
+
+def test_json_mode_prompts_name_json():
+    # DeepSeek rejects response_format json_object unless the prompt says "json".
+    assert "json" in digest.CLASSIFY_PROMPT and "json" in digest.TOPIC_PROMPT
 
 
 @pytest.mark.parametrize(

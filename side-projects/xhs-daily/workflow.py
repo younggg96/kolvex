@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Daily Xiaohongshu sentiment: local Playwright collection → DeepSeek digest → validated upsert.
 
-launchd wakes this every hour; a run only proceeds once per Pacific day, after RUN_AFTER_HOUR,
-so the schedule survives sleep, time zones and DST. A captcha or login wall ends the day:
+launchd starts this once a day at RUN_TIME (Pacific). If the Mac was asleep, launchd runs it on
+wake; a wake-up before RUN_AFTER_HOUR is skipped rather than collecting a thin early-morning sample
+for a new day. A captcha or login wall ends the day:
 it is never retried automatically and never bypassed.
 """
 
@@ -32,10 +33,13 @@ import digest  # noqa: E402
 
 LABEL = "app.kolvex.xhs-daily"
 LOS_ANGELES = ZoneInfo("America/Los_Angeles")
-RUN_AFTER_HOUR = 19  # Pacific time; matches the manual digest's evening capture.
+RUN_TIME = (21, 30)  # Pacific time (this Mac's local time zone).
+RUN_AFTER_HOUR = RUN_TIME[0]
 MAX_ATTEMPTS_PER_DAY = 2
 STOP_FOR_DAY = {"login_required", "blocked"}
-COLLECT_TIMEOUT_SECONDS = 1800
+# Up to 30 minutes waiting for an X run on the shared Chrome connection, then the collection.
+COLLECT_TIMEOUT_SECONDS = 3600
+BROWSER_DAEMON_LABEL = "app.kolvex.x-posts.browser"
 TABLE = "xhs_daily_sentiment"
 
 
@@ -234,8 +238,6 @@ RUNTIME_FILES = (
     "digest.py",
     "collect.mjs",
     "run.sh",
-    "package.json",
-    "package-lock.json",
     "README.md",
 )
 BACKEND_FILES = (
@@ -299,15 +301,6 @@ def deploy_runtime():
             check=True,
             stdout=subprocess.DEVNULL,
         )
-        npm = shutil.which("npm")
-        if not npm:
-            raise RuntimeError("npm is required to install the browser runtime.")
-        subprocess.run(
-            [npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
-            cwd=destination,
-            check=True,
-            stdout=subprocess.DEVNULL,
-        )
         (destination / ".runtime-ready").touch(mode=0o600)
     return destination
 
@@ -332,7 +325,7 @@ def schedule(action):
         "Label": LABEL,
         "ProgramArguments": ["/bin/bash", str(runtime_root / "run.sh"), "run"],
         "WorkingDirectory": str(runtime_root.parents[1]),
-        "StartInterval": 3600,
+        "StartCalendarInterval": {"Hour": RUN_TIME[0], "Minute": RUN_TIME[1]},
         "RunAtLoad": False,
         "ProcessType": "Background",
         "EnvironmentVariables": {
@@ -364,9 +357,15 @@ def schedule(action):
     subprocess.run(["launchctl", "enable", f"{target}/{LABEL}"], check=True)
     subprocess.run(["launchctl", "bootstrap", target, str(path)], check=True)
     print(
-        f"已启用小红书每日采集：每小时检查一次，太平洋时间 {RUN_AFTER_HOUR}:00 后每天采集一轮。"
-        "首次使用请先运行 login 在专用 Chrome 里登录。"
+        f"已启用小红书每日采集：每天 {RUN_TIME[0]}:{RUN_TIME[1]:02d}（本机时间）用日常 Chrome 采集一轮。"
     )
+    daemon = Path.home() / "Library" / "LaunchAgents" / f"{BROWSER_DAEMON_LABEL}.plist"
+    if not daemon.exists():
+        print(
+            "注意：没有找到日常 Chrome 常驻连接进程。请先运行 "
+            "./side-projects/x-posts/run.sh install --browser daily，并在 Chrome 弹窗里点允许。"
+        )
+    print("请确认日常 Chrome 已登录小红书。")
     return 0
 
 
@@ -377,7 +376,7 @@ def main():
     run.add_argument("--force", action="store_true", help="Ignore the daily gate")
     run.add_argument("--dry-run", action="store_true", help="Build and validate, do not write")
     run.add_argument("--no-ai", action="store_true", help="Only collect raw.json")
-    for name in ("status", "login", "install", "pause", "uninstall", "schedule-status"):
+    for name in ("status", "install", "pause", "uninstall", "schedule-status"):
         commands.add_parser(name)
     args = parser.parse_args()
     if args.command in ("install", "pause", "uninstall", "schedule-status"):
@@ -390,9 +389,6 @@ def main():
             )
         )
         return 0
-    if args.command == "login":
-        with workflow_lock(ROOT):
-            return subprocess.call([node_binary(), str(ROOT / "collect.mjs"), "login"])
     try:
         result = run_once(force=args.force, dry_run=args.dry_run, no_ai=args.no_ai)
     except BlockingIOError:

@@ -18,14 +18,15 @@ TODAY = "2026-11-20"
     [
         ({}, 10, False, "before_run_hour"),
         ({}, 10, True, None),
-        ({}, 19, False, None),
-        ({"date_pt": "2026-11-19", "status": "complete", "attempts": 1}, 20, False, None),
-        ({"date_pt": TODAY, "status": "complete", "attempts": 1}, 20, False, "done_today"),
-        ({"date_pt": TODAY, "status": "manual_exists", "attempts": 1}, 20, False, "done_today"),
-        ({"date_pt": TODAY, "status": "blocked", "attempts": 1}, 20, False, "stopped_today"),
-        ({"date_pt": TODAY, "status": "login_required", "attempts": 1}, 20, False, "stopped_today"),
-        ({"date_pt": TODAY, "status": "failed", "attempts": 1}, 20, False, None),
-        ({"date_pt": TODAY, "status": "failed", "attempts": 2}, 20, False, "attempts_exhausted"),
+        ({}, 21, False, None),
+        ({}, 20, False, "before_run_hour"),
+        ({"date_pt": "2026-11-19", "status": "complete", "attempts": 1}, 22, False, None),
+        ({"date_pt": TODAY, "status": "complete", "attempts": 1}, 22, False, "done_today"),
+        ({"date_pt": TODAY, "status": "manual_exists", "attempts": 1}, 22, False, "done_today"),
+        ({"date_pt": TODAY, "status": "blocked", "attempts": 1}, 22, False, "stopped_today"),
+        ({"date_pt": TODAY, "status": "login_required", "attempts": 1}, 22, False, "stopped_today"),
+        ({"date_pt": TODAY, "status": "failed", "attempts": 1}, 22, False, None),
+        ({"date_pt": TODAY, "status": "failed", "attempts": 2}, 22, False, "attempts_exhausted"),
     ],
 )
 def test_daily_gate(state, hour, force, expected):

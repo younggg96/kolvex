@@ -1,12 +1,19 @@
-// Read public Xiaohongshu search results with a dedicated, manually signed-in Chrome profile.
+// Read public Xiaohongshu search results in the user's own signed-in Chrome.
+// The X collector's daemon (app.kolvex.x-posts.browser) holds the one approved Chrome connection;
+// this script asks it over a user-only Unix socket to run collectInSession in new tabs, which are
+// closed afterwards. The user's own tabs and Chrome itself are never touched.
 // Facts only: note ids, titles, raw times, like counts, and a few hot comments (text + likes).
 // No model drives the browser. Captchas and login walls stop the run; they are never bypassed.
-import { chmod, mkdir, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { access, writeFile } from "node:fs/promises";
+import { createConnection } from "node:net";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
-const root = dirname(fileURLToPath(import.meta.url));
-const profile = join(root, "state", "chrome-profile");
+export const socketPath = process.env.KOLVEX_X_BROWSER_SOCKET
+  || join(homedir(), "Library", "Application Support", "Kolvex", "x-browser.sock");
+const BUSY_RETRY_MS = 60000;
+const BUSY_WAIT_MS = 30 * 60000;
 const ORIGIN = "https://www.xiaohongshu.com";
 
 // Selectors come from the public web app and may change; a miss is reported, never guessed around.
@@ -29,7 +36,7 @@ export const SELECTORS = {
 };
 
 export const DEFAULTS = {
-  keywords: ["美股", "英伟达", "特斯拉", "纳斯达克"],
+  keywords: ["美股", "美股行情", "美股投资", "纳斯达克", "标普500"],
   scrollsPerKeyword: 4,
   deepReads: 5,
   commentsPerPost: 15,
@@ -109,16 +116,19 @@ async function checkBlocked(page) {
   if (/安全验证|请完成验证|访问频繁|操作频繁/.test(text.slice(0, 3000))) throw new Stop("blocked", "security_check");
 }
 
-async function openProfile() {
-  await mkdir(profile, { recursive: true, mode: 0o700 });
-  await chmod(profile, 0o700);
-  const { chromium } = await import("playwright-core");
-  return chromium.launchPersistentContext(profile, {
-    channel: "chrome",
-    headless: false,
-    viewport: { width: 1280, height: 900 },
-    locale: "zh-CN",
-  });
+/** Keep only known numeric/list options; anything else falls back to DEFAULTS. */
+export function collectorOptions(input) {
+  const options = { ...DEFAULTS };
+  if (!input || typeof input !== "object") return options;
+  if (Array.isArray(input.keywords)) {
+    const keywords = input.keywords.filter(k => typeof k === "string" && k.trim()).map(k => k.trim().slice(0, 40));
+    if (keywords.length) options.keywords = keywords.slice(0, 10);
+  }
+  const limits = { scrollsPerKeyword: 10, deepReads: 10, commentsPerPost: 30 };
+  for (const [key, max] of Object.entries(limits)) {
+    if (Number.isInteger(input[key]) && input[key] >= 0 && input[key] <= max) options[key] = input[key];
+  }
+  return options;
 }
 
 async function readCards(page) {
@@ -156,26 +166,62 @@ function mergeCard(posts, card, keyword) {
   return true;
 }
 
-async function sortByLatest(page) {
-  try {
-    await page.getByText("筛选", { exact: true }).first().hover({ timeout: 5000 });
-    await pause(600, 1200);
-    await page.getByText("最新", { exact: true }).first().click({ timeout: 5000 });
-    await pause(1500, 2500);
-    return true;
-  } catch {
-    return false;
-  }
+// What the filter UI looked like when switching to 最新 failed: class names and short texts only.
+async function filterDiagnostics(page) {
+  return page.evaluate(() => {
+    const visible = node => node.getClientRects().length > 0;
+    const own = node => [...node.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join("");
+    const nodes = [...document.querySelectorAll("body *")].filter(visible);
+    return {
+      filter_text: nodes.filter(n => own(n) === "筛选").map(n => `${n.tagName}.${n.className}`).slice(0, 5),
+      latest_text: nodes.filter(n => own(n) === "最新").map(n => `${n.tagName}.${n.className}`).slice(0, 5),
+      filter_classes: nodes.filter(n => /filter|sort|tag/i.test(String(n.className)))
+        .map(n => `${n.tagName}.${n.className}: ${n.textContent.trim().slice(0, 80)}`).slice(0, 15),
+    };
+  }).catch(() => null);
 }
 
-async function searchKeyword(page, keyword, posts, options, warnings) {
+async function sortByLatest(page) {
+  // Hovering 筛选 opens .filter-panel; each sort option is a div.tags, the chosen one gets .active.
+  const option = page.locator(".filter-panel div.tags", { hasText: /^\s*最新/ }).filter({ visible: true }).first();
+  const chosen = () => page.locator(".filter-panel div.tags.active", { hasText: /^\s*最新/ }).count().catch(() => 0);
+  const trigger = page.locator("div.filter").filter({ visible: true }).first();
+  const attempts = [];
+  for (const [name, choose] of [
+    ["click", () => option.click({ timeout: 4000 })],
+    ["dispatch", () => option.dispatchEvent("click")],
+  ]) {
+    try {
+      await trigger.hover({ timeout: 5000 });
+      await pause(1000, 1600);
+      await choose();
+      await pause(1500, 2500);
+      if (await chosen()) {
+        await page.mouse.move(10, 10).catch(() => {});
+        return { ok: true };
+      }
+      attempts.push({ name, error: "not_active", ...(await filterDiagnostics(page)) });
+    } catch (error) {
+      attempts.push({ name, error: error?.name || "Error", ...(await filterDiagnostics(page)) });
+    }
+    await page.mouse.move(10, 10).catch(() => {});
+    await pause(400, 800);
+  }
+  return { ok: false, diagnostics: attempts };
+}
+
+async function searchKeyword(page, keyword, posts, options, warnings, diagnostics) {
   const url = new URL("/search_result", ORIGIN);
   url.searchParams.set("keyword", keyword);
   url.searchParams.set("source", "web_search_result_notes");
   await page.goto(url.toString(), { waitUntil: "domcontentloaded" });
   await pause(2500, 4000);
   await checkBlocked(page);
-  if (!(await sortByLatest(page))) warnings.add("sort_latest_unavailable");
+  const sorted = await sortByLatest(page);
+  if (!sorted.ok) {
+    warnings.add("sort_latest_unavailable");
+    diagnostics.sort ??= sorted.diagnostics;
+  }
   let seen = 0;
   for (let index = 0; index <= options.scrollsPerKeyword; index += 1) {
     await checkBlocked(page);
@@ -229,14 +275,19 @@ async function signedIn(page, timeout) {
     .waitFor({ state: "visible", timeout }).then(() => true, () => false);
 }
 
-export async function collect(directory, options = DEFAULTS) {
+/** Runs inside the daemon with its approved Chrome connection. Returns an exit code. */
+export async function collectInSession(session, directory, input, signal) {
+  const options = collectorOptions(input);
   const warnings = new Set();
   const posts = new Map();
   const deepReads = [];
+  const diagnostics = {};
   const result = { started_at: new Date().toISOString(), keywords: options.keywords };
-  const context = await openProfile();
+  const aborted = () => {
+    if (signal?.aborted) throw new Stop("failed", "interrupted");
+  };
   try {
-    const page = await context.newPage();
+    const page = await session.newPage();
     page.setDefaultTimeout(10000);
     page.setDefaultNavigationTimeout(45000);
     if (!(await signedIn(page, 20000))) {
@@ -244,10 +295,12 @@ export async function collect(directory, options = DEFAULTS) {
       throw new Stop("login_required", "not_signed_in");
     }
     for (const keyword of options.keywords) {
-      await searchKeyword(page, keyword, posts, options, warnings);
+      aborted();
+      await searchKeyword(page, keyword, posts, options, warnings, diagnostics);
       await pause(3000, 6000);
     }
     for (const post of pickDeepReads([...posts.values()], options.deepReads)) {
+      aborted();
       const detail = await deepRead(page, post, options);
       if (detail) deepReads.push(detail);
       else warnings.add("detail_unavailable");
@@ -257,40 +310,75 @@ export async function collect(directory, options = DEFAULTS) {
   } catch (error) {
     if (error instanceof Stop) Object.assign(result, { status: error.status, reason: error.reason });
     else Object.assign(result, { status: "failed", reason: error?.name || "Error" });
-  } finally {
-    await context.close().catch(() => {});
   }
   Object.assign(result, {
     captured_at: new Date().toISOString(),
     posts: [...posts.values()],
     deep_reads: deepReads,
     warnings: [...warnings],
+    diagnostics,
   });
   await writeFile(join(directory, "raw.json"), JSON.stringify(result, null, 2), { mode: 0o600 });
   return result.status === "complete" ? 0 : 1;
 }
 
-export async function login() {
-  const context = await openProfile();
+/** One request to the daemon. Resolves its exit code; 75 means it is busy with an X run. */
+export function requestDaemon(directory, options, path = socketPath) {
+  return new Promise((done, fail) => {
+    const socket = createConnection(path);
+    let buffer = "";
+    socket.setEncoding("utf8");
+    socket.on("connect", () => socket.write(JSON.stringify({ job: "xhs", directory, options }) + "\n"));
+    socket.on("data", chunk => { buffer += chunk; });
+    socket.on("end", () => {
+      try {
+        done(JSON.parse(buffer.trim()).code);
+      } catch {
+        fail(Object.assign(new Error("no reply"), { name: "BrowserDaemonUnavailable" }));
+      }
+    });
+    socket.on("error", error => fail(["ENOENT", "ECONNREFUSED"].includes(error.code)
+      ? Object.assign(new Error(error.code), { name: "BrowserDaemonUnavailable" })
+      : error));
+  });
+}
+
+/** Wait out an X run in progress, then collect. Always leaves a raw.json behind. */
+export async function collectViaDaemon(directory, options, {
+  path = socketPath, retryMs = BUSY_RETRY_MS, waitMs = BUSY_WAIT_MS,
+} = {}) {
+  const deadline = Date.now() + waitMs;
+  let code;
+  let reason = "browser_unavailable";
   try {
-    const page = await context.newPage();
-    console.log("请在打开的 Chrome 窗口里登录小红书（建议用小号），15 分钟内完成。");
-    const ok = await signedIn(page, 15 * 60000);
-    console.log(ok ? "已检测到登录。" : "15 分钟内没有检测到登录，请重新运行 login。");
-    return ok ? 0 : 1;
-  } finally {
-    await context.close().catch(() => {});
+    for (;;) {
+      code = await requestDaemon(directory, options, path);
+      if (code !== 75 || Date.now() + retryMs > deadline) break;
+      await new Promise(done => setTimeout(done, retryMs));
+    }
+    if (code === 75) reason = "browser_busy";
+  } catch (error) {
+    if (error.name !== "BrowserDaemonUnavailable") throw error;
+    code = 2;
+    reason = "daemon_not_running";
   }
+  const raw = join(directory, "raw.json");
+  if (!(await access(raw).then(() => true, () => false))) {
+    // The daemon could not reach Chrome (closed, or remote debugging off) or never ran the job.
+    await writeFile(raw, JSON.stringify({
+      status: "browser_unavailable", reason, captured_at: new Date().toISOString(), posts: [], deep_reads: [], warnings: [],
+    }), { mode: 0o600 });
+  }
+  return code;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const [command, directory, optionsJson] = process.argv.slice(2);
   const run = async () => {
-    if (command === "login") return login();
     if (command === "collect" && directory) {
-      return collect(directory, { ...DEFAULTS, ...(optionsJson ? JSON.parse(optionsJson) : {}) });
+      return collectViaDaemon(resolve(directory), collectorOptions(optionsJson ? JSON.parse(optionsJson) : {}));
     }
-    console.error("usage: collect.mjs login | collect <directory> [options-json]");
+    console.error("usage: collect.mjs collect <directory> [options-json]");
     return 2;
   };
   run().then(code => process.exit(code), error => {

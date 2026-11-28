@@ -1,8 +1,19 @@
 # 小红书每日情绪 · 本机自动采集
 
-每天由本机 Playwright 定时任务（macOS LaunchAgent）在专用 Chrome 配置目录里读取小红书搜索结果，再用 DeepSeek V4.1 Flash（`deepseek-flash`）给帖子标情绪、归纳话题，经过与后台导入**相同的校验**后写入 `xhs_daily_sentiment`。功能说明见 [docs/xhs-sentiment.md](../../docs/xhs-sentiment.md)。
+每天由本机定时任务（macOS LaunchAgent）在**你日常使用、已登录小红书的 Chrome** 里读取小红书搜索结果，再用 DeepSeek V4.1 Flash（`deepseek-flash`）给帖子标情绪、归纳话题，经过与后台导入**相同的校验**后写入 `xhs_daily_sentiment`。功能说明见 [docs/xhs-sentiment.md](../../docs/xhs-sentiment.md)。
 
 浏览器操作不调用任何模型；模型只看采集到的文字，不操作浏览器。
+
+## 浏览器：借用 X 的日常 Chrome 常驻连接
+
+不另开浏览器，也不另建 Chrome 配置目录。X 采集的常驻连接进程 `app.kolvex.x-posts.browser`（`side-projects/x-posts/browser.mjs serve`）已经保持着一条你点过「允许」的日常 Chrome 连接；小红书采集通过同一个 Unix socket 请它在**新标签页**里跑 `collect.mjs` 的 `collectInSession`，跑完关掉这些标签页，不碰你自己的标签，也不退出 Chrome。这样 Chrome 只需要确认一次连接。
+
+前提：
+
+- 已启用 X 的日常 Chrome 模式：`./side-projects/x-posts/run.sh install --browser daily`，Chrome 里打开了 `chrome://inspect/#remote-debugging` 的「允许远程调试」。X 的 `browser.mjs` 改过以后要重新执行这条命令，常驻进程才会拿到新代码，Chrome 会再弹一次确认。
+- 日常 Chrome 已登录小红书。
+- 21:30 时 Chrome 开着。没开或者没连上，当天记为 `browser_unavailable`，不写库。
+- 如果 X 正在用这条连接采集，小红书会每分钟重试一次，最多等 30 分钟。
 
 ## 首次设置
 
@@ -10,13 +21,10 @@
 # 1. 安装定时任务（复制运行文件到 ~/Library/Application Support/Kolvex/xhs-worker/）
 ./side-projects/xhs-daily/run.sh install
 
-# 2. 在弹出的专用 Chrome 里登录小红书（建议用小号，不要用主号）
-./side-projects/xhs-daily/run.sh login
-
-# 3. 先试一轮：只采集，不调模型、不写库，看 data/run-*/raw.json
+# 2. 先试一轮：只采集，不调模型、不写库，看 data/run-*/raw.json
 ./side-projects/xhs-daily/run.sh run --force --no-ai
 
-# 4. 再试一轮：采集 + DeepSeek + 校验，结果写到 data/run-*/digest.json，不写库
+# 3. 再试一轮：采集 + DeepSeek + 校验，结果写到 data/run-*/digest.json，不写库
 ./side-projects/xhs-daily/run.sh run --force --dry-run
 ```
 
@@ -24,8 +32,9 @@
 
 ## 调度规则
 
-- LaunchAgent 每小时唤醒一次；只有**太平洋时间 19:00 以后**、并且当天还没成功时才采集。电脑休眠错过了，醒来后会补跑；不受本机时区和夏令时影响。
-- 每天最多尝试 2 次。遇到**验证码、安全验证或登录页**，当天直接停止，不重试，也不尝试绕过。需要你打开专用 Chrome 手动处理，然后运行 `run.sh run --force`，或者等第二天。
+- LaunchAgent 每天**本机时间 21:30** 触发一次（本机是太平洋时间）。如果电脑在 21:30 正在休眠，launchd 会在唤醒时补跑；但唤醒时间如果已经过了午夜（早于 21:00），这一轮会跳过，不拿新一天清早的少量帖子凑数，那一天就缺数据。
+- 想改时间，改 `workflow.py` 的 `RUN_TIME`，再重新 `install`。
+- 每天最多尝试 2 次。遇到**验证码、安全验证或登录页**，当天直接停止，不重试，也不尝试绕过。需要你在 Chrome 里手动处理，然后运行 `run.sh run --force`，或者等第二天。
 - 当天如果管理员已经在后台手动导入过，采集器不会覆盖，采集前和写库前各查一次。反过来，管理员之后再导入同一天，会覆盖自动结果。
 - 任何一步失败（采集不完整、模型输出不完整、校验不通过）当天都不写库，页面上就是缺这一天。
 
@@ -33,7 +42,7 @@
 
 | 步骤 | 内容 |
 | --- | --- |
-| 搜索 | 默认关键词：美股、英伟达、特斯拉、纳斯达克；尝试切到「最新」排序，每个关键词翻 4 屏，按 note_id 去重 |
+| 搜索 | 默认关键词：美股、美股行情、美股投资、纳斯达克、标普500（只用大盘和泛美股词，不用个股名，避免像「特斯拉」那样搜出一堆买车帖）；尝试切到「最新」排序，每个关键词翻 4 屏，按 note_id 去重 |
 | 深读 | 优先选 24 小时内、赞数高、带 `xsec_token` 的 5 篇，打开详情页读正文和前 15 条热评 |
 | 隐私 | 评论只读原文和赞数，**不读**评论人昵称、头像、IP 属地 |
 | 版权 | 正文只发给模型做归纳，不入库；入库的出处只有标题和链接 |
@@ -41,7 +50,7 @@
 关键词和数量可以在运行目录放一个 `config.json` 覆盖：
 
 ```json
-{ "keywords": ["美股", "英伟达", "特斯拉", "纳斯达克"], "scrollsPerKeyword": 4, "deepReads": 5, "commentsPerPost": 15 }
+{ "keywords": ["美股", "美股行情", "美股投资", "纳斯达克", "标普500"], "scrollsPerKeyword": 4, "deepReads": 5, "commentsPerPost": 15 }
 ```
 
 ## 防编造
@@ -74,6 +83,9 @@ node --test collect.test.mjs
 
 ## 已知局限
 
-- 页面选择器（`collect.mjs` 的 `SELECTORS`）来自小红书网页版，**还没有在登录状态下实测过**。第一次请用 `--no-ai` 跑，检查 `raw.json` 和 `browser.log`。小红书改版后，`status` 会显示 `empty` 或带 `no_cards:<关键词>` 警告。
-- 「最新」排序是模拟鼠标悬停「筛选」再点击，切换失败会记一个警告，并在页面的覆盖说明里写明。
-- 专用 Chrome 运行时会弹出窗口；机器休眠或用户退出登录期间不会采集。
+- 2026-11-27 在日常 Chrome 里实测（`--no-ai`）：一轮约 3 分钟，当时 4 个关键词（美股、英伟达、特斯拉、纳斯达克）共采到 279–332 条帖子，全部带 note_id、`xsec_token` 链接、作者和时间；5 篇深读都拿到了正文和热评。小红书改版后，`status` 会显示 `empty`，或者带 `no_cards:<关键词>` 警告。
+- 同日用一轮采集（266 条）跑通了 DeepSeek 归纳和校验，没有写库：183 条判为美股相关，生成了 12 个话题、5 条传闻，出处全部能回到采集到的帖子。DeepSeek 的 `json_object` 模式要求提示词里出现 "json"，否则返回 400；这类失败的原因会带上 DeepSeek 的报错原文（`deepseek_http_400:…`）。
+- 关键词「特斯拉」搜出来的大多是买车、租车帖，基本都会被判为无关（这一轮 70 条里 0 条相关），所以默认关键词改成了不含个股名的通用词；个股讨论会在这些词的结果里自然出现。
+- 「最新」排序的做法是悬停 `div.filter` 打开 `.filter-panel`，点击文字为「最新」的 `div.tags`，再确认它变成 `.active` 才算成功。失败时记 `sort_latest_unavailable` 警告，页面的覆盖说明里会写明；当时面板的结构写进 `raw.json` 的 `diagnostics.sort`，方便排查。
+- 采集时会在日常 Chrome 里打开新标签页（跑完会关掉）；机器休眠、用户退出登录、或者 Chrome 没开时不会采集。
+- 小红书风控针对的是日常 Chrome 里登录的那个账号。

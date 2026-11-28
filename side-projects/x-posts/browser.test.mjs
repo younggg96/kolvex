@@ -101,6 +101,33 @@ test("daemon socket runs one collection at a time and rejects foreign directorie
   assert.equal(allowedRunDirectory("relative/dir", "/tmp"), false);
 });
 
+test("daemon routes Xiaohongshu jobs only to that collector's data folder", async () => {
+  const base = await mkdtemp(join(tmpdir(), "kx-"));
+  const path = join(base, "s.sock");
+  const xhsBase = join(base, "xhs");
+  const seen = [];
+  const server = await serveCollections({
+    path,
+    base: join(base, "x"),
+    xhsBase,
+    run: async (directory, _signal, request) => {
+      seen.push([directory, request.job, request.options]);
+      return 0;
+    },
+  });
+  try {
+    const xhsRun = join(xhsBase, "run-1");
+    assert.equal(await requestCollect(xhsRun, path, { job: "xhs", options: { deepReads: 2 } }), 0);
+    // An X run directory is not a valid Xiaohongshu directory, and the reverse.
+    assert.equal(await requestCollect(join(base, "x", "run-1"), path, { job: "xhs" }), 64);
+    assert.equal(await requestCollect(xhsRun, path), 64);
+    assert.deepEqual(seen, [[xhsRun, "xhs", { deepReads: 2 }]]);
+  } finally {
+    server.close();
+    await rm(base, { recursive: true, force: true });
+  }
+});
+
 async function runCollector({ timeline, details = {}, synced = [] }) {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   const root = await mkdtemp(join(tmpdir(), "kolvex-x-gaps-"));

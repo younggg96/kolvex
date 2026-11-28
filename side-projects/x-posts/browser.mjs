@@ -76,6 +76,9 @@ export const DAILY = "daily";
 export const socketPath = process.env.KOLVEX_X_BROWSER_SOCKET
   || join(homedir(), "Library", "Application Support", "Kolvex", "x-browser.sock");
 const chromePortFile = join(homedir(), "Library", "Application Support", "Google", "Chrome", "DevToolsActivePort");
+// The Xiaohongshu daily collector borrows this daemon's approved Chrome connection.
+export const xhsRuntime = process.env.KOLVEX_XHS_RUNTIME
+  || join(homedir(), "Library", "Application Support", "Kolvex", "xhs-worker", "side-projects", "xhs-daily");
 const RECONNECT_CHECK_MS = 30000;
 const RECONNECT_BACKOFF_MS = 15 * 60000;
 
@@ -178,8 +181,9 @@ export function allowedRunDirectory(directory, base = join(root, "data", "incomi
   return Boolean(inside) && !inside.startsWith("..") && !isAbsolute(inside);
 }
 
-// Line-delimited JSON over a user-only Unix socket: {"directory"} in, {"code"} out.
-export async function serveCollections({ path = socketPath, run, base }) {
+// Line-delimited JSON over a user-only Unix socket: {"directory", "job"?, "options"?} in, {"code"} out.
+// job "xhs" runs the Xiaohongshu collector; its directory must be inside that collector's data folder.
+export async function serveCollections({ path = socketPath, run, base, xhsBase = join(xhsRuntime, "data") }) {
   await mkdir(dirname(path), { recursive: true, mode: 0o700 });
   await unlink(path).catch(() => {});
   let busy = false;
@@ -198,13 +202,16 @@ export async function serveCollections({ path = socketPath, run, base }) {
       } catch {
         return reply({ code: 64, error: "bad_request" });
       }
-      if (!allowedRunDirectory(request.directory, base)) return reply({ code: 64, error: "bad_directory" });
+      const job = request.job === "xhs" ? "xhs" : "x";
+      if (!allowedRunDirectory(request.directory, job === "xhs" ? xhsBase : base)) {
+        return reply({ code: 64, error: "bad_directory" });
+      }
       if (busy) return reply({ code: 75, error: "busy" });
       busy = true;
       const controller = new AbortController();
       socket.on("close", () => controller.abort());
       try {
-        reply({ code: await run(request.directory, controller.signal) });
+        reply({ code: await run(request.directory, controller.signal, { job, options: request.options }) });
       } catch (error) {
         console.error(describeFailure(error, "collect"));
         reply({ code: 1 });
@@ -219,12 +226,12 @@ export async function serveCollections({ path = socketPath, run, base }) {
   return server;
 }
 
-export function requestCollect(directory, path = socketPath) {
+export function requestCollect(directory, path = socketPath, extra = {}) {
   return new Promise((done, fail) => {
     const socket = createConnection(path);
     let buffer = "";
     socket.setEncoding("utf8");
-    socket.on("connect", () => socket.write(JSON.stringify({ directory }) + "\n"));
+    socket.on("connect", () => socket.write(JSON.stringify({ ...extra, directory }) + "\n"));
     socket.on("data", chunk => { buffer += chunk; });
     socket.on("end", () => {
       try {
@@ -269,18 +276,26 @@ async function serve() {
     if (await access(chromePortFile).then(() => true, () => false)) await connect().catch(() => {});
   }, RECONNECT_CHECK_MS);
   const server = await serveCollections({
-    run: async (directory, signal) => {
+    run: async (directory, signal, { job, options } = {}) => {
       let connected;
       try {
         connected = await connect();
       } catch (error) {
-        await writeSummaries(directory, "daily_chrome_unavailable");
+        // The Xiaohongshu collector reports a missing raw.json as browser_unavailable itself.
+        if (job !== "xhs") await writeSummaries(directory, "daily_chrome_unavailable");
         console.error(describeFailure(error, "collect"));
         return 2;
       }
-      log("开始采集。");
+      log(job === "xhs" ? "开始采集小红书。" : "开始采集。");
       const session = trackedSession(connected.contexts()[0]);
       try {
+        if (job === "xhs") {
+          // Loaded fresh so an updated collector needs no daemon restart.
+          const { collectInSession } = await import(
+            pathToFileURL(join(xhsRuntime, "collect.mjs")).href + "?run=" + Date.now()
+          );
+          return await collectInSession(session, directory, options, signal);
+        }
         return await collectRun(session, directory, { daily: true, signal });
       } finally {
         await session.close();
