@@ -20,6 +20,7 @@ import { xRequest, type XCreator, type XFeed } from "@/lib/xContentApi";
 import XCreatorProfile, { CreatorAvatar } from "./XCreatorProfile";
 import XCreatorSummaries from "./XCreatorSummaries";
 import XTranslatedText from "./XTranslatedText";
+import XViewTabs from "./XViewTabs";
 import { XPostMedia } from "./XPostMedia";
 
 type Location = {
@@ -93,8 +94,9 @@ export default function XContentExplorer() {
       >
         <div className="mx-auto w-full max-w-[100rem] space-y-6">
           <div className="space-y-3">
-            <header>
+            <header className="space-y-3">
               <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{title}</h1>
+              <XViewTabs value="posts" />
             </header>
             <XCreatorSummaries
               author={author}

@@ -211,3 +211,56 @@ test("dailyChanges is close-to-close per exchange date and skips the first bar",
   assert.equal(changes["2026-11-20"], undefined);
   assert.equal(changes["2026-11-21"], undefined);
 });
+
+const xLib = compile("lib/xSentiment.ts");
+const xSource = {
+  post_id: "101",
+  url: "https://x.com/alice/status/101",
+  text: "NVDA looks strong",
+  author_username: "alice",
+  published_at: "2026-11-20T18:00:00+00:00",
+  likes: 10,
+  replies: null,
+};
+
+test("an X day maps onto the shared day view without inventing values", () => {
+  const view = xLib.toDayView({
+    date_pt: "2026-11-20",
+    captured_at: "2026-11-21T12:00:00+00:00",
+    sample: {
+      accounts: ["alice", "bob"],
+      posts_scanned: 2,
+      posts_by_account: { alice: 1, bob: 1 },
+      posts_unrelated: 3,
+      classified_by: "text",
+    },
+    sentiment: { all: counts(0, 0, 1, 0, 1) },
+    topics: [
+      {
+        id: "nvda",
+        title: "英伟达",
+        summary: "概括",
+        stance: "bullish",
+        tickers: ["NVDA"],
+        heat: { posts: 2, likes: null },
+        sources: [xSource],
+      },
+    ],
+    rumors: [{ text: "传闻", status: "unverified", tickers: [], sources: [xSource] }],
+    limitations: ["AI"],
+  });
+  assert.equal(view.sample.keywords.length, 2);
+  assert.equal(view.sample.comments_read, null);
+  assert.equal(view.sentiment.latest, null);
+  const topic = view.topics[0];
+  assert.equal(
+    JSON.stringify(topic.heat),
+    JSON.stringify({ posts: 2, comments: null, likes: null }),
+  );
+  assert.equal(topic.excerpts.length, 0);
+  assert.equal(topic.sources[0].author_nickname, "@alice");
+  assert.equal(topic.sources[0].title, "NVDA looks strong");
+  assert.equal(topic.sources[0].comments, null);
+  assert.equal(topic.sources[0].likes, 10);
+  assert.equal(view.rumors[0].sources[0].note_id, "101");
+});

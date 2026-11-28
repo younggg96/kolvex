@@ -1,4 +1,7 @@
-/** Daily Xiaohongshu sentiment digest (admin-imported, one per Pacific date). */
+/**
+ * Daily Xiaohongshu sentiment digest (one per Pacific date). The X digest (lib/xSentiment.ts)
+ * is adapted to these same types so both share the page and the day view.
+ */
 
 export const XHS_DAYS_PATH = "/api/xhs-sentiment";
 export const xhsDayPath = (date: string) => `/api/xhs-sentiment/${date}`;
@@ -23,6 +26,8 @@ export interface XhsSource {
   published_at: string | null;
   published_raw: string | null;
   comments: number | null;
+  /** X sources only: like count at collection time. */
+  likes?: number | null;
 }
 
 export interface XhsTopic {
@@ -31,7 +36,8 @@ export interface XhsTopic {
   summary: string;
   stance: XhsStance;
   tickers: string[];
-  heat: { posts: number; comments: number | null };
+  /** likes is X only: summed like counts, null when any was not shown. */
+  heat: { posts: number; comments: number | null; likes?: number | null };
   excerpts: { text: string; likes: number | null }[];
   sources: XhsSource[];
 }
@@ -49,7 +55,7 @@ export interface XhsSample {
   posts_by_keyword: Record<string, number> | null;
   deep_read_posts: number | null;
   comments_read: number | null;
-  classified_by: "title" | "body";
+  classified_by: "title" | "body" | "text";
   latest_window_hours: number | null;
 }
 
@@ -67,7 +73,7 @@ export interface XhsDaySummary {
   date_pt: string;
   captured_at: string;
   posts_scanned: number;
-  classified_by: "title" | "body";
+  classified_by: "title" | "body" | "text";
   latest_window_hours: number | null;
   sentiment: { all: XhsCounts; latest: XhsCounts | null };
 }

@@ -43,6 +43,9 @@ export const STANCE_TEXT: Record<XhsStance, string> = {
   bullish: "text-positive",
 };
 
+/** Which platform the day came from: Xiaohongshu keyword searches, or the tracked X accounts. */
+export type SentimentPlatform = "xhs" | "x";
+
 function useLocale(): "en" | "zh" {
   const { locale } = useTranslation();
   return locale === "zh" ? "zh" : "en";
@@ -89,7 +92,15 @@ export function StanceBar({ counts, className }: { counts: XhsCounts; className?
   );
 }
 
-function SentimentCard({ day, trendSlot }: { day: XhsDay; trendSlot?: React.ReactNode }) {
+function SentimentCard({
+  day,
+  platform,
+  trendSlot,
+}: {
+  day: XhsDay;
+  platform: SentimentPlatform;
+  trendSlot?: React.ReactNode;
+}) {
   const c = useCopy();
   const locale = useLocale();
   const latest = day.sentiment.latest;
@@ -111,10 +122,15 @@ function SentimentCard({ day, trendSlot }: { day: XhsDay; trendSlot?: React.Reac
             {c("Most posts", "多数帖子")}
             <InfoTip label={c("How this is counted", "统计口径")}>
               <p>
-                {c(
-                  `${number.format(sample.posts_scanned)} posts found by searching ${sample.keywords.join(", ")}, classified by ${sample.classified_by === "title" ? "title" : "post text"}. Not all of Xiaohongshu.`,
-                  `在「${sample.keywords.join("、")}」下找到 ${number.format(sample.posts_scanned)} 条帖子，按${sample.classified_by === "title" ? "标题" : "正文"}判断情绪，不代表小红书全部内容。`,
-                )}
+                {platform === "x"
+                  ? c(
+                      `${number.format(sample.posts_scanned)} stock-related posts that day from ${sample.keywords.length} tracked X accounts, classified by post text. Not all of X.`,
+                      `Kolvex 跟踪的 ${sample.keywords.length} 个 X 账号当天发布的 ${number.format(sample.posts_scanned)} 条股票相关推文，按正文判断情绪，不代表 X 全站。`,
+                    )
+                  : c(
+                      `${number.format(sample.posts_scanned)} posts found by searching ${sample.keywords.join(", ")}, classified by ${sample.classified_by === "title" ? "title" : "post text"}. Not all of Xiaohongshu.`,
+                      `在「${sample.keywords.join("、")}」下找到 ${number.format(sample.posts_scanned)} 条帖子，按${sample.classified_by === "title" ? "标题" : "正文"}判断情绪，不代表小红书全部内容。`,
+                    )}
               </p>
               {sample.comments_read !== null && (
                 <p className="mt-1">
@@ -183,16 +199,25 @@ function SentimentCard({ day, trendSlot }: { day: XhsDay; trendSlot?: React.Reac
   );
 }
 
-function SourceLink({ source }: { source: XhsSource }) {
+function SourceLink({ source, platform }: { source: XhsSource; platform: SentimentPlatform }) {
   const c = useCopy();
+  const locale = useLocale();
+  // X shows no relative time text, so its sources carry the exact Pacific time instead.
+  const when =
+    source.published_raw ??
+    (platform === "x" && source.published_at ? formatPtTime(source.published_at, locale) : null);
   const body = (
     <span className="min-w-0 flex-1">
       <span className="line-clamp-2 break-words">{source.title}</span>
       <span className="mt-0.5 block text-xs text-muted-foreground">
         {[
           source.author_nickname,
-          source.published_raw,
-          source.comments !== null && c(`${source.comments} comments`, `${source.comments} 条评论`),
+          when,
+          source.comments !== null &&
+            (platform === "x"
+              ? c(`${source.comments} replies`, `${source.comments} 条回复`)
+              : c(`${source.comments} comments`, `${source.comments} 条评论`)),
+          source.likes != null && c(`${source.likes} likes`, `${source.likes} 赞`),
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -200,8 +225,8 @@ function SourceLink({ source }: { source: XhsSource }) {
     </span>
   );
   // Links imported without xsec_token open Xiaohongshu's "cannot view" page,
-  // so show the source as text instead of a dead link.
-  if (!canOpenXhsSource(source.url)) {
+  // so show the source as text instead of a dead link. X status links always open.
+  if (platform === "xhs" && !canOpenXhsSource(source.url)) {
     return <li className="flex min-h-11 min-w-0 items-start gap-2 py-1.5 text-sm">{body}</li>;
   }
   return (
@@ -220,7 +245,15 @@ function SourceLink({ source }: { source: XhsSource }) {
   );
 }
 
-function TopicRow({ topic, rank }: { topic: XhsTopic; rank: number }) {
+function TopicRow({
+  topic,
+  rank,
+  platform,
+}: {
+  topic: XhsTopic;
+  rank: number;
+  platform: SentimentPlatform;
+}) {
   const c = useCopy();
   const locale = useLocale();
   const [open, setOpen] = useState(false);
@@ -229,6 +262,7 @@ function TopicRow({ topic, rank }: { topic: XhsTopic; rank: number }) {
     c(`${topic.heat.posts} posts`, `${topic.heat.posts} 帖`),
     topic.heat.comments !== null &&
       c(`${topic.heat.comments} comments`, `${topic.heat.comments} 评论`),
+    topic.heat.likes != null && c(`${topic.heat.likes} likes`, `${topic.heat.likes} 赞`),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -293,7 +327,7 @@ function TopicRow({ topic, rank }: { topic: XhsTopic; rank: number }) {
           <p className="text-xs text-muted-foreground">{c("Sources", "出处")}</p>
           <ul>
             {topic.sources.map((source) => (
-              <SourceLink key={source.note_id} source={source} />
+              <SourceLink key={source.note_id} source={source} platform={platform} />
             ))}
           </ul>
         </div>
@@ -305,9 +339,11 @@ function TopicRow({ topic, rank }: { topic: XhsTopic; rank: number }) {
 /** One day's digest: sentiment, the topics people discussed, rumours and coverage notes. */
 export default function XhsDayView({
   day,
+  platform = "xhs",
   trendSlot,
 }: {
   day: XhsDay;
+  platform?: SentimentPlatform;
   /** Rendered below the sentiment card inside the same Card, separated by a border. */
   trendSlot?: React.ReactNode;
 }) {
@@ -317,7 +353,7 @@ export default function XhsDayView({
   return (
     <div className="space-y-6">
       <section aria-label={c("Sentiment", "情绪")}>
-        <SentimentCard key={day.date_pt} day={day} trendSlot={trendSlot} />
+        <SentimentCard key={day.date_pt} day={day} platform={platform} trendSlot={trendSlot} />
       </section>
 
       <section aria-labelledby="xhs-topics-title" className="space-y-3">
@@ -330,7 +366,7 @@ export default function XhsDayView({
         <ListCard>
           <ol aria-label={c("Topics", "讨论话题")}>
             {day.topics.map((topic, index) => (
-              <TopicRow key={topic.id} topic={topic} rank={index + 1} />
+              <TopicRow key={topic.id} topic={topic} rank={index + 1} platform={platform} />
             ))}
           </ol>
         </ListCard>
@@ -338,7 +374,8 @@ export default function XhsDayView({
 
       <footer className="space-y-2 text-xs leading-5 text-muted-foreground">
         <p>
-          {c("Collected", "采集于")} {formatPtTime(day.captured_at, locale)} ·{" "}
+          {platform === "x" ? c("Summarised", "生成于") : c("Collected", "采集于")}{" "}
+          {formatPtTime(day.captured_at, locale)} ·{" "}
           {c(
             "Topics summarise public posts and are not investment advice.",
             "话题为公开帖子的归纳，不构成投资建议。",
