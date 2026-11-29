@@ -1,9 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import SharedPage from "@/components/share/SharedPage";
-import { shareHeadline, sharePath } from "@/lib/contentShare";
-import { readingMetadata } from "@/lib/publicSeo";
-import { getPublicShare } from "./data";
+import {
+  SHARE_PREVIEW_SIZE,
+  shareHeadline,
+  sharePath,
+  shareSummary,
+  shareUrl,
+} from "@/lib/contentShare";
+import { publicPageMetadata } from "@/lib/seo";
+import { getSharePresentation } from "./data";
 
 type Props = { params: { id: string } };
 
@@ -16,23 +22,34 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const share = await getPublicShare(params.id);
-  if (!share) notFound();
+  const presentation = await getSharePresentation(params.id);
+  if (!presentation) notFound();
+  const { share } = presentation;
   const zh = share.locale === "zh";
+  const title = shareHeadline(share, zh);
+  const path = sharePath(params.id);
   const description =
-    share.card.summary ||
+    shareSummary(share, zh) ||
     (zh
       ? "在 Kolvex 查看这条分享，保留来源与日期。"
       : "Read this share on Kolvex, with its source and date.");
+  const metadata = publicPageMetadata(`${title} · Kolvex`, description, path);
+  const image = {
+    url: `${shareUrl(params.id)}/opengraph-image`,
+    ...SHARE_PREVIEW_SIZE,
+    alt: title,
+  };
   return {
-    ...readingMetadata(`${shareHeadline(share, zh)} · Kolvex`, description, sharePath(params.id)),
+    ...metadata,
+    openGraph: { ...metadata.openGraph, locale: zh ? "zh_CN" : "en_US", images: [image] },
+    twitter: { ...metadata.twitter, card: "summary_large_image", images: [image] },
     // Shares are personal snapshots; they are reachable by link, not listed in search.
     robots: { index: false, follow: true },
   };
 }
 
 export default async function SharePage({ params }: Props) {
-  const share = await getPublicShare(params.id);
-  if (!share) notFound();
-  return <SharedPage share={share} />;
+  const presentation = await getSharePresentation(params.id);
+  if (!presentation) notFound();
+  return <SharedPage share={presentation.share} />;
 }

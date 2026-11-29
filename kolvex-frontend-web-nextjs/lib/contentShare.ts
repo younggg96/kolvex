@@ -59,6 +59,7 @@ export interface ShareListItem {
 
 export const SHARE_ORIGIN = "https://kolvex.app";
 export const SHARE_POSTER_SIZE = { width: 1080, height: 1350 };
+export const SHARE_PREVIEW_SIZE = { width: 1200, height: 630 };
 /** Same limit as the backend's MAX_EXCERPT. */
 export const MAX_SELECTION_CHARS = 4000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -191,8 +192,20 @@ export function shareBody(share: Pick<ContentShare, "kind" | "card">, zh: boolea
   }
 }
 
+function requiresSignIn(share: ContentShare): boolean {
+  return share.locked || share.visibility === "signed_in";
+}
+
+/** Public excerpt shared by the dialog, social composers and link previews. */
+export function shareSummary(share: ContentShare, zh: boolean): string {
+  if (requiresSignIn(share)) {
+    return zh ? "登录 Kolvex 查看详情" : "Sign in to Kolvex to read the details";
+  }
+  return clip(markdownToText(share.card.summary || shareBody(share, zh)).replace(/\s+/g, " "), 150);
+}
+
 /** The public image always uses the anonymous snapshot, including any access restrictions. */
-export function sharePosterContent(share: ContentShare) {
+export function sharePosterContent(share: ContentShare, routeId = share.id) {
   const zh = share.locale !== "en";
   const { card, kind, locked } = share;
   const author = zh ? card.author?.name : card.author?.name_en || card.author?.name;
@@ -210,13 +223,9 @@ export function sharePosterContent(share: ContentShare) {
     kind: SHARE_KIND_LABELS[kind][zh ? 1 : 0],
     title: clip(title.replace(/\s+/g, " ").trim(), 128),
     author: kind === "person_update" && author ? clip(author, 36) : "",
-    body: locked
-      ? zh
-        ? "登录 Kolvex 查看详情"
-        : "Sign in to Kolvex to read the details"
-      : clip(body.replace(/\s+/g, " ").trim(), 340),
+    body: locked ? shareSummary(share, zh) : clip(body.replace(/\s+/g, " ").trim(), 340),
     tickers: card.tickers.slice(0, 4),
-    url: shareUrl(share.id).replace(/^https:\/\//, ""),
+    url: shareUrl(routeId).replace(/^https:\/\//, ""),
   };
 }
 
@@ -228,11 +237,13 @@ export function shareSourceUrl(card: ShareCard, origin: string = SHARE_ORIGIN): 
 
 /** Text for pasting into WeChat, Xiaohongshu, Telegram… Long bodies are clipped. */
 export function shareText(share: ContentShare, zh: boolean, url: string): string {
-  if (share.locked) return [shareHeadline(share, zh), url].join("\n\n");
+  if (requiresSignIn(share)) {
+    return [shareHeadline(share, zh), shareSummary(share, zh), url].join("\n\n");
+  }
   const source = shareSourceUrl(share.card);
   return [
     shareHeadline(share, zh),
-    clip(shareBody(share, zh), 900),
+    clip(shareBody(share, zh) || shareSummary(share, zh), 900),
     source && `${zh ? "原始来源" : "Source"}：${source}`,
     `${zh ? "在 Kolvex 查看" : "View on Kolvex"}：${url}`,
   ]
@@ -240,20 +251,29 @@ export function shareText(share: ContentShare, zh: boolean, url: string): string
     .join("\n\n");
 }
 
+/** Leave room for X's shortened URL even when every character has double weight. */
+export function shareComposerText(share: ContentShare, zh: boolean): string {
+  const title = clip(shareHeadline(share, zh), 100);
+  const summary = shareSummary(share, zh);
+  return [title, clip(summary, 127 - Array.from(title).length - 2)].filter(Boolean).join("\n\n");
+}
+
 /** Composer links; publishing stays an explicit action in the other app. */
-export function shareSocialLinks(url: string, headline: string) {
-  const text = clip(headline, 100);
+export function shareSocialLinks(url: string, share: ContentShare, zh: boolean) {
+  const title = shareHeadline(share, zh);
+  const text = [title, shareSummary(share, zh)].filter(Boolean).join("\n\n");
+  const shortText = shareComposerText(share, zh);
   return [
     {
       id: "x",
       name: "X",
-      href: `https://twitter.com/intent/tweet?${new URLSearchParams({ url, text })}`,
+      href: `https://twitter.com/intent/tweet?${new URLSearchParams({ url, text: shortText })}`,
     },
     {
       id: "weibo",
       name: "微博",
       nameEn: "Weibo",
-      href: `https://service.weibo.com/share/share.php?${new URLSearchParams({ url, title: text })}`,
+      href: `https://service.weibo.com/share/share.php?${new URLSearchParams({ url, title: shortText })}`,
     },
     {
       id: "telegram",

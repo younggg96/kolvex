@@ -6,6 +6,7 @@ import sharp from "sharp";
 import { KOLVEX_WORDMARK } from "@/lib/brandAssets";
 import type { ContentShare } from "@/lib/contentShare";
 import { personShareAvatar } from "@/lib/personUpdates";
+import type { PaletteMode } from "@/lib/themePalettes";
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const AVATAR_HOSTS = new Set([
@@ -66,11 +67,10 @@ function pngDataUrl(bytes: Buffer): string {
   return `data:image/png;base64,${bytes.toString("base64")}`;
 }
 
-export async function loadWordmark(): Promise<string | null> {
+export async function loadWordmark(mode: PaletteMode): Promise<string | null> {
+  const asset = mode === "dark" ? KOLVEX_WORDMARK.onDark : KOLVEX_WORDMARK.onLight;
   try {
-    return pngDataUrl(
-      await readFile(join(process.cwd(), "public", "brand", basename(KOLVEX_WORDMARK.onLight))),
-    );
+    return pngDataUrl(await readFile(join(process.cwd(), "public", "brand", basename(asset))));
   } catch {
     return null;
   }

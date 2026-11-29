@@ -15,6 +15,12 @@ const withPWA = require("@ducanh2912/next-pwa").default({
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  experimental: {
+    outputFileTracingIncludes: {
+      // The generated metadata route reads the site's theme tokens at runtime.
+      "/share/*/opengraph-image": ["./app/globals.css"],
+    },
+  },
 
   images: {
     domains: [

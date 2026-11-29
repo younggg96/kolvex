@@ -12,7 +12,11 @@ function load(file, globals = {}) {
   const module = { exports: {} };
   vm.runInNewContext(
     ts.transpileModule(fs.readFileSync(path.join(ROOT, file), "utf8"), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2017 },
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2017,
+        jsx: ts.JsxEmit.ReactJSX,
+      },
     }).outputText,
     { exports: module.exports, module, URLSearchParams, ...globals },
   );
@@ -49,6 +53,48 @@ test("share ids and URLs", () => {
   );
 });
 
+test("themed share links reuse the snapshot id and capture the effective site palette", () => {
+  const theme = load("lib/shareTheme.ts", {
+    require(name) {
+      if (name === "./themePalettes") return load("lib/themePalettes.ts");
+      if (name === "./contentShare") return share;
+      throw new Error(name);
+    },
+    document: {
+      documentElement: {
+        classList: { contains: (value) => value === "dark" },
+        getAttribute: (name) => (name === "data-dark-palette" ? "mono" : null),
+      },
+    },
+  });
+  const id = theme.themedShareId(chat.id, theme.readShareTheme());
+  assert.equal(id, "AbCdEf1234~dark-mono");
+  assert.equal(theme.parseShareId(id).id, chat.id);
+  assert.equal(theme.parseShareId(id).theme.mode, "dark");
+  assert.equal(theme.parseShareId(id).theme.palette, "mono");
+  assert.equal(theme.parseShareId(chat.id).theme, null);
+  assert.equal(theme.parseShareId(chat.id + "~dark-custom"), null);
+  assert.equal(theme.parseShareId(id + "~light-green"), null);
+});
+
+test("both export formats can resolve their colors for every website palette", async () => {
+  const { THEME_PALETTES } = load("lib/themePalettes.ts");
+  const { shareImageColors } = load("app/share/[id]/imageColors.ts", { require, process });
+  for (const [mode, palettes] of Object.entries(THEME_PALETTES)) {
+    for (const palette of palettes) {
+      const colors = await shareImageColors({ mode, palette });
+      for (const value of Object.values(colors)) assert.match(value, /^rgb\(\d+, \d+, \d+\)$/);
+    }
+  }
+  const mono = await shareImageColors({ mode: "dark", palette: "mono" });
+  assert.equal(mono.background, "rgb(0, 0, 0)");
+  assert.equal(mono.foreground, "rgb(255, 255, 255)");
+  assert.equal(mono.accent, "rgb(245, 245, 245)");
+  const deepsea = await shareImageColors({ mode: "dark", palette: "deepsea" });
+  assert.equal(deepsea.background, "rgb(2, 6, 23)");
+  assert.equal(deepsea.accent, "rgb(14, 165, 233)");
+});
+
 test("markdown becomes readable text for chat apps", () => {
   assert.equal(
     share.markdownToText(chat.card.data.answer),
@@ -77,18 +123,32 @@ test("headline and text name the source and the link", () => {
   assert.match(share.shareText(opinion, true, "u"), /原始来源：https:\/\/www.youtube.com/);
 });
 
-test("locked shares never leak a body into the copied text", () => {
+test("signed-in shares use the same teaser for both the owner and signed-out readers", () => {
   const locked = {
     ...chat,
     kind: "options_candidate",
+    visibility: "signed_in",
     locked: true,
-    card: { ...chat.card, tickers: ["NVDA"], data: {} },
+    card: {
+      ...chat.card,
+      title: "TSLA $400 Call · 2026-12-04",
+      summary: "Private summary",
+      tickers: ["TSLA"],
+      data: { thesis_zh: "Private thesis" },
+    },
   };
-  assert.equal(share.shareText(locked, true, "u").split("\n\n").length, 2);
+  for (const value of [locked, { ...locked, locked: false }]) {
+    const message = "期权异动 · TSLA $400 Call · 2026-12-04\n\n登录 Kolvex 查看详情";
+    assert.equal(share.shareText(value, true, "u"), message + "\n\nu");
+    const [x] = share.shareSocialLinks("u", value, true);
+    assert.equal(new URL(x.href).searchParams.get("text"), message);
+    assert.equal(share.shareSummary(value, false), "Sign in to Kolvex to read the details");
+  }
 });
 
-test("social links only prefill the composer", () => {
-  const links = share.shareSocialLinks("https://kolvex.app/share/AbCdEf1234", "标题");
+test("social composer links include a content excerpt and the original share URL", () => {
+  const url = "https://kolvex.app/share/AbCdEf1234";
+  const links = share.shareSocialLinks(url, chat, true);
   assert.deepEqual(JSON.parse(JSON.stringify(links.map((link) => new URL(link.href).hostname))), [
     "twitter.com",
     "service.weibo.com",
@@ -96,6 +156,40 @@ test("social links only prefill the composer", () => {
     "api.whatsapp.com",
     "www.facebook.com",
   ]);
+  for (const platform of ["x", "telegram", "whatsapp"]) {
+    const params = new URL(links.find((link) => link.id === platform).href).searchParams;
+    assert.match(params.get("text"), /毛利率 75%/);
+    assert.equal(
+      platform === "whatsapp" ? params.get("text").split("\n").at(-1) : params.get("url"),
+      url,
+    );
+  }
+  const long = { ...chat, card: { ...chat.card, summary: "中文".repeat(300) } };
+  const [x] = share.shareSocialLinks(url, long, true);
+  const text = new URL(x.href).searchParams.get("text");
+  assert.match(text, /中文.+…$/u);
+  assert.ok(Array.from(text).length <= 127);
+});
+
+test("share metadata replaces the homepage image for Open Graph and X", async () => {
+  const seo = load("lib/seo.ts", { URL });
+  const page = load("app/share/[id]/page.tsx", {
+    require(name) {
+      if (["next/navigation", "react/jsx-runtime", "@/components/share/SharedPage"].includes(name))
+        return {};
+      if (name === "@/lib/contentShare") return share;
+      if (name === "@/lib/seo") return seo;
+      if (name === "./data") return { getSharePresentation: async () => ({ share: chat }) };
+      throw new Error(name);
+    },
+  });
+  for (const id of [chat.id, chat.id + "~dark-mono"]) {
+    const metadata = await page.generateMetadata({ params: { id } });
+    const expected = `https://kolvex.app/share/${id}/opengraph-image`;
+    assert.equal(metadata.openGraph.images[0].url, expected);
+    assert.equal(metadata.twitter.images[0].url, expected);
+    assert.match(metadata.description, /毛利率 75%/);
+  }
 });
 
 test("portrait image uses a single headline, bounded original excerpt and public link", () => {

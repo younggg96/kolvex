@@ -33,11 +33,12 @@ import { useTranslation } from "@/lib/i18n";
 import {
   SHARE_KIND_LABELS,
   SHARE_POSTER_SIZE,
-  shareBody,
+  shareComposerText,
   shareEmailLink,
   shareHeadline,
   sharePath,
   shareSocialLinks,
+  shareSummary,
   shareText,
   shareUrl,
   type ContentShare,
@@ -45,6 +46,7 @@ import {
   type ShareTarget,
 } from "@/lib/contentShare";
 import { ShareRequestError, createShare, revokeShare } from "@/lib/contentShareApi";
+import { readShareTheme, themedShareId } from "@/lib/shareTheme";
 import { SharedCard } from "./SharedCard";
 
 type Phase = "confirm" | "creating" | "ready" | "error" | "revoked";
@@ -90,7 +92,9 @@ export function ShareDialog({
   const confirmFirst = target.kind === "chat";
   const [phase, setPhase] = useState<Phase>(confirmFirst ? "confirm" : "creating");
   const [includeQuestion, setIncludeQuestion] = useState(true);
-  const [share, setShare] = useState<ContentShare | null>(null);
+  const [result, setResult] = useState<{ share: ContentShare; routeId: string } | null>(null);
+  const share = result?.share;
+  const routeId = result?.routeId;
   const [errorCode, setErrorCode] = useState("");
   const [status, setStatus] = useState("");
   const [tab, setTab] = useState<"link" | "image">("link");
@@ -108,7 +112,7 @@ export function ShareDialog({
   useEffect(() => {
     if (!open) return;
     setPhase(confirmFirst ? "confirm" : "creating");
-    setShare(null);
+    setResult(null);
     setErrorCode("");
     setStatus("");
     setTab("link");
@@ -120,10 +124,11 @@ export function ShareDialog({
   useEffect(() => {
     if (!open || phase !== "creating") return;
     let cancelled = false;
+    const theme = readShareTheme();
     createShare(target, zh ? "zh" : "en", includeQuestion)
-      .then((result) => {
+      .then((created) => {
         if (cancelled) return;
-        setShare(result);
+        setResult({ share: created, routeId: themedShareId(created.id, theme) });
         setPhase("ready");
       })
       .catch((error: unknown) => {
@@ -138,10 +143,10 @@ export function ShareDialog({
   }, [open, phase, attempt]);
 
   useEffect(() => {
-    if (!open || tab !== "image" || !share || image) return;
+    if (!open || tab !== "image" || !share || !routeId || image) return;
     const controller = new AbortController();
     setImageError(false);
-    fetch(`${sharePath(share.id)}/image`, { signal: controller.signal })
+    fetch(`${sharePath(routeId)}/image`, { signal: controller.signal })
       .then((response) => {
         if (!response.ok || !response.headers.get("content-type")?.startsWith("image/png")) {
           throw new Error("Invalid share image");
@@ -159,25 +164,19 @@ export function ShareDialog({
         if (!controller.signal.aborted) setImageError(true);
       });
     return () => controller.abort();
-  }, [open, tab, share, image, imageAttempt]);
+  }, [open, tab, share, routeId, image, imageAttempt]);
 
   useEffect(() => {
     if (!image) return;
     return () => URL.revokeObjectURL(image.url);
   }, [image]);
 
-  const link = share
-    ? shareUrl(share.id, typeof window === "undefined" ? undefined : window.location.origin)
+  const link = routeId
+    ? shareUrl(routeId, typeof window === "undefined" ? undefined : window.location.origin)
     : "";
   const headline = share ? shareHeadline(share, zh) : "";
   const text = share ? shareText(share, zh, link) : "";
-  const summary =
-    share && !share.locked
-      ? (share.kind === "options_candidate"
-          ? shareBody(share, zh)
-          : share.card.summary || shareBody(share, zh)
-        ).replace(/\s+/g, " ")
-      : "";
+  const summary = share ? shareSummary(share, zh) : "";
 
   async function copy(value: string, done: string, failure: string) {
     try {
@@ -193,7 +192,7 @@ export function ShareDialog({
     let payload: ShareData =
       withImage && image
         ? { files: [image.file], title: headline, text: link }
-        : { title: headline, text: headline, url: link };
+        : { title: headline, text: shareComposerText(share, zh), url: link };
     try {
       if (withImage && image && !navigator.canShare?.(payload)) payload = { files: [image.file] };
       const pending = navigator.share(payload);
@@ -421,7 +420,7 @@ export function ShareDialog({
                     {c("Share to", "分享到")}
                   </h3>
                   <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap">
-                    {shareSocialLinks(link, headline).map((platform) => {
+                    {shareSocialLinks(link, share, zh).map((platform) => {
                       const Icon = platform.id === "x" ? null : socialIcons[platform.id];
                       return (
                         <Button key={platform.id} variant="ghost" className={platformClass} asChild>
@@ -482,14 +481,6 @@ export function ShareDialog({
                       {c("Copy", "复制")}
                     </Button>
                   </div>
-                  {share.visibility === "signed_in" && (
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                      {c(
-                        "Options data is licensed to signed-in users: recipients sign in to read the details.",
-                        "期权数据仅授权给登录用户：接收者需登录 Kolvex 才能看到详情。",
-                      )}
-                    </p>
-                  )}
                   <div className="flex gap-2.5">
                     <Button
                       variant="outline"

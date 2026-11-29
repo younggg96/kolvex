@@ -4,22 +4,19 @@ import { KOLVEX_WORDMARK } from "@/lib/brandAssets";
 import { SHARE_POSTER_SIZE, sharePosterContent } from "@/lib/contentShare";
 import { formatOpinionDate } from "@/lib/opinionDates";
 import { cjkFont } from "../cjkFont";
-import { getPublicShare } from "../data";
+import { getSharePresentation } from "../data";
+import { shareImageColors } from "../imageColors";
 import { loadShareAvatar, loadWordmark } from "./assets";
 
 export const revalidate = 600;
 
-// Fixed brand art palette, independent of the sender's display theme.
-const ink = "#0f172a";
-const muted = "#475569";
-const rule = "#e2eae1";
-const brand = "#166534";
-
 export async function GET(_request: Request, { params }: { params: { id: string } }) {
-  const share = await getPublicShare(params.id);
-  if (!share) return new Response(null, { status: 404 });
+  const presentation = await getSharePresentation(params.id);
+  if (!presentation) return new Response(null, { status: 404 });
+  const { share } = presentation;
+  const theme = presentation.theme ?? { mode: "light", palette: "green" };
 
-  const { kind, title, author, body, tickers, url } = sharePosterContent(share);
+  const { kind, title, author, body, tickers, url } = sharePosterContent(share, params.id);
   const date = formatOpinionDate(
     share.card.published_at,
     share.locale === "en" ? "en-US" : "zh-CN",
@@ -29,11 +26,13 @@ export async function GET(_request: Request, { params }: { params: { id: string 
     share.locale === "en" ? cardAuthor?.name_en || cardAuthor?.name : cardAuthor?.name;
   const initial = Array.from(authorName?.trim() || "")[0];
   const byline = (share.kind === "research" ? authorName : author) ?? "";
-  const [font, wordmark, avatar] = await Promise.all([
+  const [font, wordmark, avatar, colors] = await Promise.all([
     cjkFont("Kolvex…" + [kind, title, byline, initial, date, body, ...tickers, url].join(" ")),
-    loadWordmark(),
+    loadWordmark(theme.mode),
     loadShareAvatar(share),
+    shareImageColors(theme),
   ]);
+  const { background, foreground: ink, muted, border: rule, accent: brand } = colors;
 
   return new ImageResponse(
     <div
@@ -43,7 +42,7 @@ export async function GET(_request: Request, { params }: { params: { id: string 
         display: "flex",
         flexDirection: "column",
         padding: "76px 88px 72px",
-        background: "#f7faf6",
+        background,
         color: ink,
         fontFamily: font ? "Noto Sans SC" : "sans-serif",
       }}
