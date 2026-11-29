@@ -126,6 +126,9 @@ test("panel displays genuine zero odds, stale label and source time in both lang
     assert.match(html, /98\.6%/);
     assert.match(html, /2026-12-09/);
     assert.match(html, /CME FedWatch/);
+    assert.match(html, /<details[^>]* open=""/);
+    assert.match(html, locale === "en" ? /Interest rate outlook/ : /利率走势/);
+    assert.doesNotMatch(html, /降息概率|rate cut probability/);
     assert.match(html, /CT/);
     assert.match(html, locale === "en" ? /Data is stale/ : /数据已过期/);
     assert.doesNotMatch(html, /iframe|Polymarket/);

@@ -13,7 +13,7 @@ const SOURCE_URL = "https://www.cmegroup.com/markets/interest-rates/cme-fedwatch
 
 export default function FedCutChart() {
   const c = useCopy();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const resource = useCachedResource("/api/market/fedwatch", getFedWatch, {
     enabled: open,
     ttl: 60_000,
@@ -41,12 +41,13 @@ export default function FedCutChart() {
   return (
     <details
       className="group mt-4 rounded-3xl border border-foreground/10 glass-card bg-card-glass px-3 md:px-4"
+      open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 py-2 focus-visible:outline-none focus-visible:underline [&::-webkit-details-marker]:hidden">
         <span>
           <span className="block text-sm font-semibold">
-            {c("Fed rate cut probability", "美联储降息概率")}
+            {c("Interest rate outlook", "利率走势")}
           </span>
           <span className="mt-0.5 block text-xs text-muted-foreground">CME FedWatch</span>
         </span>

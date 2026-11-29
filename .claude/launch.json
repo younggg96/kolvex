@@ -63,6 +63,15 @@
         "cd /Users/guanggengyang/Documents/GitHub/kolvex/kolvex-frontend-web-nextjs && exec npx next start -p 3240"
       ],
       "port": 3240
+    },
+    {
+      "name": "web-dev-deployed-backend",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd /Users/guanggengyang/Documents/GitHub/kolvex/kolvex-frontend-web-nextjs && BACKEND_API_URL=https://kolvex-production.up.railway.app exec npx next dev -p 3210"
+      ],
+      "port": 3210
     }
   ]
 }
