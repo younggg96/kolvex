@@ -12,6 +12,9 @@ from app.services import fedwatch
 
 NOW = datetime(2026, 11, 27, 19, tzinfo=timezone.utc)
 HTML = (Path(__file__).parent / "fixtures/fedwatch-current.html").read_text()
+PATH_HTML = (Path(__file__).parent / "fixtures/fedwatch-probabilities.html").read_text()
+FORM = '<form action="./QuikStrikeView.aspx?viewitemid=IntegratedFedWatchTool&amp;qsid=s1">'
+FORM += '<input type="hidden" name="__VIEWSTATE" value="vs"/></form>'
 
 
 class FedWatchParserTests(unittest.TestCase):
@@ -51,6 +54,31 @@ class FedWatchParserTests(unittest.TestCase):
         for now in [NOW - timedelta(hours=2), datetime(2026, 12, 9, 19, tzinfo=timezone.utc)]:
             with self.assertRaises(ValueError):
                 fedwatch.parse_fedwatch(HTML, now)
+
+
+class FedWatchMeetingPathTests(unittest.TestCase):
+    def test_every_meeting_keeps_its_distribution_and_expected_rate(self):
+        meetings = fedwatch.parse_meeting_path(PATH_HTML, "2026-12-09")
+        self.assertEqual(len(meetings), 8)
+        self.assertEqual(meetings[0]["meeting_date"], "2026-12-09")
+        self.assertEqual(meetings[-1]["meeting_date"], "2027-11-17")
+        self.assertEqual(meetings[0]["expected_bp"], 412.1)
+        self.assertEqual(
+            meetings[0]["outcomes"][0], {"lower_bp": 375, "upper_bp": 400, "probability": 1.6}
+        )
+        self.assertEqual(meetings[0]["outcomes"][2]["probability"], 0.0)
+
+    def test_invalid_path_tables_are_rejected_not_zero_filled(self):
+        for html, meeting in [
+            ("<html>Access denied</html>", "2026-12-09"),
+            (PATH_HTML, "2027-01-27"),
+            (PATH_HTML.replace("98.4%", ""), "2026-12-09"),
+            (PATH_HTML.replace("98.4%", "88.4%"), "2026-12-09"),
+            (PATH_HTML.replace("400-425", "400-450"), "2026-12-09"),
+            (PATH_HTML.replace("1/27/2027", "12/1/2026"), "2026-12-09"),
+        ]:
+            with self.subTest(html=html[:40], meeting=meeting), self.assertRaises(ValueError):
+                fedwatch.parse_meeting_path(html, meeting)
 
 
 class FedWatchServiceTests(unittest.IsolatedAsyncioTestCase):
@@ -134,6 +162,37 @@ class FedWatchServiceTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(fedwatch.httpx, "AsyncClient", return_value=client):
             result = await self.service._fetch(NOW)
         self.assertEqual(result["meeting_date"], "2026-12-09")
+        self.assertIsNone(result["meetings"])
+
+    async def test_meeting_path_is_read_by_postback_in_the_same_page_view(self):
+        async def respond(request):
+            if request.method == "GET":
+                return fedwatch.httpx.Response(200, text=FORM + HTML)
+            self.assertEqual(request.url.params["qsid"], "s1")
+            body = request.content.decode()
+            self.assertIn("__VIEWSTATE=vs", body)
+            self.assertIn("lbPTree", body)
+            return fedwatch.httpx.Response(200, text=PATH_HTML)
+
+        client = fedwatch.httpx.AsyncClient(transport=fedwatch.httpx.MockTransport(respond))
+        with patch.object(fedwatch.httpx, "AsyncClient", return_value=client):
+            result = await self.service._fetch(NOW)
+        self.assertEqual(result["probabilities"]["hike"], 98.6)
+        self.assertEqual(
+            [m["meeting_date"] for m in result["meetings"]][:2], ["2026-12-09", "2027-01-27"]
+        )
+
+    async def test_meeting_path_failure_keeps_next_meeting_snapshot(self):
+        async def respond(request):
+            if request.method == "GET":
+                return fedwatch.httpx.Response(200, text=FORM + HTML)
+            return fedwatch.httpx.Response(503)
+
+        client = fedwatch.httpx.AsyncClient(transport=fedwatch.httpx.MockTransport(respond))
+        with patch.object(fedwatch.httpx, "AsyncClient", return_value=client):
+            result = await self.service._fetch(NOW)
+        self.assertEqual(result["meeting_date"], "2026-12-09")
+        self.assertIsNone(result["meetings"])
 
 
 class FedWatchRouteTests(unittest.TestCase):

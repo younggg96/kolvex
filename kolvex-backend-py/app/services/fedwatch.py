@@ -21,6 +21,7 @@ TABLE_URL = "https://cmegroup-tools.quikstrike.net/User/QuikStrikeView.aspx"
 CACHE_KEY = "macro:fedwatch:v1"
 LEASE_KEY = "macro:fedwatch:refresh"
 REFRESH_MINUTES = 15
+PROBABILITIES_TAB = "ctl00$MainContent$ucViewControl_IntegratedFedWatchTool$lbPTree"
 
 
 def parse_fedwatch(content: str, now: datetime) -> dict:
@@ -116,6 +117,77 @@ def parse_fedwatch(content: str, now: datetime) -> dict:
     }
 
 
+def parse_meeting_path(content: str, next_meeting: str) -> list[dict]:
+    """Conditional probabilities for every listed FOMC meeting, validated row by row."""
+    soup = BeautifulSoup(content, "html.parser")
+    title = soup.find(string=lambda s: s and "Conditional Meeting Probabilities" in s)
+    if not title:
+        raise ValueError("fedwatch_path_missing")
+    rows = title.find_parent("table").find_all("tr")
+    header = next(
+        (r for r in rows if r.find("th", string=lambda s: s and s.strip() == "Meeting Date")),
+        None,
+    )
+    if header is None:
+        raise ValueError("fedwatch_path_header_missing")
+    ranges = []
+    for cell in header.find_all("th")[1:]:
+        match = re.fullmatch(r"(\d+)\s*-\s*(\d+)", cell.get_text(strip=True))
+        if not match:
+            raise ValueError("fedwatch_path_range_invalid")
+        lower, upper = map(int, match.groups())
+        if upper - lower != 25 or (ranges and lower != ranges[-1][1]):
+            raise ValueError("fedwatch_path_range_invalid")
+        ranges.append((lower, upper))
+    if not ranges:
+        raise ValueError("fedwatch_path_range_invalid")
+    meetings = []
+    for row in rows[rows.index(header) + 1 :]:
+        cells = [c.get_text(strip=True) for c in row.find_all("td", recursive=False)]
+        if not cells:
+            continue
+        if len(cells) != len(ranges) + 1:
+            raise ValueError("fedwatch_path_row_invalid")
+        date = datetime.strptime(cells[0], "%m/%d/%Y").date().isoformat()
+        if meetings and date <= meetings[-1]["meeting_date"]:
+            raise ValueError("fedwatch_path_order_invalid")
+        outcomes = []
+        for (lower, upper), value in zip(ranges, cells[1:]):
+            if not re.fullmatch(r"\d+(?:\.\d+)?%", value):
+                raise ValueError("fedwatch_path_probability_invalid")
+            probability = float(value[:-1])
+            if probability > 100:
+                raise ValueError("fedwatch_path_probability_invalid")
+            outcomes.append({"lower_bp": lower, "upper_bp": upper, "probability": probability})
+        if abs(sum(x["probability"] for x in outcomes) - 100) > 0.5:
+            raise ValueError("fedwatch_path_distribution_incomplete")
+        expected = sum(x["probability"] * (x["lower_bp"] + x["upper_bp"]) / 2 for x in outcomes)
+        meetings.append(
+            {
+                "meeting_date": date,
+                "expected_bp": round(expected / 100, 1),
+                "outcomes": outcomes,
+            }
+        )
+    if not meetings or meetings[0]["meeting_date"] != next_meeting:
+        raise ValueError("fedwatch_path_meeting_mismatch")
+    return meetings
+
+
+def _postback_form(content: str, target: str) -> tuple[str, dict]:
+    soup = BeautifulSoup(content, "html.parser")
+    form = soup.find("form")
+    if not form or not form.get("action"):
+        raise ValueError("fedwatch_form_missing")
+    fields = {
+        field["name"]: field.get("value", "")
+        for field in form.find_all("input", type="hidden")
+        if field.get("name")
+    }
+    fields.update({"__EVENTTARGET": target, "__EVENTARGUMENT": ""})
+    return form["action"], fields
+
+
 class FedWatchService:
     def __init__(self):
         self._snapshot = None
@@ -126,19 +198,41 @@ class FedWatchService:
 
     async def _fetch(self, now):
         async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
-            async with client.stream(
+
+            async def read(method, url, **kwargs):
+                async with client.stream(method, url, **kwargs) as response:
+                    response.raise_for_status()
+                    content = bytearray()
+                    async for chunk in response.aiter_bytes():
+                        content.extend(chunk)
+                        if len(content) > 2_000_000:
+                            raise ValueError("fedwatch_response_too_large")
+                return content.decode("utf-8")
+
+            current = await read(
                 "GET",
                 TABLE_URL,
                 params={"viewitemid": "IntegratedFedWatchTool", "userId": "lwolf"},
                 headers={"Referer": SOURCE_URL},
-            ) as response:
-                response.raise_for_status()
-                content = bytearray()
-                async for chunk in response.aiter_bytes():
-                    content.extend(chunk)
-                    if len(content) > 2_000_000:
-                        raise ValueError("fedwatch_response_too_large")
-        return await asyncio.to_thread(parse_fedwatch, content.decode("utf-8"), now)
+            )
+            data = await asyncio.to_thread(parse_fedwatch, current, now)
+            # The all-meetings table is a postback of the same anonymous page view; the
+            # next-meeting snapshot stays usable when only this second table fails.
+            try:
+                action, form = _postback_form(current, PROBABILITIES_TAB)
+                path = await read(
+                    "POST",
+                    httpx.URL(TABLE_URL).join(action),
+                    data=form,
+                    headers={"Referer": TABLE_URL},
+                )
+                data["meetings"] = await asyncio.to_thread(
+                    parse_meeting_path, path, data["meeting_date"]
+                )
+            except Exception:
+                logger.warning("CME FedWatch meeting path unavailable")
+                data["meetings"] = None
+        return data
 
     async def refresh(self, now=None):
         now = now or datetime.now(UTC)

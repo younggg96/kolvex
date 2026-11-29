@@ -40,7 +40,14 @@ function load(file, dependencies = {}) {
         if (name === "@/hooks/useCachedResource")
           return { useCachedResource: () => ({ ...dependencies.resource, refresh: () => {} }) };
         if (name === "@/hooks/useVisiblePolling") return { useVisiblePolling: () => {} };
-        if (name === "@/lib/fedwatch") return {};
+        if (name === "@/lib/fedwatch") return load("lib/fedwatch.ts");
+        if (name === "./FedRatePathChart")
+          return {
+            default: ({ meetings }) =>
+              React.createElement("figure", { "data-path": meetings.length }),
+          };
+        if (name === "@/components/ui/info-tip")
+          return { InfoTip: ({ label }) => React.createElement("button", { "aria-label": label }) };
         if (name === "@/components/ui/button")
           return {
             Button: ({ children, onClick, variant, size, ...props }) =>
@@ -141,4 +148,67 @@ test("loading and failure remain distinct from zero odds with retry action", () 
   assert.match(html, /刷新/);
   assert.doesNotMatch(html, /0\.0%/);
   assert.match(render({ error: { status: 401 } }), /请登录/);
+});
+
+const meetings = [
+  {
+    meeting_date: "2026-12-09",
+    expected_bp: 412.1,
+    outcomes: [
+      { lower_bp: 375, upper_bp: 400, probability: 1.6 },
+      { lower_bp: 400, upper_bp: 425, probability: 98.4 },
+      { lower_bp: 425, upper_bp: 450, probability: 0 },
+    ],
+  },
+  {
+    meeting_date: "2027-01-27",
+    expected_bp: 428.3,
+    outcomes: [
+      { lower_bp: 375, upper_bp: 400, probability: 0.5 },
+      { lower_bp: 400, upper_bp: 425, probability: 33.9 },
+      { lower_bp: 425, upper_bp: 450, probability: 65.6 },
+    ],
+  },
+];
+test("meeting grid keeps every meeting and drops ranges no meeting prices", () => {
+  const { meetingGrid, mostLikely } = load("lib/fedwatch.ts");
+  const grid = meetingGrid({
+    current_target: { lower_bp: 375, upper_bp: 400 },
+    outcomes: [],
+    meetings: [
+      ...meetings,
+      { ...meetings[1], meeting_date: "2027-03-17", outcomes: meetings[1].outcomes.slice(1) },
+    ],
+  });
+  assert.deepEqual([...grid.columns], [375, 400, 425]);
+  assert.deepEqual([...grid.rows[2].cells], [null, 33.9, 65.6]);
+  assert.equal(mostLikely(meetings[1].outcomes).lower_bp, 425);
+  const fallback = meetingGrid({
+    meeting_date: "2026-12-09",
+    current_target: { lower_bp: 375, upper_bp: 400 },
+    outcomes: meetings[0].outcomes,
+    meetings: null,
+  });
+  assert.equal(fallback.rows.length, 1);
+});
+test("panel shows the rate path and every meeting when CME lists them", () => {
+  const data = {
+    status: "ready",
+    meeting_date: "2026-12-09",
+    as_of: "2026-11-28T12:43:39Z",
+    current_target: { lower_bp: 375, upper_bp: 400 },
+    probabilities: { cut: 0, cut_25: 0, cut_50_plus: 0, unchanged: 1.6, hike: 98.4 },
+    outcomes: meetings[0].outcomes,
+    meetings,
+  };
+  for (const locale of ["zh", "en"]) {
+    const html = render({ data }, locale);
+    assert.match(html, /data-path="2"/);
+    assert.match(html, /2027-01-27/);
+    assert.match(html, /65\.6%/);
+    assert.match(html, locale === "en" ? /Expected rate path/ : /利率路径预期/);
+  }
+  const single = render({ data: { ...data, meetings: null } });
+  assert.doesNotMatch(single, /data-path/);
+  assert.match(single, /98\.4%/);
 });

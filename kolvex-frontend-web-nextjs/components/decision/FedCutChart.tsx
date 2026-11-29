@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import { ContentLoading } from "@/components/ui/content-loading";
 import { useCachedResource } from "@/hooks/useCachedResource";
 import { useVisiblePolling } from "@/hooks/useVisiblePolling";
-import { getFedWatch } from "@/lib/fedwatch";
+import { InfoTip } from "@/components/ui/info-tip";
+import { getFedWatch, meetingGrid } from "@/lib/fedwatch";
+import FedRatePathChart from "./FedRatePathChart";
 import { useCopy } from "./shared";
 
 const SOURCE_URL = "https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html";
@@ -37,6 +39,7 @@ export default function FedCutChart() {
         { label: c("Hike", "加息"), value: probabilities.hike },
       ]
     : [];
+  const grid = data ? meetingGrid(data) : { columns: [], rows: [] };
 
   return (
     <details
@@ -108,41 +111,83 @@ export default function FedCutChart() {
                       `降息 25 基点：${percent(probabilities.cut_25)} · 降息 50+ 基点：${percent(probabilities.cut_50_plus)}`,
                     )}
                   </p>
-                  <table className="w-full table-fixed text-xs">
-                    <caption className="sr-only">
-                      {c("Target rate distribution", "目标利率分布")}
-                    </caption>
-                    <thead>
-                      <tr>
-                        <th scope="col" className="pb-2 text-left font-medium">
-                          {c("Target rate", "目标利率")}
-                        </th>
-                        <th scope="col" className="pb-2 text-right font-medium">
-                          {c("Probability", "概率")}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.outcomes
-                        .filter(
-                          (item) =>
-                            item.probability > 0 || item.lower_bp === data.current_target?.lower_bp,
-                        )
-                        .map((item) => (
-                          <tr key={item.lower_bp} className="border-t border-border/60">
-                            <th scope="row" className="figure py-2 text-left font-normal">
-                              {(item.lower_bp / 100).toFixed(2)}–{(item.upper_bp / 100).toFixed(2)}%
-                              {item.lower_bp === data.current_target?.lower_bp && (
-                                <span className="ml-1 text-muted-foreground">
-                                  {c("(current)", "（当前）")}
-                                </span>
+                  {data.meetings && data.meetings.length > 1 && (
+                    <section className="mb-4">
+                      <h3 className="flex items-center gap-1.5 text-sm font-semibold">
+                        {c("Expected rate path", "利率路径预期")}
+                        <InfoTip label={c("About the rate path", "利率路径说明")}>
+                          {c(
+                            "Each point is the probability-weighted midpoint of the target ranges priced by CME fed funds futures for that meeting.",
+                            "每个点是 CME 联邦基金期货对该次会议各目标区间的概率，按区间中值加权得到的预期利率。",
+                          )}
+                        </InfoTip>
+                      </h3>
+                      <FedRatePathChart meetings={data.meetings} current={data.current_target} />
+                    </section>
+                  )}
+                  <div className="-mx-1 overflow-x-auto px-1">
+                    <table className="w-full min-w-[20rem] border-separate border-spacing-0.5 text-xs">
+                      <caption className="sr-only">
+                        {c("Target rate probability by meeting", "各次议息会议的目标利率概率")}
+                      </caption>
+                      <thead>
+                        <tr>
+                          <th
+                            scope="col"
+                            className="pb-1 pr-2 text-left font-medium text-muted-foreground"
+                          >
+                            {c("Meeting", "会议")}
+                          </th>
+                          {grid.columns.map((lower) => (
+                            <th
+                              key={lower}
+                              scope="col"
+                              className="figure pb-1 text-center font-medium text-muted-foreground"
+                            >
+                              {(lower / 100).toFixed(2)}–
+                              <span className="block">{((lower + 25) / 100).toFixed(2)}%</span>
+                              {lower === data.current_target?.lower_bp && (
+                                <span className="block font-normal">{c("current", "当前")}</span>
                               )}
                             </th>
-                            <td className="figure py-2 text-right">{percent(item.probability)}</td>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {grid.rows.map((row) => (
+                          <tr key={row.meeting_date}>
+                            <th
+                              scope="row"
+                              className="figure whitespace-nowrap py-1 pr-2 text-left font-normal"
+                            >
+                              {row.meeting_date}
+                            </th>
+                            {row.cells.map((value, index) => (
+                              <td
+                                key={grid.columns[index]}
+                                className="figure rounded-md px-1 py-1.5 text-center"
+                                style={
+                                  value
+                                    ? {
+                                        backgroundColor: `rgb(var(--compare-1) / ${(0.08 + (value / 100) * 0.5).toFixed(2)})`,
+                                      }
+                                    : undefined
+                                }
+                              >
+                                {value === null ? (
+                                  "—"
+                                ) : value === 0 ? (
+                                  <span className="text-muted-foreground">0%</span>
+                                ) : (
+                                  `${value.toFixed(1)}%`
+                                )}
+                              </td>
+                            ))}
                           </tr>
                         ))}
-                    </tbody>
-                  </table>
+                      </tbody>
+                    </table>
+                  </div>
                 </>
               ) : (
                 <p role="status" className="py-4 text-xs text-muted-foreground">

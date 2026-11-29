@@ -1122,12 +1122,16 @@ existing destination routes and active-state matching remain canonical.
 ### Macro indicators in Markets
 
 The interest rate outlook disclosure (利率走势) uses the same glass surface and
-native details/summary as the macro rows and is expanded by default. Expanded content shows CME FedWatch cut/no-change/hike in
-three columns, 25 bp / 50+ bp subtotals and a semantic target-rate table. Values
+native details/summary as the macro rows and is expanded by default. It shows the
+next meeting's cut/no-change/hike in three columns and 25 bp / 50+ bp subtotals,
+then an expected rate path line chart (single `--compare-1` series, dashed
+current-rate reference, hover tooltip with the most likely range) and a meeting ×
+target-range table whose cells are shaded with `--compare-1` by probability. The
+table is the chart's accessible data view and scrolls inside the card on phones. Values
 use tabular figures; source time and the official link sit in the panel footer.
 Cold reads use ContentLoading, failed reads expose Refresh, and retained stale
-snapshots carry a visible stale label. No external iframe or probability history
-is shown. The panel loads on first render and pauses polling when collapsed.
+snapshots carry a visible stale label. No external iframe or history of past
+probabilities is shown. The panel loads on first render and pauses polling when collapsed.
 
 The independent Polymarket tech-stock disclosure below FedWatch uses one canonical
 ListCard with flat rows. Questions link to original events; outcomes, missing

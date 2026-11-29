@@ -47,7 +47,7 @@ Sources:
 - [Unemployment](https://fred.stlouisfed.org/series/UNRATE), [Nonfarm payrolls](https://fred.stlouisfed.org/series/PAYEMS)
 - [Real GDP growth](https://fred.stlouisfed.org/series/A191RL1Q225SBEA)
 
-## Fed rate cut probability (web)
+## Interest rate outlook / 利率走势 (web)
 
 The panel at `/dashboard?tab=macro` reads **CME FedWatch**, replacing the
 Polymarket embed. `GET /api/v1/market/fedwatch` requires authentication; the
@@ -73,6 +73,16 @@ ranges below the current range; 25 bp and 50+ bp subtotals are shown separately,
 alongside no change, hike and a target-range distribution. These are futures-implied
 market estimates, not a Fed forecast. Values are attributed to CME FedWatch.
 
+In the same anonymous page view the service then posts back to CME's
+**Probabilities** tab (conditional meeting probabilities) and stores every listed
+FOMC meeting under `meetings`: meeting date, each 25 bp target range's probability
+and `expected_bp`, the probability-weighted range midpoint. Ranges must be
+contiguous, dates ascending, each row must total 100 ± 0.5 and the first row must
+match the next-meeting table; otherwise `meetings` is `null` while the next-meeting
+snapshot stays usable. The QuikStrike session id comes from that page's own form
+and is never saved. Snapshots cached before this field existed have no `meetings`
+until the next refresh.
+
 A FastAPI lifecycle worker checks every minute and retrieves the source every
 **15 minutes**. `FEDWATCH_WORKER_ENABLED` defaults to `true`; set it to `false`
 to disable background reads. Cold/due API reads can also fill the cache. Redis
@@ -83,8 +93,11 @@ a 2 MB decoded response limit; no database migration is needed.
 
 Failed refreshes preserve the original fetched/source times and mark the snapshot
 stale. A fetch older than 30 minutes, source time older than 72 hours, or a passed
-meeting decision (14:00 America/New_York) also marks it stale. The Web panel fetches
-on expansion, polls once a minute while visible and pauses when collapsed/hidden.
+meeting decision (14:00 America/New_York) also marks it stale. The Web panel is
+expanded by default, fetches on first render, polls once a minute while visible and
+pauses when collapsed/hidden. It draws the expected rate path as a line chart
+against the current range and lists every meeting × target range as a shaded grid;
+without `meetings` it shows the next meeting alone.
 Its refresh button checks the cached endpoint; it does not bypass source backoff.
 The UI shows source time in CT, explicit failure/retry, and stale status.
 
