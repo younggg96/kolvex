@@ -1,0 +1,190 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const ts = require("typescript");
+const React = require("react");
+const { renderToStaticMarkup } = require("react-dom/server");
+
+function load(file, dependencies = {}) {
+  const module = { exports: {} };
+  vm.runInNewContext(
+    ts.transpileModule(fs.readFileSync(path.join(__dirname, "..", file), "utf8"), {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2020,
+        jsx: ts.JsxEmit.ReactJSX,
+      },
+    }).outputText,
+    {
+      module,
+      exports: module.exports,
+      fetch: dependencies.fetch,
+      AbortSignal,
+      Intl,
+      Date,
+      require(name) {
+        if (name === "next/server") return { NextResponse: Response };
+        if (name === "@/lib/config/backend") return { BACKEND_API_URL: "https://backend.example" };
+        if (name === "@/lib/supabase/server")
+          return {
+            createServerSupabaseClient: async () => ({
+              auth: { getSession: async () => ({ data: { session: dependencies.session } }) },
+            }),
+          };
+        if (name === "react") return { ...React, useState: () => [true, () => {}] };
+        if (name === "react/jsx-runtime" || name === "lucide-react") return require(name);
+        if (name === "./shared")
+          return { useCopy: () => (en, zh) => (dependencies.locale === "en" ? en : zh) };
+        if (name === "@/hooks/useCachedResource")
+          return { useCachedResource: () => ({ ...dependencies.resource, refresh: () => {} }) };
+        if (name === "@/hooks/useVisiblePolling") return { useVisiblePolling: () => {} };
+        if (name === "@/lib/polymarketTech") return {};
+        if (name === "@/components/ui/button")
+          return {
+            Button: ({ children, onClick, variant, size, ...props }) =>
+              React.createElement("button", props, children),
+          };
+        if (name === "@/components/ui/content-loading")
+          return {
+            ContentLoading: ({ label }) => React.createElement("p", { role: "status" }, label),
+          };
+        if (name === "./MarketToolbar")
+          return {
+            MarketInfoButton: ({ label, children }) =>
+              React.createElement(
+                "details",
+                null,
+                React.createElement("summary", null, label),
+                children,
+              ),
+          };
+        if (name === "@/components/ui/list-card")
+          return {
+            ListCard: ({ children }) => React.createElement("div", null, children),
+            ListRows: ({ children }) => React.createElement("ul", null, children),
+            ListLoadMore: ({ children }) => React.createElement("button", null, children),
+            ListEmptyState: ({ title, action }) => React.createElement("div", null, title, action),
+            listFeedStaticRowClass: "row",
+          };
+        throw Error(name);
+      },
+    },
+  );
+  return module.exports;
+}
+
+const market = {
+  id: "1",
+  question: "NVIDIA earnings?",
+  event_title: "NVIDIA earnings",
+  symbols: ["NVDA"],
+  source_url: "https://polymarket.com/event/nvidia-earnings",
+  outcomes: [
+    { label: "Yes", probability: 0 },
+    { label: "No", probability: 100 },
+  ],
+  volume_24h_usd: null,
+  ends_at: null,
+  source_updated_at: null,
+  fetched_at: "2026-11-27T09:00:00Z",
+  status: "stale",
+};
+const snapshot = {
+  status: "ready",
+  markets: [market],
+  fetched_at: "2026-11-27T09:00:00Z",
+  tracked_symbols: ["NVDA"],
+  failed_symbols: [],
+  limited_symbols: [],
+  refresh_minutes: 15,
+};
+function render(resource, locale = "zh") {
+  const { default: Component } = load("components/decision/PolymarketTechMarkets.tsx", {
+    resource,
+    locale,
+  });
+  return renderToStaticMarkup(React.createElement(Component));
+}
+test("private proxy rejects anonymous reads", async () => {
+  const route = load("app/api/market/polymarket-tech/route.ts", {
+    fetch: () => {
+      throw Error("unexpected");
+    },
+  });
+  assert.equal((await route.GET()).status, 401);
+});
+test("proxy forwards auth and preserves partial snapshots", async () => {
+  let request;
+  const route = load("app/api/market/polymarket-tech/route.ts", {
+    session: { access_token: "test" },
+    fetch: async (url, options) => {
+      request = { url, ...options };
+      return Response.json({ ...snapshot, status: "partial" });
+    },
+  });
+  const response = await route.GET();
+  assert.equal(request.url, "https://backend.example/api/v1/market/polymarket-tech");
+  assert.equal(request.headers.Authorization, "Bearer test");
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  assert.equal((await response.json()).status, "partial");
+});
+test("invalid snapshots and upstream failures stay failures", async () => {
+  for (const upstream of [Response.json({ status: "ready" }), Response.json({}, { status: 500 })]) {
+    const route = load("app/api/market/polymarket-tech/route.ts", {
+      session: { access_token: "test" },
+      fetch: async () => upstream,
+    });
+    assert.equal((await route.GET()).status, 503);
+  }
+});
+test("client passes cancellation and preserves status instead of making sample markets", async () => {
+  const controller = new AbortController();
+  const client = load("lib/polymarketTech.ts", {
+    fetch: async (url, options) => {
+      assert.equal(options.signal, controller.signal);
+      return Response.json({}, { status: 401 });
+    },
+  });
+  await assert.rejects(client.getPolymarketTech(controller.signal), (e) => e.status === 401);
+});
+test("rows preserve real zero, missing volume, original question and stale state in both locales", () => {
+  for (const locale of ["zh", "en"]) {
+    const html = render({ data: snapshot }, locale);
+    assert.match(html, /NVIDIA earnings/);
+    assert.match(html, /NVDA/);
+    assert.match(html, /0\.0%/);
+    assert.match(html, /100\.0%/);
+    assert.match(html, /USD —/);
+    assert.match(html, locale === "zh" ? /数据已过期/ : /Stale data/);
+  }
+});
+test("missing probability remains unavailable", () => {
+  const html = render({
+    data: {
+      ...snapshot,
+      markets: [
+        {
+          ...market,
+          outcomes: [
+            { label: "Yes", probability: null },
+            { label: "No", probability: null },
+          ],
+        },
+      ],
+    },
+  });
+  assert.match(html, /暂无概率/);
+  assert.doesNotMatch(html, /0\.0%/);
+});
+test("loading, successful empty, source failure and partial failures have distinct recovery", () => {
+  assert.match(render({ loading: true }), /正在获取预测事件/);
+  assert.match(render({ data: { ...snapshot, markets: [] } }), /没有找到匹配/);
+  assert.match(render({ error: Error("offline") }), /暂不可用/);
+  assert.match(render({ error: Error("offline") }), /重试/);
+  assert.match(
+    render({ data: { ...snapshot, status: "partial", failed_symbols: ["NVDA"] } }),
+    /部分数据源失败/,
+  );
+});

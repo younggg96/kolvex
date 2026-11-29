@@ -1121,6 +1121,22 @@ existing destination routes and active-state matching remain canonical.
 
 ### Macro indicators in Markets
 
+The Fed rate cut disclosure uses the same glass surface and native details/summary
+as the macro rows. Expanded content shows CME FedWatch cut/no-change/hike in
+three columns, 25 bp / 50+ bp subtotals and a semantic target-rate table. Values
+use tabular figures; source time and the official link sit in the panel footer.
+Cold reads use ContentLoading, failed reads expose Refresh, and retained stale
+snapshots carry a visible stale label. No external iframe or probability history
+is shown. The panel loads on expansion and pauses polling when collapsed.
+
+The independent Polymarket tech-stock disclosure below FedWatch uses one canonical
+ListCard with flat rows. Questions link to original events; outcomes, missing
+probabilities, USD volume and source details wrap on phones. Refresh and info use
+shared primitives. The first ten markets load on expansion, with explicit Load more.
+Original questions remain in their source language; owned labels use zh/en.
+Stale rows and partial-source failures remain visible with their dated provenance.
+
+
 Markets uses the shared Radix Tabs primitive in this order: Market overview,
 Market trends, Macro indicators. Market trends is the second tab and owns the 27 added cards (sectors, styles
 and cross-assets) and their range controls. The five major index cards remain

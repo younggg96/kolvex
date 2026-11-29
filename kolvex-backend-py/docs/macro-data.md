@@ -49,18 +49,60 @@ Sources:
 
 ## Fed rate cut probability (web)
 
-The dashboard uses [Polymarket's official embed](https://embeds.polymarket.com/)
-to show separate probabilities for 25 bp and 50+ bp cuts. The all-time frame
-loads on expansion with buy buttons hidden; shorter ranges are available on
-the linked market page. Kolvex does not store or proxy the quotes. The frame
-hostname is allowlisted in `frame-src`.
+The panel at `/dashboard?tab=macro` reads **CME FedWatch**, replacing the
+Polymarket embed. `GET /api/v1/market/fedwatch` requires authentication; the
+Next.js `/api/market/fedwatch` proxy forwards the session and uses private/no-store
+responses. The shared backend endpoint is available to App, but its panel is
+not yet ported (see `kolvex-mobile/MIGRATION.md`).
 
-`FedCutChart.tsx` selects the next decision from its curated list of confirmed
-FOMC dates and matching Polymarket market slugs. The initial list covers December
-2026 through April 2027. Add new dates from the [official FOMC calendar](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm)
-and verify both links in the official embed builder once markets are listed.
-When no future configured meeting remains, the panel links to Polymarket's Fed
-page instead of continuing to display expired odds.
+`app/services/fedwatch.py` reads the public anonymous QuikStrike view embedded by
+[CME's official page](https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html).
+It sends the official page as Referer, without saved session identifiers, account
+credentials, an API key, Firecrawl or model calls. This is a public HTML table
+adapter, not the separately offered commercial FedWatch API. A provider markup
+change or access failure produces unavailable/stale status; no alternate provider
+or sample odds are substituted.
 
-Tests: `python -m unittest discover -s tests -p 'test_economic_indicators.py'`
-and `node --test scripts/economic-indicators.test.cjs`.
+The source selects the next meeting automatically. The parser validates meeting
+date, current target range, source timestamp in America/Chicago, 25 bp ranges and
+probability totals. It reads only the **Now** column, preserving genuine zeroes
+and ignoring blank historical-only rows. Missing timestamps, expired meetings,
+invalid probabilities and regressing source timestamps fail closed. CME's rounded
+probabilities are retained without renormalization. Cut probability sums all
+ranges below the current range; 25 bp and 50+ bp subtotals are shown separately,
+alongside no change, hike and a target-range distribution. These are futures-implied
+market estimates, not a Fed forecast. Values are attributed to CME FedWatch.
+
+A FastAPI lifecycle worker checks every minute and retrieves the source every
+**15 minutes**. `FEDWATCH_WORKER_ENABLED` defaults to `true`; set it to `false`
+to disable background reads. Cold/due API reads can also fill the cache. Redis
+shares `macro:fedwatch:v1` for seven days and a token-owned 60-second refresh lease
+across replicas; without Redis, caching/locking is per process. Failure retries
+are limited to once every five minutes. Collection has a 25-second deadline and
+a 2 MB decoded response limit; no database migration is needed.
+
+Failed refreshes preserve the original fetched/source times and mark the snapshot
+stale. A fetch older than 30 minutes, source time older than 72 hours, or a passed
+meeting decision (14:00 America/New_York) also marks it stale. The Web panel fetches
+on expansion, polls once a minute while visible and pauses when collapsed/hidden.
+Its refresh button checks the cached endpoint; it does not bypass source backoff.
+The UI shows source time in CT, explicit failure/retry, and stale status.
+
+Verification: `venv/bin/python -m pytest tests/test_fedwatch.py tests/test_economic_indicators.py`;
+`node --test scripts/fedwatch.test.cjs scripts/economic-indicators.test.cjs`.
+The implemented collector fetched and parsed the public table successfully locally.
+The panel was checked in an isolated browser preview (captured official data) on
+desktop and 390px viewports, light/dark, zh/en, stale/error/retry and keyboard
+expansion. The temporary preview was removed. Production worker operation and
+authenticated deployed end-to-end access have not been verified. Full Web build
+compiles but fails prerendering existing public directories, sitemap and llms.txt
+because backend reads time out. The strict UI audit reports eight existing issues
+outside the changed panel. Backend/Web style checks pass; the root style command
+cannot check the App Markdown because App's local Prettier is not installed (the
+changed Markdown was checked with Web's installed Prettier at App's 80-column setting).
+
+## Polymarket technology-stock events
+
+A separate native disclosure below FedWatch collects technology-stock/company prediction
+events through the public Gamma API. It does not supply rate-cut probabilities.
+See [the collection and freshness contract](../../docs/polymarket-tech.md).

@@ -1,0 +1,81 @@
+{
+  "events": [
+    {
+      "id": "1373408",
+      "title": "Another NVIDIA board member announced resignation or removal by...?",
+      "slug": "another-nvidia-board-member-announced-resignation-or-removal-byptptpt",
+      "active": true,
+      "closed": false,
+      "archived": false,
+      "endDate": "2027-01-01T04:59:00Z",
+      "updatedAt": "2026-11-27T08:45:38.310292Z",
+      "volume24hr": 37658.134744999996,
+      "markets": [
+        {
+          "id": "6993354",
+          "question": "Another NVIDIA board member announced resignation or removal by November 30, 2026?",
+          "active": true,
+          "closed": false,
+          "archived": false,
+          "endDate": "2026-12-01T04:59:00Z",
+          "outcomes": "[\"Yes\", \"No\"]",
+          "outcomePrices": "[\"0.0365\", \"0.9635\"]",
+          "volume24hr": 7333.641166,
+          "updatedAt": "2026-11-27T08:45:21.633181Z"
+        },
+        {
+          "id": "6993355",
+          "question": "Another NVIDIA board member announced resignation or removal by December 31, 2026?",
+          "active": true,
+          "closed": false,
+          "archived": false,
+          "endDate": "2027-01-01T04:59:00Z",
+          "outcomes": "[\"Yes\", \"No\"]",
+          "outcomePrices": "[\"0.205\", \"0.795\"]",
+          "volume24hr": 30324.493578999998,
+          "updatedAt": "2026-11-27T08:45:21.633181Z"
+        }
+      ]
+    },
+    {
+      "id": "1461089",
+      "title": "US approves NVIDIA Blackwell sales to China by...?",
+      "slug": "us-approves-nvidia-blackwell-sales-to-china-by",
+      "active": true,
+      "closed": false,
+      "archived": false,
+      "endDate": "2028-01-01T04:59:00Z",
+      "updatedAt": "2026-11-27T08:45:38.310292Z",
+      "volume24hr": 2358.953971,
+      "markets": [
+        {
+          "id": "7360378",
+          "question": "Will the US approve NVIDIA Blackwell sales to China by March 31, 2027?",
+          "active": true,
+          "closed": false,
+          "archived": false,
+          "endDate": "2027-04-01T03:59:00Z",
+          "outcomes": "[\"Yes\", \"No\"]",
+          "outcomePrices": "[\"0.125\", \"0.875\"]",
+          "volume24hr": null,
+          "updatedAt": "2026-11-27T08:45:21.633181Z"
+        },
+        {
+          "id": "7360379",
+          "question": "Will the US approve NVIDIA Blackwell sales to China by December 31, 2027?",
+          "active": true,
+          "closed": false,
+          "archived": false,
+          "endDate": "2028-01-01T04:59:00Z",
+          "outcomes": "[\"Yes\", \"No\"]",
+          "outcomePrices": "[\"0.34\", \"0.66\"]",
+          "volume24hr": 2358.953971,
+          "updatedAt": "2026-11-27T08:45:21.633181Z"
+        }
+      ]
+    }
+  ],
+  "pagination": {
+    "hasMore": false
+  }
+}

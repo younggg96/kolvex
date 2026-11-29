@@ -25,6 +25,7 @@ import { MarketInfoButton, MarketRefreshButton, MarketToolbarControls } from "./
 import { useCopy } from "./shared";
 import { useDecisionCommand } from "./CommandLayer";
 import FedCutChart from "./FedCutChart";
+import PolymarketTechMarkets from "./PolymarketTechMarkets";
 
 /** Facts shared by the desktop card and the compact phone row. */
 function useIndicatorFacts(indicator: EconomicIndicator, range: MacroRange) {
@@ -528,6 +529,7 @@ export default function MacroIndicators({ toolbar }: { toolbar: HTMLElement | nu
         </Button>
       )}
       <FedCutChart />
+      <PolymarketTechMarkets />
       {isPhone ? (
         <ul
           className="mt-[16px] rounded-3xl border border-foreground/10 glass-card bg-card-glass px-3"

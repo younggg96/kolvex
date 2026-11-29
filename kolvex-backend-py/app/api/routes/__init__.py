@@ -26,6 +26,7 @@ from app.api.routes.options_activity import router as options_activity_router
 from app.api.routes.paper_trading import router as paper_trading_router
 from app.api.routes.person_updates import router as person_updates_router
 from app.api.routes.plaid import router as plaid_router
+from app.api.routes.polymarket_tech import router as polymarket_tech_router
 from app.api.routes.portfolio import router as portfolio_router
 from app.api.routes.reddit_opinions import router as reddit_opinions_router
 from app.api.routes.research_workspaces import router as research_workspaces_router
@@ -54,6 +55,7 @@ api_router.include_router(market_data.router)
 api_router.include_router(fear_greed_router)
 api_router.include_router(market_risk_router)
 api_router.include_router(economic_indicators_router)
+api_router.include_router(polymarket_tech_router)
 api_router.include_router(free_research_router)
 api_router.include_router(valuation_router)
 api_router.include_router(options_router)

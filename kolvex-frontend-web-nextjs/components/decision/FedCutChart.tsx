@@ -1,98 +1,54 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useTheme } from "next-themes";
-import { ArrowUpRight, ChevronDown } from "lucide-react";
-import { SegmentedControl } from "@/components/ui/segmented-control";
+import { useState } from "react";
+import { ArrowUpRight, ChevronDown, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ContentLoading } from "@/components/ui/content-loading";
+import { useCachedResource } from "@/hooks/useCachedResource";
+import { useVisiblePolling } from "@/hooks/useVisiblePolling";
+import { getFedWatch } from "@/lib/fedwatch";
 import { useCopy } from "./shared";
 
-// Official FOMC decision times and links accepted by the Polymarket embed
-// builder. Keep upcoming meetings in chronological order.
-const MEETINGS = [
-  {
-    decision: "2026-12-09T19:00:00Z",
-    event: "fed-decision-in-december-20260729232808632",
-    cut25:
-      "will-the-fed-decrease-interest-rates-by-25-bps-after-the-december-2026-meeting-20260729232808634",
-    cut50:
-      "will-the-fed-decrease-interest-rates-by-50-bps-after-the-december-2026-meeting-20260729232808633",
-  },
-  {
-    decision: "2027-01-27T19:00:00Z",
-    event: "fed-decision-in-january-20260729233815502",
-    cut25:
-      "will-the-fed-decrease-interest-rates-by-25-bps-after-the-january-2027-meeting-20260729233815504",
-    cut50:
-      "will-the-fed-decrease-interest-rates-by-50-bps-after-the-january-2027-meeting-20260729233815503",
-  },
-  {
-    decision: "2027-03-17T18:00:00Z",
-    event: "fed-decision-in-march-2027",
-    cut25: "will-the-fed-decrease-interest-rates-by-25-bps-after-the-march-2027-meeting",
-    cut50: "will-the-fed-decrease-interest-rates-by-50-bps-after-the-march-2027-meeting",
-  },
-  {
-    decision: "2027-04-28T18:00:00Z",
-    event: "fed-decision-in-april-2027",
-    cut25: "will-the-fed-decrease-interest-rates-by-25-bps-after-the-april-2027-meeting",
-    cut50: "will-the-fed-decrease-interest-rates-by-50-bps-after-the-april-2027-meeting",
-  },
-] as const;
-
-type Outcome = "cut25" | "cut50";
+const SOURCE_URL = "https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html";
 
 export default function FedCutChart() {
   const c = useCopy();
-  const { resolvedTheme } = useTheme();
   const [open, setOpen] = useState(false);
-  const [checkedAt, setCheckedAt] = useState(0);
-  const [outcome, setOutcome] = useState<Outcome>("cut25");
-  useEffect(() => {
-    if (!open) return;
-    const interval = window.setInterval(() => setCheckedAt(Date.now()), 60_000);
-    return () => window.clearInterval(interval);
-  }, [open]);
-  const meeting = open
-    ? MEETINGS.find(({ decision }) => Date.parse(decision) > checkedAt)
-    : undefined;
-  const title = c("Fed rate cut probability", "美联储降息概率");
-  const selected =
-    outcome === "cut25" ? c("Cut by 25 bp", "降息 25 基点") : c("Cut by 50+ bp", "降息 50+ 基点");
-  const date =
-    meeting &&
-    new Intl.DateTimeFormat(c("en-US", "zh-CN"), {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      timeZone: "America/New_York",
-    }).format(new Date(meeting.decision));
-  const embed =
-    meeting &&
-    new URLSearchParams({
-      market: meeting[outcome],
-      fit: "true",
-      theme: resolvedTheme === "dark" ? "dark" : "light",
-      buttons: "false",
-      volume: "false",
-    });
-  const source = meeting
-    ? `https://polymarket.com/event/${meeting.event}/${meeting[outcome]}`
-    : "https://polymarket.com/economy/fed";
+  const resource = useCachedResource("/api/market/fedwatch", getFedWatch, {
+    enabled: open,
+    ttl: 60_000,
+    timeout: 35_000,
+  });
+  useVisiblePolling(resource.refresh, 60_000, open);
+  const data = resource.data;
+  const probabilities = data?.probabilities;
+  const stale = data?.status === "stale" || !!resource.error;
+  const locale = c("en-US", "zh-CN");
+  const percent = (value: number) =>
+    new Intl.NumberFormat(locale, {
+      style: "percent",
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }).format(value / 100);
+  const groups = probabilities
+    ? [
+        { label: c("Cut", "降息"), value: probabilities.cut },
+        { label: c("No change", "维持不变"), value: probabilities.unchanged },
+        { label: c("Hike", "加息"), value: probabilities.hike },
+      ]
+    : [];
 
   return (
     <details
       className="group mt-4 rounded-3xl border border-foreground/10 glass-card bg-card-glass px-3 md:px-4"
-      onToggle={(event) => {
-        setCheckedAt(Date.now());
-        setOpen(event.currentTarget.open);
-      }}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 py-2 focus-visible:outline-none focus-visible:underline [&::-webkit-details-marker]:hidden">
         <span>
-          <span className="block text-sm font-semibold">{title}</span>
-          <span className="mt-0.5 block text-xs text-muted-foreground">
-            {c("Next FOMC meeting · Market estimate", "下次议息会议 · 市场预期")}
+          <span className="block text-sm font-semibold">
+            {c("Fed rate cut probability", "美联储降息概率")}
           </span>
+          <span className="mt-0.5 block text-xs text-muted-foreground">CME FedWatch</span>
         </span>
         <ChevronDown
           className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none"
@@ -100,58 +56,126 @@ export default function FedCutChart() {
         />
       </summary>
       {open && (
-        <div className="border-t border-border/60 pb-3 pt-3">
-          {embed ? (
-            <>
-              <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-                <p className="figure text-xs text-muted-foreground">
-                  {c(`Decision: ${date}`, `议息决议：${date}`)}
-                </p>
-                <SegmentedControl<Outcome>
-                  size="sm"
-                  value={outcome}
-                  onChange={setOutcome}
-                  label={c("Rate cut size", "降息幅度")}
-                  options={[
-                    { value: "cut25", label: c("25 bp", "25 基点") },
-                    { value: "cut50", label: c("50+ bp", "50+ 基点") },
-                  ]}
-                />
-              </div>
-              <iframe
-                title={`${title} · ${selected}`}
-                src={`https://embed.polymarket.com/market?${embed}`}
-                className="h-[26rem] w-full rounded-2xl border-0 bg-background"
-                sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-                referrerPolicy="no-referrer"
-              />
-            </>
+        <div className="min-h-40 border-t border-border/60 pb-3 pt-3">
+          {resource.loading ? (
+            <ContentLoading
+              label={c("Loading FedWatch", "正在获取 FedWatch 数据")}
+              className="min-h-32 justify-center"
+            >
+              <span className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
+                {c("Loading FedWatch", "正在获取 FedWatch 数据")}
+              </span>
+            </ContentLoading>
           ) : (
-            <p className="text-xs text-muted-foreground">
-              {c("A chart for the next meeting is not available yet.", "下次会议的图表暂不可用。")}
-            </p>
+            <>
+              <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                <p className="figure text-xs text-muted-foreground">
+                  {data?.meeting_date
+                    ? c(`Decision: ${data.meeting_date}`, `议息决议：${data.meeting_date}`)
+                    : c("Next FOMC meeting", "下次议息会议")}
+                </p>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={resource.refreshing}
+                  onClick={resource.refresh}
+                >
+                  {resource.refreshing ? c("Refreshing…", "刷新中…") : c("Refresh", "刷新")}
+                </Button>
+              </div>
+              {stale && probabilities && (
+                <p role="status" className="mb-3 text-xs text-muted-foreground">
+                  {c("Data is stale. Check the source timestamp.", "数据已过期，请核对来源时间。")}
+                </p>
+              )}
+              {probabilities && data ? (
+                <>
+                  <dl className="grid grid-cols-3 gap-3 py-3">
+                    {groups.map(({ label, value }) => (
+                      <div key={label}>
+                        <dt className="text-xs text-muted-foreground">{label}</dt>
+                        <dd className="figure mt-1 text-xl font-semibold md:text-2xl">
+                          {percent(value)}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <p className="mb-4 text-xs leading-5 text-muted-foreground">
+                    {c(
+                      `25 bp cut: ${percent(probabilities.cut_25)} · 50+ bp cut: ${percent(probabilities.cut_50_plus)}`,
+                      `降息 25 基点：${percent(probabilities.cut_25)} · 降息 50+ 基点：${percent(probabilities.cut_50_plus)}`,
+                    )}
+                  </p>
+                  <table className="w-full table-fixed text-xs">
+                    <caption className="sr-only">
+                      {c("Target rate distribution", "目标利率分布")}
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th scope="col" className="pb-2 text-left font-medium">
+                          {c("Target rate", "目标利率")}
+                        </th>
+                        <th scope="col" className="pb-2 text-right font-medium">
+                          {c("Probability", "概率")}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.outcomes
+                        .filter(
+                          (item) =>
+                            item.probability > 0 || item.lower_bp === data.current_target?.lower_bp,
+                        )
+                        .map((item) => (
+                          <tr key={item.lower_bp} className="border-t border-border/60">
+                            <th scope="row" className="figure py-2 text-left font-normal">
+                              {(item.lower_bp / 100).toFixed(2)}–{(item.upper_bp / 100).toFixed(2)}%
+                              {item.lower_bp === data.current_target?.lower_bp && (
+                                <span className="ml-1 text-muted-foreground">
+                                  {c("(current)", "（当前）")}
+                                </span>
+                              )}
+                            </th>
+                            <td className="figure py-2 text-right">{percent(item.probability)}</td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </>
+              ) : (
+                <p role="status" className="py-4 text-xs text-muted-foreground">
+                  {resource.error && (resource.error as { status?: number }).status === 401
+                    ? c("Sign in to view FedWatch data.", "请登录后查看 FedWatch 数据。")
+                    : c(
+                        "FedWatch data is unavailable. Try refreshing.",
+                        "FedWatch 数据暂不可用，请重试刷新。",
+                      )}
+                </p>
+              )}
+            </>
           )}
-          <div className="mt-1 flex flex-wrap items-center gap-x-4 text-xs text-muted-foreground">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <a
-              href={source}
+              href={SOURCE_URL}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex min-h-9 items-center gap-1 hover:text-foreground focus-visible:underline"
+              className="inline-flex min-h-11 items-center gap-1 hover:text-foreground focus-visible:underline"
             >
-              {meeting
-                ? c("Change chart range on Polymarket", "前往 Polymarket 切换区间")
-                : c("View on Polymarket", "在 Polymarket 查看")}
+              CME FedWatch
               <ArrowUpRight className="h-3 w-3 shrink-0" aria-hidden />
             </a>
-            <a
-              href="https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex min-h-9 items-center gap-1 hover:text-foreground focus-visible:underline"
-            >
-              {c("View CME FedWatch", "查看 CME FedWatch")}
-              <ArrowUpRight className="h-3 w-3 shrink-0" aria-hidden />
-            </a>
+            {data?.as_of && (
+              <p className="figure">
+                {c("Source time: ", "来源时间：")}
+                {new Intl.DateTimeFormat(locale, {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                  timeZone: "America/Chicago",
+                }).format(new Date(data.as_of))}{" "}
+                CT
+              </p>
+            )}
           </div>
         </div>
       )}

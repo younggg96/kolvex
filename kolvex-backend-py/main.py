@@ -104,11 +104,13 @@ async def lifespan(app: FastAPI):
         from app.services.content_translation import run_content_translation_worker
         from app.services.economic_indicators import run_economic_indicators_worker
         from app.services.email_service import run_email_worker
+        from app.services.fedwatch import run_fedwatch_worker
         from app.services.market_risk.worker import run_market_risk_worker
         from app.services.market_risk.worker import worker_enabled as market_risk_enabled
         from app.services.options_activity.service import run_options_activity_worker
         from app.services.paper_trading.service import run_worker as run_paper_worker
         from app.services.plaid_snapshot_worker import run_plaid_snapshot_worker, worker_enabled
+        from app.services.polymarket_tech import run_polymarket_tech_worker
         from app.services.sec.holdings_store import institution_store
         from app.services.sec.performance import performance_store
         from app.services.stock_chart_jobs import run_worker
@@ -117,6 +119,9 @@ async def lifespan(app: FastAPI):
 
         start(run_worker, _env_on("CHART_WORKER_ENABLED", "true"))
         start(run_economic_indicators_worker, settings.ECONOMIC_INDICATORS_WORKER_ENABLED)
+        # CME FedWatch and Polymarket tech-stock snapshots, refreshed every 15 minutes.
+        start(run_fedwatch_worker, _env_on("FEDWATCH_WORKER_ENABLED", "true"))
+        start(run_polymarket_tech_worker, _env_on("POLYMARKET_TECH_WORKER_ENABLED", "true"))
         start(run_paper_worker)
         start(institution_store.run_worker, _env_on("SEC_13F_SYNC_ENABLED", "true"))
         # Backfills past 13F quarters and recomputes the simulated return curves about once a day.
