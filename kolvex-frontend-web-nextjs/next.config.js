@@ -244,7 +244,7 @@ const nextConfig = {
       // CDN/browser caching. Each of them still sends `no-store` on its own live responses.
       {
         source:
-          "/api/:path((?!image-proxy$|stocks$|xhs-sentiment(?:/|$)|market/(?:observations|fundamentals|fund-holdings|fear-greed|search)(?:/|$)).*)",
+          "/api/:path((?!image-proxy$|stocks$|xhs-sentiment(?:/|$)|x-sentiment(?:/|$)|market/(?:observations|fundamentals|fund-holdings|fear-greed|search)(?:/|$)).*)",
         headers: [
           {
             key: "Cache-Control",

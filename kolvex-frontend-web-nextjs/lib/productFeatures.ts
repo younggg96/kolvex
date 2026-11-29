@@ -142,9 +142,15 @@ export const PRODUCT_FEATURES = [
       "/api/x-content",
       "/api/xhs-sentiment",
       "/api/admin/xhs-sentiment",
+      "/api/x-sentiment",
     ],
     componentDirs: ["components/xhs"],
-    libFiles: ["lib/youtubeOpinionsApi.ts", "lib/xContentApi.ts", "lib/xhsSentiment.ts"],
+    libFiles: [
+      "lib/youtubeOpinionsApi.ts",
+      "lib/xContentApi.ts",
+      "lib/xhsSentiment.ts",
+      "lib/xSentiment.ts",
+    ],
   },
   {
     id: "personUpdates",

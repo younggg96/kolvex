@@ -150,10 +150,16 @@ class SyncTests(unittest.TestCase):
         with (
             patch("app.services.x_post_analysis.analyze_pending", side_effect=RuntimeError("key sk-secret")),
             patch("app.services.x_post_media.archive_media", return_value={"archived": 2}) as media,
+            patch(
+                "app.services.x_daily_sentiment.build_pending_days",
+                return_value={"written": ["2026-11-20"], "skipped": {}},
+            ) as daily,
         ):
             result = sync.post_process(self.root, self.service)
         self.assertEqual(result["analysis"], {"error": "RuntimeError"})
         self.assertEqual(result["media"], {"archived": 2})
+        self.assertEqual(result["daily_sentiment"]["written"], ["2026-11-20"])
+        daily.assert_called_once()
         self.assertNotIn("secret", json.dumps(result))
         media.assert_called_once_with(self.service.db, self.root / "data" / "incoming")
 

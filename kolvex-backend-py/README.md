@@ -25,6 +25,7 @@
 | `/news` | 新闻终端的标题流，可附带后台准备的中文译文 |
 | `/reddit-opinions` | ApeWisdom Reddit 股票讨论热度榜 |
 | `/x-content` | X 博主、原帖、摘要、股票标签；管理员校验与导入 |
+| `/x-sentiment` | X 每日情绪日报公开读取（由本机 X 采集生成，见 docs/x-sentiment.md） |
 | `/congress` | 国会议员股票交易披露 |
 | `/youtube-opinions` | 观点看板、股票详情、创作者资料；管理员 JSON 校验、单条和批量导入；按股票、创作者、情绪及日期筛选 |
 | `/plaid` | 连接状态、Link Token 创建、Public Token 交换、持仓和投资交易同步、交易查询、断开连接 |

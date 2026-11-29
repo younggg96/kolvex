@@ -58,10 +58,19 @@ def deploy_runtime():
             for path in (ROOT / "state").glob("*.json"):
                 shutil.copy2(path, destination / "state" / path.name)
         backend = runtime / "kolvex-backend-py"
-        services = backend / "app" / "services"
-        services.mkdir(parents=True, exist_ok=True)
-        for name in ("x_content.py", "x_post_analysis.py", "x_post_media.py"):
-            shutil.copy2(sync.BACKEND / "app" / "services" / name, services / name)
+        backend_files = (
+            "app/services/x_content.py",
+            "app/services/x_post_analysis.py",
+            "app/services/x_post_media.py",
+            "app/services/x_daily_sentiment.py",
+            "app/schemas/x_sentiment.py",
+            "app/schemas/xhs_sentiment.py",
+            "app/schemas/person_updates.py",
+        )
+        for name in backend_files:
+            target = backend / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(sync.BACKEND / name, target)
         from dotenv import dotenv_values
 
         values = dotenv_values(sync.BACKEND / ".env")
@@ -87,7 +96,7 @@ def deploy_runtime():
             )
         dependencies = [
             f"{package}=={importlib.metadata.version(package)}"
-            for package in ("supabase", "python-dotenv", "httpx")
+            for package in ("supabase", "python-dotenv", "httpx", "pydantic", "pydantic-core")
         ]
         subprocess.run(
             [str(python), "-m", "pip", "install", "--disable-pip-version-check", *dependencies],

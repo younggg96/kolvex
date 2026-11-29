@@ -44,9 +44,28 @@ import {
   type XhsDaySummary,
   type XhsStance,
 } from "@/lib/xhsSentiment";
-import XhsDayView, { STANCE_TEXT, formatPtDate } from "./XhsDayView";
+import { X_DAYS_PATH, XSentimentNotFound, readXDay, readXDays, xDayPath } from "@/lib/xSentiment";
+import XhsDayView, { STANCE_TEXT, formatPtDate, type SentimentPlatform } from "./XhsDayView";
 
 const CACHE = { ttl: 60_000, maxAge: 10 * 60_000, timeout: 20_000 };
+
+/** Where each platform's days are read from; both return the same view model. */
+const SOURCES = {
+  xhs: {
+    daysPath: XHS_DAYS_PATH,
+    dayPath: xhsDayPath,
+    readDays: readXhsDays,
+    readDay: readXhsDay,
+    notFound: (error: unknown) => error instanceof XhsNotFound,
+  },
+  x: {
+    daysPath: X_DAYS_PATH,
+    dayPath: xDayPath,
+    readDays: readXDays,
+    readDay: readXDay,
+    notFound: (error: unknown) => error instanceof XSentimentNotFound,
+  },
+} satisfies Record<SentimentPlatform, unknown>;
 
 /** CSS variable → resolved RGB string for Recharts (which needs concrete colours). */
 function cssVar(name: string): string {
@@ -459,7 +478,18 @@ function Retry({
   );
 }
 
-export default function XhsSentimentPage() {
+export default function XhsSentimentPage({
+  platform = "xhs",
+  title,
+  tabs,
+}: {
+  platform?: SentimentPlatform;
+  /** Page heading; defaults to the Xiaohongshu one. */
+  title?: string;
+  /** Rendered below the heading row, e.g. the X page's posts / sentiment switch. */
+  tabs?: React.ReactNode;
+} = {}) {
+  const source = SOURCES[platform];
   const c = useCopy();
   const { locale } = useTranslation();
   const lang = locale === "zh" ? "zh" : "en";
@@ -468,12 +498,12 @@ export default function XhsSentimentPage() {
   const search = useSearchParams();
   const requested = search.get("date");
 
-  const days = useCachedResource(XHS_DAYS_PATH, readXhsDays, CACHE);
+  const days = useCachedResource(source.daysPath, source.readDays, CACHE);
   const list = days.data ?? [];
   const selected = isIsoDate(requested) ? requested : list[0]?.date_pt;
   const day = useCachedResource(
-    selected ? xhsDayPath(selected) : "xhs:none",
-    selected ? readXhsDay(selected) : async () => null,
+    selected ? source.dayPath(selected) : `${platform}:none`,
+    selected ? source.readDay(selected) : async () => null,
     { ...CACHE, enabled: Boolean(selected) },
   );
   const { older, newer } = selected ? neighbours(list, selected) : { older: null, newer: null };
@@ -496,7 +526,11 @@ export default function XhsSentimentPage() {
   else if (days.error && !days.data)
     body = (
       <Retry
-        message={c("Could not load the digest.", "暂时无法加载小红书情绪。")}
+        message={
+          platform === "x"
+            ? c("Could not load the digest.", "暂时无法加载 X 情绪。")
+            : c("Could not load the digest.", "暂时无法加载小红书情绪。")
+        }
         onRetry={refresh}
         busy={busy}
       />
@@ -504,10 +538,12 @@ export default function XhsSentimentPage() {
   else if (!selected)
     body = (
       <p role="status" className="py-16 text-center text-sm text-muted-foreground">
-        {c("No digest has been imported yet.", "还没有导入任何一天的情绪日报。")}
+        {platform === "x"
+          ? c("No daily digest has been generated yet.", "还没有生成任何一天的情绪日报。")
+          : c("No digest has been imported yet.", "还没有导入任何一天的情绪日报。")}
       </p>
     );
-  else if (day.error instanceof XhsNotFound)
+  else if (source.notFound(day.error))
     body = (
       <div role="status" className="py-16 text-center text-sm text-muted-foreground">
         <p>{c("No digest for this date.", "这一天没有情绪日报。")}</p>
@@ -536,6 +572,7 @@ export default function XhsSentimentPage() {
     body = (
       <XhsDayView
         day={day.data}
+        platform={platform}
         trendSlot={
           list.length >= 2 && selected ? (
             <TrendChart days={list} selected={selected} onSelect={select} />
@@ -549,7 +586,7 @@ export default function XhsSentimentPage() {
       <div className="mx-auto max-w-[100rem] space-y-5 px-[16px] pb-8 pt-[12px] md:px-8 md:py-8">
         <div className="flex items-center justify-between gap-3">
           <h1 className="min-w-0 text-2xl font-semibold tracking-tight md:text-[2rem]">
-            {c("Xiaohongshu sentiment", "小红书情绪")}
+            {title ?? c("Xiaohongshu sentiment", "小红书情绪")}
           </h1>
           <div className="flex shrink-0 items-center gap-1">
             <Button
@@ -594,6 +631,7 @@ export default function XhsSentimentPage() {
             </Button>
           </div>
         </div>
+        {tabs}
         {Boolean(days.error) && days.data && (
           <p role="status" className="text-sm text-muted-foreground">
             {c("Could not refresh. Showing saved days.", "暂时无法刷新，正在显示上次读取的内容。")}

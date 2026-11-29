@@ -245,14 +245,17 @@ def fill_profiles(directory, service):
 
 
 def post_process(root, service):
-    """Analyze queued posts and archive media after commit; each step retries next run."""
+    """Analyze queued posts, archive media and write daily sentiment; each step retries next run."""
     from app.services.x_post_analysis import analyze_pending
+    from app.services.x_daily_sentiment import build_pending_days
     from app.services.x_post_media import archive_media
 
     result = {}
     steps = (
         ("analysis", lambda: analyze_pending(service.db, os.getenv("DEEPSEEK_API_KEY"))),
         ("media", lambda: archive_media(service.db, root / "data" / "incoming")),
+        # After analysis: a day is only summarised once all of its posts are analysed.
+        ("daily_sentiment", lambda: build_pending_days(service.db, os.getenv("DEEPSEEK_API_KEY"))),
     )
     for name, step in steps:
         try:
