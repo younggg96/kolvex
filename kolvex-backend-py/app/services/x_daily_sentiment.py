@@ -27,6 +27,7 @@ LOS_ANGELES = ZoneInfo("America/Los_Angeles")
 SETTLE_HOURS = 3
 LOOKBACK_DAYS = 3
 MAX_BUILDS_PER_RUN = 2
+MAX_RANGE_DAYS = 120
 CLASSIFY_BATCH = 40
 TICKER = re.compile(r"^[A-Z][A-Z0-9.\-]{0,9}$")
 TOPIC_ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -114,8 +115,12 @@ def _status(post) -> str | None:
 
 
 def split_posts(posts):
-    """(related, unrelated_count, pending_count) from one day's rows."""
-    related, unrelated, pending = [], 0, 0
+    """(related, unrelated_count, pending_count, missing_count) from one day's rows.
+
+    pending: queued for the per-post analysis. missing: imported before that analysis
+    existed (ai_analysis is null) and never queued; the backfill queues them.
+    """
+    related, unrelated, pending, missing = [], 0, 0, 0
     for post in posts:
         if post.get("truncated"):
             continue
@@ -127,7 +132,25 @@ def split_posts(posts):
                 related.append(post)
             else:
                 unrelated += 1
-    return related, unrelated, pending
+        else:
+            missing += 1
+    return related, unrelated, pending, missing
+
+
+def queue_unanalyzed(db, date_pt: date) -> int:
+    """Queue one day's never-analysed posts for the per-post analysis. Returns how many."""
+    start, end = day_bounds(date_pt)
+    rows = (
+        db.table("x_posts")
+        .update({"ai_analysis": {"status": "pending"}})
+        .gte("published_at", start.isoformat())
+        .lt("published_at", end.isoformat())
+        .eq("truncated", False)
+        .is_("ai_analysis", "null")
+        .execute()
+        .data
+    )
+    return len(rows or [])
 
 
 # ---------- model ----------
@@ -360,9 +383,12 @@ def tracked_accounts(db) -> list[str]:
 def make_day(db, client, date_pt: date, now: datetime | None = None):
     """Build and validate one day. Returns (day, None) or (None, skip reason)."""
     now = now or datetime.now(timezone.utc)
-    related, unrelated, pending = split_posts(load_posts(db, date_pt))
+    related, unrelated, pending, missing = split_posts(load_posts(db, date_pt))
     if pending:
         return None, "analysis_pending"
+    if missing:
+        # Summarising only the analysed part of the day would undercount it.
+        return None, "analysis_missing"
     if not related:
         return None, "no_related_posts"
     labels = classify(client, related)
@@ -398,16 +424,29 @@ def upsert_day(db, day: dict) -> None:
     ).execute()
 
 
-def build_pending_days(db, api_key, now=None, client=None):
-    """Write digests for recent settled days that have none yet. Safe to call every run."""
+def backfill_dates(start: date, end: date | None, now: datetime | None = None) -> list[date]:
+    """Settled days from start to end inclusive, newest first. end defaults to the newest one."""
+    newest = settled_days(now or datetime.now(timezone.utc), 1)[0]
+    end = end or newest
+    if start > end:
+        raise ValueError("--from must not be after --to")
+    if end > newest:
+        raise ValueError(f"--to must be a finished Pacific day, {newest.isoformat()} or earlier")
+    count = (end - start).days + 1
+    if count > MAX_RANGE_DAYS:
+        raise ValueError(f"At most {MAX_RANGE_DAYS} days per run")
+    return [end - timedelta(days=offset) for offset in range(count)]
+
+
+def build_days(db, api_key, dates, *, overwrite=False, limit=None, now=None, client=None):
+    """Write digests for the given days. Saved days are kept unless overwrite is set."""
     now = now or datetime.now(timezone.utc)
     result = {"model": MODEL, "written": [], "skipped": {}}
-    candidates = settled_days(now, LOOKBACK_DAYS)
     try:
-        done = existing_dates(db, candidates)
+        done = set() if overwrite else existing_dates(db, dates)
     except Exception:
         return {**result, "error": "sentiment_table_unavailable"}
-    todo = [value for value in candidates if value.isoformat() not in done]
+    todo = [value for value in dates if value.isoformat() not in done]
     if not todo:
         return result
     if not api_key:
@@ -416,7 +455,7 @@ def build_pending_days(db, api_key, now=None, client=None):
     client = client or httpx.Client(headers={"Authorization": f"Bearer {api_key}"}, timeout=120)
     try:
         for date_pt in todo:
-            if len(result["written"]) >= MAX_BUILDS_PER_RUN:
+            if limit is not None and len(result["written"]) >= limit:
                 break
             try:
                 day, skipped = make_day(db, client, date_pt, now)
@@ -432,3 +471,16 @@ def build_pending_days(db, api_key, now=None, client=None):
         if owned:
             client.close()
     return result
+
+
+def build_pending_days(db, api_key, now=None, client=None):
+    """Write digests for recent settled days that have none yet. Safe to call every run."""
+    now = now or datetime.now(timezone.utc)
+    return build_days(
+        db,
+        api_key,
+        settled_days(now, LOOKBACK_DAYS),
+        limit=MAX_BUILDS_PER_RUN,
+        now=now,
+        client=client,
+    )

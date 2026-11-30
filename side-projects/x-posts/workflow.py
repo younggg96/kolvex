@@ -14,7 +14,7 @@ import sys
 import time
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import sync
@@ -397,7 +397,31 @@ def main():
     )
     add = commands.add_parser("add")
     add.add_argument("profiles", nargs="+")
+    sentiment = commands.add_parser(
+        "sentiment", help="Build daily sentiment for past days from posts already imported"
+    )
+    sentiment.add_argument("--from", dest="start", type=date.fromisoformat, required=True)
+    sentiment.add_argument(
+        "--to", dest="end", type=date.fromisoformat, help="Last day (default: newest finished day)"
+    )
+    sentiment.add_argument(
+        "--overwrite", action="store_true", help="Rebuild days that already have a digest"
+    )
     args = parser.parse_args()
+    if args.command == "sentiment":
+        # Same locks as a scheduled run, so the two never analyse the same queue at once.
+        try:
+            with workflow_lock(ROOT), sync.locked(ROOT):
+                service = sync.XContentService(sync.database())
+                result = sync.backfill_sentiment(service, args.start, args.end, args.overwrite)
+        except BlockingIOError:
+            print(json.dumps({"status": "busy"}))
+            return 1
+        except (ValueError, RuntimeError) as error:
+            print(json.dumps({"error": str(error)}, ensure_ascii=False))
+            return 1
+        print(json.dumps(result, ensure_ascii=False, indent=2), flush=True)
+        return 0 if not result.get("error") else 1
     if args.command == "install":
         if args.interval_minutes < 30:
             parser.error("Interval must be at least 30 minutes to stay gentle on X")
