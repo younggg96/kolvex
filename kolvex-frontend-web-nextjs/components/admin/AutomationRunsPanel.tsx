@@ -65,6 +65,12 @@ const eventLabels: Record<string, [string, string]> = {
   preparing: ["Preparing collection", "准备采集"],
   collecting: ["Collecting posts", "采集帖子"],
   summarizing: ["Generating digest", "生成日报"],
+  analyzing: ["Analyzing posts", "分析帖子"],
+  sentiment_backfill: ["Manual daily sentiment backfill", "手动补生成每日情绪"],
+  sentiment_days_written: ["Digests written", "已写入日报"],
+  sentiment_days_todo: ["Days to build", "需生成天数"],
+  sentiment_days_total: ["Days in range", "区间天数"],
+  queued_for_analysis: ["Older posts queued for analysis", "补排队分析的旧帖"],
   imported: ["Imported", "已导入"],
   posts_collected: ["Posts collected", "采集帖数"],
   deep_reads: ["Posts read in full", "深读帖数"],
@@ -158,8 +164,27 @@ function scheduleLabel(schedule: Job["schedule"], c: Copy) {
     : c(`Every ${minutes} min`, `每 ${minutes} 分钟`);
 }
 
-function eventLabel(code: string, c: Copy) {
+// Why a day got no X sentiment digest; reported as skip_<reason> with a day count.
+const skipLabels: Record<string, [string, string]> = {
+  analysis_pending: ["posts still being analyzed", "帖子仍在分析"],
+  analysis_missing: ["posts without analysis", "有帖子缺少分析"],
+  no_related_posts: ["no stock-related posts", "没有股票相关帖子"],
+  deepseek_unavailable: ["DeepSeek unreachable", "无法连接 DeepSeek"],
+  invalid_model_response: ["invalid model response", "模型返回无效"],
+  incomplete_classification: ["incomplete classification", "情绪标注不完整"],
+  no_traceable_topics: ["no traceable topics", "没有可溯源的话题"],
+  validation_failed: ["digest failed validation", "日报未通过校验"],
+};
+
+function eventLabel(code: string, c: Copy): string {
   if (Object.prototype.hasOwnProperty.call(eventLabels, code)) return c(...eventLabels[code]);
+  const skip = /^skip_(.+)$/.exec(code)?.[1];
+  if (skip) {
+    const reason = Object.prototype.hasOwnProperty.call(skipLabels, skip)
+      ? c(...skipLabels[skip])
+      : eventLabel(skip, c);
+    return c(`Days skipped: ${reason}`, `跳过天数：${reason}`);
+  }
   const http = /^model_http_(\d{3})$/.exec(code)?.[1];
   return http
     ? c(`DeepSeek request failed (HTTP ${http})`, `DeepSeek 请求失败（HTTP ${http}）`)

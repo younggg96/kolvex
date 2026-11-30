@@ -189,5 +189,65 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(commands[-2:], ["enable", "bootstrap"])
 
 
+
+class SentimentBackfillLogTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def records(self):
+        paths = list(self.root.glob("data/incoming/sentiment-*/workflow-result.json"))
+        return [json.loads(path.read_text()) for path in paths]
+
+    def test_backfill_keeps_a_run_record_for_the_admin_panel(self):
+        seen = []
+
+        def backfill(service, start, end, overwrite, progress):
+            progress({"status": "analyzing", "queued_for_analysis": 4})
+            seen.extend(self.records())
+            progress({"status": "summarizing", "written": [], "skipped": {}, "todo": 2})
+            return {"written": ["2026-11-20"], "skipped": {"2026-11-19": "no_related_posts"}}
+
+        with (
+            patch.object(workflow.sync, "backfill_sentiment", side_effect=backfill),
+            patch.object(workflow.subprocess, "run") as run,
+        ):
+            result = workflow.backfill_with_log(Mock(), None, None, False, self.root)
+        self.assertEqual(result["written"], ["2026-11-20"])
+        self.assertEqual(seen[0]["status"], "analyzing")
+        self.assertEqual(seen[0]["kind"], "sentiment")
+        [record] = self.records()
+        self.assertEqual(record["status"], "partial")
+        self.assertIn("finished_at", record)
+        self.assertEqual(record["todo"], 2)
+        # The reporter is asked for a fresh snapshot, at least once at the end.
+        self.assertIn("kickstart", run.call_args.args[0])
+
+    def test_failed_backfill_records_only_the_error_class(self):
+        with (
+            patch.object(
+                workflow.sync, "backfill_sentiment", side_effect=RuntimeError("key sk-secret")
+            ),
+            patch.object(workflow.subprocess, "run"),
+        ):
+            with self.assertRaises(RuntimeError):
+                workflow.backfill_with_log(Mock(), None, None, False, self.root)
+        [record] = self.records()
+        self.assertEqual((record["status"], record["error"]), ("failed", "RuntimeError"))
+        self.assertNotIn("secret", json.dumps(record))
+
+    def test_rejected_range_leaves_no_run_record(self):
+        with (
+            patch.object(workflow.sync, "backfill_sentiment", side_effect=ValueError("range")),
+            patch.object(workflow.subprocess, "run"),
+        ):
+            with self.assertRaises(ValueError):
+                workflow.backfill_with_log(Mock(), None, None, False, self.root)
+        self.assertEqual(self.records(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

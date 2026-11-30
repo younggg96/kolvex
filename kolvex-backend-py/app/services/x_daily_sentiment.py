@@ -438,8 +438,14 @@ def backfill_dates(start: date, end: date | None, now: datetime | None = None) -
     return [end - timedelta(days=offset) for offset in range(count)]
 
 
-def build_days(db, api_key, dates, *, overwrite=False, limit=None, now=None, client=None):
-    """Write digests for the given days. Saved days are kept unless overwrite is set."""
+def build_days(
+    db, api_key, dates, *, overwrite=False, limit=None, now=None, client=None, on_day=None
+):
+    """Write digests for the given days. Saved days are kept unless overwrite is set.
+
+    on_day, if given, receives the running result first with the days still to build
+    (as "todo"), then after each day is written or skipped (for progress logs).
+    """
     now = now or datetime.now(timezone.utc)
     result = {"model": MODEL, "written": [], "skipped": {}}
     try:
@@ -447,6 +453,20 @@ def build_days(db, api_key, dates, *, overwrite=False, limit=None, now=None, cli
     except Exception:
         return {**result, "error": "sentiment_table_unavailable"}
     todo = [value for value in dates if value.isoformat() not in done]
+
+    def report():
+        if on_day:
+            # Copies, so a saved update is not changed by later days.
+            on_day(
+                {
+                    **result,
+                    "written": list(result["written"]),
+                    "skipped": dict(result["skipped"]),
+                    "todo": len(todo),
+                }
+            )
+
+    report()
     if not todo:
         return result
     if not api_key:
@@ -461,12 +481,15 @@ def build_days(db, api_key, dates, *, overwrite=False, limit=None, now=None, cli
                 day, skipped = make_day(db, client, date_pt, now)
             except DigestError as error:
                 result["skipped"][date_pt.isoformat()] = str(error)
+                report()
                 continue
             if skipped:
                 result["skipped"][date_pt.isoformat()] = skipped
+                report()
                 continue
             upsert_day(db, day)
             result["written"].append(day["date_pt"])
+            report()
     finally:
         if owned:
             client.close()

@@ -1,7 +1,7 @@
 /** Share links for any piece of content: types, URLs and the text recipients receive. */
 
 export type ShareKind =
-  "chat" | "opinion" | "x_post" | "person_update" | "options_candidate" | "research";
+  "chat" | "opinion" | "x_post" | "person_update" | "options_candidate" | "research" | "brief";
 
 export interface ShareTarget {
   kind: ShareKind;
@@ -89,6 +89,7 @@ export const SHARE_KIND_LABELS: Record<ShareKind, [en: string, zh: string]> = {
   person_update: ["Key-person update", "人物动态"],
   options_candidate: ["Options activity", "期权异动"],
   research: ["AI research", "AI 研究"],
+  brief: ["Daily brief", "日报"],
 };
 
 const SENTIMENT: Record<string, [string, string]> = {
@@ -160,6 +161,8 @@ export function shareHeadline(share: Pick<ContentShare, "kind" | "card">, zh: bo
         .join(" · ");
     case "research":
       return `${ticker} · ${pick(SHARE_KIND_LABELS.research)}`;
+    case "brief":
+      return card.title || pick(SHARE_KIND_LABELS.brief);
   }
 }
 
@@ -189,6 +192,8 @@ export function shareBody(share: Pick<ContentShare, "kind" | "card">, zh: boolea
       return str(zh ? data.thesis_zh : data.thesis_en);
     case "research":
       return markdownToText(str(data.plan));
+    case "brief":
+      return [str(data.subtitle), markdownToText(str(data.body))].filter(Boolean).join("\n\n");
   }
 }
 
@@ -235,7 +240,8 @@ export function shareSourceUrl(card: ShareCard, origin: string = SHARE_ORIGIN): 
   return "";
 }
 
-/** Text for pasting into WeChat, Xiaohongshu, Telegram… Long bodies are clipped. */
+/** Text for pasting into WeChat, Xiaohongshu, Telegram… Long bodies are clipped, except a
+ * daily brief, which is shared as the whole issue. */
 export function shareText(share: ContentShare, zh: boolean, url: string): string {
   if (requiresSignIn(share)) {
     return [shareHeadline(share, zh), shareSummary(share, zh), url].join("\n\n");
@@ -243,7 +249,9 @@ export function shareText(share: ContentShare, zh: boolean, url: string): string
   const source = shareSourceUrl(share.card);
   return [
     shareHeadline(share, zh),
-    clip(shareBody(share, zh) || shareSummary(share, zh), 900),
+    share.kind === "brief"
+      ? shareBody(share, zh)
+      : clip(shareBody(share, zh) || shareSummary(share, zh), 900),
     source && `${zh ? "原始来源" : "Source"}：${source}`,
     `${zh ? "在 Kolvex 查看" : "View on Kolvex"}：${url}`,
   ]

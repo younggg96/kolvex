@@ -17,7 +17,7 @@ HOME = Path.home()
 APP_SUPPORT = HOME / "Library" / "Application Support" / "Kolvex"
 FEAR_LOG = Path(__file__).resolve().parents[1] / "fear-greed" / "logs" / "collect.log"
 MAX_RUNS = 12
-ACTIVE = {"preparing", "collecting", "summarizing"}
+ACTIVE = {"preparing", "collecting", "analyzing", "summarizing"}
 WORKFLOW_STATE = {
     "complete": "complete",
     "partial": "partial",
@@ -53,6 +53,17 @@ REASONS = {
     "limit",
     "profile_unavailable",
     "checkpoint_missing",
+}
+# Why a day had no X sentiment digest (app/services/x_daily_sentiment.py).
+DIGEST_REASONS = {
+    "analysis_pending",
+    "analysis_missing",
+    "no_related_posts",
+    "deepseek_unavailable",
+    "invalid_model_response",
+    "incomplete_classification",
+    "no_traceable_topics",
+    "validation_failed",
 }
 
 
@@ -151,6 +162,25 @@ def workflow_run(job, result, state, log_time=None):
         return None
     status = WORKFLOW_STATE.get(raw, "failed")
     events = []
+    if result.get("kind") == "sentiment":
+        events.append({"code": "sentiment_backfill"})
+        written, skipped = result.get("written"), result.get("skipped")
+        if isinstance(written, list):
+            events.append({"code": "sentiment_days_written", "count": len(written)})
+        if type(result.get("todo")) is int:
+            events.append({"code": "sentiment_days_todo", "count": result["todo"]})
+        if type(result.get("days")) is int:
+            events.append({"code": "sentiment_days_total", "count": result["days"]})
+        if isinstance(skipped, dict):
+            reasons = Counter(
+                code if code in DIGEST_REASONS else normalize_reason(str(reason))
+                for reason in skipped.values()
+                for code in [str(reason).partition(":")[0]]
+            )
+            for code, total in sorted(reasons.items()):
+                events.append({"code": "skip_" + code, "count": total})
+        if type(result.get("queued_for_analysis")) is int:
+            events.append({"code": "queued_for_analysis", "count": result["queued_for_analysis"]})
     if raw in ACTIVE:
         # A persisted in-progress file can outlive a crashed worker. An idle
         # LaunchAgent can also coexist with a manual run, so keep it uncertain.
@@ -224,6 +254,11 @@ def workflow_runs(job, root, state):
         else "data/run-*/workflow-result.json"
     )
     paths = sorted(root.glob(pattern), reverse=True)[:MAX_RUNS]
+    if job == "x":
+        # Manual daily-sentiment backfills (run.sh sentiment) keep their own run records.
+        paths += sorted(
+            root.glob("data/incoming/sentiment-*/workflow-result.json"), reverse=True
+        )[:MAX_RUNS]
     state_dir = root / "state"
     scheduler_log = state_dir / "scheduler.log"
     runs = {}

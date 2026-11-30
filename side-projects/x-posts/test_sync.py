@@ -161,7 +161,7 @@ class SyncTests(unittest.TestCase):
             ) as queue,
             patch(
                 "app.services.x_post_analysis.analyze_pending",
-                side_effect=lambda db, key: calls.append("analyse") or {"analyzed": 6},
+                side_effect=lambda db, key, on_batch: calls.append("analyse") or {"analyzed": 6},
             ),
             patch(
                 "app.services.x_daily_sentiment.build_days",
@@ -175,6 +175,43 @@ class SyncTests(unittest.TestCase):
         self.assertTrue(build.call_args.kwargs["overwrite"])
         self.assertEqual(result["queued_for_analysis"], 6)
         self.assertEqual((result["from"], result["to"]), ("2026-11-19", "2026-11-20"))
+
+    def test_backfill_reports_each_stage_to_progress(self):
+        from datetime import date
+        from unittest.mock import patch
+
+        def analyse(db, key, on_batch):
+            on_batch({"analyzed": 8})
+            return {"analyzed": 8}
+
+        def build(*args, on_day, **kwargs):
+            on_day({"written": [], "skipped": {}, "todo": 1})
+            on_day({"written": ["2026-11-20"], "skipped": {}, "todo": 1})
+            return {"written": ["2026-11-20"], "skipped": {}}
+
+        updates = []
+        with (
+            patch.dict(os.environ, {"DEEPSEEK_API_KEY": "key"}),
+            patch(
+                "app.services.x_daily_sentiment.backfill_dates",
+                return_value=[date(2026, 11, 20)],
+            ),
+            patch("app.services.x_daily_sentiment.queue_unanalyzed", return_value=2),
+            patch("app.services.x_post_analysis.analyze_pending", side_effect=analyse),
+            patch("app.services.x_daily_sentiment.build_days", side_effect=build),
+        ):
+            result = sync.backfill_sentiment(
+                self.service, date(2026, 11, 20), progress=updates.append
+            )
+        self.assertEqual(
+            [update["status"] for update in updates],
+            ["analyzing", "analyzing", "analyzing", "summarizing", "summarizing", "summarizing"],
+        )
+        self.assertEqual(updates[1]["queued_for_analysis"], 2)
+        self.assertEqual(updates[2]["analysis"], {"analyzed": 8})
+        self.assertEqual(updates[-1]["written"], ["2026-11-20"])
+        self.assertEqual((result["days"], result["todo"]), (1, 1))
+        self.assertEqual(result["written"], ["2026-11-20"])
 
     def test_backfill_needs_a_deepseek_key_before_touching_the_database(self):
         from datetime import date

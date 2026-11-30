@@ -130,6 +130,22 @@ export interface MarketRiskHistory {
   events: StageEvent[];
 }
 
+/** Bilingual names shared by the full page and the market overview rail card. */
+export const RISK_LEVEL_LABELS: Record<RiskLevel, readonly [string, string]> = {
+  low: ["Low", "低"],
+  moderate: ["Moderate", "中等"],
+  elevated: ["Elevated", "偏高"],
+  high: ["High", "高"],
+  extreme: ["Extreme", "极高"],
+};
+
+export const RISK_STAGE_LABELS: Record<RiskStage, readonly [string, string]> = {
+  stable: ["Stable", "平稳"],
+  stress_build_up: ["Stress build-up", "压力积累"],
+  stress_acceleration: ["Stress acceleration", "压力加速"],
+  post_stress_normalization: ["Post-stress normalization", "压力后修复"],
+};
+
 /** Display tone for a risk level; text always accompanies the colour. */
 export function levelTone(level: RiskLevel): "positive" | "muted" | "warning" | "negative" {
   if (level === "low") return "positive";

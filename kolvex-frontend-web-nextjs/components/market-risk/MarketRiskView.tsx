@@ -36,6 +36,7 @@ import { useTranslation } from "@/lib/i18n/LanguageProvider";
 import { withSign } from "@/lib/format";
 import {
   HISTORY_RANGES,
+  RISK_LEVEL_LABELS,
   STAGE_ORDER,
   fetchMarketRiskHistory,
   fetchMarketRiskLatest,
@@ -130,13 +131,7 @@ export function stageCopy(stage: RiskStage, c: Copy) {
 }
 
 function levelLabel(level: RiskLevel, c: Copy) {
-  return {
-    low: c("Low", "低"),
-    moderate: c("Moderate", "中等"),
-    elevated: c("Elevated", "偏高"),
-    high: c("High", "高"),
-    extreme: c("Extreme", "极高"),
-  }[level];
+  return c(...RISK_LEVEL_LABELS[level]);
 }
 
 function metricName(row: Pick<MetricRow, "metric_key">, c: Copy) {

@@ -347,5 +347,13 @@ def test_overwrite_rebuilds_saved_days():
         ),
         model_reply(topic_result()),
     ]
-    result = service.build_days(db, "key", [DAY], overwrite=True, now=NOW, client=client)
+    progress = []
+    result = service.build_days(
+        db, "key", [DAY], overwrite=True, now=NOW, client=client, on_day=progress.append
+    )
     assert result["written"] == ["2026-11-20"]
+    # Once with the work ahead, then after each day.
+    assert [(update["todo"], update["written"]) for update in progress] == [
+        (1, []),
+        (1, ["2026-11-20"]),
+    ]

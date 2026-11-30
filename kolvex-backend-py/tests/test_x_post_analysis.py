@@ -80,9 +80,11 @@ def test_drains_pending_only_and_writes_analysis_without_mutating_source():
     with patch(
         "app.services.x_post_analysis.analyze_batch", return_value={POST["id"]: analysis}
     ) as model:
-        result = analyze_pending(db, "test-key")
+        progress = []
+        result = analyze_pending(db, "test-key", on_batch=progress.append)
         again = analyze_pending(db, "test-key")
     assert result["analyzed"] == result["low_relevance"] == 1
+    assert [update["analyzed"] for update in progress] == [1]
     assert again["analyzed"] == 0
     model.assert_called_once()
     table.update.assert_called_once_with({"ai_analysis": analysis})

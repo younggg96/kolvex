@@ -369,6 +369,75 @@ def run_once(timeout=DEFAULT_TIMEOUT_SECONDS, root=ROOT):
         return result
 
 
+REPORTER_LABEL = "app.kolvex.automation-reporter"
+REPORT_EVERY_SECONDS = 60
+
+
+def progress_line(result):
+    """One terminal line per update; stdout stays reserved for the final JSON."""
+    analysis = result.get("analysis") or {}
+    if result["status"] == "analyzing":
+        return (
+            f"分析帖子：待分析 {result.get('queued_for_analysis', '…')}，"
+            f"已分析 {analysis.get('analyzed', 0)}"
+        )
+    done = len(result.get("written") or []) + len(result.get("skipped") or {})
+    return (
+        f"生成日报：{done}/{result.get('todo', '…')} 天"
+        f"（已写入 {len(result.get('written') or [])}，跳过 {len(result.get('skipped') or {})}）"
+    )
+
+
+def backfill_with_log(service, start, end, overwrite, root=ROOT):
+    """Run a sentiment backfill and keep a run record the automation reporter picks up.
+
+    The record lives next to collection runs (data/incoming/sentiment-*/workflow-result.json)
+    and is rewritten on every step, so the admin panel shows a backfill while it runs.
+    """
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    path = root / "data" / "incoming" / f"sentiment-{stamp}-{uuid.uuid4().hex[:8]}"
+    path = path / "workflow-result.json"
+    record = {"kind": "sentiment", "started_at": sync.now(), "status": "analyzing"}
+    last_kick = 0.0
+
+    def save(fields, final=False):
+        nonlocal last_kick
+        record.update(fields)
+        try:
+            sync.atomic_json(path, record)
+        except OSError:
+            pass  # The log is best effort; the backfill itself must not fail on it.
+        if not final:
+            print(progress_line(record), file=sys.stderr, flush=True)
+        # Ask the reporter for an early snapshot instead of waiting up to 5 minutes.
+        if final or time.monotonic() - last_kick >= REPORT_EVERY_SECONDS:
+            last_kick = time.monotonic()
+            subprocess.run(
+                ["/bin/launchctl", "kickstart", f"gui/{os.getuid()}/{REPORTER_LABEL}"],
+                capture_output=True,
+                check=False,
+            )
+
+    save({})
+    try:
+        result = sync.backfill_sentiment(service, start, end, overwrite, progress=save)
+    except KeyboardInterrupt:
+        save({"status": "interrupted", "finished_at": sync.now()}, final=True)
+        raise
+    except ValueError:
+        # A rejected date range never started; keep it out of the run history.
+        shutil.rmtree(path.parent, ignore_errors=True)
+        raise
+    except Exception as error:
+        # Provider errors may contain credentials. Persist only the error class.
+        save({"status": "failed", "error": type(error).__name__, "finished_at": sync.now()}, True)
+        raise
+    failed = result.get("error") or (result.get("analysis") or {}).get("error")
+    status = "partial" if failed or result.get("skipped") else "complete"
+    save({**result, "status": status, "finished_at": sync.now()}, final=True)
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -413,7 +482,7 @@ def main():
         try:
             with workflow_lock(ROOT), sync.locked(ROOT):
                 service = sync.XContentService(sync.database())
-                result = sync.backfill_sentiment(service, args.start, args.end, args.overwrite)
+                result = backfill_with_log(service, args.start, args.end, args.overwrite)
         except BlockingIOError:
             print(json.dumps({"status": "busy"}))
             return 1

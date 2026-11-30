@@ -21,6 +21,7 @@ import {
   type BriefSearchParams,
   type DailyBrief,
 } from "@/lib/dailyBriefs";
+import { ShareButton } from "@/components/share/ShareButton";
 import BriefCalendar from "./BriefCalendar";
 import BriefContent from "./BriefContent";
 import BriefState from "./BriefState";
@@ -110,16 +111,25 @@ export default function BriefLibrary({ searchParams }: { searchParams?: BriefSea
                   ))}
                 </TabsList>
               )}
-              <Button
-                variant="ghost"
-                size="sm"
-                className="ml-auto min-h-11 shrink-0 max-md:!w-11 max-md:!p-0"
-                disabled={loading}
-                onClick={retry}
-              >
-                <RefreshCw className="h-4 w-4 md:mr-1 md:h-3.5 md:w-3.5" aria-hidden="true" />
-                <span className="max-md:sr-only">{t("common.refresh")}</span>
-              </Button>
+              <div className="ml-auto flex shrink-0 items-center gap-1">
+                {data && !error && (
+                  <ShareButton
+                    target={{ kind: "brief", sourceId: data.payload.brief.id }}
+                    size="sm"
+                    className="min-h-11 shrink-0 max-md:!w-11 max-md:!p-0 [&>span]:max-md:sr-only"
+                  />
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="min-h-11 shrink-0 max-md:!w-11 max-md:!p-0"
+                  disabled={loading}
+                  onClick={retry}
+                >
+                  <RefreshCw className="h-4 w-4 md:mr-1 md:h-3.5 md:w-3.5" aria-hidden="true" />
+                  <span className="max-md:sr-only">{t("common.refresh")}</span>
+                </Button>
+              </div>
             </div>
             <TabsContent
               value={type}

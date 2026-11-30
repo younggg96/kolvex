@@ -90,8 +90,11 @@ def analyze_batch(client, posts):
         raise AnalysisError("invalid_model_response") from None
 
 
-def analyze_pending(db, api_key):
-    """Drain the import queue. A failed analysis leaves committed source data and queue intact."""
+def analyze_pending(db, api_key, on_batch=None):
+    """Drain the import queue. A failed analysis leaves committed source data and queue intact.
+
+    on_batch, if given, receives the running result after each batch (for progress logs).
+    """
     result = {"model": MODEL, "analyzed": 0, "low_relevance": 0, "uncertain": 0, "deferred": 0}
     after = None
     with httpx.Client(headers={"Authorization": f"Bearer {api_key}"}, timeout=75) as client:
@@ -121,6 +124,8 @@ def analyze_pending(db, api_key):
                 if str(error) == "invalid_model_response":
                     result["deferred"] += len(posts)
                     result["error"] = str(error)
+                    if on_batch:
+                        on_batch(dict(result))
                     continue
                 return {**result, "error": str(error)}
             for post_id, analysis in analyses.items():
@@ -138,3 +143,5 @@ def analyze_pending(db, api_key):
                     result["analyzed"] += 1
                     result["low_relevance"] += int(analysis["stock_relevance"] == "low")
                     result["uncertain"] += int(analysis["stock_relevance"] == "uncertain")
+            if on_batch:
+                on_batch(dict(result))

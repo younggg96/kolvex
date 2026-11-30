@@ -285,3 +285,34 @@ def test_routes(monkeypatch):
     assert client.get("/shares/bad").status_code == 422
     assert client.delete(f"/shares/{share_id}").status_code == 200
     assert client.get(f"/shares/{share_id}").status_code == 404
+
+
+def test_brief_share_keeps_every_text_field_in_reader_language():
+    import json
+    from pathlib import Path
+
+    sample = Path(__file__).resolve().parents[2] / "docs/examples/bilingual-weekend-2026-11-01.json"
+    payload = json.loads(sample.read_text())
+    brief_id = payload["brief"]["id"]
+    db = FakeDB(daily_briefs=[{"id": brief_id, "payload": payload, "revision": 1}])
+    zh = shares.create_share(db, USER, "brief", brief_id, "zh")
+    en = shares.create_share(db, USER, "brief", brief_id, "en")
+    assert zh["visibility"] == "public" and zh["id"] != en["id"]
+    body = zh["card"]["data"]["body"]
+    for section in payload["sections"]:
+        assert f"## {section['title']}" in body
+        for item in section.get("items") or []:
+            assert item["title"] in body
+            for key in ("summary", "detail"):
+                if item.get(key):
+                    assert item[key] in body
+    if payload.get("disclaimer"):
+        assert body.endswith(payload["disclaimer"])
+    assert zh["card"]["title"] == payload["brief"]["headline"]
+    assert en["card"]["title"] == payload["translations"]["en"]["headline"]
+    assert en["card"]["data"]["language"] == "en"
+    assert zh["card"]["data"]["edition"] == "周末简报"
+    with pytest.raises(shares.ShareError):
+        shares.create_share(db, USER, "brief", "evening-2020-01-01", "zh")
+    with pytest.raises(shares.ShareError):
+        shares.create_share(db, USER, "brief", "../x", "zh")

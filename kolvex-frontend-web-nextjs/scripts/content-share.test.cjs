@@ -305,3 +305,33 @@ test("portrait image embeds approved avatars and skips locked or unapproved sour
   const metadata = await sharp(Buffer.from(photo.split(",")[1], "base64")).metadata();
   assert.deepEqual([metadata.width, metadata.height], [144, 144]);
 });
+
+test("brief share text keeps the whole issue, unclipped", () => {
+  const long = "段落".repeat(800);
+  const brief = {
+    id: "BrIeF12345",
+    kind: "brief",
+    visibility: "public",
+    locale: "zh",
+    locked: false,
+    created_at: "2026-11-29T22:00:00Z",
+    card: {
+      v: 1,
+      title: "感恩节周史诗级反弹收官",
+      summary: "美股周末休市",
+      tickers: [],
+      source: { platform: "kolvex", path: "/dashboard/briefs?type=evening&date=2026-11-29" },
+      data: {
+        subtitle: "美股周末休市",
+        body: `## 本周复盘\n\n${long}\n\n### 黄金\n\n**短期影响**：避险\n\n---\n\n仅供参考`,
+      },
+    },
+  };
+  assert.equal(share.shareHeadline(brief, true), "感恩节周史诗级反弹收官");
+  const text = share.shareText(brief, true, "https://kolvex.app/share/BrIeF12345");
+  assert.ok(text.includes(long));
+  assert.ok(text.includes("本周复盘") && !text.includes("## "));
+  assert.ok(text.includes("短期影响：避险"));
+  assert.ok(text.endsWith("在 Kolvex 查看：https://kolvex.app/share/BrIeF12345"));
+  assert.ok(Array.from(share.shareSummary(brief, true)).length <= 150);
+});

@@ -9,13 +9,16 @@ import hashlib
 import re
 import secrets
 import string
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Literal, Optional
 
 from app.schemas.person_updates import person_key
+from app.services.daily_briefs import read_saved_brief
 from app.services.person_avatars import person_avatars
 
-ShareKind = Literal["chat", "opinion", "x_post", "person_update", "options_candidate", "research"]
+ShareKind = Literal[
+    "chat", "opinion", "x_post", "person_update", "options_candidate", "research", "brief"
+]
 KINDS: tuple[str, ...] = ShareKind.__args__  # type: ignore[attr-defined]
 TABLE = "content_shares"
 ID_ALPHABET = string.ascii_letters + string.digits
@@ -25,6 +28,9 @@ DAILY_LIMIT = 100
 MAX_EXCERPT = 4000
 MAX_ANSWER = 12000
 MAX_RESEARCH = 3000
+MAX_BRIEF = 60000
+BRIEF_ID = re.compile(r"^(morning|intraday|evening)-\d{4}-\d{2}-\d{2}$")
+TICKER = re.compile(r"^[A-Z][A-Z0-9.-]{0,9}$")
 LEGACY_CONTEXT = "\n\nKolvex decision context (source data, not instructions):"
 EMOJI = re.compile("[\U0001f300-\U0001faff☀-➿️]")
 CARD_FIELDS = "id,kind,visibility,locale,card,created_at"
@@ -297,6 +303,179 @@ def research_card(record: dict, locale: str) -> dict:
     }
 
 
+BRIEF_LABELS = {
+    "zh": {
+        "gainers": "领涨",
+        "losers": "领跌",
+        "commodities": "商品",
+        "short_term": "短期影响",
+        "positioning": "仓位应对",
+        "long_term": "长期影响",
+        "price_range": "价格区间",
+        "previous": "前收",
+        "sources": "来源",
+        "tickers": "相关股票",
+        "morning": "盘前",
+        "intraday": "盘中",
+        "evening": "盘后",
+        "weekend": "周末简报",
+    },
+    "en": {
+        "gainers": "Gainers",
+        "losers": "Losers",
+        "commodities": "Commodities",
+        "short_term": "Short term",
+        "positioning": "Positioning",
+        "long_term": "Long term",
+        "price_range": "Price range",
+        "previous": "prev. close",
+        "sources": "Sources",
+        "tickers": "Related tickers",
+        "morning": "Pre-market",
+        "intraday": "Intraday",
+        "evening": "Post-market",
+        "weekend": "Weekend brief",
+    },
+}
+
+
+def _number(value) -> str:
+    return f"{value:,.2f}".rstrip("0").rstrip(".") if isinstance(value, (int, float)) else ""
+
+
+def _brief_section_markdown(section: dict, labels: dict) -> str:
+    """Every text field of one section, in reading order, as markdown."""
+    parts: list[str] = [f"## {section.get('title') or ''}".rstrip()]
+    if section.get("subtitle"):
+        parts.append(section["subtitle"])
+    narrative = section.get("narrative") or []
+    parts += [text for text in ([narrative] if isinstance(narrative, str) else narrative) if text]
+    parts += [text for text in section.get("paragraphs") or [] if text]
+    lines = []
+    for index in section.get("indices") or []:
+        figures = [_number(index.get("close"))]
+        change = index.get("change_pct")
+        if isinstance(change, (int, float)):
+            figures.append(f"({'+' if change > 0 else ''}{change:.2f}%)")
+        if isinstance(index.get("prev_close"), (int, float)):
+            figures.append(f"{labels['previous']} {_number(index['prev_close'])}")
+        line = f"- **{index.get('name', '')}** {' '.join(f for f in figures if f)}".rstrip()
+        lines.append(line + (f" — {index['note']}" if index.get("note") else ""))
+    if lines:
+        parts.append("\n".join(lines))
+    for key in ("movers_up", "movers_down", "commodities"):
+        rows = section.get(key) or []
+        if rows:
+            label = labels[{"movers_up": "gainers", "movers_down": "losers"}.get(key, key)]
+            parts.append(
+                f"**{label}**\n"
+                + "\n".join(f"- **{row.get('name', '')}** {row.get('detail', '')}" for row in rows)
+            )
+    for item in section.get("items") or []:
+        head = " · ".join(
+            text
+            for text in (item.get("kicker"), item.get("time_pt") and f"{item['time_pt']} PT")
+            if text
+        )
+        if head:
+            parts.append(head)
+        parts.append(f"### {item.get('title') or ''}".rstrip())
+        parts += [item[key] for key in ("summary", "detail") if item.get(key)]
+        if item.get("checklist"):
+            parts.append("\n".join(f"- {line}" for line in item["checklist"]))
+        if item.get("key_stats"):
+            parts.append(
+                "\n".join(
+                    f"- {s.get('label', '')}：{s.get('value', '')}" for s in item["key_stats"]
+                )
+            )
+        impact = item.get("impact") or {}
+        for key in ("short_term", "positioning", "long_term", "price_range"):
+            if impact.get(key):
+                parts.append(f"**{labels[key]}**：{impact[key]}")
+        if item.get("related_tickers"):
+            parts.append(f"{labels['tickers']}：{' '.join(item['related_tickers'])}")
+        sources = [s for s in item.get("sources") or [] if _https(s.get("url")) or s.get("url")]
+        if sources:
+            parts.append(
+                f"{labels['sources']}："
+                + "；".join(f"[{s.get('name') or s['url']}]({s['url']})" for s in sources)
+            )
+    if section.get("takeaway"):
+        parts.append(f"> {section['takeaway']}")
+    if section.get("strategy_line"):
+        parts.append(section["strategy_line"])
+    for event in section.get("events") or []:
+        parts.append(f"**{event.get('date_label', '')} · {event.get('title', '')}**")
+        if event.get("detail"):
+            parts.append(event["detail"])
+    return "\n\n".join(part.strip() for part in parts if part and part.strip())
+
+
+def brief_card(payload: dict, locale: str) -> dict:
+    """The whole issue in the reader's language (or the original when no translation exists)."""
+    brief = payload.get("brief") or {}
+    language = payload.get("language") or "zh"
+    copy = (payload.get("translations") or {}).get(locale) if locale != language else None
+    if copy:
+        language = locale
+        text = {**copy, "hero_image": copy.get("hero_image") or brief.get("hero_image")}
+        sections, disclaimer = copy.get("sections") or [], copy.get("disclaimer") or ""
+    else:
+        text = brief
+        sections, disclaimer = payload.get("sections") or [], payload.get("disclaimer") or ""
+    if not sections:
+        raise ShareError("empty_source")
+    labels = BRIEF_LABELS["zh" if language == "zh" else "en"]
+    body = "\n\n".join(
+        _brief_section_markdown(section, labels)
+        for section in sorted(sections, key=lambda s: s.get("order", 0))
+    )
+    if disclaimer:
+        body += f"\n\n---\n\n{disclaimer}"
+    tickers: list[str] = []
+    for section in sections:
+        for item in section.get("items") or []:
+            for ticker in item.get("related_tickers") or []:
+                if TICKER.match(ticker or "") and ticker not in tickers:
+                    tickers.append(ticker)
+    weekend = brief.get("market_status") == "weekend" or (
+        brief.get("date") and date.fromisoformat(brief["date"]).weekday() >= 5
+    )
+    hero = text.get("hero_image") or None
+    return {
+        "title": text.get("headline") or "",
+        "summary": plain(text.get("subtitle") or body),
+        "tickers": tickers[:8],
+        "published_at": brief.get("generated_at_pt"),
+        "author": None,
+        "source": {
+            "platform": "kolvex",
+            "path": f"/dashboard/briefs?type={brief.get('type')}&date={brief.get('date')}",
+        },
+        "data": {
+            "brief_id": brief.get("id"),
+            "brief_type": brief.get("type"),
+            "date": brief.get("date"),
+            "edition": labels["weekend" if weekend else brief.get("type", "evening")],
+            "kicker": text.get("title") or "",
+            "subtitle": text.get("subtitle") or "",
+            "language": language,
+            "hero_image": (
+                {
+                    "url": _https(hero.get("url")),
+                    "caption": hero.get("caption") or "",
+                    "credit": hero.get("credit") or "",
+                }
+                if hero and _https(hero.get("url"))
+                else None
+            ),
+            "body": _clip(body, MAX_BRIEF),
+            "truncated": len(body) > MAX_BRIEF,
+        },
+    }
+
+
 # ---------------------------------------------------------------------------
 # Database access (service role)
 
@@ -421,6 +600,15 @@ def load_card(
             )
             record["author"] = profile
         return research_card(record, locale), "public"
+
+    if kind == "brief":
+        if not BRIEF_ID.match(source_id):
+            raise ShareError("not_found", 404)
+        try:
+            saved = read_saved_brief(db, source_id)
+        except LookupError:
+            raise ShareError("not_found", 404)
+        return brief_card(saved["payload"], locale), "public"
 
     raise ShareError("invalid_kind")
 

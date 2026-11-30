@@ -266,11 +266,12 @@ def post_process(root, service):
     return result
 
 
-def backfill_sentiment(service, start, end=None, overwrite=False):
+def backfill_sentiment(service, start, end=None, overwrite=False, progress=None):
     """Daily sentiment for a range of past days, from posts already in the database.
 
     Posts imported before the per-post analysis existed are queued and analysed first,
-    so a day is never summarised from only part of its posts.
+    so a day is never summarised from only part of its posts. progress, if given, receives
+    the partial result whenever it changes, with "status" set to the current stage.
     """
     from app.services.x_daily_sentiment import backfill_dates, build_days, queue_unanalyzed
     from app.services.x_post_analysis import analyze_pending
@@ -279,16 +280,28 @@ def backfill_sentiment(service, start, end=None, overwrite=False):
     api_key = os.getenv("DEEPSEEK_API_KEY")
     if not api_key:
         raise RuntimeError("DEEPSEEK_API_KEY is required to analyse posts and build the digests")
+    result = {"from": dates[-1].isoformat(), "to": dates[0].isoformat(), "days": len(dates)}
+
+    def update(status, **fields):
+        result.update(fields)
+        if progress:
+            progress({**result, "status": status})
+
+    update("analyzing")
     queued = sum(queue_unanalyzed(service.db, value) for value in dates)
-    analysis = analyze_pending(service.db, api_key)
-    days = build_days(service.db, api_key, dates, overwrite=overwrite)
-    return {
-        "from": dates[-1].isoformat(),
-        "to": dates[0].isoformat(),
-        "queued_for_analysis": queued,
-        "analysis": analysis,
-        **days,
-    }
+    update("analyzing", queued_for_analysis=queued)
+    analysis = analyze_pending(
+        service.db, api_key, on_batch=lambda partial: update("analyzing", analysis=partial)
+    )
+    update("summarizing", analysis=analysis)
+    days = build_days(
+        service.db,
+        api_key,
+        dates,
+        overwrite=overwrite,
+        on_day=lambda partial: update("summarizing", **partial),
+    )
+    return {**result, **days}
 
 
 def main():

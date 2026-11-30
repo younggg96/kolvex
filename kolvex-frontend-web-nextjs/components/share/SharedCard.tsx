@@ -243,6 +243,32 @@ function KindBody({ share }: { share: Pick<ContentShare, "kind" | "card"> }) {
           <Markdown>{str(data.plan)}</Markdown>
         </div>
       );
+    case "brief": {
+      const hero = data.hero_image as { url?: string; caption?: string } | null;
+      return (
+        <div className="space-y-4">
+          {hero?.url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={hero.url}
+              alt={hero.caption || ""}
+              loading="lazy"
+              className="max-h-96 w-full rounded-2xl border border-border object-cover"
+            />
+          )}
+          <div className="space-y-1.5">
+            <p className="text-xs text-muted-foreground">
+              {[str(data.edition), str(data.kicker)].filter(Boolean).join(" · ")}
+            </p>
+            <p className="text-lg font-semibold leading-snug">{share.card.title}</p>
+            {str(data.subtitle) && (
+              <p className="text-sm leading-6 text-muted-foreground">{str(data.subtitle)}</p>
+            )}
+          </div>
+          <Markdown>{str(data.body)}</Markdown>
+        </div>
+      );
+    }
   }
 }
 
@@ -257,7 +283,9 @@ function SourceLink({ card, kind }: { card: ShareCard; kind: ContentShare["kind"
         ? c("Open the original post", "查看原帖")
         : kind === "research"
           ? c("Read the full report", "阅读完整报告")
-          : c("Open the source", "查看原始来源");
+          : kind === "brief"
+            ? c("Open in Kolvex briefs", "在 Kolvex 日报中查看")
+            : c("Open the source", "查看原始来源");
   const internal = url.startsWith("/");
   const className =
     "inline-flex items-center gap-1.5 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline";
