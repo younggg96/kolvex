@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -144,6 +145,49 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(result["sources"][0]["stop_ids"], ["11"])
         self.assertEqual(sync.finish_run(self.root, run, self.service), {"files": []})
 
+
+    def test_backfill_queues_old_posts_then_analyses_before_building(self):
+        from datetime import date
+        from unittest.mock import call, patch
+
+        calls = []
+        days = [date(2026, 11, 20), date(2026, 11, 19)]
+        with (
+            patch.dict(os.environ, {"DEEPSEEK_API_KEY": "key"}),
+            patch("app.services.x_daily_sentiment.backfill_dates", return_value=days),
+            patch(
+                "app.services.x_daily_sentiment.queue_unanalyzed",
+                side_effect=lambda db, day: calls.append("queue") or 3,
+            ) as queue,
+            patch(
+                "app.services.x_post_analysis.analyze_pending",
+                side_effect=lambda db, key: calls.append("analyse") or {"analyzed": 6},
+            ),
+            patch(
+                "app.services.x_daily_sentiment.build_days",
+                side_effect=lambda *args, **kwargs: calls.append("build")
+                or {"written": ["2026-11-20", "2026-11-19"], "skipped": {}},
+            ) as build,
+        ):
+            result = sync.backfill_sentiment(self.service, date(2026, 11, 19), None, True)
+        self.assertEqual(calls, ["queue", "queue", "analyse", "build"])
+        self.assertEqual(queue.call_args_list, [call(self.service.db, day) for day in days])
+        self.assertTrue(build.call_args.kwargs["overwrite"])
+        self.assertEqual(result["queued_for_analysis"], 6)
+        self.assertEqual((result["from"], result["to"]), ("2026-11-19", "2026-11-20"))
+
+    def test_backfill_needs_a_deepseek_key_before_touching_the_database(self):
+        from datetime import date
+        from unittest.mock import patch
+
+        with (
+            patch.dict(os.environ, {"DEEPSEEK_API_KEY": ""}),
+            patch("app.services.x_daily_sentiment.backfill_dates", return_value=[date(2026, 11, 20)]),
+            patch("app.services.x_daily_sentiment.queue_unanalyzed") as queue,
+        ):
+            with self.assertRaises(RuntimeError):
+                sync.backfill_sentiment(self.service, date(2026, 11, 20))
+        queue.assert_not_called()
 
     def test_post_process_isolates_analysis_failure_from_media(self):
         from unittest.mock import patch

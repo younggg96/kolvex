@@ -266,6 +266,31 @@ def post_process(root, service):
     return result
 
 
+def backfill_sentiment(service, start, end=None, overwrite=False):
+    """Daily sentiment for a range of past days, from posts already in the database.
+
+    Posts imported before the per-post analysis existed are queued and analysed first,
+    so a day is never summarised from only part of its posts.
+    """
+    from app.services.x_daily_sentiment import backfill_dates, build_days, queue_unanalyzed
+    from app.services.x_post_analysis import analyze_pending
+
+    dates = backfill_dates(start, end)
+    api_key = os.getenv("DEEPSEEK_API_KEY")
+    if not api_key:
+        raise RuntimeError("DEEPSEEK_API_KEY is required to analyse posts and build the digests")
+    queued = sum(queue_unanalyzed(service.db, value) for value in dates)
+    analysis = analyze_pending(service.db, api_key)
+    days = build_days(service.db, api_key, dates, overwrite=overwrite)
+    return {
+        "from": dates[-1].isoformat(),
+        "to": dates[0].isoformat(),
+        "queued_for_analysis": queued,
+        "analysis": analysis,
+        **days,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)

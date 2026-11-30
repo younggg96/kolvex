@@ -153,7 +153,7 @@ def test_settled_days_wait_for_late_posts_to_be_collected():
     assert service.settled_days(NOW, 1) == [date(2026, 11, 20)]
 
 
-def test_split_posts_skips_truncated_and_counts_pending():
+def test_split_posts_skips_truncated_and_counts_pending_and_missing():
     posts = [
         post("1"),
         post("2", relevance="low"),
@@ -161,9 +161,9 @@ def test_split_posts_skips_truncated_and_counts_pending():
         post("4", ai_analysis={"status": "pending"}),
         post("5", ai_analysis=None),
     ]
-    related, unrelated, pending = service.split_posts(posts)
+    related, unrelated, pending, missing = service.split_posts(posts)
     assert [row["id"] for row in related] == ["1"]
-    assert (unrelated, pending) == (1, 1)
+    assert (unrelated, pending, missing) == (1, 1, 1)
 
 
 # ---------- model ----------
@@ -197,12 +197,16 @@ class FakeQuery:
         self.db, self.table = db, table
 
     def __getattr__(self, name):
-        if name in ("select", "gte", "lt", "order", "range", "in_", "eq", "limit"):
+        if name in ("select", "gte", "lt", "order", "range", "in_", "eq", "limit", "is_"):
             return lambda *args, **kwargs: self
         raise AttributeError(name)
 
     def upsert(self, record, **kwargs):
         self.db.upserts.append(record)
+        return self
+
+    def update(self, values):
+        self.db.updates.append((self.table, values))
         return self
 
     def execute(self):
@@ -211,7 +215,7 @@ class FakeQuery:
 
 class FakeDb:
     def __init__(self, rows):
-        self.rows, self.upserts = rows, []
+        self.rows, self.upserts, self.updates = rows, [], []
 
     def table(self, name):
         return FakeQuery(self, name)
@@ -290,3 +294,58 @@ def test_public_reads_share_the_xiaohongshu_trend_shape():
 def test_day_read_errors():
     assert client_for([]).get("/x-sentiment/days/2026-11-20").status_code == 404
     assert client_for([]).get("/x-sentiment/days/2026-13-40").status_code == 422
+
+
+# ---------- backfill ----------
+
+
+def test_backfill_dates_cover_the_range_newest_first():
+    assert service.backfill_dates(date(2026, 11, 18), date(2026, 11, 20), NOW) == [
+        date(2026, 11, 20),
+        date(2026, 11, 19),
+        date(2026, 11, 18),
+    ]
+    # --to defaults to the newest finished day.
+    assert service.backfill_dates(date(2026, 11, 20), None, NOW) == [date(2026, 11, 20)]
+
+
+def test_backfill_dates_reject_unfinished_reversed_or_long_ranges():
+    with pytest.raises(ValueError, match="finished"):
+        service.backfill_dates(date(2026, 11, 20), date(2026, 11, 21), NOW)
+    with pytest.raises(ValueError, match="after"):
+        service.backfill_dates(date(2026, 11, 20), date(2026, 11, 19), NOW)
+    with pytest.raises(ValueError, match="At most"):
+        service.backfill_dates(date(2026, 1, 1), date(2026, 11, 20), NOW)
+
+
+def test_days_with_never_analysed_posts_are_not_summarised():
+    db = FakeDb({"x_daily_sentiment": [], "x_posts": [post("1"), post("2", ai_analysis=None)]})
+    result = service.build_days(db, "key", [DAY], now=NOW, client=Mock())
+    assert result["skipped"] == {"2026-11-20": "analysis_missing"}
+    assert db.upserts == []
+
+
+def test_queue_unanalyzed_marks_the_day_pending():
+    db = FakeDb({"x_posts": [{"id": "1"}, {"id": "2"}]})
+    assert service.queue_unanalyzed(db, DAY) == 2
+    assert db.updates == [("x_posts", {"ai_analysis": {"status": "pending"}})]
+
+
+def test_overwrite_rebuilds_saved_days():
+    db = FakeDb(
+        {
+            "x_daily_sentiment": [{"date_pt": "2026-11-20"}],
+            "x_posts": [post("101"), post("102", author="bob")],
+            "x_creators": [{"username": "alice"}, {"username": "bob"}],
+        }
+    )
+    client = Mock()
+    assert service.build_days(db, "key", [DAY], now=NOW, client=client)["written"] == []
+    client.post.side_effect = [
+        model_reply(
+            {"posts": [{"id": "101", "stance": "bullish"}, {"id": "102", "stance": "neutral"}]}
+        ),
+        model_reply(topic_result()),
+    ]
+    result = service.build_days(db, "key", [DAY], overwrite=True, now=NOW, client=client)
+    assert result["written"] == ["2026-11-20"]

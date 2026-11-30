@@ -32,6 +32,22 @@
 
 失败或推迟不影响推文入库，下一轮自动重试；没有 `DEEPSEEK_API_KEY` 时记 `deepseek_key_missing`。
 
+### 2.1 补历史日期
+
+自动生成只看最近 3 天。用已入库的历史推文补日报，在本机执行：
+
+```bash
+./side-projects/x-posts/run.sh sentiment --from 2026-10-26            # 到最新一个已结束的日期
+./side-projects/x-posts/run.sh sentiment --from 2026-11-01 --to 2026-11-15
+./side-projects/x-posts/run.sh sentiment --from 2026-11-20 --overwrite  # 重新生成已有的日期
+```
+
+1. **范围**：`--to` 默认是最新一个已结束的日期（规则同上），不能更晚；一次最多 120 天。已有日报的日期默认跳过，加 `--overwrite` 才重新生成。
+2. **补逐帖分析**：2026-11-19 前入库的推文没有逐帖分析（`ai_analysis` 为空）。命令先把范围内这些推文排进分析队列、跑完逐帖分析，再生成日报。分析失败的日期记为 `analysis_pending`，再跑一次同样的命令即可。
+3. **没有逐帖分析的日期**：任何一天还有未分析的推文时记为 `analysis_missing` 不生成，避免只按一部分推文统计。自动生成遇到这种情况也一样，需用本命令补。
+4. **花费**：每条未分析的推文约 1/8 次 DeepSeek 调用（每批 8 条），每天的日报另需「相关推文数 ÷ 40 + 1」次。
+5. 和定时采集共用锁：采集正在跑时返回 `busy`，稍后再试。结果直接打印，包括排队数、逐帖分析结果、`written` 和 `skipped`。
+
 ## 3. 数据格式 `x-daily.v1`
 
 一张表 `x_daily_sentiment`，主键 `date_pt`，列和 `xhs_daily_sentiment` 相同（`imported_by` 恒为空）。RLS 启用，`anon` / `authenticated` 无权限，读写经后端 `service_role`。
@@ -56,7 +72,7 @@
 | --- | --- |
 | 数据库 | `kolvex-backend-py/supabase/migrations/20261128090000_x_daily_sentiment.sql` |
 | 后端 | 生成 `app/services/x_daily_sentiment.py`；校验 `app/schemas/x_sentiment.py`（复用小红书的五档、文本长度等定义）；路由 `app/api/routes/x_sentiment.py`；测试 `tests/test_x_sentiment.py` |
-| 本机 | `side-projects/x-posts/sync.py` 的 `post_process` 新增 `daily_sentiment` 一步；`workflow.py` 安装时把上述后端文件和 `pydantic` 一起复制到运行目录 |
+| 本机 | `side-projects/x-posts/sync.py` 的 `post_process` 新增 `daily_sentiment` 一步，`backfill_sentiment` 补历史日期；`workflow.py` 新增 `sentiment` 命令，安装时把上述后端文件和 `pydantic` 一起复制到运行目录 |
 | Web | 页面 `app/dashboard/x-opinions/sentiment/page.tsx` → `components/x/XSentimentPage.tsx`，复用 `components/xhs/XhsSentimentPage.tsx` 和 `XhsDayView.tsx`（`platform="x"`）；切换 `components/x/XViewTabs.tsx`（推文页也显示）；数据与适配 `lib/xSentiment.ts`（`toDayView` 把 X 的一天转成共用的视图结构）；代理 `app/api/x-sentiment/route.ts`、`app/api/x-sentiment/[date]/route.ts`；测试 `scripts/xhs-sentiment.test.cjs` |
 | App | 未实现，已登记在 `kolvex-mobile/MIGRATION.md` |
 
@@ -71,7 +87,8 @@
 
 - 已验证：
   - `cd kolvex-backend-py && python -m pytest tests/test_x_sentiment.py tests/test_xhs_sentiment.py`：通过（校验规则、出处链接、计数一致、只保留真实出处、太平洋时间日界含夏令时切换、等待分析的日期推迟、已有日期不重写、公开读取的 404 / 422）。
-  - `python -m unittest discover -s side-projects/x-posts -p 'test_*.py'`：30 项通过。
+  - `python -m unittest discover -s side-projects/x-posts -p 'test_*.py'`：32 项通过（含补历史日期：先排队、再逐帖分析、最后生成；没有 key 时不动数据库）。
+  - 补历史日期的后端测试：日期范围、拒绝未结束 / 倒序 / 超过 120 天、未分析推文的日期不生成、`--overwrite` 重新生成。
   - Web `npx tsc --noEmit`、改动文件的 `next lint`、`node --test scripts/xhs-sentiment.test.cjs`（新增 X 适配测试）通过。
   - 本地预览：真实的 `x_sentiment` 路由接内存假数据（4 天，非生产数据），临时不受保护的路由渲染同一页面组件，看完已删除。看过桌面宽度和 390px、中英文、展开话题和出处；390px 无横向滚动。
 - 未验证：

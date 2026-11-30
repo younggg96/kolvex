@@ -100,4 +100,6 @@ node --test side-projects/x-posts/extract-posts.test.cjs side-projects/x-posts/b
 
 每轮入库后处理的最后一步是 `daily_sentiment`：对最近 3 个已结束（午夜后 3 小时）的太平洋时间自然日，若还没有日报且当天推文都已完成逐帖分析，就用 DeepSeek 生成 X 每日情绪并写入 `x_daily_sentiment`（需迁移 `20261128090000_x_daily_sentiment.sql`），结果记在 `workflow-result.json`。规则见 [docs/x-sentiment.md](../../docs/x-sentiment.md)。改动后需重新 `run.sh install`。
 
+用已入库的历史推文补日报：`./side-projects/x-posts/run.sh sentiment --from 2026-10-26`（可加 `--to`、`--overwrite`）。11/19 前入库、没有逐帖分析的推文会先补分析再生成，详见 docs/x-sentiment.md 2.1 节。
+
 详细停止规则见 [COLLECTOR.md](./COLLECTOR.md)。Web 和 App 继续读取现有生产数据库，无需客户端改动。
