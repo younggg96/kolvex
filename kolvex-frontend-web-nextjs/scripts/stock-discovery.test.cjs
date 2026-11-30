@@ -274,6 +274,9 @@ test("scope controls update Next App Router search params without bypassing its 
     "@/lib/productFeatures": { isProductFeatureEnabled: () => false },
     "@/lib/i18n": { useTranslation: () => ({ locale: "zh" }) },
     "@/lib/stockDiscovery": discovery,
+    "@/hooks/useWatchlist": {
+      useWatchlist: () => ({ watchlist: [], ready: true, userId: null, error: null }),
+    },
     "@/hooks/useMarketQuotes": {
       useMarketQuotes: () => ({
         quotes: {},
@@ -471,4 +474,19 @@ test("entry reasons use source date, full-day volume basis and actual recent opi
   assert.doesNotMatch(reason("creators", "JPM", inputs[1], undefined, now)[1], /位博主/);
   assert.match(reason("creators", "AAPL", inputs[2], undefined, now)[1], /最新观点.*2026-09-01/);
   assert.match(reason("core", "MSFT", undefined, undefined, now)[1], /科技.*精选/);
+});
+test("the watchlist scope lists saved stocks in the given order and survives the URL", () => {
+  const read = readStockObservationState(new URLSearchParams("stocks=watchlist&sector=chips"));
+  assert.equal(read.scope, "watchlist");
+  assert.equal(read.sector, "all");
+  assert.equal(read.sort, "move");
+  assert.equal(writeStockObservationState(new URLSearchParams(), read).get("stocks"), "watchlist");
+  assert.deepEqual(
+    selectObservationSymbols({ ...read, sort: "default" }, [], ["SNDK", "NVDA", "SNDK"], {}, now),
+    ["SNDK", "NVDA"],
+  );
+  assert.deepEqual(discovery.stockEntryReason("watchlist", "NVDA", undefined, undefined, now), [
+    "In your Watchlist",
+    "来自自选股",
+  ]);
 });

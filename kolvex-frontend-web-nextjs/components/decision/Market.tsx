@@ -18,6 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { type StockQuote } from "@/lib/stockApi";
 import { cn } from "@/lib/utils";
+import { isProductFeatureEnabled } from "@/lib/productFeatures";
 import { MARKET_RANGES, marketRangeBaseline } from "@/lib/marketObservations";
 import { useMarketQuotes } from "@/hooks/useMarketQuotes";
 import {
@@ -37,7 +38,8 @@ import StockObservationList from "./StockObservationList";
 import MarketComparison from "./MarketComparison";
 import MarketCompareDialog from "./MarketCompareChart";
 import FearGreedCard from "./FearGreedCard";
-import MarketWatchlistCard from "./MarketWatchlistCard";
+import MarketRiskCard from "./MarketRiskCard";
+import KolSentimentCard from "./KolSentimentCard";
 import FundHoldingsDialog from "./FundHoldingsDialog";
 import { MarketInfoButton } from "./MarketToolbar";
 import { signedPercent, withSign } from "@/lib/format";
@@ -812,7 +814,8 @@ function MarketOverview({
 
       <aside className="min-w-0 space-y-8 xl:sticky xl:top-8 xl:self-start">
         <FearGreedCard />
-        <MarketWatchlistCard />
+        {isProductFeatureEnabled("marketRisk") && <MarketRiskCard />}
+        <KolSentimentCard />
         <section aria-labelledby="market-creator-updates-title" className="min-w-0">
           <header className="mb-3 flex min-h-14 max-md:min-h-0 items-center gap-2">
             <h2 id="market-creator-updates-title" className="text-lg font-semibold">

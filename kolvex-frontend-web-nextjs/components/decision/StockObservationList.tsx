@@ -31,6 +31,7 @@ import { StockRowsSkeleton } from "@/components/decision/StockRowsSkeleton";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { isProductFeatureEnabled } from "@/lib/productFeatures";
 import { useMarketQuotes } from "@/hooks/useMarketQuotes";
+import { useWatchlist } from "@/hooks/useWatchlist";
 import { useMarketDiscovery } from "@/hooks/useMarketDiscovery";
 import { useSocialBuzz } from "@/hooks/useSocialBuzz";
 import { STOCK_SOURCES, type StockSource } from "@/lib/socialBuzz";
@@ -82,6 +83,7 @@ const scopes: { key: StockScope; en: string; zh: string }[] = [
   { key: "active", en: "Volume surge", zh: "放量活跃" },
   { key: "creators", en: "Creator buzz", zh: "博主热议" },
   { key: "core", en: "Core US stocks", zh: "常看美股" },
+  { key: "watchlist", en: "Watchlist", zh: "自选股" },
   { key: "holdings", en: "My holdings", zh: "我的持仓" },
 ];
 const sortLabels: Record<StockSort, [string, string]> = {
@@ -134,6 +136,10 @@ export default function StockObservationList({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const holdingsEnabled = isProductFeatureEnabled("portfolio");
+  const watchlistEnabled = isProductFeatureEnabled("watchlist");
+  const saved = useWatchlist();
+  // Newest saves first, the same order as the Watchlist page preview.
+  const watchlistSymbols = useMemo(() => [...saved.watchlist].reverse(), [saved.watchlist]);
   const query = searchParams.toString();
   const state = useMemo(
     () => readStockObservationState(new URLSearchParams(query), holdingsEnabled),
@@ -154,6 +160,7 @@ export default function StockObservationList({
   const stocks = catalogue.data?.stocks ?? EMPTY_STOCKS;
   const coverage = useMemo(() => new Map(stocks.map((stock) => [stock.ticker, stock])), [stocks]);
   const trend = MARKET_RANGES.find((item) => item.key === range)!;
+  const personal = state.scope === "watchlist" ? watchlistSymbols : held.tickers;
   const marketScope = state.scope === "movers" || state.scope === "active";
   const discovery = useMarketDiscovery(ready && marketScope, refreshToken);
   const board =
@@ -245,13 +252,13 @@ export default function StockObservationList({
               : "default",
         },
         stocks,
-        held.tickers,
+        personal,
         EMPTY_QUOTES,
         now,
         discovered,
         social,
       ),
-    [state, marketScope, stocks, held.tickers, now, discovered, social],
+    [state, marketScope, stocks, personal, now, discovered, social],
   );
   const visibleQuotesOnly = marketScope || (creatorScope && !quoteRanked);
   const quoteSymbols = visibleQuotesOnly
@@ -273,14 +280,14 @@ export default function StockObservationList({
       selectObservationSymbols(
         state,
         stocks,
-        held.tickers,
+        personal,
         quotes,
         now,
         discovered,
         social,
         includeExtended,
       ),
-    [state, stocks, held.tickers, quotes, now, discovered, social, includeExtended],
+    [state, stocks, personal, quotes, now, discovered, social, includeExtended],
   );
   const sourceLoading = marketScope
     ? discovery.loading
@@ -290,7 +297,9 @@ export default function StockObservationList({
           catalogue.loading &&
           !catalogue.data) ||
         (state.source !== "youtube" && buzz.loading)
-      : state.scope === "holdings" && held.loading;
+      : state.scope === "holdings"
+        ? held.loading
+        : state.scope === "watchlist" && !saved.ready;
   const sourceError = marketScope
     ? discovery.error || board?.unavailable
     : creatorScope
@@ -303,7 +312,9 @@ export default function StockObservationList({
                 ? buzz.x.error
                 : catalogue.error && buzz.reddit.error && buzz.x.error,
         )
-      : state.scope === "holdings" && held.error;
+      : state.scope === "holdings"
+        ? held.error
+        : state.scope === "watchlist" && Boolean(saved.error) && !saved.watchlist.length;
   // In the combined list a failed source only narrows coverage; say which one is missing.
   const missingSources =
     creatorScope && state.source === "all" && !sourceError
@@ -409,7 +420,11 @@ export default function StockObservationList({
     commitSearch("");
   };
   const scopeOptions = scopes
-    .filter((scope) => scope.key !== "holdings" || holdingsEnabled)
+    .filter(
+      (scope) =>
+        (scope.key !== "holdings" || holdingsEnabled) &&
+        (scope.key !== "watchlist" || watchlistEnabled),
+    )
     .map((scope) => ({ value: scope.key, label: c(scope.en, scope.zh) }));
   const filtered = hasFilters || state.sort !== defaultSort || state.source !== "all";
   const resetAll = () => {
@@ -435,24 +450,26 @@ export default function StockObservationList({
           ? c("Curated list · ranked within this list", "精选观察名单 · 名单内排序")
           : state.scope === "holdings"
             ? c("Linked equity holdings", "已连接的股票持仓")
-            : state.sort === "latest"
-              ? c("Source publication date · includes history", "按原文发布时间 · 包含历史观点")
-              : state.source === "reddit"
-                ? c(
-                    "Reddit stock mentions in the past 24 hours · ApeWisdom",
-                    "Reddit 近 24 小时股票提及 · 来自 ApeWisdom",
-                  )
-                : state.source === "x"
+            : state.scope === "watchlist"
+              ? c("Your saved stocks, newest first", "你保存的自选股，最新添加在前")
+              : state.sort === "latest"
+                ? c("Source publication date · includes history", "按原文发布时间 · 包含历史观点")
+                : state.source === "reddit"
                   ? c(
-                      "Cashtags in tracked X accounts' posts · past 7 days",
-                      "已收录 X 博主帖子中的股票代码 · 近 7 天",
+                      "Reddit stock mentions in the past 24 hours · ApeWisdom",
+                      "Reddit 近 24 小时股票提及 · 来自 ApeWisdom",
                     )
-                  : state.source === "youtube"
-                    ? c("Opinions published in the past 7 days", "近 7 天发布的观点")
-                    : c(
-                        "YouTube opinions (7d) + Reddit mentions (24h) + X posts (7d) · ranked by combined place",
-                        "YouTube 观点（7天）+ Reddit 提及（24小时）+ X 帖子（7天）· 按各来源名次综合排序",
-                      );
+                  : state.source === "x"
+                    ? c(
+                        "Cashtags in tracked X accounts' posts · past 7 days",
+                        "已收录 X 博主帖子中的股票代码 · 近 7 天",
+                      )
+                    : state.source === "youtube"
+                      ? c("Opinions published in the past 7 days", "近 7 天发布的观点")
+                      : c(
+                          "YouTube opinions (7d) + Reddit mentions (24h) + X posts (7d) · ranked by combined place",
+                          "YouTube 观点（7天）+ Reddit 提及（24小时）+ X 帖子（7天）· 按各来源名次综合排序",
+                        );
   const rankingNotes = marketScope ? (
     <>
       <p className="mt-2">
@@ -1081,6 +1098,12 @@ export default function StockObservationList({
                       ? c("Browse core stocks", "查看常看美股")
                       : c("View historical opinions", "查看历史观点")}
                   </Button>
+                ) : state.scope === "watchlist" ? (
+                  <TextLink href="/dashboard/watchlist">
+                    {saved.userId
+                      ? c("Open Watchlist", "打开自选股")
+                      : c("Sign in to save stocks", "登录后保存自选股")}
+                  </TextLink>
                 ) : state.scope === "holdings" ? (
                   <TextLink href="/dashboard/portfolio">
                     {c("Connect an account", "连接账户")}
@@ -1123,7 +1146,14 @@ export default function StockObservationList({
                                 "No creator opinions published in the past 7 days.",
                                 "近 7 天暂时没有博主观点更新。",
                               )
-                      : c("No stocks in this list yet.", "这个列表暂时没有股票。")}
+                      : state.scope === "watchlist" && !saved.userId
+                        ? c("Sign in to see your Watchlist here.", "登录后在这里查看自选股。")
+                        : state.scope === "watchlist"
+                          ? c(
+                              "No saved stocks yet. Tap the star on any stock to add it.",
+                              "还没有自选股，点任意股票旁的星标即可添加。",
+                            )
+                          : c("No stocks in this list yet.", "这个列表暂时没有股票。")}
             </Empty>
           )}
           {!blocking && visible.length < symbols.length && (

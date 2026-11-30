@@ -35,8 +35,7 @@ export default function MarketRiskCard() {
   );
   const noScore = (error as { code?: string } | null)?.code === "no_score";
   const score = data?.score;
-  const change =
-    score && score.previous_value !== null ? score.value - score.previous_value : null;
+  const change = score && score.previous_value !== null ? score.value - score.previous_value : null;
 
   return (
     <section className="min-w-0" aria-labelledby="market-risk-card-title">
@@ -96,9 +95,7 @@ export default function MarketRiskCard() {
                     </span>
                     <span className="ml-1 text-sm text-muted-foreground">/ 100</span>
                   </p>
-                  <span
-                    className={cn("text-sm font-semibold", TONE_TEXT[levelTone(score.level)])}
-                  >
+                  <span className={cn("text-sm font-semibold", TONE_TEXT[levelTone(score.level)])}>
                     {c(...RISK_LEVEL_LABELS[score.level])}
                   </span>
                   {change !== null && (

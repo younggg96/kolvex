@@ -50,7 +50,7 @@ export const CORE_STOCKS = [
   { symbol: "NEE", name: "NextEra Energy", sector: "utilities" },
 ] as const satisfies readonly { symbol: string; name: string; sector: StockSector }[];
 
-export type StockScope = "core" | "movers" | "active" | "creators" | "holdings";
+export type StockScope = "core" | "movers" | "active" | "creators" | "watchlist" | "holdings";
 export type StockSort = "move" | "gainers" | "losers" | "default" | "heat" | "latest" | "volume";
 export interface StockObservationState {
   scope: StockScope;
@@ -81,7 +81,10 @@ export function readStockObservationState(
 ): StockObservationState {
   const requested = params.get("stocks");
   const scope: StockScope =
-    requested === "creators" || requested === "movers" || requested === "active"
+    requested === "creators" ||
+    requested === "movers" ||
+    requested === "active" ||
+    requested === "watchlist"
       ? requested
       : requested === "holdings" && holdingsEnabled
         ? "holdings"
@@ -228,6 +231,7 @@ export function stockObservationExtendedQuote(
 export function selectObservationSymbols(
   state: StockObservationState,
   stocks: readonly YouTubeStockSummary[],
+  /** The personal list for the holdings or watchlist scope (whichever is active). */
   holdings: readonly string[],
   quotes: Record<string, StockQuote>,
   now = Date.now(),
@@ -280,7 +284,7 @@ export function selectObservationSymbols(
       ? CORE_STOCKS.filter((stock) => state.sector === "all" || stock.sector === state.sector).map(
           (stock) => stock.symbol,
         )
-      : state.scope === "holdings"
+      : state.scope === "holdings" || state.scope === "watchlist"
         ? [...new Set(holdings)]
         : state.sort === "latest"
           ? [...new Set([...stocks.map((stock) => stock.ticker), ...xLatest.keys()])].filter(
@@ -402,6 +406,7 @@ export function stockEntryReason(
       return [shown.map((part) => part[0]).join("; "), shown.map((part) => part[1]).join("；")];
   }
   if (scope === "holdings") return ["In your linked holdings", "来自已连接持仓"];
+  if (scope === "watchlist") return ["In your Watchlist", "来自自选股"];
   const sector = STOCK_SECTORS.find(
     (sector) => sector.key === CORE_STOCKS.find((stock) => stock.symbol === symbol)?.sector,
   );

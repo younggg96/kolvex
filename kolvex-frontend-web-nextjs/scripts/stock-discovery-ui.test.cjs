@@ -133,6 +133,9 @@ function fixture(
         return { quotes: {}, loading: false, unavailable: false };
       },
     },
+    "@/hooks/useWatchlist": {
+      useWatchlist: () => ({ watchlist: [], ready: true, userId: null, error: null }),
+    },
     "@/hooks/useMarketDiscovery": {
       useMarketDiscovery: (value) => {
         enabled = value;
