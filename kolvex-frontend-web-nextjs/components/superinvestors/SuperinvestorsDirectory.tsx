@@ -497,40 +497,61 @@ function InvestorCard({ entry }: { entry: Loaded }) {
 /** Mirrors the loaded directory: the lead card (summary + top holdings) and one group of investor cards. */
 function DirectorySkeleton() {
   return (
-    <div className="space-y-8 md:space-y-10">
+    // Same spacing as the loaded section (space-y-6 md:space-y-8) between lead card and list.
+    <div className="space-y-6 md:space-y-8">
       <Card className="grid gap-6 p-5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-8 md:p-6">
         <div className="flex min-w-0 flex-col gap-6">
+          {/* Line boxes follow LeadCard: xs label, text-xl name, text-sm byline, xs filing line. */}
           <div className="flex items-start gap-3">
             <Skeleton className="h-12 w-12 shrink-0 rounded-full" />
-            <div className="flex flex-1 flex-col gap-2">
-              <Skeleton className="h-3 w-28 rounded-md" />
-              <Skeleton className="h-6 w-48 rounded-md" />
-              <Skeleton className="h-3 w-36 rounded-md" />
+            <div className="flex-1">
+              <div className="flex h-4 items-center">
+                <Skeleton className="h-3 w-28 rounded-md" />
+              </div>
+              <div className="mt-1 flex h-7 items-center">
+                <Skeleton className="h-5 w-48 rounded-md" />
+              </div>
+              <div className="mt-0.5 flex h-5 items-center">
+                <Skeleton className="h-3.5 w-36 rounded-md" />
+              </div>
+              <div className="mt-1 flex h-4 items-center">
+                <Skeleton className="h-3 w-40 rounded-md" />
+              </div>
             </div>
           </div>
           <div className="grid grid-cols-3 gap-4">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="flex flex-col gap-2">
-                <Skeleton className="h-3 w-16 rounded-md" />
-                <Skeleton className="h-6 w-20 rounded-md" />
+              <div key={i}>
+                <div className="flex h-4 items-center">
+                  <Skeleton className="h-3 w-16 rounded-md" />
+                </div>
+                <div className="mt-1 flex h-7 items-center">
+                  <Skeleton className="h-5 w-20 rounded-md" />
+                </div>
               </div>
             ))}
           </div>
           <div className="space-y-2">
-            <div className="flex justify-between">
+            <div className="flex h-4 items-center justify-between">
               <Skeleton className="h-3 w-32 rounded-md" />
               <Skeleton className="h-3 w-10 rounded-md" />
             </div>
             <Skeleton className="h-2 w-full rounded-full" />
           </div>
-          <div className="space-y-2 border-t border-border pt-4">
-            <Skeleton className="h-3 w-20 rounded-md" />
-            <Skeleton className="h-4 w-56 rounded-md" />
+          <div className="mt-auto space-y-1.5 border-t border-border pt-4">
+            <div className="flex h-4 items-center">
+              <Skeleton className="h-3 w-20 rounded-md" />
+            </div>
+            <div className="flex h-4 items-center">
+              <Skeleton className="h-3.5 w-56 rounded-md" />
+            </div>
           </div>
         </div>
         <div className="flex min-w-0 flex-col md:border-l md:border-border md:pl-8">
-          <Skeleton className="h-3 w-24 rounded-md" />
-          <div className="mt-2">
+          <div className="flex h-4 items-center">
+            <Skeleton className="h-3 w-24 rounded-md" />
+          </div>
+          <div className="mt-2 flex-1">
             {[0, 1, 2, 3, 4].map((i) => (
               <div
                 key={i}
@@ -538,12 +559,19 @@ function DirectorySkeleton() {
               >
                 <Skeleton className="h-3 w-5 rounded" />
                 <Skeleton className={cn("h-4 rounded-md", i % 2 ? "w-28" : "w-40")} />
-                <span className="flex flex-col items-end gap-1.5">
-                  <Skeleton className="h-4 w-12 rounded-md" />
-                  <Skeleton className="h-3 w-14 rounded-md" />
+                <span className="flex flex-col items-end">
+                  <span className="flex h-5 items-center">
+                    <Skeleton className="h-4 w-12 rounded-md" />
+                  </span>
+                  <span className="flex h-4 items-center">
+                    <Skeleton className="h-3 w-14 rounded-md" />
+                  </span>
                 </span>
               </div>
             ))}
+          </div>
+          <div className="mt-2 flex min-h-11 items-center">
+            <Skeleton className="h-4 w-32 rounded-md" />
           </div>
         </div>
       </Card>
@@ -556,7 +584,7 @@ function DirectorySkeleton() {
           <Skeleton className="h-11 w-44 rounded-full" />
         </div>
         <div className="space-y-3">
-          <div className="flex justify-between border-b border-border pb-2">
+          <div className="flex h-[1.8125rem] items-center justify-between border-b border-border pb-2">
             <Skeleton className="h-4 w-24 rounded-md" />
             <Skeleton className="h-3 w-12 rounded-md" />
           </div>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, ExternalLink, UsersRound } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { AvatarRail } from "@/components/ui/avatar-rail";
+import { AvatarRail, AvatarRailSkeleton } from "@/components/ui/avatar-rail";
 import { Button } from "@/components/ui/button";
 import { ContentLoading } from "@/components/ui/content-loading";
 import { ListCard } from "@/components/ui/list-card";
@@ -144,6 +144,8 @@ export default function XCreatorSummaries({
   });
   return (
     <div className="space-y-2">
+      {/* The rail keeps its height while the creator list loads, so the posts below don't jump. */}
+      {entries.size === 0 && creators === null && !creatorError && <AvatarRailSkeleton />}
       {entries.size > 0 && (
         <AvatarRail
           items={railItems}

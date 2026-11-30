@@ -1592,6 +1592,10 @@ export default function YouTubeOpinionExplorer({ allStocks = false }: { allStock
                                   </div>
                                 )}
                               </SkeletonRepeat>
+                              {/* The loaded card ends with the "View all holdings" footer link. */}
+                              <div className="mt-2 flex min-h-11 items-center px-1">
+                                <Skeleton className="h-4 w-24 rounded-md" />
+                              </div>
                             </ContentLoading>
                           ) : held.error ? (
                             <EmptyLine text={t("research.holdingsUnavailable")} />

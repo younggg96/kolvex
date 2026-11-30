@@ -18,6 +18,7 @@ import {
 import { AdminRowsSkeleton } from "./AdminSkeletons";
 
 type Kind = "daily_brief" | "holdings_change";
+type Edition = "morning" | "intraday" | "evening";
 type SectionId = "brief" | "kol" | "options" | "research" | "holdings";
 interface Section {
   id: SectionId;
@@ -60,6 +61,7 @@ interface EmailSetting {
   kind: Kind;
   enabled: boolean;
   send_time: string;
+  send_times: Partial<Record<Edition, string>>;
   timezone: string;
   weekdays: number[];
   from_name: string;
@@ -75,6 +77,7 @@ interface EmailSetting {
 }
 interface Draft {
   id: string;
+  edition: Edition | "";
   send_date: string;
   subject: string;
   html: string;
@@ -89,7 +92,10 @@ interface Preview {
 }
 
 const LABELS: Record<Kind, { title: string; hint: string }> = {
-  daily_brief: { title: "每日精选邮件", hint: "每天最多发送一次。标题变量：{title} {date}" },
+  daily_brief: {
+    title: "每日精选邮件",
+    hint: "盘前、盘中、盘后各发送一次，各附当天对应一期日报；清空某个时间即不发送这一期。下一期时间到达后，未发出的上一期不再补发。标题变量：{title} {date} {edition}",
+  },
   holdings_change: {
     title: "机构持仓更新邮件",
     hint: "自上次发送后新增的 13F 持仓披露，每天最多发送一次。标题变量：{date}",
@@ -101,6 +107,16 @@ const SECTION_HINT: Record<SectionId, string> = {
   options: "最近一次期权异动的 AI 要点和候选合约",
   research: "近 7 天完成的个股 AI 研究",
   holdings: "新增的 13F 持仓披露",
+};
+const EDITIONS: { id: Edition; label: string }[] = [
+  { id: "morning", label: "盘前" },
+  { id: "intraday", label: "盘中" },
+  { id: "evening", label: "盘后" },
+];
+const EDITION_LABEL: Record<string, string> = {
+  morning: "盘前",
+  intraday: "盘中",
+  evening: "盘后",
 };
 const DAYS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
 const STATUS: Record<string, string> = {
@@ -300,7 +316,32 @@ function Card({
     }
     return new Date().toLocaleDateString("en-CA");
   })();
-  const sentToday = draft?.status === "sent" && draft.send_date === today;
+  const usesEditions = form.kind === "daily_brief";
+  // Mirrors the backend: the latest slot whose time has passed, else the first one.
+  const currentEdition = (() => {
+    if (!usesEditions) return "";
+    const slots = EDITIONS.filter((e) => form.send_times[e.id]).sort((a, b) =>
+      (form.send_times[a.id] ?? "").localeCompare(form.send_times[b.id] ?? ""),
+    );
+    if (!slots.length) return "";
+    let clock = "";
+    try {
+      clock = new Date().toLocaleTimeString("en-GB", {
+        timeZone: initial.timezone,
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      });
+    } catch {
+      /* keep the first slot */
+    }
+    const passed = slots.filter((e) => clock >= (form.send_times[e.id] ?? ""));
+    return (passed.length ? passed[passed.length - 1] : slots[0]).id;
+  })();
+  const sentToday =
+    draft?.status === "sent" &&
+    draft.send_date === today &&
+    (draft.edition ?? "") === currentEdition;
   const field = "h-9 !text-[0.8125rem]";
 
   const loadDraft = useCallback(async () => {
@@ -345,6 +386,7 @@ function Card({
       const {
         enabled,
         send_time,
+        send_times,
         timezone,
         weekdays,
         from_name,
@@ -358,6 +400,9 @@ function Card({
         json("PUT", {
           enabled,
           send_time,
+          ...(usesEditions && {
+            send_times: Object.fromEntries(Object.entries(send_times).filter(([, at]) => at)),
+          }),
           timezone,
           weekdays,
           from_name,
@@ -382,13 +427,13 @@ function Card({
     run(async () => {
       setDraft((await request<{ draft: Draft }>(`${base}&action=draft`, json("POST"))).draft);
       setShowDraft(true);
-      return "已按已保存的内容生成今天的草稿";
+      return `已按已保存的内容生成今天的${EDITION_LABEL[currentEdition] ?? ""}草稿`;
     });
   const sendNow = () =>
     run(async () => {
       if (
         !window.confirm(
-          `按已保存的内容和收件人，立即发送给 ${audienceSize ?? "?"} 人？每种邮件每天只能发送一次。`,
+          `按已保存的内容和收件人，立即把${EDITION_LABEL[currentEdition] ?? "今天的"}邮件发送给 ${audienceSize ?? "?"} 人？${usesEditions ? "每一期" : "每种邮件"}每天只能发送一次。`,
         )
       )
         return "";
@@ -429,15 +474,31 @@ function Card({
             aria-label="启用"
           />
         </SettingsRow>
-        <SettingsRow label="发送时间" input>
-          <Input
-            type="time"
-            shape="default"
-            className={field}
-            value={form.send_time}
-            onChange={(e) => set("send_time", e.target.value)}
-          />
-        </SettingsRow>
+        {usesEditions ? (
+          EDITIONS.map((edition) => (
+            <SettingsRow key={edition.id} label={`${edition.label}发送时间`} input>
+              <Input
+                type="time"
+                shape="default"
+                className={field}
+                value={form.send_times[edition.id] ?? ""}
+                onChange={(e) =>
+                  set("send_times", { ...form.send_times, [edition.id]: e.target.value })
+                }
+              />
+            </SettingsRow>
+          ))
+        ) : (
+          <SettingsRow label="发送时间" input>
+            <Input
+              type="time"
+              shape="default"
+              className={field}
+              value={form.send_time}
+              onChange={(e) => set("send_time", e.target.value)}
+            />
+          </SettingsRow>
+        )}
         <SettingsRow label="时区" input>
           <Input
             shape="default"
@@ -651,7 +712,8 @@ function Card({
         <SettingsRow label="今日草稿">
           {draft ? (
             <span className="truncate">
-              {draft.send_date} · {DRAFT_STATUS[draft.status]}
+              {draft.send_date}
+              {draft.edition && ` ${EDITION_LABEL[draft.edition]}`} · {DRAFT_STATUS[draft.status]}
               {draft.recipient_count != null && ` · ${draft.recipient_count} 人`}
             </span>
           ) : (
@@ -764,7 +826,8 @@ export default function EmailSettingsManager() {
         audience_counts: AudienceCounts;
         resend_configured: boolean;
       }>("/api/admin/email-settings");
-      setSettings(r.settings);
+      // send_times is absent until the edition migration is applied.
+      setSettings(r.settings.map((s) => ({ ...s, send_times: s.send_times ?? {} })));
       setCounts(r.audience_counts);
       setConfigured(r.resend_configured);
     } catch (e) {

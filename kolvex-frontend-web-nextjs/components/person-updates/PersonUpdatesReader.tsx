@@ -6,10 +6,12 @@ import { useSearchParams } from "next/navigation";
 import { useCopy } from "@/components/decision/shared";
 import { Button } from "@/components/ui/button";
 import { ContentLoading } from "@/components/ui/content-loading";
-import { ListCard, ListEmptyState } from "@/components/ui/list-card";
+import { ListCard, ListEmptyState, listFeedStaticRowClass } from "@/components/ui/list-card";
+import { AvatarRailSkeleton } from "@/components/ui/avatar-rail";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FilterSheet, FilterSheetGroup } from "@/components/ui/filter-sheet";
 import { useTranslation } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import {
   FED_GROUP,
   matchesPersonFilter,
@@ -43,26 +45,57 @@ export function PersonUpdatesLoading() {
   const c = useCopy();
   return (
     <ContentLoading label={c("Loading updates", "正在加载动态")}>
-      <div className="space-y-4">
-        <div className="flex gap-3 overflow-hidden">
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-12 w-12 shrink-0 rounded-full" />
-          ))}
+      {/* Mirrors the loaded reader: avatar rail, count + filter row, then timeline cards. */}
+      <div className="min-w-0 space-y-4">
+        <AvatarRailSkeleton />
+        <div className="flex min-h-11 items-center justify-between gap-3">
+          <Skeleton className="h-4 w-16 rounded-md" />
+          <Skeleton className="h-11 w-24 rounded-full" />
         </div>
-        <Skeleton className="h-4 w-32 rounded-md" />
         <ListCard>
-          <div className="divide-y divide-border">
+          <ol>
             {Array.from({ length: 4 }, (_, i) => (
-              <div key={i} className="flex gap-3 p-4">
-                <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
-                <div className="flex min-w-0 flex-1 flex-col gap-2">
-                  <Skeleton className="h-3 w-40 rounded-md" />
-                  <Skeleton className="h-4 w-3/4 rounded-md" />
-                  <Skeleton className="h-3 w-1/2 rounded-md" />
+              <li
+                key={i}
+                className={cn(listFeedStaticRowClass, "py-3 first:pt-0 last:pb-0 sm:px-2")}
+              >
+                <div className="space-y-2">
+                  <div className="flex min-h-11 items-center gap-2.5">
+                    <Skeleton className="size-9 shrink-0 rounded-full" />
+                    <div className="flex flex-col gap-1.5">
+                      <Skeleton className="h-4 w-24 rounded-md" />
+                      <Skeleton className="h-3 w-20 rounded-md" />
+                    </div>
+                    <Skeleton className="ml-auto h-5 w-10 rounded-full" />
+                    <Skeleton className="h-9 w-9 rounded-full" />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex h-[1.375em] items-center text-base sm:text-lg">
+                      <Skeleton className="h-5 w-2/3 rounded-md" />
+                    </div>
+                    <div className="text-sm leading-relaxed">
+                      {["w-full", "w-full", "w-full", "w-full", i % 2 ? "w-1/2" : "w-3/4"].map(
+                        (width, j) => (
+                          <div key={j} className="flex h-[1.625em] items-center">
+                            <Skeleton className={cn("h-3.5 rounded-md", width)} />
+                          </div>
+                        ),
+                      )}
+                    </div>
+                  </div>
+                  <div className="space-y-0.5">
+                    <div className="flex min-h-11 items-center">
+                      <Skeleton className="h-6 w-16 rounded-full" />
+                    </div>
+                    <div className="flex min-h-11 items-center gap-1.5">
+                      <Skeleton className="h-5 w-12 rounded-full" />
+                      <Skeleton className="h-4 w-32 rounded-md" />
+                    </div>
+                  </div>
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
+          </ol>
         </ListCard>
       </div>
     </ContentLoading>

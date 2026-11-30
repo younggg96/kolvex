@@ -191,10 +191,15 @@ def money(value) -> str:
 # ---------- data ----------
 
 
-def fetch_brief(db, today: date, brief_id: str = ""):
-    """The chosen brief, or else the newest brief published on the send date."""
+def fetch_brief(db, today: date, brief_id: str = "", edition: str = ""):
+    """The chosen brief, or else the newest brief of this edition (any edition when "") on the send date."""
     query = db.table("daily_briefs").select("id,brief_date,title,headline,payload")
-    query = query.eq("id", brief_id) if brief_id else query.eq("brief_date", today.isoformat())
+    if brief_id:
+        query = query.eq("id", brief_id)
+    else:
+        query = query.eq("brief_date", today.isoformat())
+        if edition:
+            query = query.eq("brief_type", edition)
     rows = query.order("created_at", desc=True).limit(1).execute().data
     return rows[0] if rows else None
 
@@ -527,7 +532,18 @@ def page(content: dict, today: date, blocks: list[str]) -> str:
 </table></td></tr></table></body></html>"""
 
 
-def build(db, kind: str, content: dict, template: str, today: date, since: str | None = None):
+EDITION_NAMES = {"morning": "盘前", "intraday": "盘中", "evening": "盘后"}
+
+
+def build(
+    db,
+    kind: str,
+    content: dict,
+    template: str,
+    today: date,
+    since: str | None = None,
+    edition: str = "",
+):
     """Returns (subject, html) or None when no enabled section has anything to show."""
     now = datetime.now(timezone.utc)
     blocks, title = [], ""
@@ -536,7 +552,7 @@ def build(db, kind: str, content: dict, template: str, today: date, since: str |
             continue
         inner = ""
         if section["id"] == "brief" and (
-            brief := fetch_brief(db, today, section.get("brief_id") or "")
+            brief := fetch_brief(db, today, section.get("brief_id") or "", edition)
         ):
             title, inner = brief["title"], brief_html(brief)
         elif section["id"] == "kol" and (rows := fetch_kol(db, now, section.get("creators") or [])):
@@ -557,7 +573,7 @@ def build(db, kind: str, content: dict, template: str, today: date, since: str |
     )
     try:
         subject = (template or default_template).format(
-            title=title or fallback, date=today.isoformat()
+            title=title or fallback, date=today.isoformat(), edition=EDITION_NAMES.get(edition, "")
         )
     except (KeyError, IndexError, ValueError):
         subject = f"[Kolvex] {title or fallback}"

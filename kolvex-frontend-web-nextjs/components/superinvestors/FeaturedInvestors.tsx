@@ -27,7 +27,14 @@ import {
   type InstitutionManager,
 } from "@/lib/freeResearch";
 import { cn } from "@/lib/utils";
-import { PortfolioReturnChart, SpotlightStatus, StockReturnChart } from "./InvestorReturnChart";
+import {
+  HoldingRowsSkeleton,
+  PortfolioReturnChart,
+  ReturnPlotSkeleton,
+  SpotlightStatus,
+  StockReturnChart,
+} from "./InvestorReturnChart";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   FeaturedInvestorPortrait,
   FeaturedInvestorPortraitCredits,
@@ -78,6 +85,7 @@ export default function FeaturedInvestors() {
         ) : list.loading || list.error ? (
           <SpotlightStatus
             loading={list.loading}
+            skeleton={<InstitutionSpotlightSkeleton />}
             text={
               list.loading
                 ? c("Loading investor directory…", "正在加载机构名单…")
@@ -96,6 +104,44 @@ export default function FeaturedInvestors() {
       </Card>
       <FeaturedInvestorPortraitCredits />
     </section>
+  );
+}
+
+/** The institution spotlight's frame while the directory loads: header, top holdings, return chart. */
+function InstitutionSpotlightSkeleton() {
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3 border-b border-border pb-4">
+        <div className="flex items-center gap-3">
+          <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+          <div>
+            <div className="flex h-6 items-center">
+              <Skeleton className="h-4 w-20 rounded-md" />
+            </div>
+            <div className="mt-1 flex h-4 items-center">
+              <Skeleton className="h-3 w-48 rounded-md" />
+            </div>
+          </div>
+        </div>
+        <Skeleton className="h-9 w-32 rounded-full" />
+      </div>
+      <div className="grid min-w-0 gap-5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="min-w-0">
+          <div className="mb-2 flex h-6 items-center justify-between gap-2">
+            <Skeleton className="h-4 w-28 rounded-md" />
+            <Skeleton className="h-3 w-14 rounded-md" />
+          </div>
+          <HoldingRowsSkeleton />
+        </div>
+        <div className="min-w-0 space-y-3 md:border-l md:border-border md:pl-5">
+          <div className="flex items-center justify-between gap-2">
+            <Skeleton className="h-5 w-40 rounded-md" />
+            <Skeleton className="h-10 w-48 rounded-full" />
+          </div>
+          <ReturnPlotSkeleton />
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -183,6 +229,7 @@ function InstitutionSpotlight({
           {resource.loading || resource.error ? (
             <SpotlightStatus
               loading={resource.loading}
+              skeleton={<HoldingRowsSkeleton />}
               text={
                 resource.loading
                   ? c("Loading holdings…", "正在加载持仓…")
@@ -304,6 +351,7 @@ function PelosiSpotlight() {
           {resource.loading || resource.error ? (
             <SpotlightStatus
               loading={resource.loading}
+              skeleton={<HoldingRowsSkeleton />}
               text={
                 resource.loading
                   ? c("Loading disclosures…", "正在加载交易披露…")

@@ -16,6 +16,7 @@ import {
 import { ShareButton } from "@/components/share/ShareButton";
 import BriefContent from "./BriefContent";
 import BriefState from "./BriefState";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useBriefData } from "./useBriefData";
 
 export default function BriefReader({
@@ -50,6 +51,12 @@ export default function BriefReader({
         <div className="mx-auto max-w-[67.5rem]">
           {loading || (error && !data) ? (
             <>
+              {loading && (
+                // Holds the share button's row so the article doesn't shift down when it loads.
+                <div aria-hidden="true" className="mb-4 flex justify-end">
+                  <Skeleton className="h-11 w-[4.5rem] rounded-full" />
+                </div>
+              )}
               <BriefState loading={loading} error={error} retry={retry} />
               {error === 404 && (
                 <Button asChild variant="outline" className="mt-4">

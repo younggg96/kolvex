@@ -135,9 +135,9 @@ async def lifespan(app: FastAPI):
         start(run_trade_os_daily_worker, trade_os_job_enabled())
         start(
             run_content_translation_worker,
-            _env_on("CONTENT_TRANSLATION_WORKER_ENABLED", "false"),
+            _env_on("CONTENT_TRANSLATION_WORKER_ENABLED", "true"),
         )
-        # Ingests Cboe volatility closes each evening; off unless MARKET_RISK_WORKER_ENABLED=true.
+        # Ingests Cboe volatility closes once per trading day after 18:30 ET; MARKET_RISK_WORKER_ENABLED=false turns it off.
         start(run_market_risk_worker, market_risk_enabled())
     try:
         yield

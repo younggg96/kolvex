@@ -437,19 +437,77 @@ const CHART_MARGIN = { top: 4, right: 4, bottom: 0, left: 0 };
 // Both charts use a point scale with the same padding so each day's dot sits over its bars.
 const X_PADDING = { left: 28, right: 28 };
 
+/** Mirrors XhsDayView: the lean card (header, stance bar, legend, both charts), then the posts list. */
 function DayLoading() {
   const c = useCopy();
   return (
     <ContentLoading label={c("Loading the digest", "正在加载情绪日报")}>
-      <Card className="space-y-4 p-5">
-        <Skeleton className="h-8 w-28" />
-        <Skeleton className="h-3 w-full rounded-full" />
-        <Skeleton className="h-4 w-2/3" />
-      </Card>
-      <div className="mt-6 space-y-4">
-        {[0, 1, 2].map((index) => (
-          <Skeleton key={index} className="h-16 w-full rounded-xl" />
-        ))}
+      <div className="space-y-6">
+        <Card className="space-y-4 p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <div className="flex h-5 items-center">
+                <Skeleton className="h-3 w-24 rounded-md" />
+              </div>
+              <div className="mt-0.5 flex h-8 items-center">
+                <Skeleton className="h-6 w-28 rounded-md" />
+              </div>
+              <div className="mt-1 flex h-5 items-center">
+                <Skeleton className="h-3.5 w-48 rounded-md" />
+              </div>
+            </div>
+            <Skeleton className="h-10 w-40 rounded-full" />
+          </div>
+          <Skeleton className="h-3 w-full rounded-full" />
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-5">
+            {[0, 1, 2, 3, 4].map((index) => (
+              <div key={index} className="flex h-5 items-center">
+                <Skeleton className="h-3.5 w-20 rounded-md" />
+              </div>
+            ))}
+          </div>
+          <div className="border-t border-border pt-4">
+            <div className="flex h-4 items-center">
+              <Skeleton className="h-3 w-48 rounded-md" />
+            </div>
+            <Skeleton className="mt-3 h-44 w-full rounded-lg md:h-52" />
+            <div className="mt-3 flex h-4 items-center">
+              <Skeleton className="h-3 w-56 rounded-md" />
+            </div>
+            <Skeleton className="mt-1 h-28 w-full rounded-lg md:h-32" />
+          </div>
+        </Card>
+        <div className="space-y-3">
+          <div className="flex h-7 items-center">
+            <Skeleton className="h-5 w-28 rounded-md" />
+          </div>
+          <Card className="p-4">
+            {[0, 1, 2].map((index) => (
+              <div key={index} className="border-b border-border py-3 last:border-b-0">
+                <div className="flex items-start gap-3">
+                  <Skeleton className="mt-0.5 h-3 w-5 shrink-0 rounded" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex h-[1.4375rem] items-center">
+                      <Skeleton className="h-4 w-48 rounded-md" />
+                    </div>
+                    <div className="mt-1 flex h-6 items-center">
+                      <Skeleton
+                        className={index % 2 ? "h-3.5 w-1/2 rounded-md" : "h-3.5 w-3/4 rounded-md"}
+                      />
+                    </div>
+                    <div className="mt-1 flex h-4 items-center">
+                      <Skeleton className="h-3 w-32 rounded-md" />
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-2 flex min-h-11 items-center gap-1.5 pl-8">
+                  <Skeleton className="h-8 w-20 rounded-full" />
+                  <Skeleton className="h-8 w-20 rounded-full" />
+                </div>
+              </div>
+            ))}
+          </Card>
+        </div>
       </div>
     </ContentLoading>
   );

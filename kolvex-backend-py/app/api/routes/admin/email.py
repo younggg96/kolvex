@@ -16,6 +16,7 @@ router = APIRouter(prefix="/email-settings")
 class SettingsUpdate(BaseModel):
     enabled: bool | None = None
     send_time: str | None = None
+    send_times: dict[str, str] | None = None
     timezone: str | None = None
     weekdays: list[int] | None = None
     from_name: str | None = Field(None, max_length=100)

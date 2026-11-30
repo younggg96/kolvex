@@ -478,23 +478,25 @@ function WatchlistCardSkeleton() {
   return (
     <ListCard aria-busy="true">
       <div className="flex items-center justify-between gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_12rem]">
-        <Skeleton className="h-3.5 w-20 rounded-md lg:hidden" />
+        {/* Same boxes as the loaded header: text-lg title (phones), text-xs labels + 44px fields. */}
+        <Skeleton className="h-7 w-20 rounded-md lg:hidden" />
         <div className="hidden lg:block">
-          <Skeleton className="mb-2 h-3.5 w-24 rounded-md" />
+          <Skeleton className="mb-2 h-4 w-24 rounded-md" />
           <Skeleton className="h-11 rounded-xl" />
         </div>
         <div className="w-40 shrink-0 lg:w-auto">
-          <Skeleton className="mb-2 hidden h-3.5 w-10 rounded-md lg:block" />
+          <Skeleton className="mb-2 hidden h-4 w-10 rounded-md lg:block" />
           <Skeleton className="h-11 rounded-xl" />
         </div>
       </div>
-      <div className="mt-3 flex justify-between">
-        <Skeleton className="hidden h-3.5 w-20 rounded-md lg:block" />
-        <Skeleton className="h-3.5 w-40 rounded-md" />
-      </div>
       <div className="mt-3">
         <div aria-hidden="true" className="border-b border-border px-2 py-3">
-          <Skeleton className="h-3.5 w-1/3 rounded-md" />
+          <Skeleton className="h-4 w-1/3 rounded-md" />
+        </div>
+        {/* The loaded list opens with a sector heading (自选 groups by sector). */}
+        <div aria-hidden="true" className="mt-2 flex min-h-10 items-center gap-2 px-2">
+          <Skeleton className="h-3.5 w-3.5 rounded" />
+          <Skeleton className="h-3 w-12 rounded-md" />
         </div>
         <StockRowsSkeleton
           grid={ROW_GRID}

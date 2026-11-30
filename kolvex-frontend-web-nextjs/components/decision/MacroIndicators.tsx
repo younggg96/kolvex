@@ -592,8 +592,13 @@ export default function MacroIndicators({ toolbar }: { toolbar: HTMLElement | nu
                       <Skeleton className="h-4 w-4 rounded-full" />
                     </div>
                   </div>
-                  <Skeleton className="mt-2 h-9 w-28 rounded-lg" />
-                  <Skeleton className="mt-1 h-3.5 w-36 rounded-md" />
+                  {/* Same type box as the value and its caption, so each row keeps its real height. */}
+                  <p className="figure mt-2 min-h-9 text-[1.75rem] font-semibold">
+                    <Skeleton className="inline-block h-9 w-28 rounded-lg align-middle" />
+                  </p>
+                  <p className="mt-1 flex min-h-5 items-center">
+                    <Skeleton className="h-3.5 w-36 rounded-md" />
+                  </p>
                   <Skeleton className="mt-3 h-24 w-full rounded-xl" />
                   <div className="mt-3 border-t border-border/60 pt-1">
                     <div className="flex min-h-10 items-center justify-between px-2">

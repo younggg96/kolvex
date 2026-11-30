@@ -353,18 +353,42 @@ function XPosts({
         </p>
         {loading && !feed && (
           <ContentLoading label={c("Loading posts", "正在加载推文")} className="mt-2">
+            {/* Mirrors a post row: header, text + translate button, AI summary, metrics line. */}
             <div className="divide-y divide-border">
               {Array.from({ length: 4 }, (_, i) => (
-                <div key={i} className="space-y-3 px-2 py-4">
-                  <div className="flex items-center gap-2.5">
-                    <Skeleton className="h-9 w-9 shrink-0 rounded-full" />
-                    <div className="flex flex-col gap-1.5">
-                      <Skeleton className="h-4 w-28 rounded-md" />
-                      <Skeleton className="h-3 w-36 rounded-md" />
+                <div
+                  key={i}
+                  className={cn("opinion-result-row", listFeedRowClass, "rounded-2xl px-2")}
+                >
+                  <div className="flex min-h-11 items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+                      <div className="flex flex-col gap-1.5">
+                        <Skeleton className="h-4 w-28 rounded-md" />
+                        <Skeleton className="h-3 w-36 rounded-md" />
+                      </div>
+                    </div>
+                    <Skeleton className="mt-3 h-4 w-20 rounded-md" />
+                  </div>
+                  <div className="mt-1.5">
+                    <div className="flex h-6 items-center">
+                      <Skeleton className={cn("h-4 rounded-md", i % 2 ? "w-1/2" : "w-3/4")} />
+                    </div>
+                    <div className="flex h-11 items-center">
+                      <Skeleton className="h-4 w-16 rounded-md" />
                     </div>
                   </div>
-                  <Skeleton className="h-4 w-full rounded-md" />
-                  <Skeleton className={cn("h-4 rounded-md", i % 2 ? "w-1/2" : "w-3/4")} />
+                  <div className="mt-2.5 space-y-1">
+                    <div className="flex h-4 items-center">
+                      <Skeleton className="h-3 w-14 rounded-md" />
+                    </div>
+                    <div className="flex h-5 items-center">
+                      <Skeleton className="h-3.5 w-full rounded-md" />
+                    </div>
+                  </div>
+                  <div className="mt-1.5 flex h-4 items-center">
+                    <Skeleton className="h-3 w-40 rounded-md" />
+                  </div>
                 </div>
               ))}
             </div>

@@ -176,3 +176,20 @@ Calendar markers and article metadata show Weekend brief. Weekdays retain three 
 The existing daily-report automation keeps its schedule and skips already generated
 weekend dates; weekend instructions request one report per Pacific day. Generation
 is external to the repository; the backend remains an importer.
+
+## 邮件按三期发送
+
+管理后台「邮件设置」里的每日精选邮件按日报的三期分别发送，每期每天最多一封。每期附当天同一期的日报；管理员选定某一期日报时，只在下一封邮件里用一次。
+
+| 期 | 默认发送时间（美东，周一到周五） |
+| --- | --- |
+| 盘前 | 08:30 |
+| 盘中 | 12:30 |
+| 盘后 | 17:00 |
+
+- 发送时间到了但这一期日报还没导入时，每分钟重试，直到下一期的发送时间；过了就不再补发，避免盘中之后才收到盘前邮件。假日没有日报，不会发送。
+- 清空某一期的时间即不发送这一期。邮件标题可以用 `{edition}`（盘前 / 盘中 / 盘后）。
+- 「立即发送」和「重新生成草稿」针对当前这一期，也就是时间已到的最近一期；第一期之前针对盘前。
+- 机构持仓更新邮件不变，仍按 `send_time` 每天发送一次。
+- 上线顺序：先应用 `kolvex-backend-py/supabase/migrations/20261130090000_email_brief_editions.sql`，它会把每日精选的时区改为 `America/New_York`，并写入上面三个时间，然后部署后端和 Web。后端如果先于迁移部署，生成草稿会失败，因为草稿表还没有 `edition` 列。
+- 发送量约为「收件人数 × 3 × 交易日」，再加上机构持仓邮件。Resend 免费版每天限 100 封、每月 3,000 封，按这个限额，收件人超过约 33 人就需要付费版。限额以 Resend 账户页为准。

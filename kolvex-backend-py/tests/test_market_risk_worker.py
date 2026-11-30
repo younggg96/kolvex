@@ -111,11 +111,11 @@ def test_lease_held_elsewhere_skips():
     assert result is None and calls["collect"] == []
 
 
-def test_worker_disabled_by_default(monkeypatch):
+def test_worker_enabled_by_default(monkeypatch):
     monkeypatch.delenv("MARKET_RISK_WORKER_ENABLED", raising=False)
-    assert worker.worker_enabled() is False
-    monkeypatch.setenv("MARKET_RISK_WORKER_ENABLED", "true")
     assert worker.worker_enabled() is True
+    monkeypatch.setenv("MARKET_RISK_WORKER_ENABLED", "false")
+    assert worker.worker_enabled() is False
 
 
 def test_local_state_runs_tick_without_redis():

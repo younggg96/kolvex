@@ -77,6 +77,26 @@ def _mid(item: dict) -> float:
     return (item["lower_bp"] + item["upper_bp"]) / 2
 
 
+def _outcomes(outcomes: Optional[list], current: Optional[dict]) -> list[dict]:
+    """Non-zero outcomes, each with its range in percent and its move from today's range in bp.
+
+    Both are computed here so neither the model nor the answer check converts bp to percent.
+    """
+    out = []
+    for o in outcomes or []:
+        if not (o.get("probability") or 0) > 0:
+            continue
+        row = {
+            **o,
+            "lower_pct": round(o["lower_bp"] / 100, 2),
+            "upper_pct": round(o["upper_bp"] / 100, 2),
+        }
+        if current:
+            row["change_bp"] = o["lower_bp"] - current["lower_bp"]
+        out.append(row)
+    return out
+
+
 def fedwatch_payload(snapshot: dict) -> dict:
     """The FedWatch card's data: next-meeting odds and the expected path, with the source time."""
     current = snapshot.get("current_target")
@@ -87,11 +107,17 @@ def fedwatch_payload(snapshot: dict) -> dict:
         "as_of": snapshot.get("as_of"),
         "fetched_at": snapshot.get("fetched_at"),
         "current_target_bp": current,
+        "current_target_pct": (
+            {
+                "lower": round(current["lower_bp"] / 100, 2),
+                "upper": round(current["upper_bp"] / 100, 2),
+            }
+            if current
+            else None
+        ),
         "next_meeting_date": snapshot.get("meeting_date"),
         "next_meeting_probabilities_pct": snapshot.get("probabilities"),
-        "next_meeting_outcomes": [
-            o for o in snapshot.get("outcomes") or [] if (o.get("probability") or 0) > 0
-        ],
+        "next_meeting_outcomes": _outcomes(snapshot.get("outcomes"), current),
     }
     meetings = snapshot.get("meetings")
     if meetings:
@@ -99,13 +125,16 @@ def fedwatch_payload(snapshot: dict) -> dict:
             {
                 "meeting_date": m.get("meeting_date"),
                 "expected_midpoint_bp": m.get("expected_bp"),
+                "expected_rate_pct": (
+                    round(m["expected_bp"] / 100, 3) if m.get("expected_bp") is not None else None
+                ),
                 # Change from today's target-range midpoint; computed here so the model does no math.
                 "expected_change_bp": (
                     round(m["expected_bp"] - _mid(current), 1)
                     if current and m.get("expected_bp") is not None
                     else None
                 ),
-                "outcomes": [o for o in m.get("outcomes") or [] if (o.get("probability") or 0) > 0],
+                "outcomes": _outcomes(m.get("outcomes"), current),
             }
             for m in meetings[:MAX_PATH_MEETINGS]
         ]
@@ -121,10 +150,11 @@ def fedwatch_payload(snapshot: dict) -> dict:
 async def get_fedwatch() -> str:
     """CME FedWatch: market-implied odds for the Fed's target rate, from 30-day Fed funds futures.
 
-    Returns the current target range (basis points), the next FOMC meeting date with the odds of a
-    cut (cut_25, cut_50_plus, cut), no change and a hike, the full distribution of target ranges, and
-    for each listed meeting the probability-weighted expected rate midpoint and its change from today
-    (negative = cuts priced in). 25 bp = 0.25 percentage points.
+    Returns the current target range (in bp and in percent), the next FOMC meeting date with the odds
+    of a cut (cut_25, cut_50_plus, cut), no change and a hike, the distribution of target ranges (each
+    with its range in percent and change_bp from today's range), and for each listed meeting the
+    probability-weighted expected rate (expected_rate_pct) and its change from today in bp
+    (expected_change_bp; negative = cuts priced in). Quote these fields; do not convert units yourself.
 
     Answer rules: give "as_of" as the data time and say these are probabilities implied by futures
     prices, not a forecast by Kolvex or the Fed. If status is "stale", say the odds have not been

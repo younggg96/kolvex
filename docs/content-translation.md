@@ -9,7 +9,7 @@
 
 ## 后台预翻译
 
-- 在 FastAPI 部署中配置可用的 Redis，并设置 `CONTENT_TRANSLATION_WORKER_ENABLED=true`。默认关闭，部署后可分阶段启用。这里不需要数据库迁移或新增密钥。
+- 默认开启（`CONTENT_TRANSLATION_WORKER_ENABLED=false` 可关闭），需要 FastAPI 部署能连上 Redis；连不上 Redis 时拿不到锁，后台不翻译，网页继续即时翻译。这里不需要数据库迁移或新增密钥。
 - 后台每轮检查最新 100 条 X 帖子和当前 FinancialJuice RSS 标题。每个来源每轮最多翻译 12 段正文、引用或标题，支持长度不超过 5,000 字符的单段。每轮结束后等待 60 秒。Redis 锁避免多个副本重复运行。
 - 译文按原文哈希缓存 30 天。失败的条目 5 分钟后可再试。成功翻好的正文和引用分别复用，正文和所有非空引用均就绪后才下发整帖译文。后台沿用现有 Google 翻译入口，从 FastAPI 发出请求。
 - `GET /api/v1/x-content/posts` 可附带 `translation_zh: {text, quoted_texts}`，`GET /api/v1/news/feed` 每条新闻可附带 `title_zh`。Redis 超时、历史条目或尚未完成的内容仍提供原文，网页按原流程尝试即时翻译。App 可继续使用现有翻译路径，读取预译文字段另行跟进。

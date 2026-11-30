@@ -17,9 +17,13 @@ DRAFTS = "email_drafts"
 KINDS = ("daily_brief", "holdings_change")
 RESEND_URL = "https://api.resend.com/emails"
 BATCH = 100
+# The daily brief goes out once per edition: pre-market, intraday and after-hours.
+EDITIONS = ("morning", "intraday", "evening")
+EDITION_LABELS = {"morning": "盘前", "intraday": "盘中", "evening": "盘后"}
 EDITABLE = {
     "enabled",
     "send_time",
+    "send_times",
     "timezone",
     "weekdays",
     "from_name",
@@ -47,6 +51,16 @@ def validate_settings(values: dict, kind: str = "daily_brief") -> dict:
             datetime.strptime(clean["send_time"], "%H:%M")
         except (ValueError, TypeError) as exc:
             raise ValueError("发送时间格式应为 HH:MM") from exc
+    if "send_times" in clean:
+        times = clean["send_times"]
+        if not isinstance(times, dict) or not set(times) <= set(EDITIONS):
+            raise ValueError("发送时间只能设置盘前、盘中、盘后")
+        for value in times.values():
+            try:
+                datetime.strptime(value, "%H:%M")
+            except (ValueError, TypeError) as exc:
+                raise ValueError("发送时间格式应为 HH:MM") from exc
+        clean["send_times"] = {e: times[e] for e in EDITIONS if e in times}
     if "timezone" in clean:
         try:
             ZoneInfo(clean["timezone"])
@@ -92,15 +106,32 @@ def update_settings(kind: str, values: dict, db=None) -> dict:
     return db.table(TABLE).update(clean).eq("kind", kind).execute().data[0]
 
 
-def is_due(row: dict, now_utc: datetime) -> bool:
+def schedule(row: dict) -> list[tuple[str, str]]:
+    """(edition, HH:MM) slots in send order; "" is the single daily send of a kind without editions."""
+    times = row.get("send_times") or {}
+    if row["kind"] == "daily_brief" and times:
+        return sorted(((e, times[e]) for e in EDITIONS if times.get(e)), key=lambda slot: slot[1])
+    return [("", row["send_time"])]
+
+
+def current_edition(row: dict, now_utc: datetime) -> str:
+    """The latest slot whose time has passed today, else the first one (for manual sends and previews)."""
+    slots = schedule(row)
+    clock = now_utc.astimezone(ZoneInfo(row["timezone"])).strftime("%H:%M")
+    passed = [edition for edition, at in slots if clock >= at]
+    return passed[-1] if passed else slots[0][0]
+
+
+def due_edition(row: dict, now_utc: datetime) -> str | None:
+    """The slot to send now, or None. A slot stays due until the next one starts, so a brief
+    published late still goes out, but a missed pre-market email is not sent after intraday."""
     if not row["enabled"]:
-        return False
+        return None
     local = now_utc.astimezone(ZoneInfo(row["timezone"]))
     if local.weekday() not in (row["weekdays"] or []):
-        return False
-    if row.get("last_sent_on") == local.date().isoformat():
-        return False
-    return local.strftime("%H:%M") >= row["send_time"]
+        return None
+    passed = [edition for edition, at in schedule(row) if local.strftime("%H:%M") >= at]
+    return passed[-1] if passed else None
 
 
 def recipients(db, delivery: dict | None = None) -> list[str]:
@@ -153,7 +184,7 @@ def local_today(row: dict) -> date:
     return datetime.now(ZoneInfo(row["timezone"])).date()
 
 
-def render(row: dict, content: dict | None = None, db=None):
+def render(row: dict, content: dict | None = None, db=None, edition: str | None = None):
     """(subject, html) for this kind with the given or saved content, or None when there is nothing to send."""
     db = db or get_supabase_service()
     content = (
@@ -162,8 +193,10 @@ def render(row: dict, content: dict | None = None, db=None):
         else row["content"]
     )
     since = row.get("last_run_at") if row["kind"] == "holdings_change" else None
+    if edition is None:
+        edition = current_edition(row, datetime.now(timezone.utc))
     return email_digest.build(
-        db, row["kind"], content, row["subject_template"], local_today(row), since
+        db, row["kind"], content, row["subject_template"], local_today(row), since, edition
     )
 
 
@@ -180,10 +213,12 @@ async def run_kind(row: dict, test_to: str | None = None) -> dict:
     return {"sent": 1, "skipped": None}
 
 
-def save_draft(row: dict, db=None) -> dict | None:
-    """Builds today's email and stores it for approval, replacing a pending draft for the same day."""
+def save_draft(row: dict, db=None, edition: str | None = None) -> dict | None:
+    """Builds this edition of today's email and stores it for approval, replacing a pending draft."""
     db = db or get_supabase_service()
-    built = render(row, db=db)
+    if edition is None:
+        edition = current_edition(row, datetime.now(timezone.utc))
+    built = render(row, db=db, edition=edition)
     if not built:
         return None
     subject, body = built
@@ -193,21 +228,24 @@ def save_draft(row: dict, db=None) -> dict | None:
         .select("id,status")
         .eq("kind", row["kind"])
         .eq("send_date", today)
+        .eq("edition", edition)
         .limit(1)
         .execute()
         .data
     )
     if existing and existing[0]["status"] == "sent":
-        raise ValueError("今天的邮件已经发送过")
+        label = EDITION_LABELS.get(edition, "")
+        raise ValueError(f"今天的{label}邮件已经发送过")
     values = {
         "kind": row["kind"],
+        "edition": edition,
         "send_date": today,
         "subject": subject,
         "html": body,
         "status": "pending",
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
-    return db.table(DRAFTS).upsert(values, on_conflict="kind,send_date").execute().data[0]
+    return db.table(DRAFTS).upsert(values, on_conflict="kind,send_date,edition").execute().data[0]
 
 
 def latest_draft(kind: str, db=None) -> dict | None:
@@ -217,6 +255,7 @@ def latest_draft(kind: str, db=None) -> dict | None:
         .select("*")
         .eq("kind", kind)
         .order("send_date", desc=True)
+        .order("created_at", desc=True)
         .limit(1)
         .execute()
         .data
@@ -236,10 +275,10 @@ def audience_counts(db=None) -> dict:
     return {"subscribers": count(True), "all": count(False)}
 
 
-async def send_now(row: dict, admin_id: str | None) -> dict:
-    """Builds today's email from the saved content and sends it at once (one send per kind per day)."""
+async def send_now(row: dict, admin_id: str | None, edition: str | None = None) -> dict:
+    """Builds today's email from the saved content and sends it at once (one send per edition per day)."""
     db = get_supabase_service()
-    draft = await asyncio.to_thread(save_draft, row, db)
+    draft = await asyncio.to_thread(save_draft, row, db, edition)
     if not draft:
         raise ValueError("今天还没有可发送的内容")
     return await approve_draft(draft["id"], admin_id)
@@ -360,7 +399,8 @@ async def process_due(now_utc: datetime | None = None):
     db = get_supabase_service()
     now_utc = now_utc or datetime.now(timezone.utc)
     for row in await asyncio.to_thread(list_settings, db):
-        if not is_due(row, now_utc):
+        edition = due_edition(row, now_utc)
+        if edition is None:
             continue
         today = now_utc.astimezone(ZoneInfo(row["timezone"])).date().isoformat()
         drafted = await asyncio.to_thread(
@@ -368,6 +408,7 @@ async def process_due(now_utc: datetime | None = None):
             .select("id")
             .eq("kind", row["kind"])
             .eq("send_date", today)
+            .eq("edition", edition)
             .limit(1)
             .execute()
             .data
@@ -376,7 +417,7 @@ async def process_due(now_utc: datetime | None = None):
             continue
         if row["content"]["delivery"]["mode"] == "auto":
             try:
-                await send_now(row, None)
+                await send_now(row, None, edition)
             except ValueError as exc:
                 # Nothing to send yet (e.g. brief not published); retry on the next tick.
                 await asyncio.to_thread(
@@ -396,7 +437,7 @@ async def process_due(now_utc: datetime | None = None):
             continue
         update = {"last_run_at": now_utc.isoformat()}
         try:
-            draft = await asyncio.to_thread(save_draft, row, db)
+            draft = await asyncio.to_thread(save_draft, row, db, edition)
             if draft:
                 update.update(last_status="awaiting_approval", last_error=None)
             else:

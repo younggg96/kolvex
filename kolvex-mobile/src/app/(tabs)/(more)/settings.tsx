@@ -643,14 +643,22 @@ function Preferences() {
   );
 }
 
+const PREFERENCE_LABELS: Record<string, string> = {
+  "answer_length.short": "回答简短",
+  "answer_length.detailed": "回答详细",
+  "horizon.long_term": "长线投资",
+  "horizon.short_term": "短线交易",
+};
+
 /** The Web's ChatMemorySettings: what AI chat remembers across conversations, and clearing it. */
 function ChatMemory({ user }: { user: string }) {
   const t = useTheme();
   const r = useResource(`settings-chat-memory:${user}`, (signal) =>
-    apiRequest<{ language: "zh" | "en" | null; tickers: string[] }>(
-      "/chat/memory",
-      { signal, authenticated: true, expectedUser: user },
-    ),
+    apiRequest<{
+      language: "zh" | "en" | null;
+      tickers: string[];
+      preferences?: Record<string, string>;
+    }>("/chat/memory", { signal, authenticated: true, expectedUser: user }),
   );
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -673,7 +681,18 @@ function ChatMemory({ user }: { user: string }) {
     }
   }
   const data = r.data;
-  const empty = !!data && !data.language && data.tickers.length === 0;
+  // Only values this screen can name; anything else from the server is left out.
+  const preferences = Object.entries(data?.preferences ?? {}).flatMap(
+    ([key, value]) => {
+      const label = PREFERENCE_LABELS[`${key}.${value}`];
+      return label ? [label] : [];
+    },
+  );
+  const empty =
+    !!data &&
+    !data.language &&
+    data.tickers.length === 0 &&
+    preferences.length === 0;
   return (
     <View style={{ marginTop: 28 }}>
       <SettingsSection
@@ -699,7 +718,7 @@ function ChatMemory({ user }: { user: string }) {
         >
           <Copy size={13} muted>
             AI
-            聊天会跨对话记住你常用的语言和它帮你查过的股票，这样只发一个股票代码之类的简短问题也能看懂。它不会记住价格或其他数字，这些每次都会重新查。
+            聊天会跨对话记住你常用的语言、它帮你查过的股票，以及你在聊天里明确说过的偏好（比如「回答短一点」「我做长线」），这样简短的问题也能看懂。它不会记住价格或其他数字，这些每次都会重新查。
           </Copy>
         </View>
         {r.loading && !data ? (
@@ -721,6 +740,14 @@ function ChatMemory({ user }: { user: string }) {
                   : data?.language === "en"
                     ? "英文"
                     : "暂无"}
+              </Copy>
+            </FieldRow>
+            <FieldRow
+              icon={{ ios: "slider.horizontal.3", android: "tune" }}
+              label="回答偏好"
+            >
+              <Copy size={15}>
+                {preferences.length ? preferences.join(" · ") : "暂无"}
               </Copy>
             </FieldRow>
             <FieldRow

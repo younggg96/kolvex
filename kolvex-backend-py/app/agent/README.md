@@ -153,9 +153,9 @@ Web 流式请求发送 `team_research`（`auto` / `ask` / `off`）、`max_team_a
 模型抄错数字是聊天里最常见的错误，所以每轮都做：
 
 - `quote_evidence.py` / `revenue_evidence.py` / `financial_evidence.py`：从本轮工具结果里抽出报价、营收、财务指标。报价和营收会作为卡片显示给用户。
-- `data_evidence.py`（由 `extract_financial_evidence` 调用）：宏观（当期、前值、近期历史）、估值（PE、分位、三档参考值和距离）、13F（权重、持股变化、市值）、期权异动（权利金）。和财务指标一样，只有答案在谈这个指标（附近出现对应的词）时，相近但不同的数字才算抄错。
+- `data_evidence.py`（由 `extract_financial_evidence` 调用）：宏观（当期、前值、近期历史）、FedWatch（各结果概率、目标区间和预期利率的百分数、相对现在的 bp 变化）、恐慌与贪婪指数（各读数和变化，按指数点）、社交媒体情绪（各平台各天五档占比）、估值（PE、分位、三档参考值和距离）、13F（权重、持股变化、市值）、期权异动（权利金）。和财务指标一样，只有答案在谈这个指标（附近出现对应的词）时，相近但不同的数字才算抄错。
 - `unit_fix.py`：修「1,270.38 billion」被写成「1,270.38 亿」这类单位错误。
-- `answer_check.py`：答案里的每个数字对照本轮 evidence，标为 matched / mismatch / unverified，只有 mismatch 会提示给用户。结果存在 `chat_messages.answer_check`。
+- `answer_check.py`：答案里的每个数字对照本轮 evidence，标为 matched / mismatch / unverified，只有 mismatch 会提示给用户。读五类数字：金额、百分数、倍数、指数分（`points`：点名的恐慌贪婪指数后的数字，或「64.5 分」「64.5/100」；「3 分钟」不算）、基点（`bp`：「25bp」「17.5 个基点」）；百分数、指数分和基点按大小比，不看正负号（变化常写成「下降 3 分」）。结果存在 `chat_messages.answer_check`。
 - `data_gaps.py`：哪个工具没拿到数据、是暂时失败还是本来就没有，前端 `DataGapNote` 显示。
 
 团队研究的笔记和综合结论走同一套核对，见第 3 节「研究工作区」。

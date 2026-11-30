@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowUpRight, ChevronDown, Loader2 } from "lucide-react";
+import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ContentLoading } from "@/components/ui/content-loading";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useCachedResource } from "@/hooks/useCachedResource";
 import { useVisiblePolling } from "@/hooks/useVisiblePolling";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -62,14 +63,31 @@ export default function FedCutChart() {
       {open && (
         <div className="min-h-40 border-t border-border/60 pb-3 pt-3">
           {resource.loading ? (
-            <ContentLoading
-              label={c("Loading FedWatch", "正在获取 FedWatch 数据")}
-              className="min-h-32 justify-center"
-            >
-              <span className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
-                {c("Loading FedWatch", "正在获取 FedWatch 数据")}
-              </span>
+            <ContentLoading label={c("Loading FedWatch", "正在获取 FedWatch 数据")}>
+              {/* Mirrors the loaded body: decision row, three odds, cut line, rate path, odds table. */}
+              <div className="flex min-h-11 items-center justify-between gap-4">
+                <Skeleton className="h-4 w-32 rounded-md" />
+                <Skeleton className="h-9 w-16 rounded-full" />
+              </div>
+              <div className="grid grid-cols-3 gap-3 py-3">
+                {[0, 1, 2].map((i) => (
+                  <div key={i}>
+                    <Skeleton className="h-4 w-12 rounded-md" />
+                    <Skeleton className="mt-1 h-7 w-20 rounded-md md:h-8" />
+                  </div>
+                ))}
+              </div>
+              <Skeleton className="mb-4 h-5 w-64 max-w-full rounded-md" />
+              <div className="mb-4">
+                <Skeleton className="h-5 w-28 rounded-md" />
+                <Skeleton className="h-48 w-full rounded-xl md:h-56" />
+              </div>
+              <div className="space-y-0.5">
+                <Skeleton className="h-12 w-full rounded-md" />
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+                  <Skeleton key={i} className="h-7 w-full rounded-md" />
+                ))}
+              </div>
             </ContentLoading>
           ) : (
             <>

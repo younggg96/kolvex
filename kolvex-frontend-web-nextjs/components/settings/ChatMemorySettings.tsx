@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Brain, Languages, Loader2, Trash2 } from "lucide-react";
+import { Brain, Languages, Loader2, SlidersHorizontal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { SettingsGroup, SettingsRow } from "@/components/ui/settings-group";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useTranslation } from "@/lib/i18n";
-import { clearChatMemory, getChatMemory, type ChatMemory } from "@/lib/api/chatMemoryApi";
+import {
+  CHAT_PREFERENCE_VALUES,
+  clearChatMemory,
+  getChatMemory,
+  type ChatMemory,
+  type ChatPreferenceKey,
+} from "@/lib/api/chatMemoryApi";
 import { ListRowsSkeleton } from "@/components/ui/content-loading";
 
 /** View and clear what the AI chat remembers across conversations. */
@@ -42,7 +48,7 @@ export function ChatMemorySettings({ className }: { className?: string }) {
     setClearing(true);
     try {
       await clearChatMemory();
-      setMemory({ language: null, tickers: [], updated_at: null });
+      setMemory({ language: null, tickers: [], preferences: {}, updated_at: null });
       setConfirmOpen(false);
       toast.success(t("settings.chatMemory.cleared"));
     } catch {
@@ -52,7 +58,14 @@ export function ChatMemorySettings({ className }: { className?: string }) {
     }
   };
 
-  const empty = memory !== null && !memory.language && memory.tickers.length === 0;
+  // Only values this page knows how to name; anything else from the server is left out.
+  const preferences = Object.entries(memory?.preferences ?? {}).flatMap(([key, value]) =>
+    CHAT_PREFERENCE_VALUES[key as ChatPreferenceKey]?.includes(value ?? "")
+      ? [t(`settings.chatMemory.preference.${key}.${value}`)]
+      : [],
+  );
+  const empty =
+    memory !== null && !memory.language && memory.tickers.length === 0 && preferences.length === 0;
   const language =
     memory?.language === "zh"
       ? t("settings.chatMemory.languageZh")
@@ -94,6 +107,11 @@ export function ChatMemorySettings({ className }: { className?: string }) {
         <>
           <SettingsRow icon={Languages} label={t("settings.chatMemory.language")}>
             <span className="text-[0.875rem] text-muted-foreground">{language}</span>
+          </SettingsRow>
+          <SettingsRow icon={SlidersHorizontal} label={t("settings.chatMemory.preferences")}>
+            <span className="text-right text-[0.875rem] text-muted-foreground">
+              {preferences.length > 0 ? preferences.join(" · ") : t("settings.chatMemory.notYet")}
+            </span>
           </SettingsRow>
           <SettingsRow
             icon={Brain}

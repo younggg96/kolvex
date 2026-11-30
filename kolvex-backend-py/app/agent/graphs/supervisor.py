@@ -96,21 +96,25 @@ AGENT_TOOL_NAMES: Dict[str, set] = {
         "get_creator_recent_opinions",
         "get_creator_record",
         "search_creator_opinions",
+        "get_x_creator_posts",
     },
     "earnings": _NEWS_TOOLS
     | {
         "get_market_events",
         "get_reported_revenue",
         "get_analyst_recommendations",
+        "get_earnings_estimates",
         "get_creator_opinions",
         "get_stock_financials",
         "get_company_info",
+        "get_polymarket_tech",
     },
     "macro": _NEWS_TOOLS
     | {
         "get_macro_indicators",
         "get_fedwatch",
         "get_fear_greed",
+        "get_person_updates",
         "get_market_events",
         "get_daily_brief",
         "search_creator_opinions",
@@ -128,6 +132,7 @@ AGENT_TOOL_NAMES: Dict[str, set] = {
         "get_valuation",
         "get_stock_financials",
         "get_analyst_recommendations",
+        "get_earnings_estimates",
         "get_reported_revenue",
         "get_stock_history",
     },
@@ -136,6 +141,8 @@ AGENT_TOOL_NAMES: Dict[str, set] = {
         "get_market_buzz",
         "get_social_sentiment",
         "get_fear_greed",
+        "get_x_creator_posts",
+        "get_polymarket_tech",
         "get_creator_opinions",
         "get_daily_brief",
         "get_market_events",
@@ -174,12 +181,12 @@ Choose ONE of:
 - "financial": For general financial questions, stock lookups, price checks, or any stock-related question that fits no other agent.
 - "research": For in-depth research requests like "analyze NVDA", "give me a research report on TSLA", "deep dive into AAPL", "run trading analysis on MSFT", "should I buy/sell NVDA", "bull vs bear case for AAPL", or any request asking for comprehensive multi-factor analysis or trading decisions.
 - "portfolio": Questions about the user's own holdings or watchlist as a whole, like "what should I watch in my portfolio this week", "any news on my stocks".
-- "creators": Questions about what YouTube creators / KOLs / bloggers said: one creator's recent calls, which creators are bullish on a stock, who mentioned a topic.
-- "earnings": Questions about earnings reports: upcoming earnings dates, what to watch before a report, how a report came in.
-- "macro": Questions about the economy, the Fed, interest rates, rate-cut odds (CME FedWatch), Treasury yields, inflation (CPI), jobs or GDP.
+- "creators": Questions about what YouTube creators, tracked X (Twitter) accounts / KOLs / bloggers said: one creator's recent calls or posts, which creators are bullish on a stock, who mentioned a topic.
+- "earnings": Questions about earnings reports: upcoming earnings dates, consensus estimates, what to watch before a report, how a report came in.
+- "macro": Questions about the economy, the Fed and what Fed officials said, interest rates, rate-cut odds (CME FedWatch), Treasury yields, inflation (CPI), jobs or GDP.
 - "smart_money": Questions about superinvestors' 13F holdings (Buffett, 段永平, ARK ...), congress members' trades, or unusual options activity / options flow.
 - "valuation": Whether a stock is expensive or cheap, its PE versus history, reference value ranges.
-- "buzz": What is moving or trending today: top movers, volume spikes, Reddit or X attention; market mood and retail sentiment (X / Xiaohongshu daily sentiment, CNN Fear & Greed).
+- "buzz": What is moving or trending today: top movers, volume spikes, Reddit or X attention; market mood and retail sentiment (X / Xiaohongshu daily sentiment, CNN Fear & Greed); Polymarket prediction markets.
 - "paper_review": Reviewing the user's own paper-trading / simulated trades.
 Scheduled alerts and notifications are unavailable. Route market condition questions to "financial".
 
@@ -764,12 +771,13 @@ _PORTFOLIO_WORDS = re.compile(
     re.IGNORECASE,
 )
 _EARNINGS_WORDS = re.compile(
-    r"财报|业绩会|业绩发布|财季|earnings|quarterly results|earnings call|\bguidance\b",
+    r"财报|业绩会|业绩发布|财季|一致预期|预期\s*EPS|EPS\s*预期|earnings|quarterly results|earnings call|\bguidance\b|"
+    r"\b(?:consensus|analyst estimates?|EPS estimates?)\b",
     re.IGNORECASE,
 )
 _CREATOR_WORDS = re.compile(
     r"博主|创作者|油管|频道|大V|\bKOLs?\b|youtubers?|creators?|influencers?|bloggers?|"
-    r"谁(?:说过|提到|提过|聊过|讲过)|"
+    r"谁(?:说过|提到|提过|聊过|讲过)|推特博主|推特大V|X\s*(?:博主|大V|账号)|推文|"
     # Asking how someone's calls turned out ("他之前的推荐准不准"): the creators agent answers with
     # price facts from get_creator_record and no verdict.
     r"准不准|说对了?(?:几次|吗|没)|看对了?(?:几次|吗|没)|说错|胜率|准确率|命中率|靠不靠谱|靠谱吗|"
@@ -777,7 +785,7 @@ _CREATOR_WORDS = re.compile(
     re.IGNORECASE,
 )
 _MACRO_WORDS = re.compile(
-    r"宏观|美联储|联储|议息|降息|加息|(?<![净毛])利率|fed\s*watch|美债|国债|收益率曲线|通胀|CPI|PCE|非农|失业率|就业数据|GDP|"
+    r"宏观|美联储|联储|议息|降息|加息|(?<![净毛])利率|fed\s*watch|鲍威尔|沃什|沃勒|\b(?:Powell|Warsh|Waller)\b|美债|国债|收益率曲线|通胀|CPI|PCE|非农|失业率|就业数据|GDP|"
     r"\b(?:FOMC|the Fed|Fed (?:meeting|rate|decision)|rate (?:cut|hike)s?|interest rates?|inflation|"
     r"treasury yields?|payrolls|unemployment|recession|macro)\b",
     re.IGNORECASE,
@@ -803,7 +811,7 @@ _VALUATION_WORDS = re.compile(
 _BUZZ_WORDS = re.compile(
     r"异动|放量|热门股|热股|热议|热度|在炒|涨幅榜|跌幅榜|reddit|wsb|"
     # Market mood: the X / Xiaohongshu sentiment digests and CNN Fear & Greed.
-    r"(?:市场|散户|投资者|大众|社交媒体|推特|X\s*上的?)情绪|情绪指数|小红书|恐慌.{0,2}贪婪|恐惧.{0,2}贪婪|贪婪指数|"
+    r"(?:市场|散户|投资者|大众|社交媒体|推特|X\s*上的?)情绪|预测市场|polymarket|情绪指数|小红书|恐慌.{0,2}贪婪|恐惧.{0,2}贪婪|贪婪指数|"
     r"\b(?:trending|top (?:movers|gainers|losers)|biggest movers|most active|what'?s (?:hot|moving)|buzz|"
     r"fear\s*(?:&|and)\s*greed|(?:market|retail|social(?: media)?|investor) (?:mood|sentiment))\b",
     re.IGNORECASE,

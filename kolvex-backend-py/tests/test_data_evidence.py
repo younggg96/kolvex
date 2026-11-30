@@ -69,3 +69,60 @@ class DataEvidenceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MarketMoodEvidenceTests(unittest.TestCase):
+    """FedWatch odds and rates, Fear & Greed scores and sentiment shares become checkable figures."""
+
+    def check(self, tool: str, payload: dict, answer: str) -> dict:
+        import json
+
+        from langchain_core.messages import ToolMessage
+
+        from app.agent.answer_check import check_answer
+        from app.agent.financial_evidence import extract_financial_evidence
+
+        evidence = extract_financial_evidence(
+            ToolMessage(content=json.dumps(payload), name=tool, tool_call_id="1")
+        )
+        return {c["text"]: c["status"] for c in check_answer(answer, [], [], evidence)["claims"]}
+
+    def test_fedwatch(self):
+        from evals.chat_guardrails import FEDWATCH
+
+        got = self.check(
+            "get_fedwatch",
+            FEDWATCH,
+            "市场定价 12 月降息 25 个基点的概率为 68.4%，目标区间 3.50%–3.75%，"
+            "1 月预期利率较现在低 23.8 个基点。",
+        )
+        self.assertEqual(got["68.4%"], "matched")
+        self.assertEqual(got["3.50%"], "matched")
+        self.assertEqual(got["25 个基点"], "matched")
+        self.assertEqual(got["23.8 个基点"], "matched")
+        # A miscopied figure is flagged when the answer never states the right one.
+        self.assertEqual(
+            self.check("get_fedwatch", FEDWATCH, "降息概率为 62%。"), {"62%": "mismatch"}
+        )
+
+    def test_fear_greed(self):
+        from evals.chat_guardrails import FEAR_GREED
+
+        got = self.check(
+            "get_fear_greed", FEAR_GREED, "恐慌与贪婪指数 38.2，比一周前下降 17.1 分。"
+        )
+        self.assertEqual(got, {"38.2": "matched", "17.1 分": "matched"})
+        self.assertEqual(
+            self.check("get_fear_greed", FEAR_GREED, "恐慌与贪婪指数为 36。"), {"36": "mismatch"}
+        )
+        self.assertEqual(self.check("get_fear_greed", FEAR_GREED, "等 3 分钟再看。"), {})
+
+    def test_social_sentiment_shares(self):
+        from evals.chat_guardrails import SOCIAL_NVDA
+
+        got = self.check(
+            "get_social_sentiment", SOCIAL_NVDA, "X 上看多占 40%，小红书看多占 12.5%，看空 21%。"
+        )
+        self.assertEqual(got["40%"], "matched")
+        self.assertEqual(got["12.5%"], "matched")
+        self.assertEqual(got["21%"], "mismatch")

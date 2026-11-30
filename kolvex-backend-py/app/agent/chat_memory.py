@@ -8,9 +8,11 @@ Two parts, both written by the backend after a reply is saved (never on the answ
   then sees the summary plus every message after it (at most SUMMARY_TRIGGER - 1 of them).
   Figures are left out of summaries: an answer's numbers are checked only against this turn's
   tool results, so remembered prices or financials would be stale and unverifiable.
-- Across conversations: chat_user_memory keeps the language of the user's messages and the
-  tickers their tool calls looked up. No model is called for this, and users can read and
-  clear it (GET / DELETE /api/v1/chat/memory).
+- Across conversations: chat_user_memory keeps the language of the user's messages, the
+  tickers their tool calls looked up, and answer preferences the user stated in so many words
+  ("回答短一点", "我做长线"; see PREFERENCE_PATTERNS). No model is called for this, and users can
+  read and clear it (GET / DELETE /api/v1/chat/memory). Preferences need
+  20261130120000_chat_memory_preferences.sql; without it the rest of the memory works as before.
 
 Everything here is best effort. If the migration (20261115000000_chat_memory.sql) is not
 applied or the database fails, the chat falls back to the newest messages and no memory.
@@ -36,6 +38,59 @@ MAX_TICKERS = 40
 SHOWN_TICKERS = 8
 TICKER_KEYS = ("symbol", "ticker", "symbols", "tickers")
 _TICKER = re.compile(r"^[A-Z][A-Z0-9]{0,5}([.\-][A-Z0-9]{1,3})?$")
+# Preferences a user states outright. Questions about a style ("长线怎么看？") are not statements.
+# preference key -> {value: pattern}; a later statement replaces an earlier one for the same key.
+PREFERENCE_PATTERNS: dict[str, dict[str, re.Pattern]] = {
+    "answer_length": {
+        "short": re.compile(
+            r"(?:回答|回复|说|讲|写)(?:得)?(?:简短|简洁|短)(?:一点|一些|些|点)|简短(?:一点|点|些)|别(?:写|说)?(?:太|那么)长|"
+            r"\b(?:keep (?:it|answers|replies) (?:short|brief)|be (?:brief|concise)|shorter answers)\b",
+            re.IGNORECASE,
+        ),
+        "detailed": re.compile(
+            r"(?:回答|回复|说|讲|写)(?:得)?(?:详细|具体)(?:一点|一些|些|点)|详细(?:一点|点|些)|展开(?:讲|说)|"
+            r"\b(?:more detail(?:ed)?|in (?:more )?detail|longer answers)\b",
+            re.IGNORECASE,
+        ),
+    },
+    "horizon": {
+        "long_term": re.compile(
+            r"我(?:是|主要|一般|习惯|偏)?(?:做|是)?(?:长线|长期投资|价值投资)(?![^。！!？?]*[吗？?])|"
+            r"\bI(?:'m| am) a long[- ]term investor\b|\bI (?:invest|hold) (?:for the )?long[- ]term\b",
+            re.IGNORECASE,
+        ),
+        "short_term": re.compile(
+            r"我(?:是|主要|一般|习惯|偏)?(?:做|是)?(?:短线|日内|波段)(?:交易)?(?![^。！!？?]*[吗？?])|"
+            r"\bI(?:'m| am) a (?:day|swing|short[- ]term) trader\b|\bI (?:day|swing) trade\b",
+            re.IGNORECASE,
+        ),
+    },
+}
+PREFERENCE_NOTES = {
+    ("answer_length", "short"): "asked for short answers",
+    ("answer_length", "detailed"): "asked for detailed answers",
+    ("horizon", "long_term"): "said they invest long term",
+    ("horizon", "short_term"): "said they trade short term",
+}
+
+
+def detect_preferences(text: str) -> dict[str, str]:
+    """Preferences the message states, e.g. {"answer_length": "short"}."""
+    found = {}
+    for key, values in PREFERENCE_PATTERNS.items():
+        for value, pattern in values.items():
+            if pattern.search(text or ""):
+                found[key] = value
+    return found
+
+
+def merge_preferences(current: dict[str, Any], new: dict[str, str], today: str) -> dict[str, Any]:
+    merged = {k: v for k, v in (current or {}).items() if isinstance(v, dict)}
+    for key, value in new.items():
+        merged[key] = {"value": value, "since": today}
+    return merged
+
+
 _CJK = re.compile(r"[㐀-鿿]")
 _LATIN = re.compile(r"[A-Za-z]")
 
@@ -123,6 +178,18 @@ def memory_note(summary: Optional[str], user_memory: Optional[dict[str, Any]]) -
             f"- Their recent messages are in {name}. Still answer in the language of the current "
             f"message; use {name} only when the message has no clear language (for example just a ticker)."
         )
+    preferences = (user_memory or {}).get("preferences") or {}
+    stated = [
+        f"{PREFERENCE_NOTES[(key, item['value'])]} (on {item.get('since')})"
+        for key, item in preferences.items()
+        if isinstance(item, dict) and (key, item.get("value")) in PREFERENCE_NOTES
+    ]
+    if stated:
+        lines.append(
+            "- In earlier chats they " + "; ".join(stated) + ". Follow this unless the current "
+            "message asks otherwise. A horizon shapes which facts matter; it is never a reason to "
+            "give buy / sell advice."
+        )
     tickers = usual_tickers((user_memory or {}).get("tickers") or {})
     if tickers:
         lines.append(
@@ -166,14 +233,23 @@ def _db():
     return get_supabase_service()
 
 
+_preferences_column = True  # False once the database says the column is missing
+
+
 async def load_user_memory(user_id: str) -> Optional[dict[str, Any]]:
+    global _preferences_column
+    columns = "language, tickers, updated_at" + (", preferences" if _preferences_column else "")
     try:
         result = await asyncio.to_thread(
-            _db().table("chat_user_memory").select("language, tickers, updated_at")
+            _db().table("chat_user_memory").select(columns)
             .eq("user_id", user_id).limit(1).execute
         )  # fmt: skip
         return (result.data or [None])[0]
     except Exception as error:  # noqa: BLE001 - a missing table or DB error never blocks the chat
+        if _preferences_column and "preferences" in str(error):
+            # 20261130120000_chat_memory_preferences.sql not applied: keep the rest of the memory.
+            _preferences_column = False
+            return await load_user_memory(user_id)
         logger.info("Chat user memory skipped: %s", error)
         return None
 
@@ -207,7 +283,8 @@ async def load_memory_note(user_id: str, conversation_id: str) -> Optional[str]:
 async def remember_user(user_id: str, user_text: str, tickers: list[str]) -> None:
     """Update the cross-conversation memory after a turn."""
     language = detect_language(user_text)
-    if not language and not tickers:
+    preferences = detect_preferences(user_text)
+    if not language and not tickers and not preferences:
         return
     try:
         current = await load_user_memory(user_id) or {}
@@ -217,6 +294,10 @@ async def remember_user(user_id: str, user_text: str, tickers: list[str]) -> Non
             "tickers": merge_tickers(current.get("tickers") or {}, tickers, _today()),
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }
+        if _preferences_column:
+            row["preferences"] = merge_preferences(
+                current.get("preferences") or {}, preferences, _today()
+            )
         await asyncio.to_thread(_db().table("chat_user_memory").upsert(row).execute)
     except Exception as error:  # noqa: BLE001
         logger.info("Chat user memory not saved: %s", error)

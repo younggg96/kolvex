@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Line,
   LineChart,
@@ -31,21 +31,68 @@ import { signedPercent } from "@/lib/format";
 import { institutionKey } from "@/lib/freeResearch";
 import { cn } from "@/lib/utils";
 
+/** Rows shaped like the spotlight's holdings / disclosure list (min-h-12, logo + two lines + weight). */
+export function HoldingRowsSkeleton({ rows = 5 }: { rows?: number }) {
+  return (
+    <div className="divide-y divide-border">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex min-h-12 items-center justify-between gap-3 px-2 py-2">
+          <span className="flex items-center gap-3">
+            <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
+            <span>
+              <span className="flex h-5 items-center">
+                <Skeleton className="h-3.5 w-12 rounded-md" />
+              </span>
+              <span className="flex h-4 items-center">
+                <Skeleton className={cn("h-3 rounded-md", i % 2 ? "w-24" : "w-32")} />
+              </span>
+            </span>
+          </span>
+          <span className="flex flex-col items-end gap-1">
+            <Skeleton className="h-4 w-12 rounded-md" />
+            <Skeleton className="h-1 w-16 rounded-full" />
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Same box as ReturnPlot: the return figure caption above an h-44 / md:h-52 chart. */
+export function ReturnPlotSkeleton() {
+  return (
+    <div className="min-w-0 space-y-2">
+      <div className="space-y-1">
+        <div className="flex h-8 items-center">
+          <Skeleton className="h-6 w-28 rounded-md" />
+        </div>
+        <div className="flex h-5 items-center">
+          <Skeleton className="h-3 w-48 rounded-md" />
+        </div>
+      </div>
+      <Skeleton className="h-44 w-full rounded-xl md:h-52" />
+    </div>
+  );
+}
+
 export function SpotlightStatus({
   loading,
   text,
   retry,
+  skeleton,
 }: {
   loading?: boolean;
   text: string;
   retry?: () => void;
+  /** Placeholder in the shape of the content it stands in for. */
+  skeleton?: ReactNode;
 }) {
   const c = useCopy();
   // Loading shows only a placeholder; the text is read to screen readers.
   if (loading)
     return (
       <ContentLoading label={text}>
-        <Skeleton className="h-28 rounded-xl" />
+        {skeleton ?? <Skeleton className="h-28 rounded-xl" />}
       </ContentLoading>
     );
   return (
@@ -114,6 +161,7 @@ function StockHistory({ ticker, path }: { ticker: string; path: string }) {
       {resource.loading || resource.error ? (
         <SpotlightStatus
           loading={resource.loading}
+          skeleton={<ReturnPlotSkeleton />}
           text={
             resource.loading
               ? c("Loading stock returns…", "正在加载个股收益…")
@@ -163,6 +211,7 @@ export function PortfolioReturnChart({ manager }: { manager: string }) {
       {resource.loading || resource.error ? (
         <SpotlightStatus
           loading={resource.loading}
+          skeleton={<ReturnPlotSkeleton />}
           text={
             resource.loading
               ? c("Loading simulated returns…", "正在加载模拟收益…")

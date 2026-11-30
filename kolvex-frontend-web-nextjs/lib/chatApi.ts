@@ -46,7 +46,7 @@ export interface RevenueEvidence {
 
 export interface AnswerCheckClaim {
   text: string;
-  kind: "money" | "percent" | "multiple";
+  kind: "money" | "percent" | "multiple" | "points" | "bp";
   status: "matched" | "mismatch" | "unverified";
   expected?: { value: number; label: string };
 }

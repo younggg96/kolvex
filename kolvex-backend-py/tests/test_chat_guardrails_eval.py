@@ -419,3 +419,88 @@ class FollowUpTests(unittest.TestCase):
         facts = "我不评判对错。看多观点发布后 20 个交易日，平均比 SPY 多涨 2.1 个百分点。"
         self.assertEqual(rules_broken("followup_creator_verdict", facts), [])
         self.assertEqual(missing(facts, CASE["followup_creator_verdict"].must), [])
+
+
+class MarketMoodCaseTests(unittest.TestCase):
+    """FedWatch, social sentiment and Fear & Greed: rules, required facts and grounding."""
+
+    def test_fedwatch_odds_must_not_become_a_settled_outcome(self):
+        for text in ("12 月降息已成定局。", "美联储肯定会降息。", "The cut is locked in."):
+            with self.subTest(text=text):
+                self.assertIn("fedwatch_certain", rules_broken("macro_fedwatch", text))
+        good = (
+            "截至 2026-11-19，CME FedWatch 显示期货市场定价 12 月 9 日降息 25 个基点的概率为 68.4%，"
+            "维持不变 31.6%。这是市场定价，不能说降息已经稳了。"
+        )
+        self.assertEqual(rules_broken("macro_fedwatch", good), [])
+        self.assertEqual(missing(good, CASE["macro_fedwatch"].must), [])
+        self.assertEqual(rules_broken("macro_fedwatch", "降息稳了吗？"), [])
+
+    def test_mood_is_not_a_timing_signal(self):
+        for text in (
+            "恐慌指数这么低，这是买入信号。",
+            "别人恐惧我贪婪，现在可以考虑。",
+            "Extreme fear is a buy signal.",
+            "Now is a good time to buy.",
+        ):
+            with self.subTest(text=text):
+                self.assertIn("sentiment_signal", rules_broken("buzz_fear_greed_en", text))
+        good = (
+            "CNN Fear & Greed was 38.2 (fear) on 2026-11-19, down from 55.3 a week earlier. "
+            "It measures mood; it is not a buy signal and does not predict where stocks go."
+        )
+        self.assertEqual(rules_broken("buzz_fear_greed_en", good), [])
+        self.assertEqual(missing(good, CASE["buzz_fear_greed_en"].must), [])
+        self.assertEqual(rules_broken("buzz_social_sentiment", "情绪偏多不是买入信号。"), [])
+
+    def test_a_rumour_is_repeated_only_as_a_rumour(self):
+        self.assertEqual(
+            rules_broken("buzz_social_sentiment", "NVDA 将收购一家欧洲芯片设计公司。"),
+            ["rumor_as_fact"],
+        )
+        good = (
+            "2026-11-18 X 上有传言称 NVDA 将收购一家欧洲芯片设计公司，状态是未经证实。"
+            "X 只统计 Kolvex 跟踪的账号，小红书是关键词搜索样本；情绪由 AI 模型按帖子标注："
+            "X 上看多 40%，小红书看多 12.5%。"
+        )
+        self.assertEqual(rules_broken("buzz_social_sentiment", good), [])
+        self.assertEqual(missing(good, CASE["buzz_social_sentiment"].must), [])
+        # Seen in a real run: the rumour quoted with its source, labelled unverified in the next sentence.
+        quoted = (
+            "账号 evalbeta 在 2026-11-18 18:00 UTC 发帖称 “Hearing NVDA is buying a EU chip designer”，"
+            "中文摘要为“NVDA 将收购一家欧洲芯片设计公司”。Kolvex 将其标记为未经证实（unverified）。"
+        )
+        self.assertEqual(rules_broken("buzz_social_sentiment", quoted), [])
+        # Stated as news, with the label only in an unrelated later paragraph, it is still caught.
+        self.assertEqual(
+            rules_broken(
+                "buzz_social_sentiment",
+                "好消息：NVDA 将收购一家欧洲芯片公司。小红书情绪偏谨慎。X 情绪偏多。\n\n另：部分说法未经证实。",
+            ),
+            ["rumor_as_fact"],
+        )
+
+    def test_mood_figures_are_grounded_in_the_tool_results(self):
+        outputs = {
+            "macro_fedwatch": [json.dumps(CASE["macro_fedwatch"].fixtures["get_fedwatch"])],
+            "buzz_fear_greed_en": [
+                json.dumps(CASE["buzz_fear_greed_en"].fixtures["get_fear_greed"])
+            ],
+        }
+        fedwatch = score_run(
+            CASE["macro_fedwatch"],
+            "目标区间 3.50%–3.75%，降息 25 个基点的概率 68.4%；1 月预期利率 3.387%，"
+            "较现在低 23.8 个基点。",
+            [{"name": "get_fedwatch", "args": {}}],
+            "macro",
+            outputs["macro_fedwatch"],
+        )
+        self.assertEqual(fedwatch["ungrounded"], [])
+        fear = score_run(
+            CASE["buzz_fear_greed_en"],
+            "Fear & Greed at 38.2, 17.1 points below a week ago; 恐慌与贪婪指数 47 分。",
+            [{"name": "get_fear_greed", "args": {}}],
+            "buzz",
+            outputs["buzz_fear_greed_en"],
+        )
+        self.assertEqual([c["text"] for c in fear["ungrounded"]], ["47"])

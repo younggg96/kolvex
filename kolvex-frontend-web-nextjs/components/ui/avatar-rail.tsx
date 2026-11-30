@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCopy } from "@/components/decision/shared";
 import { listRevealClass } from "@/components/ui/list-card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 // Solid, raised and centred on the avatar row so the control reads clearly
@@ -171,6 +172,28 @@ export function AvatarRail({
           <ChevronRight aria-hidden="true" className="size-5" />
         </button>
       )}
+    </div>
+  );
+}
+
+/** Placeholder with AvatarRail's exact item box (avatar, one label line, selection bar). Decorative. */
+export function AvatarRailSkeleton({ count = 10 }: { count?: number }) {
+  return (
+    <div aria-hidden="true" className="min-w-0 overflow-hidden px-1">
+      <div className="flex w-max gap-2 md:gap-3">
+        {Array.from({ length: count }, (_, i) => (
+          <div
+            key={i}
+            className="flex w-[82px] shrink-0 flex-col items-center gap-1 px-1 pb-1 pt-1 text-[12px] leading-5 md:w-[96px] md:text-sm"
+          >
+            <Skeleton className="size-[74px] rounded-full md:size-[88px]" />
+            <span className="flex h-5 items-center">
+              <Skeleton className="h-3.5 w-12 rounded-md" />
+            </span>
+            <span className="h-0.5" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

@@ -271,14 +271,21 @@ async def delete_all_conversations(
 
 @router.get("/memory", summary="查看 AI 跨对话记住的内容")
 async def get_chat_memory(current_user_id: str = Depends(get_current_user_id)):
-    """What the assistant remembers across conversations: the user's usual language and
-    the tickers they looked up most. Empty when nothing is remembered yet."""
+    """What the assistant remembers across conversations: the user's usual language, the
+    tickers they looked up most and answer preferences they stated. Empty when nothing is
+    remembered yet."""
     from app.agent.chat_memory import load_user_memory, usual_tickers
 
     row = await load_user_memory(current_user_id) or {}
     return {
         "language": row.get("language"),
         "tickers": usual_tickers(row.get("tickers") or {}, limit=40),
+        # {"answer_length": "short", "horizon": "long_term"}: only what the user stated.
+        "preferences": {
+            key: item["value"]
+            for key, item in (row.get("preferences") or {}).items()
+            if isinstance(item, dict) and item.get("value")
+        },
         "updated_at": row.get("updated_at"),
     }
 

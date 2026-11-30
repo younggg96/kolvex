@@ -7,7 +7,7 @@
 | 步骤 | 状态 |
 | --- | --- |
 | M1a 数据层 | 代码与测试完成；迁移未应用；未写入任何数据库 |
-| M1b 定时采集 | 代码与测试完成；默认关闭（`MARKET_RISK_WORKER_ENABLED`） |
+| M1b 定时采集 | 代码与测试完成；默认开启（`MARKET_RISK_WORKER_ENABLED=false` 可关闭） |
 | M2 评分 / 阶段 / 接口 | 代码与测试完成；worker 在当日数据齐全后写入快照 |
 | M3 页面 | `/dashboard/market-risk` 完成（实验开关，侧边栏「资金动向」组，Beta） |
 | M4 历史分析 | 完成，报告见 [backtest-v1.0.md](backtest-v1.0.md)；未改模型 |
@@ -63,7 +63,7 @@ cd kolvex-backend-py && venv/bin/python scripts/backfill_market_risk.py
 
 ## 定时采集（M1b）
 
-`app/services/market_risk/worker.py`，在 `main.py` 的 lifespan 里启动，**默认关闭**。应用迁移后设 `MARKET_RISK_WORKER_ENABLED=true` 才会运行。
+`app/services/market_risk/worker.py`，在 `main.py` 的 lifespan 里启动，**默认开启**，每个交易日只采集一次（下表）。需要先应用迁移，否则每次检查都会在日志里报错；设 `MARKET_RISK_WORKER_ENABLED=false` 可关闭。
 
 | 规则 | 值 |
 | --- | --- |

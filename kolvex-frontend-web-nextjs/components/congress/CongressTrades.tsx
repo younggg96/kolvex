@@ -263,11 +263,49 @@ export default function CongressTrades({
           )}
         >
           {loading ? (
-            <div role="status" className="space-y-3 p-4">
+            <div role="status">
               <span className="sr-only">{c("Loading…", "正在加载…")}</span>
-              {Array.from({ length: 6 }, (_, index) => (
-                <Skeleton key={index} aria-hidden className="h-10 rounded-xl" />
-              ))}
+              {/* Same rows as the table: 40px header, then py-3 rows with a two-line security / member cell. */}
+              <div aria-hidden className="min-w-[48rem]">
+                <div className="flex h-10 items-center gap-6 border-b border-border pl-4 pr-4">
+                  {["w-10", "w-10", "w-14", "ml-auto w-28", "w-14", "w-14", "w-8"].map(
+                    (width, i) => (
+                      <Skeleton key={i} className={cn("h-3 rounded-md", width)} />
+                    ),
+                  )}
+                </div>
+                {Array.from({ length: 8 }, (_, index) => (
+                  <div
+                    key={index}
+                    className="flex items-center gap-6 border-b border-border py-3 pl-4 pr-4 last:border-0"
+                  >
+                    <div className="flex w-48 items-center gap-3">
+                      <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
+                      <div>
+                        <div className="flex h-5 items-center">
+                          <Skeleton className="h-4 w-14 rounded-md" />
+                        </div>
+                        <div className="flex h-4 items-center">
+                          <Skeleton className="h-3 w-24 rounded-md" />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="w-32">
+                      <div className="flex h-5 items-center">
+                        <Skeleton className="h-4 w-24 rounded-md" />
+                      </div>
+                      <div className="flex h-4 items-center">
+                        <Skeleton className="h-3 w-12 rounded-md" />
+                      </div>
+                    </div>
+                    <Skeleton className="h-4 w-10 rounded-md" />
+                    <Skeleton className="ml-auto h-4 w-28 rounded-md" />
+                    <Skeleton className="h-4 w-20 rounded-md" />
+                    <Skeleton className="h-4 w-20 rounded-md" />
+                    <Skeleton className="h-4 w-4 rounded-md" />
+                  </div>
+                ))}
+              </div>
             </div>
           ) : !rows.length ? (
             <div

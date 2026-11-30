@@ -45,6 +45,15 @@ export const TOOL_NAMES: Record<string, string> = {
   get_creator_record: "博主观点后股价",
   web_search: "网页搜索",
   get_user_portfolio: "投资组合",
+  get_fedwatch: "FedWatch 利率概率",
+  get_fear_greed: "恐慌与贪婪指数",
+  get_social_sentiment: "社交媒体情绪",
+  get_x_creator_posts: "X 博主推文",
+  get_research_reports: "研究报告库",
+  get_person_updates: "动态",
+  get_saved_technical_analysis: "已存技术分析",
+  get_polymarket_tech: "Polymarket",
+  get_earnings_estimates: "一致预期",
 };
 const ERRORS: Record<string, string> = {
   run_in_progress: "已有一轮研究正在进行。",

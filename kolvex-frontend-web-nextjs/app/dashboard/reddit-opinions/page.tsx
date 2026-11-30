@@ -365,23 +365,31 @@ export default function RedditOpinionsPage() {
                   <ContentLoading label={t("redditOpinions.loading")} className="min-h-0">
                     <SkeletonRepeat count={8}>
                       {(i) => (
-                        <div className={cn(ROW_GRID, "min-h-16 py-2 pl-2 pr-12 max-md:pl-0")}>
-                          <span className={STOCK_IDENTITY}>
-                            <Skeleton className="h-3 w-4 shrink-0 rounded" />
-                            <Skeleton className="h-8 w-8 shrink-0 rounded-full md:h-10 md:w-10" />
-                            <span className="flex min-w-0 flex-1 flex-col gap-2">
-                              <Skeleton className="h-4 w-12 rounded-md" />
-                              <Skeleton className={cn("h-3 rounded-md", i % 2 ? "w-20" : "w-28")} />
+                        // Same row box as the loaded ListRow: row target + trailing watch button.
+                        <div className="opinion-result-row flex items-center gap-3 rounded-2xl pr-2 max-md:pr-0 max-md:[&>*]:!px-0">
+                          <div className={cn(ROW_GRID, listRowTargetClass, "min-h-0")}>
+                            <span className={STOCK_IDENTITY}>
+                              <Skeleton className="h-3 w-4 shrink-0 rounded" />
+                              <Skeleton className="h-8 w-8 shrink-0 rounded-full md:h-10 md:w-10" />
+                              <span className="flex min-w-0 flex-1 flex-col gap-2">
+                                <Skeleton className="h-4 w-12 rounded-md" />
+                                <Skeleton
+                                  className={cn("h-3 rounded-md", i % 2 ? "w-20" : "w-28")}
+                                />
+                              </span>
                             </span>
-                          </span>
-                          <span className="flex flex-col items-end gap-2">
-                            <Skeleton className="h-4 w-10 rounded-md" />
-                            <Skeleton className="h-3 w-16 rounded-md" />
-                          </span>
-                          <Skeleton className="mx-auto hidden h-8 w-[120px] rounded-md md:block" />
-                          <span className="flex flex-col items-end gap-2 md:items-start">
-                            <Skeleton className="h-4 w-12 rounded-md" />
-                            <Skeleton className="h-3 w-14 rounded-md" />
+                            <span className="flex flex-col items-end gap-2">
+                              <Skeleton className="h-4 w-10 rounded-md" />
+                              <Skeleton className="h-3 w-16 rounded-md" />
+                            </span>
+                            <Skeleton className="mx-auto hidden h-8 w-[120px] rounded-md md:block" />
+                            <span className="flex flex-col items-end gap-2 md:items-start">
+                              <Skeleton className="h-4 w-12 rounded-md" />
+                              <Skeleton className="h-3 w-14 rounded-md" />
+                            </span>
+                          </div>
+                          <span className="flex h-11 w-11 shrink-0 items-center justify-center">
+                            <Skeleton className="h-5 w-5 rounded-full" />
                           </span>
                         </div>
                       )}

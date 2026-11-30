@@ -35,8 +35,8 @@ DONE_TTL = 10 * 24 * 3600
 
 
 def worker_enabled() -> bool:
-    """Off unless explicitly enabled: the tables exist only after the migration is applied."""
-    return os.getenv("MARKET_RISK_WORKER_ENABLED", "false").lower() == "true"
+    """On by default; needs the market_risk migration. MARKET_RISK_WORKER_ENABLED=false turns it off."""
+    return os.getenv("MARKET_RISK_WORKER_ENABLED", "true").lower() == "true"
 
 
 def target_session(now: datetime) -> date:

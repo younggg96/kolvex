@@ -58,8 +58,18 @@ export default function MarketRiskCard() {
       <Card className="p-4">
         {loading && !data ? (
           <ContentLoading label={c("Loading market risk", "正在加载市场风险")}>
-            <Skeleton className="h-10 w-24" />
-            <Skeleton className="mt-3 h-4 w-32" />
+            {/* Mirrors the loaded card: score row, then the stage / as-of rows. */}
+            <div className="space-y-3">
+              <Skeleton className="h-10 w-36 rounded-lg" />
+              <div className="space-y-1.5 border-t pt-3">
+                {[0, 1].map((i) => (
+                  <div key={i} className="flex justify-between gap-3">
+                    <Skeleton className="h-5 w-14 rounded-md" />
+                    <Skeleton className="h-5 w-24 rounded-md" />
+                  </div>
+                ))}
+              </div>
+            </div>
           </ContentLoading>
         ) : (
           <>

@@ -94,8 +94,20 @@ export default function KolSentimentCard() {
         />
         {loading && !data ? (
           <ContentLoading label={c("Loading KOL sentiment", "正在加载 KOL 情绪")}>
-            <Skeleton className="h-8 w-24" />
-            <Skeleton className="mt-3 h-3 w-full rounded-full" />
+            {/* Mirrors the loaded digest: lean + date, totals line, stance bar, breakdown grid. */}
+            <div className="space-y-3">
+              <div className="flex items-baseline justify-between gap-3">
+                <Skeleton className="h-8 w-20 rounded-lg" />
+                <Skeleton className="h-4 w-14 rounded-md" />
+              </div>
+              <Skeleton className="h-5 w-3/4 rounded-md" />
+              <Skeleton className="h-3 w-full rounded-full" />
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <Skeleton key={i} className="h-4 rounded-md" />
+                ))}
+              </div>
+            </div>
           </ContentLoading>
         ) : (
           <>

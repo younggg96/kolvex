@@ -123,8 +123,29 @@ export default function FearGreedCard() {
       <Card className="p-4">
         {loading && !data ? (
           <ContentLoading label={c("Loading the Fear & Greed Index", "正在加载恐慌与贪婪指数")}>
-            <Skeleton className="h-10 w-24" />
-            <Skeleton className="mt-3 h-2 w-full rounded-full" />
+            {/* Mirrors the loaded card: score row, band scale with its labels, month chart. */}
+            <div className="space-y-4">
+              <div className="space-y-3">
+                <Skeleton className="h-10 w-40 rounded-lg" />
+                <div>
+                  <div className="pt-1.5">
+                    <Skeleton className="h-2 w-full rounded-full" />
+                  </div>
+                  <div className="mt-1.5 flex justify-between">
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <Skeleton key={i} className="h-4 w-6 rounded-md" />
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="border-t pt-3">
+                <Skeleton className="h-14 w-full rounded-lg" />
+                <div className="flex justify-between">
+                  <Skeleton className="h-4 w-20 rounded-md" />
+                  <Skeleton className="h-4 w-20 rounded-md" />
+                </div>
+              </div>
+            </div>
           </ContentLoading>
         ) : (
           <>

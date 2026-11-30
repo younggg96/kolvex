@@ -1,4 +1,5 @@
-"""Checkable figures from the macro, valuation, 13F and options-flow tools.
+"""Checkable figures from the macro, FedWatch, Fear & Greed, social-sentiment, valuation, 13F and
+options-flow tools.
 
 Same evidence shape as financial_evidence.py (value, kind, label, the words that name the metric), so
 answer_check calls a nearby number a miscopy only when the answer is talking about that metric.
@@ -200,7 +201,203 @@ def options_activity(data: dict) -> list[dict]:
     return items
 
 
+_ODDS = r"概率|可能性|定价|押注|probabilit|odds|priced|chance|降息|加息|不变|维持|按兵不动|cut|hike|hold|unchanged"
+_RATE = r"利率|区间|目标|基准|联邦基金|rate|range|target|fed funds"
+_PATH = r"预期|累计|合计|共计|路径|年底|expected|cumulative|in total|path|by"
+
+
+def fedwatch(data: dict) -> list[dict]:
+    """Odds (percent), rates (percent) and moves (bp) the FedWatch tool returned."""
+    items = []
+    meeting = data.get("next_meeting_date")
+    for key, value in (data.get("next_meeting_probabilities_pct") or {}).items():
+        items.append(_item(value, "percent", f"FedWatch {meeting} {key} probability", _ODDS))
+    current = data.get("current_target_pct") or {}
+    for edge in ("lower", "upper"):
+        items.append(_item(current.get(edge), "percent", f"FedWatch current target {edge}", _RATE))
+
+    def outcomes(rows: list, when: str) -> None:
+        for o in rows or []:
+            span = f"{o.get('lower_bp')}-{o.get('upper_bp')} bp"
+            items.append(
+                _item(o.get("probability"), "percent", f"FedWatch {when} {span} probability", _ODDS)
+            )
+            items.append(
+                _item(o.get("lower_pct"), "percent", f"FedWatch {when} {span} lower", _RATE)
+            )
+            items.append(
+                _item(o.get("upper_pct"), "percent", f"FedWatch {when} {span} upper", _RATE)
+            )
+            items.append(
+                _item(
+                    o.get("change_bp"),
+                    "bp",
+                    f"FedWatch {when} {span} move from today",
+                    _ODDS + "|" + _RATE,
+                )
+            )
+
+    outcomes(data.get("next_meeting_outcomes"), str(meeting))
+    for m in data.get("meeting_path") or []:
+        when = m.get("meeting_date")
+        items.append(
+            _item(
+                m.get("expected_rate_pct"),
+                "percent",
+                f"FedWatch {when} expected rate",
+                _PATH + "|" + _RATE,
+            )
+        )
+        items.append(
+            _item(
+                m.get("expected_change_bp"),
+                "bp",
+                f"FedWatch {when} expected change",
+                _PATH + "|" + _ODDS,
+            )
+        )
+        outcomes(m.get("outcomes"), str(when))
+    return items
+
+
+_FEAR_GREED = r"恐慌|恐惧|贪婪|指数|读数|分|fear|greed|index|score|reading"
+
+
+def fear_greed(data: dict) -> list[dict]:
+    """Every score the tool returned, and the changes it computed (index points)."""
+    items = []
+    for key in ("latest", "previous_reading", "one_week_ago", "one_month_ago"):
+        point = data.get(key) or {}
+        items.append(
+            _item(point.get("score"), "points", f"Fear & Greed {point.get('date')}", _FEAR_GREED)
+        )
+    for key in ("change_vs_previous", "change_vs_one_week", "change_vs_one_month"):
+        items.append(
+            _item(
+                data.get(key),
+                "points",
+                f"Fear & Greed {key}",
+                _FEAR_GREED + r"|变化|上升|下降|升|降|change|up|down",
+            )
+        )
+    for point in data.get("recent") or []:
+        if isinstance(point, dict):
+            items.append(
+                _item(
+                    point.get("score"), "points", f"Fear & Greed {point.get('date')}", _FEAR_GREED
+                )
+            )
+    return items
+
+
+_STANCE_WORDS = {
+    "fear_panic": r"恐慌|fear|panic",
+    "bearish": r"看空|看跌|悲观|bearish",
+    "neutral": r"中性|中立|neutral",
+    "mixed_cautious_buy": r"谨慎|cautious|mixed",
+    "bullish": r"看多|看涨|乐观|bullish",
+}
+_SHARE = r"占比|比例|情绪|帖子|推文|笔记|share|sentiment|posts"
+
+
+def _shares(counts: Any, label: str) -> list[dict]:
+    if not isinstance(counts, dict):
+        return []
+    return [
+        _item(
+            value,
+            "percent",
+            f"{label} {stance} share",
+            _STANCE_WORDS.get(stance, "") + "|" + _SHARE,
+        )
+        for stance, value in (counts.get("share_pct") or {}).items()
+    ]
+
+
+def social_sentiment(data: dict) -> list[dict]:
+    """Stance shares (percent) per platform and day, as the tool computed them."""
+    items = []
+    for platform in data.get("platforms") or []:
+        name = platform.get("platform")
+        day = platform.get("day") or {}
+        when = day.get("date_pt")
+        items += _shares(day.get("sentiment_all_posts"), f"{name} {when}")
+        items += _shares(day.get("sentiment_latest_window"), f"{name} {when} latest window")
+        items += _shares(day.get("sentiment_comments"), f"{name} {when} comments")
+        for row in platform.get("trend") or []:
+            items += _shares(row.get("sentiment_all_posts"), f"{name} {row.get('date_pt')}")
+    return items
+
+
+_EPS = r"EPS|每股收益|盈利|earnings"
+_REVENUE = r"营收|收入|revenue|sales"
+_ESTIMATE = (
+    r"预期|预估|估计|一致|分析师|consensus|estimate|analyst|forecast|surprise|超预期|不及预期"
+)
+
+
+def earnings_estimates(data: dict) -> list[dict]:
+    """Consensus EPS (money), revenue (money), growth and past surprises (percent)."""
+    symbol = str(data.get("symbol") or "")
+    items = []
+    for p in data.get("estimates") or []:
+        label = f"{symbol} {p.get('label')} consensus"
+        for key in ("eps_avg", "eps_low", "eps_high", "eps_year_ago"):
+            items.append(_item(p.get(key), "money", f"{label} {key}", _EPS))
+        for key in ("revenue_avg", "revenue_low", "revenue_high", "revenue_year_ago"):
+            items.append(_item(p.get(key), "money", f"{label} {key}", _REVENUE))
+        items.append(
+            _item(
+                p.get("eps_growth_pct"),
+                "percent",
+                f"{label} EPS growth",
+                _EPS + "|增长|growth",
+                signed=True,
+            )
+        )
+        items.append(
+            _item(
+                p.get("revenue_growth_pct"),
+                "percent",
+                f"{label} revenue growth",
+                _REVENUE + "|增长|growth",
+                signed=True,
+            )
+        )
+    for q in data.get("past_surprises") or []:
+        label = f"{symbol} quarter {q.get('quarter')}"
+        items.append(_item(q.get("eps_actual"), "money", f"{label} reported EPS", _EPS))
+        items.append(
+            _item(q.get("eps_estimate"), "money", f"{label} EPS estimate", _EPS + "|" + _ESTIMATE)
+        )
+        items.append(
+            _item(q.get("surprise_pct"), "percent", f"{label} EPS surprise", _ESTIMATE, signed=True)
+        )
+    return items
+
+
+def polymarket(data: dict) -> list[dict]:
+    """Outcome probabilities (percent) of each market."""
+    items = []
+    for m in data.get("markets") or []:
+        for o in m.get("outcomes_pct") or []:
+            items.append(
+                _item(
+                    o.get("probability"),
+                    "percent",
+                    f"Polymarket {m.get('question')} {o.get('label')}",
+                    r"概率|押注|赔率|定价|Polymarket|probabilit|odds|chance|priced|bet",
+                )
+            )
+    return items
+
+
 EXTRACTORS: dict[str, Callable[[dict], list]] = {
+    "get_earnings_estimates": earnings_estimates,
+    "get_polymarket_tech": polymarket,
+    "get_fedwatch": fedwatch,
+    "get_fear_greed": fear_greed,
+    "get_social_sentiment": social_sentiment,
     "get_macro_indicators": macro,
     "get_valuation": valuation,
     "get_superinvestor_portfolio": superinvestor,

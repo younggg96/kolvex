@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { useCachedResource } from "@/hooks/useCachedResource";
 import { useTranslation } from "@/lib/i18n";
 import {
@@ -249,32 +250,95 @@ export default function OptionsActivityPage() {
               role="status"
               aria-label={c("Loading options activity", "正在加载期权异动")}
             >
-              <div className="space-y-4 rounded-3xl border border-foreground/10 glass-card bg-card-glass p-5 md:p-6">
-                <Skeleton className="h-5 w-32 rounded-md" />
-                <div className="space-y-3">
-                  <Skeleton className="h-4 w-full rounded-md" />
-                  <Skeleton className="h-4 w-5/6 rounded-md" />
-                  <Skeleton className="h-4 w-2/3 rounded-md" />
+              {/* Mirrors SummaryCard: title row, four key points (leading-7), two meta lines. */}
+              <div className="rounded-3xl border border-foreground/10 glass-card bg-card-glass p-5 md:p-6">
+                <div className="flex h-7 items-center justify-between gap-2">
+                  <Skeleton className="h-5 w-24 rounded-md" />
+                  <Skeleton className="h-5 w-11 rounded-full" />
                 </div>
-                <Skeleton className="h-3 w-48 rounded-md" />
-              </div>
-              <div className="space-y-5">
-                <Skeleton className="h-6 w-40 rounded-md" />
-                <div className="grid grid-cols-2 gap-4 rounded-3xl border border-foreground/10 glass-card bg-card-glass p-5 sm:grid-cols-4 md:p-6">
+                <div className="mt-3 space-y-2 pl-5 text-[0.9375rem] leading-7">
                   {[0, 1, 2, 3].map((item) => (
-                    <div key={item} className="space-y-2">
-                      <Skeleton className="h-3 w-20 rounded-md" />
-                      <Skeleton className="h-6 w-24 rounded-md" />
+                    <div key={item}>
+                      <div className="flex h-7 items-center">
+                        <Skeleton className="h-4 w-full rounded-md" />
+                      </div>
+                      <div className="flex h-7 items-center">
+                        <Skeleton className={cn("h-4 rounded-md", item % 2 ? "w-1/2" : "w-2/3")} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-4 flex h-5 items-center">
+                  <Skeleton className="h-3 w-72 max-w-full rounded-md" />
+                </div>
+                <div className="mt-2 flex h-5 items-center">
+                  <Skeleton className="h-3 w-full rounded-md" />
+                </div>
+              </div>
+              {/* Mirrors ResearchCandidates: section header, then CandidateCard pairs. */}
+              <div>
+                <div className="mb-3.5 flex h-7 items-center">
+                  <Skeleton className="h-5 w-36 rounded-md" />
+                </div>
+                <div className="grid gap-4 md:grid-cols-2">
+                  {[0, 1, 2, 3].map((item) => (
+                    <div
+                      key={item}
+                      className="min-w-0 rounded-3xl border border-foreground/10 glass-card bg-card-glass p-4 md:p-5"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="flex items-center gap-2">
+                          <Skeleton className="h-8 w-8 rounded-full" />
+                          <Skeleton className="h-5 w-14 rounded-md" />
+                        </span>
+                        <Skeleton className="h-6 w-20 rounded-full" />
+                      </div>
+                      <div className="mt-3 flex h-7 items-center gap-2">
+                        <Skeleton className="h-5 w-14 rounded-md" />
+                        <Skeleton className="h-4 w-24 rounded-md" />
+                      </div>
+                      <div className="mt-1 flex h-4 items-center">
+                        <Skeleton className="h-3 w-48 rounded-md" />
+                      </div>
+                      <div className="mt-4 space-y-3 border-t border-border pt-4">
+                        {[0, 1, 2].map((row) => (
+                          <div key={row}>
+                            <Skeleton className="h-4 w-16 rounded-md" />
+                            <div className="mt-1 text-sm leading-6">
+                              <div className="flex h-6 items-center">
+                                <Skeleton className="h-3.5 w-full rounded-md" />
+                              </div>
+                              <div className="flex h-6 items-center">
+                                <Skeleton className="h-3.5 w-3/4 rounded-md" />
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   ))}
                 </div>
               </div>
-              <div className="space-y-4">
-                <Skeleton className="h-6 w-44 rounded-md" />
-                <div className="space-y-2">
-                  {[0, 1, 2, 3].map((item) => (
-                    <Skeleton key={item} className="h-14 w-full rounded-2xl" />
-                  ))}
+              {/* Mirrors MarketOverview: header, stats row, chips, chart. */}
+              <div>
+                <div className="mb-3.5 flex h-7 items-center">
+                  <Skeleton className="h-5 w-28 rounded-md" />
+                </div>
+                <div className="rounded-3xl border border-foreground/10 glass-card bg-card-glass p-5 md:p-6">
+                  <div className="grid grid-cols-2 gap-6 border-b border-border pb-4 sm:grid-cols-4">
+                    {[0, 1, 2, 3].map((item) => (
+                      <div key={item} className="space-y-2">
+                        <Skeleton className="h-4 w-20 rounded-md" />
+                        <Skeleton className="h-8 w-24 rounded-md" />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-4 flex gap-2">
+                    {[0, 1, 2].map((item) => (
+                      <Skeleton key={item} className="h-6 w-20 rounded-full" />
+                    ))}
+                  </div>
+                  <Skeleton className="mt-6 h-56 w-full rounded-xl" />
                 </div>
               </div>
             </div>

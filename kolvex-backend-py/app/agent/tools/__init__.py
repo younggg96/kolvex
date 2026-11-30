@@ -9,22 +9,29 @@ from app.agent.tool_cache import cached
 from app.agent.tools.brief_tools import get_daily_brief
 from app.agent.tools.buzz_tools import get_market_buzz
 from app.agent.tools.calendar_tools import get_market_events
+from app.agent.tools.chart_analysis_tools import (
+    get_polymarket_tech,
+    get_saved_technical_analysis,
+)
 from app.agent.tools.creator_tools import (
     get_creator_opinions,
     get_creator_recent_opinions,
     get_creator_record,
     search_creator_opinions,
 )
+from app.agent.tools.estimates_tools import get_earnings_estimates
 from app.agent.tools.macro_tools import get_fedwatch, get_macro_indicators
 from app.agent.tools.news_flash_tools import search_news_flashes
 from app.agent.tools.options_tools import (
     get_options_chain_summary,
 )
 from app.agent.tools.paper_trading_tools import create_paper_trading_tool_for_user
+from app.agent.tools.person_update_tools import get_person_updates
 from app.agent.tools.portfolio_tools import (
     create_portfolio_tool_for_user,
     get_user_portfolio,
 )
+from app.agent.tools.research_report_tools import get_research_reports
 from app.agent.tools.sentiment_tools import get_fear_greed, get_social_sentiment
 from app.agent.tools.smart_money_tools import (
     get_congress_trades,
@@ -49,6 +56,7 @@ from app.agent.tools.watchlist_tools import create_watchlist_tool_for_user
 from app.agent.tools.web_tools import (
     web_search,
 )
+from app.agent.tools.x_creator_tools import get_x_creator_posts
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +70,12 @@ get_macro_indicators = cached(get_macro_indicators)
 get_fedwatch = cached(get_fedwatch)
 get_fear_greed = cached(get_fear_greed)
 get_social_sentiment = cached(get_social_sentiment)
+get_x_creator_posts = cached(get_x_creator_posts)
+get_research_reports = cached(get_research_reports)
+get_person_updates = cached(get_person_updates)
+get_saved_technical_analysis = cached(get_saved_technical_analysis)
+get_polymarket_tech = cached(get_polymarket_tech)
+get_earnings_estimates = cached(get_earnings_estimates)
 get_valuation = cached(get_valuation)
 get_superinvestor_portfolio = cached(get_superinvestor_portfolio)
 get_institutional_holders = cached(get_institutional_holders)
@@ -81,6 +95,12 @@ AGENT_TOOLS = [
     get_creator_record,
     get_creator_recent_opinions,
     search_creator_opinions,
+    get_x_creator_posts,
+    get_research_reports,
+    get_person_updates,
+    get_saved_technical_analysis,
+    get_polymarket_tech,
+    get_earnings_estimates,
     get_daily_brief,
     search_news_flashes,
     get_market_events,
@@ -110,6 +130,12 @@ _CHAT_TOOL_SKILLS = {
     "get_creator_record": "creators",
     "get_creator_recent_opinions": "creators",
     "search_creator_opinions": "creators",
+    "get_x_creator_posts": "creators",
+    "get_research_reports": "fundamentals",
+    "get_person_updates": "news",
+    "get_saved_technical_analysis": "market",
+    "get_polymarket_tech": "news",
+    "get_earnings_estimates": "fundamentals",
     "get_market_events": "news",
     "get_macro_indicators": "news",
     "get_fedwatch": "news",

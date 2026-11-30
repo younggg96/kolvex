@@ -211,35 +211,64 @@ export default function PaperTradingWorkspace() {
               aria-label={c("Loading virtual account", "正在加载虚拟账户")}
               className="space-y-6"
             >
+              {/* Line boxes follow the account cards: text-xs label, text-xl/2xl value, text-xs detail. */}
               <div aria-hidden="true" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
                 {[0, 1, 2, 3].map((i) => (
                   <Card key={i} className="p-4 sm:p-6">
-                    <Skeleton className="h-3 w-24 rounded-md" />
-                    <Skeleton className="mt-2 h-7 w-28 rounded-lg sm:mt-3 sm:h-8" />
-                    <Skeleton className="mt-2 h-3 w-32 rounded-md" />
+                    <div className="flex h-4 items-center">
+                      <Skeleton className="h-3 w-24 rounded-md" />
+                    </div>
+                    <div className="mt-2 flex h-7 items-center sm:mt-3 sm:h-8">
+                      <Skeleton className="h-6 w-28 rounded-lg" />
+                    </div>
+                    <div className="mt-2 flex h-4 items-center">
+                      <Skeleton className="h-3 w-32 rounded-md" />
+                    </div>
                   </Card>
                 ))}
               </div>
               <div aria-hidden="true">
-                <div className="mb-6 flex gap-1">
-                  <Skeleton className="h-10 w-28 rounded-full" />
-                  <Skeleton className="h-10 w-28 rounded-full" />
+                <div className="mb-6 inline-flex min-h-9 gap-0.5 rounded-full p-0.5 glass-track sm:min-h-11 sm:gap-1 sm:p-1">
+                  <Skeleton className="h-8 w-24 rounded-full sm:h-10" />
+                  <Skeleton className="h-8 w-24 rounded-full sm:h-10" />
                 </div>
                 <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_24rem]">
-                  <Card className="p-4 sm:p-6">
-                    <Skeleton className="h-5 w-32 rounded-md" />
-                    <Skeleton className="mt-4 h-64 w-full rounded-2xl" />
-                  </Card>
-                  <Card className="space-y-4 p-4 sm:p-6">
-                    <Skeleton className="h-5 w-28 rounded-md" />
-                    <Skeleton className="h-11 w-full rounded-full" />
-                    {[0, 1, 2].map((i) => (
-                      <div key={i} className="space-y-2">
-                        <Skeleton className="h-3.5 w-20 rounded-md" />
-                        <Skeleton className="h-11 w-full rounded-xl" />
+                  <div className="min-w-0 space-y-8">
+                    <div>
+                      <div className="flex h-14 items-end">
+                        <Skeleton className="h-6 w-28 rounded-md" />
                       </div>
-                    ))}
-                  </Card>
+                      <Card className="mt-3 p-4 sm:p-6">
+                        <Skeleton className="h-[15.25rem] w-full rounded-2xl" />
+                      </Card>
+                    </div>
+                    <div>
+                      <div className="mb-3 flex h-7 items-center">
+                        <Skeleton className="h-5 w-24 rounded-md" />
+                      </div>
+                      <Card className="p-4 sm:p-6">
+                        <Skeleton className="h-32 w-full rounded-2xl" />
+                      </Card>
+                    </div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="mb-3 flex h-7 items-center">
+                      <Skeleton className="h-5 w-24 rounded-md" />
+                    </div>
+                    <Card className="space-y-4 p-4 sm:p-6">
+                      {[
+                        "h-[4.375rem]",
+                        "h-11",
+                        "h-20",
+                        "h-[4.375rem]",
+                        "h-[4.375rem]",
+                        "h-[7.25rem]",
+                        "h-16",
+                      ].map((height, i) => (
+                        <Skeleton key={i} className={cn("w-full rounded-2xl", height)} />
+                      ))}
+                    </Card>
+                  </div>
                 </div>
               </div>
             </div>
