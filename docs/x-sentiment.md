@@ -97,3 +97,7 @@
   - 迁移没有在任何数据库上执行过。
   - 登录后的 `/dashboard/x-opinions/sentiment`（侧栏、导航高亮）没有看过；预览里 SPY / QQQ 柱状条因为没有行情后端显示为「暂不可用」。
   - 本机 `run.sh install` 后运行目录里的导入路径没有在 macOS 上实测。
+
+## AI 聊天
+
+AI 聊天的市场热度 Agent 通过 `get_social_sentiment` 读取同一张表（最新一天或指定日期、最近 7 天走势、可按股票过滤话题和传言），见 `kolvex-backend-py/app/agent/README.md` 第 3 节。

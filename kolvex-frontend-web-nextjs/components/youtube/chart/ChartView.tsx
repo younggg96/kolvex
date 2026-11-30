@@ -310,7 +310,7 @@ export interface ChartViewProps {
    * panel, which then leaves the header's AI sheet. Only one of the two is mounted at a time, so
    * the AI panel (and the model dialog inside it) never exists twice.
    */
-  renderMobilePanels?: (ai: ReactNode | null) => ReactNode;
+  renderMobilePanels?: (ai: ReactNode | null, hidden: boolean) => ReactNode;
 }
 
 /**
@@ -2998,7 +2998,10 @@ export default function ChartView({
           createPortal(aiResults, resultsContainer)}
       </div>
       {mobilePanels && (
-        <div className={replay ? "hidden" : "contents"}>{renderMobilePanels(advancedAiPanel)}</div>
+        // The sheet may portal into the tab bar's dock, out of this wrapper, so it hides itself.
+        <div className={replay ? "hidden" : "contents"}>
+          {renderMobilePanels(advancedAiPanel, Boolean(replay))}
+        </div>
       )}
       {advanced && (showAi || renderSidePanels) && !mobilePanels && (
         <aside

@@ -307,3 +307,7 @@ v1 最大的变化是：从「帖子列表 + 汇总」改成「汇总 + 话题�
   - 迁移没有在任何数据库上执行过。
   - 英文界面只核对了代码里的文案，没有截图。
 - 已核对 v1 样例：186 条帖子，无一条带链接或笔记 ID；`sentiment_combined_unique` 各项之和为 186，`latest_only` 之和为 106。v1 不能直接导入，要先按第 5 节转换。
+
+## AI 聊天
+
+AI 聊天的市场热度 Agent 通过 `get_social_sentiment` 读取同一张表（不含评论摘录），见 `kolvex-backend-py/app/agent/README.md` 第 3 节。

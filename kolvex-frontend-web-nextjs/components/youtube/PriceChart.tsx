@@ -439,10 +439,11 @@ export default function PriceChart({
           renderSidePanels={(ai) => (
             <AdvancedSidePanels symbol={symbol} ai={ai} onSelectSymbol={terminal.onSelectSymbol} />
           )}
-          renderMobilePanels={(ai) => (
+          renderMobilePanels={(ai, hidden) => (
             <MobileChartSheet
               symbol={symbol}
               ai={ai}
+              hidden={hidden}
               onSelectSymbol={terminal.onSelectSymbol}
               fullscreen={terminal.fullscreen}
             />

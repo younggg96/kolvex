@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import {
   ArrowDown,
   ArrowUp,
@@ -32,6 +33,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import CompanyLogo from "@/components/ui/company-logo";
 import { PriceFlash } from "@/components/ui/price-flash";
 import WatchlistButton from "@/components/decision/WatchlistButton";
+import { MOBILE_DOCK_SLOT_ID } from "@/components/layout/MobileTabBar";
 import { Change, money, useCopy, useHeldTickers } from "@/components/decision/shared";
 import { useStockNews } from "@/components/decision/useStockNews";
 import { useFinancialFormat } from "@/components/decision/StockFinancialData";
@@ -1021,24 +1023,48 @@ const WatchlistPanel = memo(WatchlistPanelBody);
 const NewsPanel = memo(NewsPanelBody);
 const EarningsPanel = memo(EarningsPanelBody);
 
+/** The tab bar's dock slot on phones, or null on wide screens and before mount. */
+function useDockSlot(enabled: boolean) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!enabled) {
+      setSlot(null);
+      return;
+    }
+    const mobile = window.matchMedia("(max-width: 1023px)");
+    const sync = () =>
+      setSlot(mobile.matches ? document.getElementById(MOBILE_DOCK_SLOT_ID) : null);
+    sync();
+    mobile.addEventListener("change", sync);
+    return () => mobile.removeEventListener("change", sync);
+  }, [enabled]);
+  return slot;
+}
+
 /**
- * Phones: the side column's panels (自选 / AI / 新闻 / 财报) as one floating sheet docked above the
- * tab bar. Collapsed it is a single row of tabs; a tab opens it, the handle drags it shut, and
- * picking a stock closes it so the new chart is in view.
+ * Phones: the side column's panels (自选 / AI / 新闻 / 财报) as one sheet. It renders inside the tab
+ * bar's floating dock, above the tabs, so the two always move together (a separately fixed sheet
+ * drifted apart from the dock when iOS Safari scrolled the page). Fullscreen hides the tab bar, so
+ * there it floats on its own. Collapsed it is a single row of tabs; a tab opens it, the handle
+ * drags it shut, and picking a stock closes it so the new chart is in view.
  */
 export function MobileChartSheet({
   symbol,
   ai,
   onSelectSymbol,
   fullscreen = false,
+  hidden = false,
 }: {
   symbol: string;
   /** The chart's AI actions and results; null when this chart offers no AI. */
   ai: ReactNode | null;
   onSelectSymbol?: (symbol: string) => void;
   fullscreen?: boolean;
+  /** Chart replay hides the sheet; it can't rely on a parent wrapper once portaled. */
+  hidden?: boolean;
 }) {
   const c = useCopy();
+  const dockSlot = useDockSlot(!fullscreen);
   const panels = SIDE_PANEL_IDS.filter((id) => id !== "ai" || ai !== null);
   const [panel, setPanel] = useState<SidePanelId>("watchlist");
   const [open, setOpen] = useState(false);
@@ -1078,17 +1104,24 @@ export function MobileChartSheet({
     setOpen(true);
   };
 
-  return (
+  const sheet = (
     <section
       aria-label={c("Chart panels", "看盘面板")}
+      data-chart-sheet
       className={cn(
-        "pointer-events-none fixed inset-x-0 z-30 px-4 lg:hidden",
-        fullscreen
-          ? "bottom-[max(1rem,env(safe-area-inset-bottom))]"
-          : "bottom-[calc(max(1rem,env(safe-area-inset-bottom))+4.25rem)]",
+        "lg:hidden",
+        dockSlot
+          ? "pb-1"
+          : "pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 px-4",
+        hidden && "hidden",
       )}
     >
-      <div className={cn(floatingSurfaceClass, "pointer-events-auto mx-auto w-full max-w-md p-1")}>
+      <div
+        className={cn(
+          !dockSlot && floatingSurfaceClass,
+          !dockSlot && "pointer-events-auto mx-auto w-full max-w-md p-1",
+        )}
+      >
         <div
           className="flex cursor-grab touch-none justify-center pb-0.5 pt-1 active:cursor-grabbing"
           aria-hidden="true"
@@ -1217,4 +1250,5 @@ export function MobileChartSheet({
       </div>
     </section>
   );
+  return dockSlot ? createPortal(sheet, dockSlot) : sheet;
 }

@@ -7,10 +7,12 @@ from typing import Optional
 from langchain_core.tools import tool
 
 from app.services.economic_indicators import economic_indicators_service
+from app.services.fedwatch import fedwatch_service
 
 logger = logging.getLogger(__name__)
 
 RECENT_POINTS = 6
+MAX_PATH_MEETINGS = 8
 
 
 def macro_payload(snapshot: dict, indicators: Optional[list[str]] = None) -> dict:
@@ -68,4 +70,69 @@ async def get_macro_indicators(indicators: Optional[list[str]] = None) -> str:
     except Exception as error:  # noqa: BLE001
         logger.warning("get_macro_indicators failed: %s", error)
         payload = {"gap": "unavailable", "error": "macro indicators unavailable"}
+    return json.dumps(payload, ensure_ascii=False, default=str)
+
+
+def _mid(item: dict) -> float:
+    return (item["lower_bp"] + item["upper_bp"]) / 2
+
+
+def fedwatch_payload(snapshot: dict) -> dict:
+    """The FedWatch card's data: next-meeting odds and the expected path, with the source time."""
+    current = snapshot.get("current_target")
+    payload = {
+        "source": snapshot.get("source") or "CME FedWatch",
+        "source_url": snapshot.get("source_url"),
+        "status": snapshot.get("status"),
+        "as_of": snapshot.get("as_of"),
+        "fetched_at": snapshot.get("fetched_at"),
+        "current_target_bp": current,
+        "next_meeting_date": snapshot.get("meeting_date"),
+        "next_meeting_probabilities_pct": snapshot.get("probabilities"),
+        "next_meeting_outcomes": [
+            o for o in snapshot.get("outcomes") or [] if (o.get("probability") or 0) > 0
+        ],
+    }
+    meetings = snapshot.get("meetings")
+    if meetings:
+        payload["meeting_path"] = [
+            {
+                "meeting_date": m.get("meeting_date"),
+                "expected_midpoint_bp": m.get("expected_bp"),
+                # Change from today's target-range midpoint; computed here so the model does no math.
+                "expected_change_bp": (
+                    round(m["expected_bp"] - _mid(current), 1)
+                    if current and m.get("expected_bp") is not None
+                    else None
+                ),
+                "outcomes": [o for o in m.get("outcomes") or [] if (o.get("probability") or 0) > 0],
+            }
+            for m in meetings[:MAX_PATH_MEETINGS]
+        ]
+    elif snapshot.get("probabilities"):
+        payload["meeting_path"] = None
+        payload["meeting_path_note"] = "the all-meetings table could not be read this time"
+    if not snapshot.get("probabilities"):
+        payload["gap"] = "unavailable"
+    return payload
+
+
+@tool
+async def get_fedwatch() -> str:
+    """CME FedWatch: market-implied odds for the Fed's target rate, from 30-day Fed funds futures.
+
+    Returns the current target range (basis points), the next FOMC meeting date with the odds of a
+    cut (cut_25, cut_50_plus, cut), no change and a hike, the full distribution of target ranges, and
+    for each listed meeting the probability-weighted expected rate midpoint and its change from today
+    (negative = cuts priced in). 25 bp = 0.25 percentage points.
+
+    Answer rules: give "as_of" as the data time and say these are probabilities implied by futures
+    prices, not a forecast by Kolvex or the Fed. If status is "stale", say the odds have not been
+    refreshed since as_of. Do not turn the odds into a prediction of what the Fed will do.
+    """
+    try:
+        payload = fedwatch_payload(await fedwatch_service.get_snapshot())
+    except Exception as error:  # noqa: BLE001
+        logger.warning("get_fedwatch failed: %s", error)
+        payload = {"gap": "unavailable", "error": "CME FedWatch unavailable"}
     return json.dumps(payload, ensure_ascii=False, default=str)

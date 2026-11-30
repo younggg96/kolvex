@@ -132,8 +132,9 @@ export default function ChartTerminal() {
   const FullscreenIcon = fullscreen ? Minimize2 : Maximize2;
 
   return (
-    // Phones: leave room for the floating tab bar and the panel sheet docked above it, so the
-    // oscillator isn't hidden under them.
+    // Phones: AppShell already reserves the tab bar; the panel sheet sits inside that dock, so
+    // only its row of tabs needs room here. svh keeps the page from outgrowing iOS Safari's
+    // viewport, which made the whole page (and the dock) scroll.
     <div
       ref={terminalRef}
       data-chart-fullscreen={fullscreen || undefined}
@@ -141,7 +142,7 @@ export default function ChartTerminal() {
         "flex min-w-0 flex-1 flex-col max-lg:has-[[data-chart-replay]]:pb-0",
         fullscreen
           ? "h-dvh min-h-0 bg-background pt-[env(safe-area-inset-top)] max-lg:pb-[calc(5.25rem+env(safe-area-inset-bottom))] max-sm:[&_[data-price-graph]]:min-h-[clamp(14rem,40svh,24rem)]"
-          : "h-[calc(100dvh-var(--app-header-height,0px))] min-h-[32rem] max-lg:pb-[calc(8.5rem+env(safe-area-inset-bottom))]",
+          : "h-[calc(100svh-var(--app-header-height,0px))] min-h-[32rem] lg:h-[calc(100dvh-var(--app-header-height,0px))] max-lg:pb-[3.75rem]",
       )}
     >
       <h1 className="sr-only">{t("sidebar.chart")}</h1>

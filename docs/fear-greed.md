@@ -40,3 +40,7 @@ CNN 拒绝普通 HTTP 客户端，所以由本机浏览器打开 [CNN 指数页]
 - `GET /api/v1/admin/fear-greed/status`（管理员）返回 `worker_configured` 和最新一天的 `date`、`score`、`updated_at`、`source`（`worker` / `admin`）。
 - `POST /api/v1/admin/fear-greed` 接收 CSV，`?validate=true` 只校验不写入。正式导入由后端校验管理员权限，按日期在一个批次中写入，记录导入人和时间。
 - 生产 Supabase 已应用 `20261120085843_fear_greed_observations.sql`。不需要新迁移。App 的只读展示已记入迁移清单。
+
+## AI 聊天
+
+AI 聊天的宏观和市场热度 Agent 通过 `get_fear_greed` 读取同一份数据（最新读数、约一周前和一个月前的变化、最近 10 个点；超过 4 天没有新读数标为过期），见 `kolvex-backend-py/app/agent/README.md` 第 3 节。

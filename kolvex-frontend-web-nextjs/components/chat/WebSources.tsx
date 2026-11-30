@@ -50,6 +50,9 @@ const GROUPED_TOOLS = new Set([
   "search_creator_opinions",
   "get_market_buzz",
   "get_macro_indicators",
+  "get_fedwatch",
+  "get_fear_greed",
+  "get_social_sentiment",
   "get_market_events",
 ]);
 

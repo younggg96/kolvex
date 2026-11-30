@@ -13,10 +13,10 @@
   - `portfolio`：用户自己的持仓 / 自选股整体情况。先读持仓（Portfolio 数据源关着就用自选股），按权重取最多 8 只，对上事件日历、近 30 天博主观点和快讯；不给买卖、调仓建议，不给组合打分。
   - `creators`：博主说了什么。按博主（`get_creator_recent_opinions`）、按股票（`get_creator_opinions`）、按主题（`search_creator_opinions`）查；每条观点带博主、日期、视频链接；不显示数字分数，不排名、不判对错。
   - `earnings`：财报前后。日期来自事件日历，配已申报营收、分析师、财报前博主观点；没有一致预期工具，不编预期，不预测超预期或不及预期。
-  - `macro`：利率、通胀、就业、GDP、美联储。数字来自 `get_macro_indicators`，标明数据期间和是否过期；解释只作背景，不预测美联储和点位。
+  - `macro`：利率、通胀、就业、GDP、美联储。数字来自 `get_macro_indicators`，标明数据期间和是否过期；降息 / 加息概率和利率路径来自 `get_fedwatch`（CME FedWatch，期货价格隐含的概率，带 `as_of`）；解释只作背景，不预测美联储和点位，FedWatch 概率只能说成「市场定价」。
   - `smart_money`：超级投资者 13F、国会议员交易、期权异动。每条事实带日期（13F 的季度末和申报日、国会的交易日和申报日、期权的数据日和时段）；只描述，不揣测动机，不建议跟单，不把期权权利金说成「聪明钱在买」。
   - `valuation`：「贵不贵」。用估值 Tab 的数据：SEC 摊薄 EPS、当前 PE 在公司自身五年 PE 中的分位、三档参考值；明确说是模型参考值，不是合理价或目标价。估值目前只覆盖少数股票（`valuation/releases.py` 的 `PILOTS`），其他股票只用 `get_stock_financials` 的倍数回答。
-  - `buzz`：今日异动、放量、Reddit 提及排名、X 博主 cashtag 热度。各来源分开、各带时间；热度不是观点也不是信号；涨跌原因只在有带日期的快讯支持时才写。
+  - `buzz`：今日异动、放量、Reddit 提及排名、X 博主 cashtag 热度，以及市场情绪：X / 小红书每日情绪（`get_social_sentiment`）和 CNN 恐慌与贪婪指数（`get_fear_greed`）。各来源分开、各带时间；热度和情绪都不是观点也不是信号；情绪标注是 AI 打的、样本有限；传言必须带「未经证实 / 已被辟谣」；涨跌原因只在有带日期的快讯支持时才写。
   - `paper_review`：用户自己的模拟交易账本复盘（持有时长、盈亏比、止损使用、手续费、集中度），最后给两三条「在模拟盘里可以练的习惯」；只谈虚拟账户，平仓少于 5 笔时只描述不总结规律。
 - **数字核对**：报价、营收、财务指标都从工具结果里抽成 evidence，答案里的数字逐个对照（见第 5 节）。
 - **多模型**：用户可选模型，也可以填自己的 API key（见第 6 节）。
@@ -28,7 +28,7 @@
 1. 保存用户消息（重试同一问题时复用上一条未回答的消息，`memory.save_user_message_once`）。
 2. 加载本对话摘要之后的消息（`memory.load_conversation_history`），以及对话摘要和跨对话记忆（`chat_memory.load_memory_note`，拼进系统提示词末尾），见第 7 节。
 3. 读用户自己的 API key。
-4. `_classify_intent`：先用关键词正则（`route_by_keywords`），按顺序判断：「研报 / 深度 / 该不该买」→ research；「模拟交易 / 模拟盘 / paper trading」→ paper_review；「我的持仓 / 我的自选 / my portfolio」→ portfolio；「13F / 巴菲特 / 段永平 / 国会 / 议员 / 期权异动」→ smart_money；「财报 / earnings」→ earnings；「博主 / KOL / 谁提到过」或问某人的观点准不准（「准不准 / 说对了几次 / 胜率 / track record」）→ creators；「CPI / 降息 / 美联储 / 利率（不含净利率、毛利率）」→ macro；「估值 / 贵不贵 / 偏贵 / overvalued」或市盈率和自身历史比（「市盈率在历史上算高吗」）→ valuation；「异动 / 放量 / Reddit / trending」→ buzz；80 字以内的查数问题 → financial。判断不出来才调一次快模型，模型答出的名字不合法时回到 financial。快模型回答里没有 `research` 一律按 financial。
+4. `_classify_intent`：先用关键词正则（`route_by_keywords`），按顺序判断：「研报 / 深度 / 该不该买」→ research；「模拟交易 / 模拟盘 / paper trading」→ paper_review；「我的持仓 / 我的自选 / my portfolio」→ portfolio；「13F / 巴菲特 / 段永平 / 国会 / 议员 / 期权异动」→ smart_money；「财报 / earnings」→ earnings；「博主 / KOL / 谁提到过」或问某人的观点准不准（「准不准 / 说对了几次 / 胜率 / track record」）→ creators；「CPI / 降息 / 美联储 / FedWatch / 利率（不含净利率、毛利率）」→ macro；「估值 / 贵不贵 / 偏贵 / overvalued」或市盈率和自身历史比（「市盈率在历史上算高吗」）→ valuation；「异动 / 放量 / Reddit / trending / 市场情绪 / 散户情绪 / 小红书 / 恐慌贪婪 / fear and greed」→ buzz；80 字以内的查数问题 → financial。判断不出来才调一次快模型，模型答出的名字不合法时回到 financial。快模型回答里没有 `research` 一律按 financial。
 5. `_create_agent_for_request`：按用户选的模型、数据源、技能拼出工具集，再用 `tools_for_agent` 收窄到这个子 Agent 的工具，加上提示词，`create_react_agent` 每轮新建。最多 `MAX_TOOL_ITERATIONS`（10）轮工具调用。
 6. 跑 Agent，收集 evidence，修单位错误，核对数字，保存助手消息。
 7. 回复保存后在后台更新记忆（`chat_memory.remember_turn_later`），不拖慢回复；回复失败的轮次不记。
@@ -95,6 +95,9 @@ Web 流式请求发送 `team_research`（`auto` / `ask` / `off`）、`max_team_a
 | `get_market_buzz` | buzz_tools.py | 股票发现（Yahoo screener）、Reddit 排名（ApeWisdom）、X 博主 cashtag | news | 异动、放量、Reddit 提及、X 热度；单个来源失败不影响其他来源，列在 `unavailable_sources` |
 | `get_paper_trading_account` | paper_trading_tools.py | `paper_accounts`（按当前用户绑定，只读） | portfolio（仅登录用户） | 模拟账户净值、盈亏、持仓、挂单、已平仓交易（持有时长、平仓原因）；没有账户时不会创建 |
 | `get_macro_indicators` | macro_tools.py | 宏观页同一份快照（FRED：BLS、BEA、美联储） | news | 美债 2/10/30 年、利差、CPI、核心 CPI、失业率、非农、GDP；每项带数据期间、前值、变化、来源和最近 6 个点 |
+| `get_fedwatch` | macro_tools.py | `fedwatch_service` 快照（CME FedWatch，后台每 15 分钟采集） | news | 现行目标区间、下次议息会议的降息 25bp / 50bp+ / 不变 / 加息概率与完整分布、各次会议的预期利率中值及相对现在的变化（`expected_change_bp` 在代码里算）；带 `as_of`，`stale` 时说明未更新；采集失败返回「暂时不可用」 |
+| `get_fear_greed` | sentiment_tools.py | `fear_greed_observations`（CNN，每小时同步） | news | 最新分数和评级、上一读数、约一周前和一个月前的读数及变化、最近 10 个点；最新读数距今超过 4 天标 `stale` |
+| `get_social_sentiment` | sentiment_tools.py | `x_daily_sentiment`、`xhs_daily_sentiment` | news | X / 小红书每日情绪：按太平洋时间的一天，五档情绪的帖数和占比（占比在代码里算）、热门话题及出处帖子（最多 8 个话题、每个 3 条出处）、传言及状态、局限说明，加最近 7 天走势；可按平台、日期、股票过滤（股票只过滤话题和传言）；单个平台读取失败列在 `unavailable_sources`；不返回小红书评论摘录 |
 
 ### 数据源和技能开关（`get_tools_for_sources`）
 

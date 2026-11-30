@@ -107,7 +107,14 @@ AGENT_TOOL_NAMES: Dict[str, set] = {
         "get_company_info",
     },
     "macro": _NEWS_TOOLS
-    | {"get_macro_indicators", "get_market_events", "get_daily_brief", "search_creator_opinions"},
+    | {
+        "get_macro_indicators",
+        "get_fedwatch",
+        "get_fear_greed",
+        "get_market_events",
+        "get_daily_brief",
+        "search_creator_opinions",
+    },
     "smart_money": _NEWS_TOOLS
     | {
         "get_superinvestor_portfolio",
@@ -127,6 +134,8 @@ AGENT_TOOL_NAMES: Dict[str, set] = {
     "buzz": _NEWS_TOOLS
     | {
         "get_market_buzz",
+        "get_social_sentiment",
+        "get_fear_greed",
         "get_creator_opinions",
         "get_daily_brief",
         "get_market_events",
@@ -167,10 +176,10 @@ Choose ONE of:
 - "portfolio": Questions about the user's own holdings or watchlist as a whole, like "what should I watch in my portfolio this week", "any news on my stocks".
 - "creators": Questions about what YouTube creators / KOLs / bloggers said: one creator's recent calls, which creators are bullish on a stock, who mentioned a topic.
 - "earnings": Questions about earnings reports: upcoming earnings dates, what to watch before a report, how a report came in.
-- "macro": Questions about the economy, the Fed, interest rates, Treasury yields, inflation (CPI), jobs or GDP.
+- "macro": Questions about the economy, the Fed, interest rates, rate-cut odds (CME FedWatch), Treasury yields, inflation (CPI), jobs or GDP.
 - "smart_money": Questions about superinvestors' 13F holdings (Buffett, 段永平, ARK ...), congress members' trades, or unusual options activity / options flow.
 - "valuation": Whether a stock is expensive or cheap, its PE versus history, reference value ranges.
-- "buzz": What is moving or trending today: top movers, volume spikes, Reddit or X attention.
+- "buzz": What is moving or trending today: top movers, volume spikes, Reddit or X attention; market mood and retail sentiment (X / Xiaohongshu daily sentiment, CNN Fear & Greed).
 - "paper_review": Reviewing the user's own paper-trading / simulated trades.
 Scheduled alerts and notifications are unavailable. Route market condition questions to "financial".
 
@@ -768,7 +777,7 @@ _CREATOR_WORDS = re.compile(
     re.IGNORECASE,
 )
 _MACRO_WORDS = re.compile(
-    r"宏观|美联储|联储|议息|降息|加息|(?<![净毛])利率|美债|国债|收益率曲线|通胀|CPI|PCE|非农|失业率|就业数据|GDP|"
+    r"宏观|美联储|联储|议息|降息|加息|(?<![净毛])利率|fed\s*watch|美债|国债|收益率曲线|通胀|CPI|PCE|非农|失业率|就业数据|GDP|"
     r"\b(?:FOMC|the Fed|Fed (?:meeting|rate|decision)|rate (?:cut|hike)s?|interest rates?|inflation|"
     r"treasury yields?|payrolls|unemployment|recession|macro)\b",
     re.IGNORECASE,
@@ -793,7 +802,10 @@ _VALUATION_WORDS = re.compile(
 )
 _BUZZ_WORDS = re.compile(
     r"异动|放量|热门股|热股|热议|热度|在炒|涨幅榜|跌幅榜|reddit|wsb|"
-    r"\b(?:trending|top (?:movers|gainers|losers)|biggest movers|most active|what'?s (?:hot|moving)|buzz)\b",
+    # Market mood: the X / Xiaohongshu sentiment digests and CNN Fear & Greed.
+    r"(?:市场|散户|投资者|大众|社交媒体|推特|X\s*上的?)情绪|情绪指数|小红书|恐慌.{0,2}贪婪|恐惧.{0,2}贪婪|贪婪指数|"
+    r"\b(?:trending|top (?:movers|gainers|losers)|biggest movers|most active|what'?s (?:hot|moving)|buzz|"
+    r"fear\s*(?:&|and)\s*greed|(?:market|retail|social(?: media)?|investor) (?:mood|sentiment))\b",
     re.IGNORECASE,
 )
 

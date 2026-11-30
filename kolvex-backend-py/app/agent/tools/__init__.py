@@ -15,7 +15,7 @@ from app.agent.tools.creator_tools import (
     get_creator_record,
     search_creator_opinions,
 )
-from app.agent.tools.macro_tools import get_macro_indicators
+from app.agent.tools.macro_tools import get_fedwatch, get_macro_indicators
 from app.agent.tools.news_flash_tools import search_news_flashes
 from app.agent.tools.options_tools import (
     get_options_chain_summary,
@@ -25,6 +25,7 @@ from app.agent.tools.portfolio_tools import (
     create_portfolio_tool_for_user,
     get_user_portfolio,
 )
+from app.agent.tools.sentiment_tools import get_fear_greed, get_social_sentiment
 from app.agent.tools.smart_money_tools import (
     get_congress_trades,
     get_institutional_holders,
@@ -58,6 +59,9 @@ get_analyst_recommendations = cached(get_analyst_recommendations)
 get_company_info = cached(get_company_info)
 get_reported_revenue = cached(get_reported_revenue)
 get_macro_indicators = cached(get_macro_indicators)
+get_fedwatch = cached(get_fedwatch)
+get_fear_greed = cached(get_fear_greed)
+get_social_sentiment = cached(get_social_sentiment)
 get_valuation = cached(get_valuation)
 get_superinvestor_portfolio = cached(get_superinvestor_portfolio)
 get_institutional_holders = cached(get_institutional_holders)
@@ -81,6 +85,9 @@ AGENT_TOOLS = [
     search_news_flashes,
     get_market_events,
     get_macro_indicators,
+    get_fedwatch,
+    get_fear_greed,
+    get_social_sentiment,
     get_institutional_holders,
     get_superinvestor_portfolio,
     get_congress_trades,
@@ -105,6 +112,9 @@ _CHAT_TOOL_SKILLS = {
     "search_creator_opinions": "creators",
     "get_market_events": "news",
     "get_macro_indicators": "news",
+    "get_fedwatch": "news",
+    "get_fear_greed": "news",
+    "get_social_sentiment": "news",
     "get_institutional_holders": "fundamentals",
     "get_superinvestor_portfolio": "fundamentals",
     "get_congress_trades": "fundamentals",
@@ -199,6 +209,9 @@ __all__ = [
     "search_creator_opinions",
     "get_market_events",
     "get_macro_indicators",
+    "get_fedwatch",
+    "get_fear_greed",
+    "get_social_sentiment",
     "get_technical_indicators",
     "get_daily_brief",
     "search_news_flashes",

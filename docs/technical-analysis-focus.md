@@ -135,16 +135,19 @@ The oscillator and price indicators use the revealed history. **退出回放 / E
 restores the live chart with its prior view. Switch range, interval or ticker from the
 live view to replay a different set of bars.
 
-On phones (< `lg`) the side column is replaced by a floating sheet docked just above the tab bar
-(`MobileChartSheet` in `AdvancedSidePanels.tsx`). Collapsed it is one row of tabs — **自选 / AI / 新闻 /
+On phones (< `lg`) the side column is replaced by a sheet rendered inside the tab bar's floating
+dock, above its tabs (`MobileChartSheet` in `AdvancedSidePanels.tsx`, portaled into
+`MOBILE_DOCK_SLOT_ID`), so sheet and tab bar always move together. In browser fullscreen the tab
+bar is hidden and the sheet floats on its own at the bottom. Collapsed it is one row of tabs — **自选 / AI / 新闻 /
 财报** — and a tab opens it with that panel (same watchlist, AI, news and earnings bodies as desktop).
 Tapping the open tab, the collapse button, Escape, or dragging the handle down closes it; dragging
 up opens it. Choosing a stock from 自选 switches the chart and closes the sheet. Panels load only after
 the sheet is first opened. On this page the header has no **AI 图表操作** button on phones; the AI
 panel is mounted in either the sheet or the desktop column, never both (`renderMobilePanels` on
 `ChartView`, switched by `useMinWidth(1024)`), so its settings dialog opens once. Escape closes that
-dialog before the sheet. The stock page's full-screen chart keeps its header AI sheet. The page pads its bottom so
-the collapsed sheet never covers the chart.
+dialog before the sheet. The stock page's full-screen chart keeps its header AI sheet. AppShell reserves the tab bar;
+the page adds only the collapsed sheet's row of tabs (and sizes itself with `svh`, so iOS Safari
+never scrolls the whole page), so the chart ends just above the dock with no empty band.
 
 ## Advanced chart side panels (看盘)
 

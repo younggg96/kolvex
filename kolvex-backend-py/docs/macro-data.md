@@ -73,6 +73,10 @@ ranges below the current range; 25 bp and 50+ bp subtotals are shown separately,
 alongside no change, hike and a target-range distribution. These are futures-implied
 market estimates, not a Fed forecast. Values are attributed to CME FedWatch.
 
+AI chat's macro agent reads the same snapshot through the `get_fedwatch` tool
+(`app/agent/tools/macro_tools.py`): next-meeting odds, the non-zero distribution and,
+per meeting, `expected_change_bp` against today's range midpoint, computed in code.
+
 In the same anonymous page view the service then posts back to CME's
 **Probabilities** tab (conditional meeting probabilities) and stores every listed
 FOMC meeting under `meetings`: meeting date, each 25 bp target range's probability

@@ -24,6 +24,10 @@ TOOL_CACHE_SECONDS: dict[str, float] = {
     "get_company_info": 24 * 3600,
     "get_reported_revenue": 6 * 3600,
     "get_macro_indicators": 15 * 60,
+    # FedWatch refreshes every 15 minutes upstream; Fear & Greed and the sentiment digests daily.
+    "get_fedwatch": 5 * 60,
+    "get_fear_greed": 30 * 60,
+    "get_social_sentiment": 30 * 60,
     "get_valuation": 3600,
     "get_superinvestor_portfolio": 6 * 3600,
     "get_institutional_holders": 6 * 3600,
