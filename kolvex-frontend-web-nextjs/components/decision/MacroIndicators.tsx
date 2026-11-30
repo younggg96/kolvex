@@ -520,7 +520,9 @@ export default function MacroIndicators({ toolbar }: { toolbar: HTMLElement | nu
       >
         {notice && <p>{notice}</p>}
         {loading && !snapshot && (
-          <p>{c("Loading official economic indicators", "正在加载官方宏观指标")}</p>
+          <p className="sr-only">
+            {c("Loading official economic indicators", "正在加载官方宏观指标")}
+          </p>
         )}
       </div>
       {error === 401 && (

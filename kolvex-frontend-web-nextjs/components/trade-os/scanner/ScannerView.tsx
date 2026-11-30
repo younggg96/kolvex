@@ -10,6 +10,7 @@ import {
   ScannerRunResponse,
 } from "@/lib/tradeOsApi";
 import { Button } from "@/components/ui/button";
+import { ListRowsSkeleton } from "@/components/ui/content-loading";
 import { InfoTip } from "@/components/ui/info-tip";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ListCard, ListEmptyState } from "@/components/ui/list-card";
@@ -410,9 +411,7 @@ export function ScannerView({ embedded = false }: { embedded?: boolean } = {}) {
 
       <ListCard>
         {loading ? (
-          <div className="p-10 text-center text-xs text-muted-foreground">
-            {c("Loading...", "加载中...")}
-          </div>
+          <ListRowsSkeleton label={c("Loading scan", "正在加载扫描结果")} rows={5} />
         ) : !data ? (
           <ListEmptyState
             title={c("No scan yet.", "还没有扫描结果。")}

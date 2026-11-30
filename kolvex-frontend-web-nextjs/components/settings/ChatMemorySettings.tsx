@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { useTranslation } from "@/lib/i18n";
 import { clearChatMemory, getChatMemory, type ChatMemory } from "@/lib/api/chatMemoryApi";
+import { ListRowsSkeleton } from "@/components/ui/content-loading";
 
 /** View and clear what the AI chat remembers across conversations. */
 export function ChatMemorySettings({ className }: { className?: string }) {
@@ -88,10 +89,7 @@ export function ChatMemorySettings({ className }: { className?: string }) {
           </Button>
         </div>
       ) : memory === null ? (
-        <div className="flex items-center gap-2 px-4 py-3 text-[0.875rem] text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          {t("common.loading")}
-        </div>
+        <ListRowsSkeleton label={t("common.loadingStatus")} rows={2} />
       ) : (
         <>
           <SettingsRow icon={Languages} label={t("settings.chatMemory.language")}>

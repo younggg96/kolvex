@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown, ExternalLink, Loader2, UsersRound } from "lucide-react";
+import { ChevronDown, ExternalLink, UsersRound } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { AvatarRail } from "@/components/ui/avatar-rail";
 import { Button } from "@/components/ui/button";
+import { ContentLoading } from "@/components/ui/content-loading";
 import { ListCard } from "@/components/ui/list-card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { PersonUpdateAvatar } from "@/components/person-updates/PersonUpdateAvatar";
 import { useTranslation } from "@/lib/i18n";
 import { startOfYesterday } from "@/lib/personUpdates";
@@ -162,13 +164,14 @@ export default function XCreatorSummaries({
         </div>
       )}
       {author && loading && (
-        <p
-          role="status"
-          className="flex items-center gap-2 px-2 py-3 text-xs text-muted-foreground"
-        >
-          <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-          {c("Loading AI analysis…", "正在加载 AI 分析…")}
-        </p>
+        <ContentLoading label={c("Loading AI analysis", "正在加载 AI 分析")}>
+          <ListCard>
+            <div className="flex items-start gap-2 px-2 py-2">
+              <Skeleton className="h-4 w-14 shrink-0 rounded-md" />
+              <Skeleton className="h-4 flex-1 rounded-md" />
+            </div>
+          </ListCard>
+        </ContentLoading>
       )}
       {author && error && (
         <div

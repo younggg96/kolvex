@@ -14,6 +14,7 @@ import { useFreeResearch } from "@/components/decision/SecData";
 import { useFinancialFormat } from "@/components/decision/StockFinancialData";
 import { useCopy } from "@/components/decision/shared";
 import { Button } from "@/components/ui/button";
+import { ContentLoading } from "@/components/ui/content-loading";
 import { InfoTip } from "@/components/ui/info-tip";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -40,15 +41,17 @@ export function SpotlightStatus({
   retry?: () => void;
 }) {
   const c = useCopy();
+  // Loading shows only a placeholder; the text is read to screen readers.
+  if (loading)
+    return (
+      <ContentLoading label={text}>
+        <Skeleton className="h-28 rounded-xl" />
+      </ContentLoading>
+    );
   return (
-    <div
-      role={retry && !loading ? "alert" : "status"}
-      className="space-y-3 rounded-xl bg-muted/35 p-4"
-    >
+    <div role={retry ? "alert" : "status"} className="space-y-3 rounded-xl bg-muted/35 p-4">
       <p className="text-sm text-muted-foreground">{text}</p>
-      {loading ? (
-        <Skeleton className="h-20 rounded-lg" />
-      ) : retry ? (
+      {retry ? (
         <Button variant="outline" size="sm" onClick={retry}>
           {c("Retry", "重试")}
         </Button>

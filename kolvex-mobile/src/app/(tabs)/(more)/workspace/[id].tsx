@@ -16,6 +16,7 @@ import {
   Copy,
   Failure,
   Glass,
+  LoadingStatus,
   Page,
   phone,
   styles,
@@ -158,19 +159,7 @@ function Detail({ id }: { id: string }) {
       {!detail ? (
         <View style={{ gap: phone(12), paddingTop: phone(16) }}>
           {resource.loading ? (
-            <View
-              accessibilityRole="progressbar"
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: phone(8),
-              }}
-            >
-              <ActivityIndicator size="small" color={t.secondary} />
-              <Copy size={14} muted>
-                正在加载工作区
-              </Copy>
-            </View>
+            <LoadingStatus label="正在加载工作区">{skeleton}</LoadingStatus>
           ) : (
             <>
               <Copy size={14}>这个工作区不存在或暂时不可用。</Copy>

@@ -15,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { AdminRowsSkeleton } from "./AdminSkeletons";
 
 type Kind = "daily_brief" | "holdings_change";
 type SectionId = "brief" | "kol" | "options" | "research" | "holdings";
@@ -790,7 +791,7 @@ export default function EmailSettingsManager() {
         {error}
       </p>
     );
-  if (!settings) return <p className="text-sm text-muted-foreground">加载中…</p>;
+  if (!settings) return <AdminRowsSkeleton label="正在加载邮件设置" rows={3} lines={2} />;
   return (
     <div className="space-y-8">
       {!configured && (

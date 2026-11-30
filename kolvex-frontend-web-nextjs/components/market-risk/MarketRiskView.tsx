@@ -30,6 +30,8 @@ import {
 import { useCopy } from "@/components/decision/shared";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ContentLoading } from "@/components/ui/content-loading";
+import { Skeleton } from "@/components/ui/skeleton";
 import { InfoTip } from "@/components/ui/info-tip";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useTranslation } from "@/lib/i18n/LanguageProvider";
@@ -207,20 +209,54 @@ function Chip({
   );
 }
 
-function Status({ text, retry, loading }: { text: string; retry?: () => void; loading?: boolean }) {
+function Status({ text, retry }: { text: string; retry?: () => void }) {
   const c = useCopy();
   return (
-    <div
-      role={retry && !loading ? "alert" : "status"}
-      className="space-y-3 rounded-2xl bg-muted/40 p-5"
-    >
+    <div role={retry ? "alert" : "status"} className="space-y-3 rounded-2xl bg-muted/40 p-5">
       <p className="text-sm text-muted-foreground">{text}</p>
-      {retry && !loading && (
+      {retry && (
         <Button variant="outline" size="sm" onClick={retry}>
           {c("Retry", "重试")}
         </Button>
       )}
     </div>
+  );
+}
+
+/** Mirrors MarketRiskContent: status line, score/stage panel, timeline, two-column panels, checklist. */
+function MarketRiskSkeleton() {
+  const c = useCopy();
+  return (
+    <ContentLoading label={c("Loading market risk", "正在加载市场风险")}>
+      <div className="space-y-8">
+        <Skeleton className="h-6 w-48 rounded-full" />
+        <Card className="grid divide-y divide-border overflow-hidden md:grid-cols-2 md:divide-x md:divide-y-0">
+          {[0, 1].map((i) => (
+            <div key={i} className="space-y-3 p-5">
+              <Skeleton className="h-4 w-24 rounded-md" />
+              <Skeleton className="h-10 w-32 rounded-md" />
+              <Skeleton className="h-4 w-full max-w-xs rounded-md" />
+            </div>
+          ))}
+        </Card>
+        <Skeleton className="h-16 w-full rounded-xl" />
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          <Skeleton className="h-56 rounded-xl" />
+          <Skeleton className="h-56 rounded-xl" />
+        </div>
+        <Skeleton className="h-40 w-full rounded-xl" />
+      </div>
+    </ContentLoading>
+  );
+}
+
+/** Chart-shaped placeholder for the history card while a range loads. */
+function HistorySkeleton() {
+  const c = useCopy();
+  return (
+    <ContentLoading label={c("Loading history", "正在加载历史")}>
+      <Skeleton className="h-64 w-full rounded-lg md:h-72" />
+    </ContentLoading>
   );
 }
 
@@ -232,7 +268,6 @@ export function MarketRiskView() {
   const [range, setRange] = useState<HistoryRange>("1Y");
   const [history, setHistory] = useState<MarketRiskHistory | null>(null);
   const [historyError, setHistoryError] = useState(false);
-  const [slow, setSlow] = useState(false);
 
   const loadLatest = useCallback(() => {
     setLatestError(null);
@@ -241,11 +276,7 @@ export function MarketRiskView() {
       .catch((err) => setLatestError(err?.code || err?.message || "error"));
   }, []);
 
-  useEffect(() => {
-    loadLatest();
-    const timer = setTimeout(() => setSlow(true), 300);
-    return () => clearTimeout(timer);
-  }, [loadLatest]);
+  useEffect(loadLatest, [loadLatest]);
 
   const loadHistory = useCallback(() => {
     setHistoryError(false);
@@ -271,7 +302,7 @@ export function MarketRiskView() {
     );
   }
   if (!latest) {
-    return slow ? <Status loading text={c("Loading market risk…", "正在加载市场风险…")} /> : null;
+    return <MarketRiskSkeleton />;
   }
   return (
     <MarketRiskContent
@@ -1214,8 +1245,10 @@ function HistorySection({
       <Card className="min-w-0 space-y-4 p-5">
         {error ? (
           <Status text={c("History failed to load.", "历史数据加载失败。")} retry={onRetry} />
+        ) : history?.range !== range ? (
+          <HistorySkeleton />
         ) : points.length < 2 ? (
-          <Status loading text={c("Loading history…", "正在加载历史…")} />
+          <Status text={c("Too few data points in this range.", "该区间的数据点不足。")} />
         ) : (
           <>
             <div className="h-64 min-w-0 md:h-72">

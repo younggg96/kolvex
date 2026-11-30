@@ -40,6 +40,8 @@ import {
 } from "@/lib/aiAssistantSettings";
 import { CHAT_AGENT_META, chatAgentAbout, chatAgentName } from "./chatAgents";
 import type { ChatWorkspace } from "./useChatWorkspace";
+import { ContentLoading } from "@/components/ui/content-loading";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type Copy = (en: string, zh: string) => string;
 type AgentPanelChat = WorkspaceChat & { agent: ChatAgent };
@@ -406,7 +408,13 @@ function AgentPanel({
             {c("Could not load this chat.", "这个对话加载失败。")}
           </p>
         ) : messages === null ? (
-          <p className="text-sm text-muted-foreground">{c("Loading…", "加载中…")}</p>
+          <ContentLoading label={c("Loading chat", "正在加载对话")} className="gap-4">
+            <div className="flex flex-col gap-4">
+              <Skeleton className="ml-auto h-10 w-2/3 rounded-2xl" />
+              <Skeleton className="h-20 w-5/6 rounded-2xl" />
+              <Skeleton className="ml-auto h-10 w-1/2 rounded-2xl" />
+            </div>
+          </ContentLoading>
         ) : messages.length === 0 && !busy ? (
           <p className="text-sm text-muted-foreground">{chatAgentAbout(chat.agent, c)}</p>
         ) : (

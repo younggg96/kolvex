@@ -9,6 +9,8 @@ import {
   BenchmarkMetrics,
 } from "@/lib/tradeOsApi";
 import { Card } from "@/components/ui/card";
+import { ContentLoading } from "@/components/ui/content-loading";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { InfoTip } from "@/components/ui/info-tip";
 import { Check, X, RefreshCw } from "lucide-react";
@@ -81,10 +83,23 @@ export function MarketRegimeView() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center p-12 text-sm text-muted-foreground">
-        <RefreshCw className="mr-2 h-5 w-5 animate-spin" />
-        {c("Loading market state...", "正在加载市场状态...")}
-      </div>
+      <ContentLoading label={c("Loading market state", "正在加载市场状态")}>
+        <div className="space-y-5">
+          <div className="flex items-center justify-between gap-3">
+            <Skeleton className="h-5 w-48 rounded-md" />
+            <Skeleton className="h-8 w-24 rounded-full" />
+          </div>
+          <Card className="space-y-4 p-5 sm:p-6">
+            <Skeleton className="h-7 w-28 rounded-full" />
+            <Skeleton className="h-4 w-full max-w-md rounded-md" />
+            <Skeleton className="h-4 w-2/3 rounded-md" />
+          </Card>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Skeleton className="h-28 rounded-xl" />
+            <Skeleton className="h-28 rounded-xl" />
+          </div>
+        </div>
+      </ContentLoading>
     );
   }
 

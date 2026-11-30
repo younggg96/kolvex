@@ -13,7 +13,16 @@ import { usePreferences } from "../state/Preferences";
 import { CompanyLogo } from "./CompanyLogo";
 import { Field, Pager } from "./Content";
 import { TranslatableText } from "./Translate";
-import { Button, Chip, Copy, Failure, Glass, Skeleton, styles } from "./UI";
+import {
+  Button,
+  Chip,
+  Copy,
+  Failure,
+  Glass,
+  LoadingStatus,
+  Skeleton,
+  styles,
+} from "./UI";
 import { XPostAnalysisNote } from "./XPostAnalysisNote";
 
 type Creator = {
@@ -176,9 +185,10 @@ function Creators({
           <Failure message="暂时无法加载博主列表。" retry={creators.refresh} />
         )}
         {briefs.loading && !briefs.data && (
-          <Copy size={12} muted>
-            正在加载 AI 分析…
-          </Copy>
+          <LoadingStatus label="正在加载 AI 分析…">
+            <Skeleton height={16} width="85%" />
+            <Skeleton height={16} width="60%" />
+          </LoadingStatus>
         )}
         {!!briefs.error && !briefs.data && (
           <Failure message="暂时无法加载 AI 分析。" retry={briefs.refresh} />

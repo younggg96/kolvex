@@ -4,18 +4,10 @@ import React, { useState, useEffect, useCallback } from "react";
 import { useCopy } from "@/components/decision/shared";
 import { fetchJournal, submitJournalReview, JournalEntry } from "@/lib/tradeOsApi";
 import { Card } from "@/components/ui/card";
+import { ListRowsSkeleton } from "@/components/ui/content-loading";
 import { Button } from "@/components/ui/button";
 import { ListCard, ListEmptyState } from "@/components/ui/list-card";
-import {
-  CheckCircle2,
-  AlertTriangle,
-  RefreshCw,
-  FileText,
-  Star,
-  Sparkles,
-  Tag,
-  X,
-} from "lucide-react";
+import { CheckCircle2, AlertTriangle, FileText, Star, Sparkles, Tag, X } from "lucide-react";
 import { withSign } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -135,10 +127,7 @@ export function JournalView({ accountId }: { accountId: string | null }) {
       <section className="space-y-3">
         <ListCard>
           {loading ? (
-            <div className="flex items-center justify-center p-12 text-sm text-muted-foreground">
-              <RefreshCw className="w-5 h-5 animate-spin mr-2" />
-              {c("Loading Journal...", "正在加载交易日志...")}
-            </div>
+            <ListRowsSkeleton label={c("Loading journal", "正在加载交易日志")} rows={5} />
           ) : entries.length === 0 ? (
             <ListEmptyState
               title={c("No trades in journal", "暂无交易日志")}

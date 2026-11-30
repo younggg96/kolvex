@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useCopy } from "@/components/decision/shared";
 import { TradePlan, approveTradePlan, cancelTradePlan, RiskAssessment } from "@/lib/tradeOsApi";
 import { ListCard, ListEmptyState } from "@/components/ui/list-card";
+import { ListRowsSkeleton } from "@/components/ui/content-loading";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Button } from "@/components/ui/button";
 import {
@@ -126,9 +127,7 @@ export function PlanList({ plans, loading, onPlanUpdated }: PlanListProps) {
       <ListCard>
         <div className="overflow-x-auto">
           {loading ? (
-            <p className="text-xs text-muted-foreground py-8 text-center">
-              {c("Loading trade plans...", "正在加载交易计划...")}
-            </p>
+            <ListRowsSkeleton label={c("Loading trade plans", "正在加载交易计划")} />
           ) : filteredPlans.length === 0 ? (
             <ListEmptyState
               title={c("No trade plans found", "未找到交易计划")}

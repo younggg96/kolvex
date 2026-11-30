@@ -1,10 +1,11 @@
 "use client";
 
-import { Activity, ChevronDown, Loader2, RefreshCw } from "lucide-react";
+import { Activity, ChevronDown, RefreshCw } from "lucide-react";
 import { useCopy } from "@/components/decision/shared";
 import { Button } from "@/components/ui/button";
 import { ContentLoading } from "@/components/ui/content-loading";
 import { ListCard, ListEmptyState } from "@/components/ui/list-card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useCachedResource } from "@/hooks/useCachedResource";
 import { cn } from "@/lib/utils";
 
@@ -229,10 +230,18 @@ export default function AutomationRunsPanel({ adminId }: { adminId: string }) {
       <ListCard>
         {loading && (
           <ContentLoading label={c("Loading jobs", "正在加载自动任务")}>
-            <p className="flex items-center gap-2 p-3 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 motion-safe:animate-spin" />
-              {c("Loading jobs", "正在加载自动任务")}
-            </p>
+            <div className="divide-y divide-border">
+              {Array.from({ length: 4 }, (_, i) => (
+                <div key={i} className="flex items-center gap-3 p-3">
+                  <Skeleton className="h-4 w-4 shrink-0 rounded-full" />
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    <Skeleton className="h-4 w-1/2 rounded-md" />
+                    <Skeleton className="h-3 w-1/3 rounded-md" />
+                  </div>
+                  <Skeleton className="h-6 w-16 shrink-0 rounded-full" />
+                </div>
+              ))}
+            </div>
           </ContentLoading>
         )}
         {!!error && (

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useCopy } from "@/components/decision/shared";
 import { StrategyVersion, fetchStrategies } from "@/lib/tradeOsApi";
 import { Card } from "@/components/ui/card";
+import { ListRowsSkeleton } from "@/components/ui/content-loading";
 import { FlaskConical, ShieldCheck, GitCommit, CheckCircle2, Lock } from "lucide-react";
 import { BacktestRunner } from "@/components/trade-os/strategies/BacktestRunner";
 import { PortfolioBacktest } from "@/components/trade-os/strategies/PortfolioBacktest";
@@ -52,8 +53,8 @@ export default function TradeOsStrategiesPage() {
 
         <div className="space-y-4">
           {loading ? (
-            <Card className="p-12 text-center text-xs text-muted-foreground">
-              {c("Loading strategy definitions...", "正在加载策略定义...")}
+            <Card>
+              <ListRowsSkeleton label={c("Loading strategies", "正在加载策略定义")} rows={3} />
             </Card>
           ) : strategies.length === 0 ? (
             <Card className="p-8 text-center text-xs text-muted-foreground">

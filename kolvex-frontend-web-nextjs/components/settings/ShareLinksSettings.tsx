@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
 import { SettingsGroup } from "@/components/ui/settings-group";
 import { Button } from "@/components/ui/button";
 import { useCopy } from "@/components/decision/shared";
 import { useTranslation } from "@/lib/i18n";
 import { SHARE_KIND_LABELS, sharePath, type ShareListItem } from "@/lib/contentShare";
 import { listShares, revokeShare } from "@/lib/contentShareApi";
+import { ListRowsSkeleton } from "@/components/ui/content-loading";
 
 /** The user's active share links; stopping one makes it stop opening for everyone. */
 export function ShareLinksSettings({ className }: { className?: string }) {
@@ -62,13 +62,7 @@ export function ShareLinksSettings({ className }: { className?: string }) {
           </Button>
         </div>
       ) : items === null ? (
-        <p
-          role="status"
-          className="flex items-center gap-2 px-4 py-3 text-sm text-muted-foreground"
-        >
-          <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-          {c("Loading…", "加载中…")}
-        </p>
+        <ListRowsSkeleton label={c("Loading shared links", "正在加载分享链接")} rows={3} />
       ) : items.length === 0 ? (
         <p className="px-4 py-3 text-sm text-muted-foreground">
           {c("You have not shared anything yet.", "还没有分享过内容。")}

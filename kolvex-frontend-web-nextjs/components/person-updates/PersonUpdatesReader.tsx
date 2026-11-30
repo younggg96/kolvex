@@ -7,6 +7,7 @@ import { useCopy } from "@/components/decision/shared";
 import { Button } from "@/components/ui/button";
 import { ContentLoading } from "@/components/ui/content-loading";
 import { ListCard, ListEmptyState } from "@/components/ui/list-card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { FilterSheet, FilterSheetGroup } from "@/components/ui/filter-sheet";
 import { useTranslation } from "@/lib/i18n";
 import {
@@ -40,10 +41,30 @@ export function PersonUpdatesTitle() {
 
 export function PersonUpdatesLoading() {
   const c = useCopy();
-  const label = c("Loading updates…", "正在加载动态…");
   return (
-    <ContentLoading label={label}>
-      <span className="text-sm text-muted-foreground">{label}</span>
+    <ContentLoading label={c("Loading updates", "正在加载动态")}>
+      <div className="space-y-4">
+        <div className="flex gap-3 overflow-hidden">
+          {Array.from({ length: 6 }, (_, i) => (
+            <Skeleton key={i} className="h-12 w-12 shrink-0 rounded-full" />
+          ))}
+        </div>
+        <Skeleton className="h-4 w-32 rounded-md" />
+        <ListCard>
+          <div className="divide-y divide-border">
+            {Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className="flex gap-3 p-4">
+                <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <Skeleton className="h-3 w-40 rounded-md" />
+                  <Skeleton className="h-4 w-3/4 rounded-md" />
+                  <Skeleton className="h-3 w-1/2 rounded-md" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </ListCard>
+      </div>
     </ContentLoading>
   );
 }

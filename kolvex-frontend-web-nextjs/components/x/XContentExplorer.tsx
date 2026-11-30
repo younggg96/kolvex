@@ -4,9 +4,11 @@ import Link from "next/link";
 import { ShareButton } from "@/components/share/ShareButton";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ExternalLink, Loader2, RefreshCw, X } from "lucide-react";
+import { ChevronDown, ExternalLink, RefreshCw, X } from "lucide-react";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
+import { ContentLoading } from "@/components/ui/content-loading";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { SearchFieldIcon } from "@/components/ui/search-input";
@@ -344,19 +346,30 @@ function XPosts({
           role="status"
           className="mt-4 flex min-h-5 items-center gap-2 text-xs tabular-nums text-muted-foreground"
         >
-          {loading && !feed && (
-            <>
-              <Loader2
-                className="h-4 w-4 animate-spin motion-reduce:animate-none"
-                aria-hidden="true"
-              />
-              {c("Loading posts…", "正在加载推文…")}
-            </>
-          )}
+          {loading && !feed && <Skeleton className="h-3 w-20 rounded-md" />}
           {feed &&
             (ticker ? `${ticker} · ` : "") +
               c(`${format.format(feed.total)} posts`, `共 ${format.format(feed.total)} 条推文`)}
         </p>
+        {loading && !feed && (
+          <ContentLoading label={c("Loading posts", "正在加载推文")} className="mt-2">
+            <div className="divide-y divide-border">
+              {Array.from({ length: 4 }, (_, i) => (
+                <div key={i} className="space-y-3 px-2 py-4">
+                  <div className="flex items-center gap-2.5">
+                    <Skeleton className="h-9 w-9 shrink-0 rounded-full" />
+                    <div className="flex flex-col gap-1.5">
+                      <Skeleton className="h-4 w-28 rounded-md" />
+                      <Skeleton className="h-3 w-36 rounded-md" />
+                    </div>
+                  </div>
+                  <Skeleton className="h-4 w-full rounded-md" />
+                  <Skeleton className={cn("h-4 rounded-md", i % 2 ? "w-1/2" : "w-3/4")} />
+                </div>
+              ))}
+            </div>
+          </ContentLoading>
+        )}
         {feed?.posts.length === 0 && (
           <div className="space-y-4 py-8 text-center">
             <p className="text-sm text-muted-foreground">

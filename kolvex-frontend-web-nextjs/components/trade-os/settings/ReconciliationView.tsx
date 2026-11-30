@@ -3,6 +3,7 @@
 import { useCopy } from "@/components/decision/shared";
 import { TradeGroup, ReconciliationIssue } from "@/lib/tradeOsApi";
 import { Card } from "@/components/ui/card";
+import { ListRowsSkeleton } from "@/components/ui/content-loading";
 import { ListCard, ListEmptyState } from "@/components/ui/list-card";
 import { withSign } from "@/lib/format";
 import { Layers, AlertCircle } from "lucide-react";
@@ -68,9 +69,7 @@ export function ReconciliationView({ tradeGroups, issues, loading }: Reconciliat
 
         <ListCard>
           {loading ? (
-            <p className="text-xs text-muted-foreground py-8 text-center">
-              {c("Loading trades...", "正在加载交易记录...")}
-            </p>
+            <ListRowsSkeleton label={c("Loading trades", "正在加载交易记录")} />
           ) : tradeGroups.length === 0 ? (
             <ListEmptyState
               title={c("No trade groups available", "暂无交易组")}

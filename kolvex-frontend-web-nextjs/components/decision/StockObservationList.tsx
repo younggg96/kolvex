@@ -260,13 +260,16 @@ export default function StockObservationList({
       ),
     [state, marketScope, stocks, personal, now, discovered, social],
   );
+  // Personal lists are the user's own picks: show every one instead of paging by 10.
+  const personalScope = state.scope === "watchlist" || state.scope === "holdings";
+  const rowLimit = personalScope ? Number.MAX_SAFE_INTEGER : state.rows;
   const visibleQuotesOnly = marketScope || (creatorScope && !quoteRanked);
   const quoteSymbols = visibleQuotesOnly
     ? (currentRanking?.applied.symbols ?? sourceSymbols).slice(0, state.rows)
     : [...new Set([...sourceSymbols, ...(currentRanking?.applied.symbols ?? [])])];
   const symbolKey = quoteSymbols.slice().sort().join(",");
   const quoteInterval =
-    needsQuotes && !currentRanking ? 0 : quoteSymbols.length > state.rows ? 60_000 : 15_000;
+    needsQuotes && !currentRanking ? 0 : quoteSymbols.length > rowLimit ? 60_000 : 15_000;
   const {
     quotes,
     loading: quoteLoading,
@@ -338,7 +341,7 @@ export default function StockObservationList({
   }, [currentRanking, rankingReady, rankingKey, nextSymbols, board, sourceError]);
 
   const symbols = currentRanking?.applied.symbols ?? nextSymbols;
-  const visible = symbols.slice(0, state.rows);
+  const visible = symbols.slice(0, rowLimit);
   const displayedBoard = currentRanking ? currentRanking.applied.board : board;
   const displayedDiscovery = displayedBoard?.items ?? EMPTY_DISCOVERY;
   const discoveryBySymbol = useMemo(
