@@ -305,7 +305,7 @@ async def run_opportunity_scanner(
 
     regime_result = None
     if market_regime is None:
-        regime_result = get_latest_market_regime()
+        regime_result = await asyncio.to_thread(get_latest_market_regime)
         market_regime = regime_result["regime"]
 
     try:

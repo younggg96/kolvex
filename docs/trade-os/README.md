@@ -13,7 +13,7 @@
 
 | PRD 章节 | 规则 | 代码 | 状态 |
 |---|---|---|---|
-| §6 市场环境 | 进攻 / 谨慎 / 防守 / 未知；数据缺失或收盘超过 5 天 → 未知、禁止开仓；不再默认「进攻」 | `services/trade_os/market_regime.py` | ✅ |
+| §6 市场环境 | 进攻 / 谨慎 / 防守 / 未知；遇到存档缺失、无效或过期，读取时用 SPY / QQQ 已完成日线重算；任一基准数据不足或落后超过 1 个交易日，仍返回未知并禁止开仓 | `services/trade_os/market_regime.py` | ✅ |
 | §7.2 股票池 | 固定名单 + YouTube/Reddit 热门 + ETF（见 1.2） | `services/trade_os/universe.py` | ✅ YouTube 在无 Supabase 配置的本机上取不到，生产未验证 |
 | §7 扫描四层 | $10 + 2000 万成交额；EMA20>SMA50>SMA200 且收盘>SMA50；RS20>0 并排序；5 个交易日内财报拦截，财报日期未知也拦截 | `services/trade_os/scanner.py` | ✅（财报窗口按 NYSE 交易日计算） |
 | §8 回调状态机 | 20 日 Pivot、回调 3–10 天 / 3–10%、触及 EMA20±ATR、跌破 SMA50 失效、确认 K 线四条件 | `services/trade_os/setup_detection.py` | ✅ |
@@ -28,6 +28,8 @@
 | §6.4 / §8.7 只用完整收盘 | 盘中 Yahoo 的「今天」日线会被丢弃；过期判断按交易日（落后超过 1 个交易日 = 未知） | `trading_calendar.completed_bars`、`is_stale` | ✅ |
 | §6.5 每日存档 | 市场状态和定时扫描按交易日唯一存一条，带规则版本和判断条件，不覆盖历史 | 迁移 `20261123140000_trade_os_daily_job.sql` | ◐ 迁移文件已写，**尚未在数据库执行**；执行前写入会自动退回旧字段 |
 | §14 模拟交易、§16 提醒、§5 持仓/今日信号卡片 | — | — | ❌ 未开始 |
+
+市场状态页面、手动扫描和计划审批共用服务端评估。按需重算只在进程内缓存，收盘后任务继续负责写入每日存档。若行情暂未恢复，每个进程至少间隔 60 秒再试。
 
 验收测试：`tests/test_trade_os_swing_v3.py`（AC-01–03、05–12、15–19、21、24、26、28 与 §25.1 数值例）、`test_trade_os_scanner.py`、`test_trade_os_backtester.py`。
 

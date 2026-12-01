@@ -16,8 +16,8 @@ router = APIRouter(prefix="/market", tags=["Trade OS Market"])
 
 
 @router.get("/regime")
-async def get_market_regime() -> Dict[str, Any]:
-    """Returns the current market regime (Risk On / Neutral / Risk Off)."""
+def get_market_regime() -> Dict[str, Any]:
+    """Returns the current market regime, recovering from completed close data if needed."""
     try:
         return get_latest_market_regime()
     except Exception as e:

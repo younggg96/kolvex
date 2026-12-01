@@ -4,9 +4,12 @@ Determines macro market risk environment (Risk On / Neutral / Risk Off)
 using dual-benchmark (SPY and QQQ) 200-day and 50-day moving average confirmation.
 """
 
+import asyncio
 import logging
 from datetime import date, datetime, timezone
 from decimal import Decimal
+from threading import Lock
+from time import monotonic
 from typing import Any, Callable, Dict, List, Optional
 
 from app.services.trade_os.decimal_utils import ZERO, d, quantize_money
@@ -17,6 +20,9 @@ logger = logging.getLogger(__name__)
 
 # In-memory cached regime evaluation
 _CACHED_REGIME: Optional[Dict[str, Any]] = None
+_LIVE_REFRESH_LOCK = Lock()
+_LAST_LIVE_REFRESH: Optional[float] = None
+_LIVE_REFRESH_COOLDOWN_SECONDS = 60
 
 
 def evaluate_benchmark_bars(
@@ -43,7 +49,7 @@ def evaluate_benchmark_bars(
         }
 
     closes = [bar["close"] for bar in bars if bar.get("close") is not None]
-    if len(closes) < 200:
+    if len(closes) < 200 or bars[-1].get("close") is None:
         return {
             "symbol": symbol.upper(),
             "valid": False,
@@ -220,7 +226,16 @@ def compute_market_regime(
 
     for ev in (spy_eval, qqq_eval):
         last = _bar_date(ev.get("last_bar_date"))
-        if last is not None and is_stale(last.date(), now, MAX_SESSION_LAG):
+        if last is None:
+            return _result(
+                "unknown",
+                f"{ev['symbol']} has no valid daily close date. New entries are blocked.",
+                spy_eval,
+                qqq_eval,
+                [],
+                now,
+            )
+        if is_stale(last.date(), now, MAX_SESSION_LAG):
             return _result(
                 "unknown",
                 f"{ev['symbol']} last daily close is {ev.get('last_bar_date')}, more than "
@@ -279,6 +294,14 @@ async def evaluate_market_regime(
     save_to_db: bool = True,
     trading_date: Optional[date] = None,
 ) -> Dict[str, Any]:
+    return await asyncio.to_thread(_evaluate_market_regime, bar_fetcher, save_to_db, trading_date)
+
+
+def _evaluate_market_regime(
+    bar_fetcher: Optional[Callable[[str], List[Dict[str, Any]]]] = None,
+    save_to_db: bool = True,
+    trading_date: Optional[date] = None,
+) -> Dict[str, Any]:
     """
     Fetches 1y history for SPY and QQQ, computes market regime, and saves to database.
     ``trading_date`` is set by the after-close job; it makes the stored row unique per day.
@@ -295,21 +318,15 @@ async def evaluate_market_regime(
 
         bar_fetcher = default_bar_fetcher
 
-    try:
-        spy_bars = bar_fetcher("SPY")
-    except Exception as e:
-        logger.warning(f"Failed to fetch SPY bars: {e}")
-        spy_bars = []
+    def evaluate(symbol: str) -> Dict[str, Any]:
+        try:
+            return evaluate_benchmark_bars(symbol, bar_fetcher(symbol))
+        except Exception as error:
+            logger.warning("Could not evaluate %s daily bars: %s", symbol, error)
+            return {"symbol": symbol, "valid": False, "status": "stale_data"}
 
-    try:
-        qqq_bars = bar_fetcher("QQQ")
-    except Exception as e:
-        logger.warning(f"Failed to fetch QQQ bars: {e}")
-        qqq_bars = []
-
-    spy_eval = evaluate_benchmark_bars("SPY", spy_bars)
-    qqq_eval = evaluate_benchmark_bars("QQQ", qqq_bars)
-
+    spy_eval = evaluate("SPY")
+    qqq_eval = evaluate("QQQ")
     regime_result = compute_market_regime(spy_eval, qqq_eval)
     _CACHED_REGIME = regime_result
 
@@ -342,6 +359,40 @@ async def evaluate_market_regime(
 
 
 def get_latest_market_regime() -> Dict[str, Any]:
+    """Use the saved evaluation or recover from completed benchmark closes on demand."""
+    global _LAST_LIVE_REFRESH
+
+    result = _get_cached_or_stored_regime()
+    if result["regime"] != "unknown":
+        return result
+
+    with _LIVE_REFRESH_LOCK:
+        # Another request may have refreshed while this one waited. Always recheck freshness.
+        cached = _CACHED_REGIME
+        if cached is not None:
+            result_from_cache = _recheck_regime(cached)
+            if result_from_cache["regime"] != "unknown":
+                return result_from_cache
+
+        if (
+            _LAST_LIVE_REFRESH is not None
+            and monotonic() - _LAST_LIVE_REFRESH < _LIVE_REFRESH_COOLDOWN_SECONDS
+        ):
+            return result
+
+        try:
+            return _evaluate_market_regime(save_to_db=False)
+        finally:
+            _LAST_LIVE_REFRESH = monotonic()
+
+
+def _recheck_regime(snapshot: Dict[str, Any]) -> Dict[str, Any]:
+    result = compute_market_regime(snapshot["spy"], snapshot["qqq"])
+    result["evaluated_at"] = snapshot.get("evaluated_at")
+    return result
+
+
+def _get_cached_or_stored_regime() -> Dict[str, Any]:
     """
     Newest stored evaluation (from the after-close job or a manual recalculation),
     falling back to this process's cache. Staleness is re-checked on every read, so a
@@ -377,9 +428,7 @@ def get_latest_market_regime() -> Dict[str, Any]:
 
     if candidates:
         newest = max(candidates, key=lambda r: str(r.get("evaluated_at") or ""))
-        result = compute_market_regime(newest["spy"], newest["qqq"])
-        result["evaluated_at"] = newest.get("evaluated_at")
-        return result
+        return _recheck_regime(newest)
 
     # No evaluation yet: never pretend the market is Risk On.
     return _result(
