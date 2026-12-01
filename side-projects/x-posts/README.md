@@ -28,7 +28,7 @@
 - `daily`：连接你正在使用、已登录 X 的日常 Chrome。用 `./side-projects/x-posts/run.sh install --browser daily` 切换，设置会被记住。新版 Chrome 不允许自动化程序直接打开日常配置，所以需要你在日常 Chrome 打开 `chrome://inspect/#remote-debugging`，手动勾选「允许远程调试」，页面出现 `Server running at 127.0.0.1:9222` 才算生效。
   - **常驻连接**：Chrome 每次被连接都会弹窗确认，所以 `install --browser daily` 会另装一个 LaunchAgent `app.kolvex.x-posts.browser`（`browser.mjs serve`，KeepAlive）。它连接一次、你点一次允许，之后一直保持连接；每 2 小时的定时任务通过仅当前用户可读写的 Unix socket（`~/Library/Application Support/Kolvex/x-browser.sock`）请求它采集，不再弹窗。
   - 小红书每日采集（`side-projects/xhs-daily/`）也借用这条连接：请求里带 `"job": "xhs"`，常驻进程从小红书运行目录加载 `collect.mjs` 并在新标签页里采集，运行目录必须在 `xhs-worker/.../data/` 下。两边同时请求时后到的会收到 busy，小红书会自己重试。
-  - 需要再次点允许的情况：Chrome 退出重开、电脑重启、重新 `install`、常驻进程崩溃被重启。常驻进程每 30 秒检查 Chrome 是否重新开启了调试端口，并立即重连，好让弹窗出现在你刚打开 Chrome 时；弹窗无人确认则 15 分钟后再试。
+  - 需要再次点允许的情况：Chrome 退出重开、电脑重启、重新 `install`、常驻进程崩溃被重启、连接意外断开。常驻进程每 30 秒检查一次 Chrome 的调试端口是否开着（`DevToolsActivePort` 记录的端口），**每个 Chrome 调试会话最多弹一次窗**：弹窗会一直等你回来点允许（最长 12 小时），期间不会再弹新窗。弹窗被取消或超时后不再自动弹窗，直到 Chrome 退出重开或远程调试关了再开（端口关闭后重新打开；30 秒内完成的快速重启可能察觉不到）；想立即重试，执行 `launchctl kickstart -k gui/$(id -u)/app.kolvex.x-posts.browser`。等待确认期间到点的采集不会等待，直接记为 `daily_chrome_unavailable`，下一轮再试。
   - 脚本只新开并关闭自己的标签页，结束时只断开连接，不关闭 Chrome，也不读取 Cookie。日志在运行目录 `state/browser-daemon.log`。
   - 风险：开关打开期间，本机任何程序都能操控这个已登录的浏览器；常驻连接也让 Kolvex 一直保持对它的控制。不需要时请执行 `run.sh pause`（同时停掉常驻进程）并关掉开关。
   - 采集时会在日常 Chrome 里短暂打开 X 标签页。Chrome 未运行、开关未开、弹窗未确认或常驻进程未运行时，本轮标记为 `daily_chrome_unavailable`，下一轮再试。

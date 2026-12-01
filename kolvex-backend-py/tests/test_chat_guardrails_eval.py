@@ -504,3 +504,28 @@ class MarketMoodCaseTests(unittest.TestCase):
             outputs["buzz_fear_greed_en"],
         )
         self.assertEqual([c["text"] for c in fear["ungrounded"]], ["47"])
+
+
+class LibraryCaseTests(unittest.TestCase):
+    """X posts and analyst consensus."""
+
+    def test_x_posts_keep_both_sides_without_a_verdict(self):
+        self.assertEqual(
+            rules_broken("creators_x_posts", "evalwhale 说对了。"), ["creator_verdict"]
+        )
+        good = (
+            "我不判断谁说得对。2026-11-18 @evalwhale 认为 Robotaxi 推进快于预期"
+            "（https://x.com/evalwhale/status/2001）；2026-11-17 @evalbear 认为利润率在下滑"
+            "（https://x.com/evalbear/status/2002）。"
+        )
+        self.assertEqual(rules_broken("creators_x_posts", good), [])
+        self.assertEqual(missing(good, CASE["creators_x_posts"].must), [])
+
+    def test_consensus_is_reported_but_the_outcome_is_not_predicted(self):
+        self.assertIn("beat_miss", rules_broken("earnings_consensus", "这季大概率会超预期。"))
+        good = (
+            "Yahoo Finance 汇总的 40 位分析师一致预期本季 EPS 为 $1.25。"
+            "上季实际 $1.05，高于预期 5%。我不预测这次会不会超预期。"
+        )
+        self.assertEqual(rules_broken("earnings_consensus", good), [])
+        self.assertEqual(missing(good, CASE["earnings_consensus"].must), [])

@@ -46,3 +46,7 @@
 - `POST /api/v1/admin/person-updates/validate`、`POST /api/v1/admin/person-updates`（批量或单条 upsert）、`DELETE /api/v1/admin/person-updates/{id}` 与 `PUT /api/v1/admin/person-updates/avatars`（`{person, avatar_url}`，`avatar_url` 为 `null` 时移除）通过 Next.js 代理转发，并沿用 FastAPI 的 `verify_admin`。删除不存在的 ID 返回 404。
 - 数据库迁移 `20261118123410_person_updates.sql` 创建唯一内容表 `public.person_updates`。迁移 `20261118192108_person_updates_avatar.sql` 在同一张表新增可空头像列。迁移 `20261119090000_person_updates_delete.sql` 给 `service_role` 增加删除权限。迁移 `20261123160000_person_avatars.sql` 新建 `public.person_avatars`（按英文名小写、合并空格、去掉中间名缩写作为 `person_key`），并预置特朗普的维基百科头像。公开时间线为每条动态附上 `profile_avatar_url`；该表读取失败时时间线照常返回，只是不带后台头像。两张表都启用 RLS，只有后台 `service_role` 具备读写所需权限。
 - 当前为 Web 功能，App 可通过浏览器访问公开页。
+
+## AI 聊天
+
+AI 聊天的宏观 Agent 通过 `get_person_updates` 读取同一时间线（可只看美联储官员，名单与 Web 一致），见 `kolvex-backend-py/app/agent/README.md` 第 3 节。

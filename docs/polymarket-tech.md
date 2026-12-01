@@ -75,3 +75,7 @@ Redis 不可用时退为进程内缓存／锁。整轮50秒超时，单请求10�
 严格 UI 审计仍有8项既有问题，均不在新面板中。后端/Web风格检查通过；
 根目录风格检查受 App 未安装本地 Prettier 阻塞，改动的 App Markdown
 已用 Web 的 Prettier 按80列设置检查。App未改运行时代码，未运行模拟器。
+
+## AI 聊天
+
+AI 聊天的市场热度和财报 Agent 通过 `get_polymarket_tech` 读取同一份快照，回答时须说明这是盘口价格、不是预测，见 `kolvex-backend-py/app/agent/README.md` 第 3 节。

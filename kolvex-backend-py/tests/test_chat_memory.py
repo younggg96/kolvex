@@ -466,7 +466,13 @@ class RouteTests(unittest.TestCase):
         with patch.object(cm, "_db", lambda: db):
             got = client.get("/memory").json()
             self.assertEqual(
-                got, {"language": "zh", "tickers": ["NVDA", "AMD"], "updated_at": "2026-11-15"}
+                got,
+                {
+                    "language": "zh",
+                    "tickers": ["NVDA", "AMD"],
+                    "preferences": {},
+                    "updated_at": "2026-11-15",
+                },
             )
             self.assertEqual(client.delete("/memory").status_code, 200)
             self.assertEqual(client.get("/memory").json()["tickers"], [])

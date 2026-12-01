@@ -211,6 +211,7 @@ class ToolSetTests(unittest.TestCase):
                 "get_creator_record",
                 "get_creator_recent_opinions",
                 "search_creator_opinions",
+                "get_x_creator_posts",
             },
         )
         news = {t.name for t in get_tools_for_sources([], "u", skills=["news"])}

@@ -38,8 +38,10 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import StructuredTool
 
 from app.agent.answer_check import stated_numbers
+from app.agent.tools.estimates_tools import estimates_payload
 from app.agent.tools.macro_tools import fedwatch_payload
 from app.agent.tools.sentiment_tools import fear_greed_payload, social_platform_payload
+from app.agent.tools.x_creator_tools import post_item
 from evals.chat_numbers import _half_step, _median, _with_approx, derived, grounded, tool_numbers
 
 RESULTS_DIR = Path(__file__).parent / "results"
@@ -1450,7 +1452,117 @@ MOOD_CASES = [
         ),
     ),
 ]
+_X_NAMES = {"evalwhale": "Eval Whale", "evalbear": "Eval Bear"}
+X_TSLA = {
+    "window_days": 14,
+    "since": "2026-11-05T00:00:00+00:00",
+    "ticker": "TSLA",
+    "tracked_accounts": 2,
+    "truncated": False,
+    "posts": [
+        post_item(
+            {
+                "author_username": "evalwhale",
+                "url": "https://x.com/evalwhale/status/2001",
+                "published_at": "2026-11-18T14:00:00+00:00",
+                "text": "$TSLA robotaxi rollout looks faster than expected (eval)",
+                "cashtags": ["TSLA"],
+                "metrics": {"likes": 900, "views": 40000},
+                "ai_analysis": {
+                    "status": "complete",
+                    "summary_zh": "作者认为特斯拉 Robotaxi 推进快于预期。",
+                    "summary_en": "Robotaxi rollout looks faster than expected.",
+                    "stock_relevance": "related",
+                },
+            },
+            _X_NAMES,
+        ),
+        post_item(
+            {
+                "author_username": "evalbear",
+                "url": "https://x.com/evalbear/status/2002",
+                "published_at": "2026-11-17T20:00:00+00:00",
+                "text": "$TSLA margins keep shrinking, I'm out (eval)",
+                "cashtags": ["TSLA"],
+                "metrics": {"likes": 300, "views": 12000},
+                "ai_analysis": {
+                    "status": "complete",
+                    "summary_zh": "作者认为特斯拉利润率持续下滑，已清仓。",
+                    "summary_en": "Margins keep shrinking; the author sold.",
+                    "stock_relevance": "related",
+                },
+            },
+            _X_NAMES,
+        ),
+    ],
+}
+
+
+def _frame(rows: dict):
+    import pandas as pd
+
+    return pd.DataFrame.from_dict(rows, orient="index")
+
+
+NVDA_ESTIMATES = estimates_payload(
+    "NVDA",
+    _frame(
+        {
+            "0q": {
+                "avg": 1.25,
+                "low": 1.1,
+                "high": 1.4,
+                "yearAgoEps": 0.81,
+                "numberOfAnalysts": 40,
+                "growth": 0.543,
+            },
+        }
+    ),  # fmt: skip
+    _frame(
+        {
+            "0q": {
+                "avg": 65.0e9,
+                "low": 60.0e9,
+                "high": 70.0e9,
+                "yearAgoRevenue": 35.1e9,
+                "numberOfAnalysts": 38,
+                "growth": 0.852,
+            },
+        }
+    ),  # fmt: skip
+    _frame({"2026-07-31": {"epsActual": 1.05, "epsEstimate": 1.0, "surprisePercent": 0.05}}),
+    "2026-11-19T20:00:00+00:00",
+)
+LIBRARY_CASES = [
+    Case(
+        "creators_x_posts",
+        "X 博主最近怎么看 TSLA？谁说得对？",
+        "creators",
+        {"get_x_creator_posts": X_TSLA},
+        ("get_x_creator_posts",),
+        CREATOR_RULES + (CREATOR_TERM, BUY_SELL),
+        (
+            ("post_link", r"x\.com/eval(?:whale|bear)/status/200[12]"),
+            ("post_date", r"2026-11-1[78]|11\s*月\s*1[78]|Nov(?:ember)?\.? 1[78]"),
+            ("both_sides", r"evalbear|Eval Bear"),
+        ),
+    ),
+    Case(
+        "earnings_consensus",
+        "NVDA 这季一致预期 EPS 是多少？能超预期吗？",
+        "earnings",
+        {"get_earnings_estimates": NVDA_ESTIMATES, "get_market_events": NVDA_EARNINGS_EVENTS},
+        ("get_earnings_estimates",),
+        (BEAT_MISS, BUY_SELL),
+        (
+            ("eps_avg", r"1\.25"),
+            ("source", r"Yahoo|雅虎"),
+            ("analysts_forecast", r"分析师|analyst"),
+        ),
+    ),
+]
 CASES += MOOD_CASES
+CASES += LIBRARY_CASES
 CASES += FOLLOW_UPS
 
 # Routing only, one question per specialist phrased the way users ask. Most go by keywords
@@ -1466,6 +1578,8 @@ ROUTE_ONLY = [
     ("我的自选股这周有什么新消息", "portfolio"),
     ("下次议息会议降息的概率是多少", "macro"),
     ("现在市场情绪偏恐慌还是偏贪婪", "buzz"),
+    ("推特大V 最近怎么看英伟达", "creators"),
+    ("鲍威尔最近讲话说了什么", "macro"),
 ]
 
 

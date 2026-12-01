@@ -4,7 +4,9 @@ import { mkdtemp, mkdir, copyFile, writeFile, readFile, rm } from "node:fs/promi
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
-import { allowedRunDirectory, browserTab, describeFailure, requestCollect, serveCollections, signedIn } from "./browser.mjs";
+import {
+  allowedRunDirectory, browserTab, describeFailure, requestCollect, serveCollections, shouldConnect, signedIn,
+} from "./browser.mjs";
 import { createXCollector } from "./collect-in-cua.mjs";
 
 test("Playwright adapter preserves original text and safe checkpoint evidence", async () => {
@@ -67,6 +69,19 @@ test("signed-in detection accepts the narrow-window profile link", async () => {
   } finally {
     await browser.close();
   }
+});
+
+test("daemon asks Chrome for approval at most once per debugging session", () => {
+  const idle = { connected: false, connecting: null, failedSignature: null };
+  assert.equal(shouldConnect({ ...idle, signature: "1:9222" }), true);
+  // Chrome not running or remote debugging off: nothing to ask.
+  assert.equal(shouldConnect({ ...idle, signature: null }), false);
+  // A prompt is already waiting, or the connection is up.
+  assert.equal(shouldConnect({ ...idle, connecting: Promise.resolve(), signature: "1:9222" }), false);
+  assert.equal(shouldConnect({ ...idle, connected: true, signature: "1:9222" }), false);
+  // Declined or unanswered: stay quiet until Chrome restarts with a new session.
+  assert.equal(shouldConnect({ ...idle, signature: "1:9222", failedSignature: "1:9222" }), false);
+  assert.equal(shouldConnect({ ...idle, signature: "2:9222", failedSignature: "1:9222" }), true);
 });
 
 test("daemon socket runs one collection at a time and rejects foreign directories", async () => {

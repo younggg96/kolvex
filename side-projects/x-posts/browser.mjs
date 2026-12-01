@@ -1,5 +1,5 @@
 import { chromium } from "playwright-core";
-import { access, chmod, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import { createConnection, createServer } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve, isAbsolute } from "node:path";
@@ -80,10 +80,44 @@ const chromePortFile = join(homedir(), "Library", "Application Support", "Google
 export const xhsRuntime = process.env.KOLVEX_XHS_RUNTIME
   || join(homedir(), "Library", "Application Support", "Kolvex", "xhs-worker", "side-projects", "xhs-daily");
 const RECONNECT_CHECK_MS = 30000;
-const RECONNECT_BACKOFF_MS = 15 * 60000;
+// Chrome shows one approval prompt per connection attempt and leaves it on screen even after
+// the client gives up. Wait long enough for the user to come back instead of opening new prompts.
+const APPROVAL_WAIT_MS = 12 * 60 * 60000;
+const RETRY_HINT = "launchctl kickstart -k gui/$(id -u)/app.kolvex.x-posts.browser";
 
 const failure = (name, error) => Object.assign(new Error(error?.message || name), { name });
 const log = message => console.log(`${new Date().toISOString()} ${message}`);
+
+function isPortOpen(port) {
+  return new Promise(done => {
+    const socket = createConnection(port, "127.0.0.1");
+    const finish = value => { socket.destroy(); done(value); };
+    socket.once("connect", () => finish(true));
+    socket.once("error", () => finish(false));
+    socket.setTimeout(500, () => finish(false));
+  });
+}
+
+// Identifies the current Chrome debugging session, or null when Chrome is not accepting
+// connections. Chrome leaves DevToolsActivePort behind when it quits and may not rewrite it,
+// so the port has to be open too; a closed port ends the session and its failed prompt.
+async function readPortSignature(file = chromePortFile) {
+  try {
+    const [contents, info] = await Promise.all([readFile(file, "utf8"), stat(file)]);
+    const port = Number.parseInt(contents.trim().split("\n")[0], 10);
+    if (!Number.isFinite(port) || !await isPortOpen(port)) return null;
+    return `${info.mtimeMs}:${contents.trim()}`;
+  } catch {
+    return null;
+  }
+}
+
+// At most one approval prompt per Chrome debugging session: after a declined or unanswered
+// prompt, wait for Chrome to restart (new signature) or for a manual daemon restart.
+export function shouldConnect({ connected, connecting, signature, failedSignature }) {
+  if (connected || connecting || !signature) return false;
+  return signature !== failedSignature;
+}
 
 async function connectDaily(timeout = 60000) {
   try {
@@ -250,40 +284,37 @@ export function requestCollect(directory, path = socketPath, extra = {}) {
 async function serve() {
   let browser = null;
   let connecting = null;
-  let retryAfter = 0;
-  const connect = () => {
-    if (browser?.isConnected()) return Promise.resolve(browser);
-    connecting ||= connectDaily().then(connected => {
+  let failedSignature = null;
+  // Only the watcher starts connection attempts, so each attempt shows exactly one prompt.
+  const tryConnect = async () => {
+    const signature = await readPortSignature();
+    // Chrome quit or debugging was switched off: the next session may ask once again.
+    if (!signature) failedSignature = null;
+    if (!shouldConnect({ connected: browser?.isConnected(), connecting, signature, failedSignature })) return;
+    log("已向日常 Chrome 请求连接，请在 Chrome 弹窗里点允许（弹窗会一直等待，不会重复弹出）。");
+    connecting = connectDaily(APPROVAL_WAIT_MS).then(connected => {
       browser = connected;
-      retryAfter = 0;
+      failedSignature = null;
       log("已连接日常 Chrome。");
       connected.on("disconnected", () => {
         browser = null;
-        log("与日常 Chrome 的连接已断开（Chrome 退出或关闭了远程调试），等待重新连接。");
+        log("与日常 Chrome 的连接已断开（Chrome 退出或关闭了远程调试），将请求一次重新连接。");
       });
-      return connected;
-    }).catch(error => {
-      // An unanswered approval prompt must not reappear every few seconds.
-      retryAfter = Date.now() + RECONNECT_BACKOFF_MS;
-      log("连接日常 Chrome 失败，15 分钟后再试。");
-      throw error;
+    }, error => {
+      failedSignature = signature;
+      const reason = String(error?.message || "").split("\n")[0].replace(/(ws|https?):\/\/\S+/g, "<url>").slice(0, 160);
+      log(`连接日常 Chrome 未成功（${reason}）。不会再自动弹窗；Chrome 重启后会再请求一次，或执行 ${RETRY_HINT} 立即重试。`);
     }).finally(() => { connecting = null; });
-    return connecting;
   };
   // Reconnect soon after Chrome restarts, while the user is likely at the screen to approve.
-  const watcher = setInterval(async () => {
-    if (browser?.isConnected() || connecting || Date.now() < retryAfter) return;
-    if (await access(chromePortFile).then(() => true, () => false)) await connect().catch(() => {});
-  }, RECONNECT_CHECK_MS);
+  const watcher = setInterval(() => { void tryConnect(); }, RECONNECT_CHECK_MS);
   const server = await serveCollections({
     run: async (directory, signal, { job, options } = {}) => {
-      let connected;
-      try {
-        connected = await connect();
-      } catch (error) {
-        // The Xiaohongshu collector reports a missing raw.json as browser_unavailable itself.
+      const connected = browser?.isConnected() ? browser : null;
+      if (!connected) {
+        // Never wait on a pending prompt: the scheduled run is reported and retried next round.
         if (job !== "xhs") await writeSummaries(directory, "daily_chrome_unavailable");
-        console.error(describeFailure(error, "collect"));
+        console.error(describeFailure(failure("DailyChromeUnavailable"), "collect"));
         return 2;
       }
       log(job === "xhs" ? "开始采集小红书。" : "开始采集。");
@@ -304,7 +335,7 @@ async function serve() {
     },
   });
   log("常驻连接进程已启动。");
-  await connect().catch(() => {});
+  void tryConnect();
   const stop = async () => {
     clearInterval(watcher);
     server.close();

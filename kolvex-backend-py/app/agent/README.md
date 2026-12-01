@@ -11,8 +11,8 @@
   - `financial`：问答、查数字，也是兜底。提示词要求第一句给答案，查一两个数字时不超过约 150 词。
   - `research`：深度分析、多空、「该不该买」，提示词要求多步取数、写结构化报告。
   - `portfolio`：用户自己的持仓 / 自选股整体情况。先读持仓（Portfolio 数据源关着就用自选股），按权重取最多 8 只，对上事件日历、近 30 天博主观点和快讯；不给买卖、调仓建议，不给组合打分。
-  - `creators`：博主说了什么。按博主（`get_creator_recent_opinions`）、按股票（`get_creator_opinions`）、按主题（`search_creator_opinions`）查；每条观点带博主、日期、视频链接；不显示数字分数，不排名、不判对错。
-  - `earnings`：财报前后。日期来自事件日历，配已申报营收、分析师、财报前博主观点；没有一致预期工具，不编预期，不预测超预期或不及预期。
+  - `creators`：博主说了什么（YouTube 博主，以及被追踪的 X 账号：`get_x_creator_posts`，两个平台分开写，`get_creator_record` 只覆盖 YouTube）。按博主（`get_creator_recent_opinions`）、按股票（`get_creator_opinions`）、按主题（`search_creator_opinions`）查；每条观点带博主、日期、视频链接；不显示数字分数，不排名、不判对错。
+  - `earnings`：财报前后（一致预期来自 `get_earnings_estimates`，Yahoo Finance，带获取时间；仍不预测超预期或不及预期；有 Polymarket 盘口时只作市场价格）。日期来自事件日历，配已申报营收、分析师、财报前博主观点；没有一致预期工具，不编预期，不预测超预期或不及预期。
   - `macro`：利率、通胀、就业、GDP、美联储。数字来自 `get_macro_indicators`，标明数据期间和是否过期；降息 / 加息概率和利率路径来自 `get_fedwatch`（CME FedWatch，期货价格隐含的概率，带 `as_of`）；解释只作背景，不预测美联储和点位，FedWatch 概率只能说成「市场定价」。
   - `smart_money`：超级投资者 13F、国会议员交易、期权异动。每条事实带日期（13F 的季度末和申报日、国会的交易日和申报日、期权的数据日和时段）；只描述，不揣测动机，不建议跟单，不把期权权利金说成「聪明钱在买」。
   - `valuation`：「贵不贵」。用估值 Tab 的数据：SEC 摊薄 EPS、当前 PE 在公司自身五年 PE 中的分位、三档参考值；明确说是模型参考值，不是合理价或目标价。估值目前只覆盖少数股票（`valuation/releases.py` 的 `PILOTS`），其他股票只用 `get_stock_financials` 的倍数回答。
@@ -98,6 +98,12 @@ Web 流式请求发送 `team_research`（`auto` / `ask` / `off`）、`max_team_a
 | `get_fedwatch` | macro_tools.py | `fedwatch_service` 快照（CME FedWatch，后台每 15 分钟采集） | news | 现行目标区间、下次议息会议的降息 25bp / 50bp+ / 不变 / 加息概率与完整分布、各次会议的预期利率中值及相对现在的变化（`expected_change_bp` 在代码里算）；带 `as_of`，`stale` 时说明未更新；采集失败返回「暂时不可用」 |
 | `get_fear_greed` | sentiment_tools.py | `fear_greed_observations`（CNN，每小时同步） | news | 最新分数和评级、上一读数、约一周前和一个月前的读数及变化、最近 10 个点；最新读数距今超过 4 天标 `stale` |
 | `get_social_sentiment` | sentiment_tools.py | `x_daily_sentiment`、`xhs_daily_sentiment` | news | X / 小红书每日情绪：按太平洋时间的一天，五档情绪的帖数和占比（占比在代码里算）、热门话题及出处帖子（最多 8 个话题、每个 3 条出处）、传言及状态、局限说明，加最近 7 天走势；可按平台、日期、股票过滤（股票只过滤话题和传言）；单个平台读取失败列在 `unavailable_sources`；不返回小红书评论摘录 |
+| `get_x_creator_posts` | x_creator_tools.py | `x_creators`、`x_posts`（含入库时生成的 `ai_analysis` 摘要） | creators | 被追踪的 X 账号的推文：按账号（handle 或显示名，多人匹配返回 `ambiguous`）、股票（cashtag）、关键词（原文全部包含，不是语义搜索）过滤，回看 1–90 天，最多 15 条；每条带作者、时间、链接、原文（截断 280 字）、互动数和 AI 摘要（只在分析完成时给） |
+| `get_research_reports` | research_report_tools.py | `trading_analyses`（只读已完成的报告） | fundamentals | 研究报告库里某只股票最新报告的日期、评级、最终结论和交易 / 投资计划（截断），以及之前两份的日期和评级；从不发起新报告 |
+| `get_person_updates` | person_update_tools.py | `person_updates`（动态） | news | 美联储官员、CEO、政要的带日期表态：可只看美联储官员（名单和 Web `lib/personUpdates.ts` 一致，或带「美联储官员」标签）、按人名（中英文）、股票、关键词过滤，回看 1–180 天，最多 12 条 |
+| `get_saved_technical_analysis` | chart_analysis_tools.py | `stock_analysis_versions`（kind = technical） | market | 看盘页最新保存的 AI 技术分析：保存时间、趋势、倾向、摘要、信号、关键价位、失效条件；条件计划（入场 / 目标价）不给，只标 `has_conditional_plan`；从不发起新分析 |
+| `get_polymarket_tech` | chart_analysis_tools.py | `polymarket_tech_service` 快照（后台每 15 分钟采集） | news | 大型科技公司的 Polymarket 预测市场：问题、各结果概率（%）、24 小时成交额、截止时间、来源时间和链接，可按股票过滤；只覆盖 `tracked_symbols` |
+| `get_earnings_estimates` | estimates_tools.py | yfinance（Yahoo Finance 分析师一致预期） | fundamentals | 本季 / 下季 / 本财年 / 下财年的 EPS 和营收一致预期（均值、高低、分析师数、同比增长），以及最近四季实际 EPS 对预期的 surprise；NaN 一律为 null |
 
 ### 数据源和技能开关（`get_tools_for_sources`）
 
@@ -190,7 +196,7 @@ Web 流式请求发送 `team_research`（`auto` / `ask` / `off`）、`max_team_a
 - `tickers`：本轮工具调用参数里出现的股票代码，每轮每只记一次，按次数和最近日期排序，最多 40 只；提示词里给前 8 只，并写明这不是自选股也不是持仓，不要主动提起。
 - 不调用模型，纯代码从用户消息和工具参数里取。
 - 后端用 service role 写；RLS 只允许用户读和删自己的那一行。用户通过 `GET` / `DELETE /api/v1/chat/memory` 查看和清除；界面在 Web「设置 → 偏好设置 → AI 聊天记忆」（经 Next 路由 `/api/chat-history/memory` 转发）和 App 设置的偏好设置页（仅登录后显示），清除前都要二次确认。删除对话不会清除它。
-- 用户说过的偏好（「回答短一点」「我做长线」）目前只会进这个对话的摘要，不会跨对话记住。
+- `preferences`：用户在消息里明确说出的偏好（「回答短一点」「回答详细一点」「我做长线」「我做短线」及英文说法），按 `chat_memory.PREFERENCE_PATTERNS` 用正则识别，不调用模型；问句（「长线怎么看？」）不算。同一项后说的覆盖先说的，记下日期。提示词里写成「之前说过……，除非当前消息另有要求」，并写明投资周期只影响取哪些事实，不能成为给买卖建议的理由。需要迁移 `20261130120000_chat_memory_preferences.sql`；没跑迁移时第一次读取失败后自动不再读写这一列，其余记忆照常。设置页（两端）显示为「回答偏好」，清除记忆时一起清除。
 
 ## 8. 缓存和日志
 

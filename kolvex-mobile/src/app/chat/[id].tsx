@@ -6,6 +6,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import ChatGlassButton from "../../components/native/ChatGlassButton";
 import {
   Keyboard,
+  Linking,
   Platform,
   Pressable,
   RefreshControl,
@@ -26,7 +27,7 @@ import { isSymbol } from "../../lib/models";
 import { useResource } from "../../lib/useResource";
 import { parseSkills } from "../../lib/chatSkills";
 import { sendChat } from "../../lib/stream";
-import type { Conversation } from "../../lib/contentTypes";
+import type { Conversation, WebSource } from "../../lib/contentTypes";
 import { AuthGate, ResourceState, TextBody } from "../../components/Content";
 import {
   Backdrop,
@@ -379,9 +380,35 @@ function Room() {
                   symbols={knownSymbols}
                   size={MESSAGE_SIZE}
                 />
+                {!!message.web_sources?.length && (
+                  <Sources sources={message.web_sources} />
+                )}
               </Answer>
             ),
           )}
+        {(() => {
+          // Only the latest answer offers follow-ups, and only while nothing else is in flight.
+          const visible = (data?.messages ?? []).filter(
+            (message) => message.role !== "system",
+          );
+          const last = visible[visible.length - 1];
+          const questions =
+            last?.role === "assistant" &&
+            !busy &&
+            !partial &&
+            !sent &&
+            !error &&
+            !uncertain &&
+            !recovering
+              ? (last.follow_ups ?? []).filter((q) => q.trim())
+              : [];
+          return questions.length ? (
+            <FollowUps
+              questions={questions}
+              onSelect={(question) => void send(question)}
+            />
+          ) : null;
+        })()}
         {!!sent && (
           <UserBubble text={sent} time={busy ? "" : text("待核对保存状态")} />
         )}
@@ -465,6 +492,116 @@ function Room() {
           />
         </View>
       )}
+    </View>
+  );
+}
+
+/** The Web's "N sources" button: the linked pages the answer's tools returned, opened in the browser. */
+function Sources({ sources }: { sources: WebSource[] }) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  const [linkError, setLinkError] = useState(false);
+  const links = sources.filter((s) => /^https?:\/\//i.test(s.url));
+  if (!links.length) return null;
+  return (
+    <View style={{ gap: 4 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        hitSlop={8}
+        style={{
+          minHeight: 32,
+          justifyContent: "center",
+          alignSelf: "flex-start",
+        }}
+      >
+        <Copy size={13} muted>{`${links.length} 个来源`}</Copy>
+      </Pressable>
+      {open &&
+        links.map((source) => (
+          <Pressable
+            key={source.url}
+            accessibilityRole="link"
+            accessibilityLabel={`${source.title} ${source.domain}`}
+            onPress={() =>
+              void Linking.openURL(source.url)
+                .then(() => setLinkError(false))
+                .catch(() => setLinkError(true))
+            }
+            style={({ pressed }) => ({
+              minHeight: 44,
+              justifyContent: "center",
+              paddingVertical: 6,
+              borderTopWidth: 1,
+              borderColor: t.border,
+              opacity: pressed ? 0.6 : 1,
+            })}
+          >
+            <Copy size={14} localize={false} lines={2}>
+              {source.title}
+            </Copy>
+            <Copy size={12} muted localize={false}>
+              {source.published_date
+                ? `${source.domain} · ${source.published_date.slice(0, 10)}`
+                : source.domain}
+            </Copy>
+          </Pressable>
+        ))}
+      {linkError && <Failure message="无法打开链接" />}
+    </View>
+  );
+}
+
+/** The Web's FollowUpQuestions: tapping one sends it as the next message. */
+function FollowUps({
+  questions,
+  onSelect,
+}: {
+  questions: string[];
+  onSelect: (question: string) => void;
+}) {
+  const t = useTheme();
+  const text = useText();
+  return (
+    <View
+      accessibilityRole="list"
+      accessibilityLabel={text("相关问题")}
+      style={{
+        borderTopWidth: 1,
+        borderColor: t.border,
+        paddingTop: 6,
+        marginTop: -12,
+      }}
+    >
+      <Copy size={12} muted>
+        相关问题
+      </Copy>
+      {questions.map((question) => (
+        <Pressable
+          key={question}
+          accessibilityRole="button"
+          accessibilityLabel={question}
+          onPress={() => onSelect(question)}
+          style={({ pressed }) => ({
+            minHeight: 44,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+            paddingVertical: 8,
+            opacity: pressed ? 0.6 : 1,
+          })}
+        >
+          <Copy size={14} muted localize={false}>
+            ↳
+          </Copy>
+          <View style={{ flex: 1 }}>
+            <Copy size={15} localize={false}>
+              {question}
+            </Copy>
+          </View>
+        </Pressable>
+      ))}
     </View>
   );
 }

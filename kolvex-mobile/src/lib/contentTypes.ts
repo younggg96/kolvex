@@ -245,6 +245,16 @@ export type Message = {
   role: "user" | "assistant" | "system";
   content: string;
   created_at: string;
+  /** Next questions the answer suggested (backend app/agent/follow_ups.py); assistant only. */
+  follow_ups?: string[] | null;
+  /** Linked pages this turn's tools returned (backend app/agent/web_sources.py). */
+  web_sources?: WebSource[] | null;
+};
+export type WebSource = {
+  url: string;
+  domain: string;
+  title: string;
+  published_date?: string;
 };
 /** A research task's progress record (the Web's tradingAnalysisApi ProgressEvent). */
 export interface AnalysisProgressEvent {
