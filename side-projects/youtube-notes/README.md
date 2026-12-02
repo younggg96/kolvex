@@ -55,7 +55,7 @@ cp .env.worker.example .env.worker   # 填 KOLVEX_API_URL 和 KOLVEX_WORKER_TOKE
 ./install_worker.sh                  # 安装 LaunchAgent，开机自启、崩溃自动重启
 ```
 
-日志写到 `batches/worker.log`；卸载用 `./install_worker.sh --uninstall`。Mac 休眠时不会运行，唤醒后补跑当天的任务；需要准时可以用「系统设置 → 电池 → 选项」或 `pmset repeat wake` 让电脑在 20:58 唤醒。后端设置见 `docs/youtube-auto-import.md`。
+launchd 任务读写不了 `~/Documents`，所以安装脚本把代码和 `.env.worker` 复制到 `~/Library/Application Support/Kolvex/youtube-worker/` 运行；首次安装还会复制 `.venv`、`batches`、`output`、`data`，之后的导入结果都写在那里。改了代码或 `.env.worker` 后重新运行 `./install_worker.sh`。日志写到该目录的 `batches/worker.log`；卸载用 `./install_worker.sh --uninstall`。Mac 休眠时不会运行，唤醒后补跑当天的任务；需要准时可以用「系统设置 → 电池 → 选项」或 `pmset repeat wake` 让电脑在 20:58 唤醒。后端设置见 `docs/youtube-auto-import.md`。
 
 ### 1. 同步博主名单
 

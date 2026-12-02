@@ -17,7 +17,7 @@ Web 设置 → 管理后台 →「系统」→「自动任务」（管理后台�
 
 1. 后端配置独立随机值 `AUTOMATION_REPORTER_TOKEN`，并连接 Redis。此功能无需 SQL 迁移。
 2. 在 `side-projects/automation-reporter/.env.reporter` 写入后端根地址 `KOLVEX_API_URL` 和同一个 `AUTOMATION_REPORTER_TOKEN`，将文件权限设为 `600`。使用 FastAPI 后端域名，地址末尾无需 `/api/v1`。
-3. 在仓库根目录运行 `python3 side-projects/automation-reporter/report.py mac --dry-run` 预览本机记录，再运行 `python3 side-projects/automation-reporter/install.py` 安装每 5 分钟上报的 LaunchAgent。上报器的错误写到 `side-projects/automation-reporter/reporter.log`。
+3. 在仓库根目录运行 `python3 side-projects/automation-reporter/report.py mac --dry-run` 预览本机记录，再运行 `python3 side-projects/automation-reporter/install.py` 安装每 5 分钟上报的 LaunchAgent。macOS 不允许 launchd 任务读取 `~/Documents` 下的文件，安装脚本会把 `report.py` 和 `.env.reporter` 复制到 `~/Library/Application Support/Kolvex/automation-reporter/` 运行，错误写到该目录的 `reporter.log`。改了上报器代码或 token 后重新运行 `install.py`。
 
 重启上报器不影响原有采集排程。暂停上报器可通过 `launchctl bootout "gui/$(id -u)/app.kolvex.automation-reporter"`。
 

@@ -11,6 +11,6 @@ cp .env.worker.example .env.worker   # 填 KOLVEX_API_URL 和 KOLVEX_WORKER_TOKE
 ./install_worker.sh --uninstall # 移除
 ```
 
-日志：`logs/collect.log`。失败（Aside 没开、CNN 拦截、页面没加载数据、后端拒绝）会记一行原因并以非零状态退出，不写任何数据。
+安装脚本会把采集器、`.env.worker` 复制到 `~/Library/Application Support/Kolvex/fear-greed-worker/` 运行（launchd 任务读写不了 `~/Documents`），改了代码或 `.env.worker` 后重新运行 `./install_worker.sh`。日志：`~/Library/Application Support/Kolvex/fear-greed-worker/logs/collect.log`。失败（Aside 没开、CNN 拦截、页面没加载数据、后端拒绝）会记一行原因并以非零状态退出，不写任何数据。
 
 测试：`python3 -m unittest discover -s side-projects/fear-greed -p 'test_*.py'`

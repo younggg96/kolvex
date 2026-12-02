@@ -15,7 +15,10 @@ from urllib.request import Request, urlopen
 
 HOME = Path.home()
 APP_SUPPORT = HOME / "Library" / "Application Support" / "Kolvex"
-FEAR_LOG = Path(__file__).resolve().parents[1] / "fear-greed" / "logs" / "collect.log"
+FEAR_LOG = Path(
+    os.getenv("KOLVEX_FEAR_GREED_LOG")
+    or APP_SUPPORT / "fear-greed-worker" / "logs" / "collect.log"
+)
 MAX_RUNS = 12
 ACTIVE = {"preparing", "collecting", "analyzing", "summarizing"}
 WORKFLOW_STATE = {

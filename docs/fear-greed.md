@@ -11,7 +11,7 @@ CNN 拒绝普通 HTTP 客户端，所以由本机 Aside 浏览器（`aside repl`
 | 部分 | 位置 | 作用 |
 | --- | --- | --- |
 | 本机脚本 | `side-projects/fear-greed/collect.py`（`./start.sh`） | 在 Aside 新标签页打开 CNN 页面（用完即关），取出图表 JSON，带 `X-Worker-Token` POST 给后端。没截到数据或后端拒绝时以非零状态退出，不写任何数据 |
-| 定时 | `side-projects/fear-greed/install_worker.sh [分钟]` | 安装 macOS LaunchAgent `app.kolvex.fear-greed`，登录后立即跑一次，之后每 60 分钟（可改，最少 15）跑一次；日志在 `logs/collect.log`。Mac 休眠时不跑，唤醒后补跑 |
+| 定时 | `side-projects/fear-greed/install_worker.sh [分钟]` | 安装 macOS LaunchAgent `app.kolvex.fear-greed`，登录后立即跑一次，之后每 60 分钟（可改，最少 15）跑一次。macOS 不允许 launchd 任务读写 `~/Documents`，安装脚本会把采集器和 `.env.worker` 复制到 `~/Library/Application Support/Kolvex/fear-greed-worker/` 运行，日志在该目录的 `logs/collect.log`；改了代码或 `.env.worker` 后重新运行安装脚本。Mac 休眠时不跑，唤醒后补跑 |
 | 后端 | `POST /api/v1/fear-greed/worker/cnn` | 校验 `FEAR_GREED_WORKER_TOKEN`（为空则返回 503，整个功能关闭），解析后按日期 upsert，`updated_by` 为空表示自动同步 |
 | 管理后台 | `/dashboard/admin?tab=fear-greed` 顶部 | 显示是否开启、最新一天的日期 / 分数 / 来源（自动同步或管理员导入）/ 更新时间；开启时超过 24 小时没更新会提示检查 Mac |
 
