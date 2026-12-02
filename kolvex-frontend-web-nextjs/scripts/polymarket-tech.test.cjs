@@ -33,7 +33,18 @@ function load(file, dependencies = {}) {
               auth: { getSession: async () => ({ data: { session: dependencies.session } }) },
             }),
           };
-        if (name === "react") return { ...React, useState: () => [true, () => {}] };
+        if (name === "react")
+          return {
+            ...React,
+            useState: (initial) => [
+              initial === false
+                ? true
+                : initial === "all"
+                  ? (dependencies.symbol ?? initial)
+                  : initial,
+              () => {},
+            ],
+          };
         if (name === "react/jsx-runtime" || name === "lucide-react") return require(name);
         if (name === "./shared")
           return { useCopy: () => (en, zh) => (dependencies.locale === "en" ? en : zh) };
@@ -50,6 +61,17 @@ function load(file, dependencies = {}) {
           return {
             ContentLoading: ({ label }) => React.createElement("p", { role: "status" }, label),
           };
+        if (name === "@/components/ui/company-logo")
+          return { default: ({ symbol }) => React.createElement("span", { "data-logo": symbol }) };
+        if (name === "@/components/ui/select")
+          return {
+            Select: ({ children }) => React.createElement(React.Fragment, null, children),
+            SelectTrigger: ({ children, ...props }) =>
+              React.createElement("button", props, children),
+            SelectValue: () => null,
+            SelectContent: () => null,
+            SelectItem: () => null,
+          };
         if (name === "./MarketToolbar")
           return {
             MarketInfoButton: ({ label, children }) =>
@@ -59,11 +81,13 @@ function load(file, dependencies = {}) {
                 React.createElement("summary", null, label),
                 children,
               ),
+            MarketRefreshButton: () => null,
           };
         if (name === "@/components/ui/list-card")
           return {
             ListCard: ({ children }) => React.createElement("div", null, children),
             ListRows: ({ children }) => React.createElement("ul", null, children),
+            ListToolbar: ({ children }) => React.createElement("div", null, children),
             ListLoadMore: ({ children }) => React.createElement("button", null, children),
             ListEmptyState: ({ title, action }) => React.createElement("div", null, title, action),
             listFeedStaticRowClass: "row",
@@ -100,10 +124,11 @@ const snapshot = {
   limited_symbols: [],
   refresh_minutes: 15,
 };
-function render(resource, locale = "zh") {
+function render(resource, locale = "zh", symbol = "all") {
   const { default: Component } = load("components/decision/PolymarketTechMarkets.tsx", {
     resource,
     locale,
+    symbol,
   });
   return renderToStaticMarkup(React.createElement(Component));
 }
@@ -153,12 +178,29 @@ test("rows preserve real zero, missing volume, original question and stale state
   for (const locale of ["zh", "en"]) {
     const html = render({ data: snapshot }, locale);
     assert.match(html, /NVIDIA earnings/);
-    assert.match(html, /NVDA/);
+    assert.match(html, /data-logo="NVDA"/);
     assert.match(html, /0\.0%/);
     assert.match(html, /100\.0%/);
     assert.match(html, /USD —/);
     assert.match(html, locale === "zh" ? /数据已过期/ : /Stale data/);
   }
+});
+test("stock filter ranks matching markets in snapshot order and identifies every matching company", () => {
+  const data = {
+    ...snapshot,
+    tracked_symbols: ["NVDA", "MSFT", "AAPL"],
+    markets: [
+      market,
+      { ...market, id: "2", question: "Microsoft earnings?", symbols: ["MSFT"] },
+      { ...market, id: "3", question: "Microsoft vs Nvidia?", symbols: ["MSFT", "NVDA"] },
+    ],
+  };
+  const html = render({ data }, "en", "MSFT");
+  assert.doesNotMatch(html, /NVIDIA earnings\?/);
+  assert.match(html, /Microsoft earnings\?.*Microsoft vs Nvidia\?/);
+  assert.match(html, /data-logo="MSFT"/);
+  assert.match(html, /data-logo="NVDA"/);
+  assert.match(render({ data }, "en", "AAPL"), /Show all stocks/);
 });
 test("missing probability remains unavailable", () => {
   const html = render({

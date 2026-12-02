@@ -153,8 +153,9 @@ def timestamp(value):
 
 
 def normalize_reason(value):
-    if value.partition(":")[0] in REASONS:
-        return value.partition(":")[0]
+    code = value.partition(":")[0]
+    if code in REASONS or code in DIGEST_REASONS:
+        return code
     if match := re.match(r"deepseek_http_(400|401|403|429|5[0-9]{2})\b", value):
         return "model_http_" + match[1]
     return "error"
@@ -331,6 +332,8 @@ def machine_snapshot():
     disabled = result.stdout if result and result.returncode == 0 else ""
     x = scheduler("x-posts", disabled)
     xhs = scheduler("xhs-daily", disabled)
+    if scheduler("xhs-daily-manual", disabled)["state"] == "running":
+        xhs["state"] = "running"
     fear = scheduler("fear-greed", disabled)
     x["runs"] = workflow_runs(
         "x", APP_SUPPORT / "x-worker/side-projects/x-posts", x["state"]
@@ -373,7 +376,7 @@ def report(origin, endpoint, token, payload):
 
 
 # Admin "run now" requests name these jobs; each maps to its launchd label.
-RUN_LABELS = {"x": "x-posts", "xhs": "xhs-daily", "fear-greed": "fear-greed"}
+RUN_LABELS = {"x": "x-posts", "xhs": "xhs-daily-manual", "fear-greed": "fear-greed"}
 
 
 def start_requested(jobs):

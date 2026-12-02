@@ -1134,11 +1134,13 @@ snapshots carry a visible stale label. No external iframe or history of past
 probabilities is shown. The panel loads on first render and pauses polling when collapsed.
 
 The independent Polymarket tech-stock disclosure below FedWatch uses one canonical
-ListCard with flat rows. Questions link to original events; outcomes, missing
-probabilities, USD volume and source details wrap on phones. Refresh and info use
-shared primitives. The first ten markets load on expansion, with explicit Load more.
-Original questions remain in their source language; owned labels use zh/en.
-Stale rows and partial-source failures remain visible with their dated provenance.
+ListCard with flat rows. Desktop rows align company logos and linked questions,
+outcome probabilities, and USD volume and ET deadlines in three columns. Phones
+stack those groups, with outcomes side by side and source details below.
+The stock filter narrows the current snapshot without changing its volume ranking.
+Lists start with ten markets and offer explicit Load more. Refresh and info use
+shared primitives. Original questions retain their source language, and interface
+labels use zh/en. Stale rows and partial-source failures keep visible status labels.
 
 
 Markets uses the shared Radix Tabs primitive in this order: Market overview,

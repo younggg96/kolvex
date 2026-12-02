@@ -33,6 +33,32 @@ def test_daily_gate(state, hour, force, expected):
     assert workflow.should_run(state, TODAY, hour, force) == expected
 
 
+@pytest.mark.parametrize(
+    ("state", "expected"),
+    [
+        ({}, None),
+        ({"status": "complete"}, "done_today"),
+        ({"status": "blocked"}, "stopped_today"),
+        ({"status": "failed", "attempts": 2}, "attempts_exhausted"),
+    ],
+)
+def test_manual_run_bypasses_only_the_hour_gate(state, expected):
+    assert workflow.should_run({"date_pt": TODAY, **state}, TODAY, 2, False, manual=True) == expected
+
+
+def test_only_the_manual_launch_agent_bypasses_the_scheduled_hour(tmp_path):
+    scheduled = workflow.launch_config(tmp_path, workflow.LABEL)
+    manual = workflow.launch_config(tmp_path, workflow.MANUAL_LABEL)
+    assert scheduled["ProgramArguments"][-1] == "run"
+    assert scheduled["StartCalendarInterval"] == [
+        {"Hour": 21, "Minute": 30},
+        {"Hour": 22, "Minute": 30},
+    ]
+    assert manual["ProgramArguments"][-2:] == ["run", "--manual"]
+    assert "StartCalendarInterval" not in manual
+    assert manual["RunAtLoad"] is False
+
+
 def database(imported_by):
     db = MagicMock()
     rows = [] if imported_by is False else [{"imported_by": imported_by}]

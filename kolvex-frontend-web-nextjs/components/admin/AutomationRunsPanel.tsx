@@ -169,8 +169,8 @@ export function scheduleLabel(schedule: Job["schedule"], c: Copy) {
     : c(`Every ${minutes} min`, `每 ${minutes} 分钟`);
 }
 
-// Why a day got no X sentiment digest; reported as skip_<reason> with a day count.
-const skipLabels: Record<string, [string, string]> = {
+// Digest failure reasons, also used by X sentiment backfills with a skipped day count.
+const digestLabels: Record<string, [string, string]> = {
   analysis_pending: ["posts still being analyzed", "帖子仍在分析"],
   analysis_missing: ["posts without analysis", "有帖子缺少分析"],
   no_related_posts: ["no stock-related posts", "没有股票相关帖子"],
@@ -183,11 +183,10 @@ const skipLabels: Record<string, [string, string]> = {
 
 function eventLabel(code: string, c: Copy): string {
   if (Object.prototype.hasOwnProperty.call(eventLabels, code)) return c(...eventLabels[code]);
+  if (Object.prototype.hasOwnProperty.call(digestLabels, code)) return c(...digestLabels[code]);
   const skip = /^skip_(.+)$/.exec(code)?.[1];
   if (skip) {
-    const reason = Object.prototype.hasOwnProperty.call(skipLabels, skip)
-      ? c(...skipLabels[skip])
-      : eventLabel(skip, c);
+    const reason = eventLabel(skip, c);
     return c(`Days skipped: ${reason}`, `跳过天数：${reason}`);
   }
   const http = /^model_http_(\d{3})$/.exec(code)?.[1];

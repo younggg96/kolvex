@@ -89,6 +89,8 @@
 | 交易 | `/dashboard/trade-os/trades` | 这笔怎么做？做得怎么样？ | 计划（新建、审批、列表）/ 复盘 / 统计 三个视图 |
 | 策略 | `/dashboard/trade-os/strategies` | 这套规则过去有没有用？ | Swing V3.0 回测与策略版本 |
 
+交易计划在窄屏按笔分行，直接显示状态、创建日期、入场／止损／目标价、股数、计划风险与盈亏比，审批和取消操作位于各自的计划下方。宽屏使用表格。创建日期以美国东部时间显示。
+
 账户与 CSV 导入在右上角齿轮（`/dashboard/trade-os/settings`）。选中的账户在三个页面间共用（只记在本机浏览器）。旧路由 `market`、`scanner`、`risk` 跳到「今天」，`plans`、`journal`、`analytics` 跳到「交易」（`plans?symbol=…` 的参数会保留）。
 
 ## 2. 路由与接口

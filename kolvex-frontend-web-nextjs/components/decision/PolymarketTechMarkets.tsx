@@ -3,19 +3,30 @@
 import { useState } from "react";
 import { ArrowUpRight, ChevronDown, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import CompanyLogo from "@/components/ui/company-logo";
 import { ContentLoading } from "@/components/ui/content-loading";
 import {
   ListCard,
   ListEmptyState,
   ListLoadMore,
   ListRows,
+  ListToolbar,
   listFeedStaticRowClass,
 } from "@/components/ui/list-card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useCachedResource } from "@/hooks/useCachedResource";
 import { useVisiblePolling } from "@/hooks/useVisiblePolling";
 import { getPolymarketTech, type TechPredictionMarket } from "@/lib/polymarketTech";
 import { useCopy } from "./shared";
-import { MarketInfoButton } from "./MarketToolbar";
+import { MarketInfoButton, MarketRefreshButton } from "./MarketToolbar";
+
+const MARKET_BATCH_SIZE = 10;
 
 function PredictionRow({ market, delayed }: { market: TechPredictionMarket; delayed: boolean }) {
   const c = useCopy();
@@ -30,54 +41,84 @@ function PredictionRow({ market, delayed }: { market: TechPredictionMarket; dela
       timeStyle: "short",
       timeZone: "America/New_York",
     }).format(new Date(value));
+  const percent = new Intl.NumberFormat(locale, {
+    style: "percent",
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
   return (
     <li className={listFeedStaticRowClass}>
-      <p className="figure mb-1 text-xs text-muted-foreground">
-        {market.symbols.join(" · ")}
-        {(delayed || market.status === "stale") && <span> · {c("Stale data", "数据已过期")}</span>}
-      </p>
-      <a
-        href={market.source_url}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium leading-6 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
-      >
-        <span>{market.question}</span>
-        <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
-      </a>
-      <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-        {market.outcomes.map((outcome) => (
-          <div key={outcome.label} className="flex items-baseline gap-2">
-            <dt className="text-xs text-muted-foreground">
-              {outcome.label === "Yes"
-                ? c("Yes", "是")
-                : outcome.label === "No"
-                  ? c("No", "否")
-                  : outcome.label}
-            </dt>
-            <dd className="figure font-semibold">
-              {outcome.probability === null
-                ? c("Unavailable", "暂无概率")
-                : new Intl.NumberFormat(locale, {
-                    style: "percent",
-                    minimumFractionDigits: 1,
-                    maximumFractionDigits: 1,
-                  }).format(outcome.probability / 100)}
-            </dd>
+      <div className="grid items-center gap-x-5 gap-y-2 lg:grid-cols-[minmax(0,1fr)_minmax(10rem,0.36fr)_12rem]">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+            {market.symbols.map((symbol) => (
+              <div key={symbol} className="flex items-center gap-1.5 font-semibold">
+                <div aria-hidden="true">
+                  <CompanyLogo symbol={symbol} customSize={24} />
+                </div>
+                {symbol}
+              </div>
+            ))}
+            {(delayed || market.status === "stale") && (
+              <span className="rounded-full bg-warning/10 px-2 py-0.5 text-warning">
+                {c("Stale data", "数据已过期")}
+              </span>
+            )}
           </div>
-        ))}
-      </dl>
-      <p className="figure mt-2 text-xs leading-5 text-muted-foreground">
-        {c("24h volume", "24小时成交量")} · USD {money}
-        {market.ends_at && (
-          <>
-            {" "}
-            · {c("Ends", "截止")} {date(market.ends_at)} ET
-          </>
-        )}
-      </p>
-      <details className="mt-1 text-xs text-muted-foreground">
-        <summary className="min-h-11 cursor-pointer py-2 focus-visible:underline">
+          <a
+            href={market.source_url}
+            target="_blank"
+            rel="noreferrer"
+            className="group/link flex min-h-[44px] items-center gap-2 rounded-lg text-sm font-semibold leading-snug focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            <span className="group-hover/link:underline">{market.question}</span>
+            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          </a>
+        </div>
+        <dl
+          aria-label={c("Implied probabilities", "隐含概率")}
+          className="grid min-w-0 grid-cols-2 gap-1.5"
+        >
+          {market.outcomes.map((outcome) => (
+            <div
+              key={outcome.label}
+              className="min-w-0 rounded-xl bg-foreground/[0.06] px-2.5 py-1.5"
+            >
+              <dt className="text-xs leading-tight text-muted-on-tint">
+                {outcome.label === "Yes"
+                  ? c("Yes", "是")
+                  : outcome.label === "No"
+                    ? c("No", "否")
+                    : outcome.label}
+              </dt>
+              <dd className="figure mt-0.5 text-base font-semibold leading-tight">
+                {outcome.probability === null
+                  ? c("Unavailable", "暂无概率")
+                  : percent.format(outcome.probability / 100)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <dl className="figure flex flex-wrap gap-x-4 gap-y-1 text-xs leading-5 lg:flex-col lg:gap-y-0.5">
+          <div>
+            <dt className="mr-1 inline text-muted-foreground">{c("24h volume", "24小时成交量")}</dt>
+            <dd className="inline font-medium">USD {money}</dd>
+          </div>
+          {market.ends_at && (
+            <div>
+              <dt className="mr-1 inline text-muted-foreground">{c("Ends", "截止")}</dt>
+              <dd className="inline">
+                <time className="whitespace-nowrap" dateTime={market.ends_at}>
+                  {date(market.ends_at)} ET
+                </time>
+              </dd>
+            </div>
+          )}
+        </dl>
+      </div>
+      <details className="group/source text-xs text-muted-foreground">
+        <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1.5 rounded-lg hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+          <ChevronDown className="h-3.5 w-3.5 group-open/source:rotate-180" aria-hidden />
           {c("Source details", "来源详情")}
         </summary>
         <p className="pb-2 leading-5">
@@ -94,7 +135,8 @@ function PredictionRow({ market, delayed }: { market: TechPredictionMarket; dela
 export default function PolymarketTechMarkets() {
   const c = useCopy();
   const [open, setOpen] = useState(false);
-  const [count, setCount] = useState(10);
+  const [count, setCount] = useState(MARKET_BATCH_SIZE);
+  const [symbol, setSymbol] = useState("all");
   const resource = useCachedResource("/api/market/polymarket-tech", getPolymarketTech, {
     enabled: open,
     ttl: 60_000,
@@ -103,26 +145,56 @@ export default function PolymarketTechMarkets() {
   useVisiblePolling(resource.refresh, 60_000, open);
   const data = resource.data;
   const markets = data?.markets ?? [];
+  const visibleMarkets =
+    symbol === "all" ? markets : markets.filter((market) => market.symbols.includes(symbol));
   const delayed = !!resource.error || data?.status === "stale";
   const partial = data?.status === "partial";
   const failed = !!resource.error || data?.status === "unavailable" || data?.status === "stale";
   return (
-    <details className="mt-4" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-1 py-2 focus-visible:underline [&::-webkit-details-marker]:hidden">
+    <details className="group/markets mt-4" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-3 py-2 hover:bg-foreground/[0.06] focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
         <span className="text-sm font-semibold">
           {c("Tech stock prediction markets", "科技股预测事件")}
           <span className="ml-2 text-xs font-normal text-muted-foreground">Polymarket</span>
         </span>
         <ChevronDown
           aria-hidden
-          className={`h-3.5 w-3.5 shrink-0 text-muted-foreground ${open ? "rotate-180" : ""}`}
+          className="h-4 w-4 shrink-0 text-muted-foreground group-open/markets:rotate-180"
         />
       </summary>
       {open && (
-        <ListCard>
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <p>{c("By 24h volume", "按24小时成交量排序")}</p>
-            <div className="flex items-center gap-2">
+        <ListCard className="mt-2">
+          <ListToolbar className="mb-2 border-b border-border pb-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              {data?.tracked_symbols.length && markets.length ? (
+                <Select
+                  value={symbol}
+                  onValueChange={(value) => {
+                    setSymbol(value);
+                    setCount(MARKET_BATCH_SIZE);
+                  }}
+                >
+                  <SelectTrigger
+                    className="min-h-[44px] !w-32 shrink-0"
+                    aria-label={c("Filter by stock", "按股票筛选")}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{c("All stocks", "全部股票")}</SelectItem>
+                    {data.tracked_symbols.map((ticker) => (
+                      <SelectItem key={ticker} value={ticker}>
+                        {ticker}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : null}
+              <p className="text-xs text-muted-foreground">
+                {c("By 24h volume", "按24小时成交量排序")}
+              </p>
+            </div>
+            <div className="ml-auto flex items-center gap-1.5">
               <MarketInfoButton label={c("About prediction markets", "预测事件说明")} wide>
                 <p>
                   {c(
@@ -141,18 +213,14 @@ export default function PolymarketTechMarkets() {
                   )}
                 </p>
               </MarketInfoButton>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={resource.refresh}
-                disabled={resource.refreshing}
-              >
-                {resource.refreshing ? c("Refreshing…", "刷新中…") : c("Refresh", "刷新")}
-              </Button>
+              <MarketRefreshButton refreshing={resource.refreshing} onClick={resource.refresh} />
             </div>
-          </div>
+          </ListToolbar>
           {(delayed || partial) && markets.length > 0 && (
-            <p role="status" className="mb-2 text-xs leading-5 text-muted-foreground">
+            <p
+              role="status"
+              className="mb-2 rounded-xl bg-warning/10 px-3 py-2 text-xs leading-5 text-warning"
+            >
               {delayed
                 ? c("Data is stale. Check the source times.", "数据已过期，请核对来源时间。")
                 : c(
@@ -171,19 +239,31 @@ export default function PolymarketTechMarkets() {
                 {c("Loading prediction markets", "正在获取预测事件")}
               </span>
             </ContentLoading>
-          ) : markets.length ? (
+          ) : visibleMarkets.length ? (
             <>
               <ListRows>
-                {markets.slice(0, count).map((market) => (
+                {visibleMarkets.slice(0, count).map((market) => (
                   <PredictionRow key={market.id} market={market} delayed={delayed} />
                 ))}
               </ListRows>
-              {markets.length > count && (
-                <ListLoadMore onClick={() => setCount((value) => value + 10)}>
+              {visibleMarkets.length > count && (
+                <ListLoadMore onClick={() => setCount((value) => value + MARKET_BATCH_SIZE)}>
                   {c("Load more", "加载更多")}
                 </ListLoadMore>
               )}
             </>
+          ) : markets.length ? (
+            <ListEmptyState
+              title={c(
+                `No active events for ${symbol} in the current snapshot.`,
+                `当前快照没有 ${symbol} 的进行中事件。`,
+              )}
+              action={
+                <Button variant="outline" size="sm" onClick={() => setSymbol("all")}>
+                  {c("Show all stocks", "查看全部股票")}
+                </Button>
+              }
+            />
           ) : (
             <ListEmptyState
               title={

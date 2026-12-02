@@ -33,6 +33,7 @@ sys.path.insert(0, str(BACKEND))
 import digest  # noqa: E402
 
 LABEL = "app.kolvex.xhs-daily"
+MANUAL_LABEL = f"{LABEL}-manual"
 LOS_ANGELES = ZoneInfo("America/Los_Angeles")
 RUN_TIME = (21, 30)  # Pacific time (this Mac's local time zone).
 RETRY_TIME = (22, 30)  # Second wake for MAX_ATTEMPTS_PER_DAY; skipped when the day is done.
@@ -107,11 +108,11 @@ def collector_options(root):
     return {key: value for key, value in config.items() if key in allowed}
 
 
-def should_run(day_state, today, hour, force):
+def should_run(day_state, today, hour, force, *, manual=False):
     """Return None to proceed, or the reason this wake-up does nothing."""
     if force:
         return None
-    if hour < RUN_AFTER_HOUR:
+    if not manual and hour < RUN_AFTER_HOUR:
         return "before_run_hour"
     if day_state.get("date_pt") != today:
         return None
@@ -156,17 +157,19 @@ def collect(root, directory, timeout=COLLECT_TIMEOUT_SECONDS):
             return 124
 
 
-def run_once(root=ROOT, force=False, dry_run=False, no_ai=False, db=None, collector=None):
+def run_once(
+    root=ROOT, force=False, dry_run=False, no_ai=False, db=None, collector=None, *, manual=False
+):
     """One gated attempt. Returns the result written to state/workflow.json."""
     pacific = datetime.now(LOS_ANGELES)
     today = pacific.date().isoformat()
     state_path = root / "state" / "day.json"
-    day_state = read_json(state_path, {}) or {}
-    skipped = should_run(day_state, today, pacific.hour, force)
-    if skipped:
-        return {"status": "skipped", "reason": skipped, "date_pt": today}
-
     with workflow_lock(root):
+        day_state = read_json(state_path, {}) or {}
+        skipped = should_run(day_state, today, pacific.hour, force, manual=manual)
+        if skipped:
+            return {"status": "skipped", "reason": skipped, "date_pt": today}
+
         load_env()
         attempts = (day_state.get("attempts", 0) if day_state.get("date_pt") == today else 0) + 1
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -310,29 +313,13 @@ def deploy_runtime():
     return destination
 
 
-def schedule(action):
-    if sys.platform != "darwin":
-        raise RuntimeError("The built-in scheduler requires macOS launchd.")
-    path = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
-    target = f"gui/{os.getuid()}"
-    if action == "schedule-status":
-        return subprocess.call(["launchctl", "print", f"{target}/{LABEL}"])
-    if action in ("pause", "uninstall"):
-        subprocess.run(["launchctl", "bootout", f"{target}/{LABEL}"], check=False)
-        if action == "uninstall":
-            path.unlink(missing_ok=True)
-        print("已停用小红书每日定时采集。")
-        return 0
-    runtime_root = deploy_runtime()
+def launch_config(runtime_root, label):
+    manual = label == MANUAL_LABEL
     log_dir = runtime_root / "state"
-    log_dir.mkdir(parents=True, exist_ok=True)
     config = {
-        "Label": LABEL,
+        "Label": label,
         "ProgramArguments": ["/bin/bash", str(runtime_root / "run.sh"), "run"],
         "WorkingDirectory": str(runtime_root.parents[1]),
-        "StartCalendarInterval": [
-            {"Hour": hour, "Minute": minute} for hour, minute in (RUN_TIME, RETRY_TIME)
-        ],
         "RunAtLoad": False,
         "ProcessType": "Background",
         "EnvironmentVariables": {
@@ -342,18 +329,28 @@ def schedule(action):
         "StandardOutPath": str(log_dir / "scheduler.log"),
         "StandardErrorPath": str(log_dir / "scheduler-error.log"),
     }
+    if manual:
+        config["ProgramArguments"].append("--manual")
+    else:
+        config["StartCalendarInterval"] = [
+            {"Hour": hour, "Minute": minute} for hour, minute in (RUN_TIME, RETRY_TIME)
+        ]
+    return config
+
+
+def install_agent(target, label, path, config):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(plistlib.dumps(config))
     path.chmod(0o600)
     subprocess.run(
-        ["launchctl", "bootout", f"{target}/{LABEL}"],
+        ["launchctl", "bootout", f"{target}/{label}"],
         check=False,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
     for _ in range(40):
         loaded = subprocess.run(
-            ["launchctl", "print", f"{target}/{LABEL}"],
+            ["launchctl", "print", f"{target}/{label}"],
             check=False,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -361,8 +358,30 @@ def schedule(action):
         if loaded.returncode != 0:
             break
         time.sleep(0.25)
-    subprocess.run(["launchctl", "enable", f"{target}/{LABEL}"], check=True)
+    subprocess.run(["launchctl", "enable", f"{target}/{label}"], check=True)
     subprocess.run(["launchctl", "bootstrap", target, str(path)], check=True)
+
+
+def schedule(action):
+    if sys.platform != "darwin":
+        raise RuntimeError("The built-in scheduler requires macOS launchd.")
+    agents = Path.home() / "Library" / "LaunchAgents"
+    target = f"gui/{os.getuid()}"
+    if action == "schedule-status":
+        return subprocess.call(["launchctl", "print", f"{target}/{LABEL}"])
+    if action in ("pause", "uninstall"):
+        for label in (LABEL, MANUAL_LABEL):
+            subprocess.run(["launchctl", "bootout", f"{target}/{label}"], check=False)
+            if action == "uninstall":
+                (agents / f"{label}.plist").unlink(missing_ok=True)
+        print("已停用小红书每日定时采集。")
+        return 0
+    runtime_root = deploy_runtime()
+    (runtime_root / "state").mkdir(parents=True, exist_ok=True)
+    for label in (LABEL, MANUAL_LABEL):
+        install_agent(
+            target, label, agents / f"{label}.plist", launch_config(runtime_root, label)
+        )
     print(
         f"已启用小红书每日采集：每天 {RUN_TIME[0]}:{RUN_TIME[1]:02d}（本机时间）在 Aside 浏览器里采集一轮，"
         f"失败时 {RETRY_TIME[0]}:{RETRY_TIME[1]:02d} 再试一次。"
@@ -379,6 +398,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run")
     run.add_argument("--force", action="store_true", help="Ignore the daily gate")
+    run.add_argument("--manual", action="store_true", help="Ignore the scheduled collection hour")
     run.add_argument("--dry-run", action="store_true", help="Build and validate, do not write")
     run.add_argument("--no-ai", action="store_true", help="Only collect raw.json")
     for name in ("status", "install", "pause", "uninstall", "schedule-status"):
@@ -395,7 +415,7 @@ def main():
         )
         return 0
     try:
-        result = run_once(force=args.force, dry_run=args.dry_run, no_ai=args.no_ai)
+        result = run_once(force=args.force, dry_run=args.dry_run, no_ai=args.no_ai, manual=args.manual)
     except BlockingIOError:
         result = {"status": "busy"}
     print(json.dumps(result, ensure_ascii=False), flush=True)

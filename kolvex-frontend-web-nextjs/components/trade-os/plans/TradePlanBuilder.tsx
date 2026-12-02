@@ -14,6 +14,7 @@ import {
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -150,7 +151,7 @@ export function TradePlanBuilder({
   };
 
   return (
-    <Card className="p-5 sm:p-6 space-y-5">
+    <Card className="space-y-5 p-4 sm:p-6">
       <div className="flex items-center justify-between pb-3 border-b border-border/50">
         <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
           <Calculator className="h-4 w-4 text-primary" />
@@ -162,25 +163,35 @@ export function TradePlanBuilder({
         {/* Row 1: Symbol & Strategy */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+            <label
+              htmlFor="trade-plan-symbol"
+              className="block text-xs font-medium text-muted-foreground mb-1.5"
+            >
               {c("Stock Symbol", "股票代码")}
             </label>
             <Input
+              id="trade-plan-symbol"
               type="text"
               required
               value={symbol}
               onChange={(e) => setSymbol(e.target.value.toUpperCase())}
-              className="h-10 rounded-xl font-mono font-bold"
+              className="h-[44px] rounded-xl sm:h-10 font-mono font-bold"
               placeholder="AAPL, NVDA, TSLA..."
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+            <label
+              htmlFor="trade-plan-strategy"
+              className="block text-xs font-medium text-muted-foreground mb-1.5"
+            >
               {c("Strategy Version", "绑定策略版本")}
             </label>
             <Select value={strategyId} onValueChange={(val) => setStrategyId(val)}>
-              <SelectTrigger className="h-10 rounded-xl text-xs font-medium">
+              <SelectTrigger
+                id="trade-plan-strategy"
+                className="h-[44px] rounded-xl sm:h-10 text-xs font-medium"
+              >
                 <SelectValue placeholder={c("Select strategy", "选择策略")} />
               </SelectTrigger>
               <SelectContent>
@@ -195,60 +206,76 @@ export function TradePlanBuilder({
         </div>
 
         {/* Row 2: Price Brackets */}
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+            <label
+              htmlFor="trade-plan-entry"
+              className="block text-xs font-medium text-muted-foreground mb-1.5"
+            >
               {c("Entry Price ($)", "计划入场价 ($)")}
             </label>
             <Input
+              id="trade-plan-entry"
               type="number"
               step="0.01"
               required
               value={entryPrice}
               onChange={(e) => setEntryPrice(e.target.value)}
-              className="h-10 rounded-xl font-mono text-xs"
+              className="h-[44px] rounded-xl sm:h-10 font-mono text-xs"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-negative mb-1.5">
+            <label
+              htmlFor="trade-plan-stop"
+              className="block text-xs font-medium text-negative mb-1.5"
+            >
               {c("Stop Loss ($)", "止损价格 ($)")}
             </label>
             <Input
+              id="trade-plan-stop"
               type="number"
               step="0.01"
               required
               value={stopPrice}
               onChange={(e) => setStopPrice(e.target.value)}
-              className="h-10 rounded-xl font-mono text-xs border-negative/40 focus-visible:ring-negative/40"
+              className="h-[44px] rounded-xl sm:h-10 font-mono text-xs border-negative/40 focus-visible:border-negative"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-positive mb-1.5">
+            <label
+              htmlFor="trade-plan-target"
+              className="block text-xs font-medium text-positive mb-1.5"
+            >
               {c("Profit Target ($)", "目标止盈价 ($)")}
             </label>
             <Input
+              id="trade-plan-target"
               type="number"
               step="0.01"
               required
               value={targetPrice}
               onChange={(e) => setTargetPrice(e.target.value)}
-              className="h-10 rounded-xl font-mono text-xs border-positive/40 focus-visible:ring-positive/40"
+              className="h-[44px] rounded-xl sm:h-10 font-mono text-xs border-positive/40 focus-visible:border-positive"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+            <label
+              htmlFor="trade-plan-quantity"
+              className="block text-xs font-medium text-muted-foreground mb-1.5"
+            >
               {c("Quantity (Shares)", "计划股数")}
             </label>
             <Input
+              id="trade-plan-quantity"
               type="number"
               min="1"
               required
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
-              className="h-10 rounded-xl font-mono font-bold text-xs"
+              className="h-[44px] rounded-xl sm:h-10 font-mono font-bold text-xs"
             />
           </div>
         </div>
@@ -260,7 +287,7 @@ export function TradePlanBuilder({
               <ShieldCheck className="h-4 w-4 text-primary" />
               {c("Risk Sizing Calibration", "风控头寸校准")}
             </span>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center font-mono">
+            <div className="grid grid-cols-2 gap-2 text-center font-mono sm:grid-cols-5">
               <div className="rounded-xl bg-background/80 p-2.5 border border-foreground/5">
                 <p className="text-[0.6875rem] text-muted-foreground">
                   {c("Risk / Share", "每股风险")}
@@ -293,7 +320,7 @@ export function TradePlanBuilder({
                   ${(parseFloat(entryPrice) * (parseInt(quantity) || 0)).toFixed(2)}
                 </p>
               </div>
-              <div className="rounded-xl bg-background/80 p-2.5 border border-foreground/5">
+              <div className="col-span-2 rounded-xl border border-foreground/5 bg-background/80 p-2.5 sm:col-span-1">
                 <p className="text-[0.6875rem] text-muted-foreground">
                   {c("Estimated Risk", "计划止损损失")}
                 </p>
@@ -317,32 +344,40 @@ export function TradePlanBuilder({
         {/* Row 3: Setup Reason & Invalidation Reason */}
         <div className="space-y-3">
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+            <label
+              htmlFor="trade-plan-setup"
+              className="block text-xs font-medium text-muted-foreground mb-1.5"
+            >
               {c("Setup Reason (Why enter now?)", "入场理由（为什么现在买？）")}
             </label>
-            <textarea
+            <Textarea
+              id="trade-plan-setup"
               required
               rows={2}
               value={setupReason}
               onChange={(e) => setSetupReason(e.target.value)}
-              className="w-full rounded-2xl border border-input bg-background/50 px-3.5 py-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-h-24 rounded-2xl leading-6 sm:min-h-20"
               placeholder="e.g. Breakout of 20-day resistance on heavy volume..."
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+            <label
+              htmlFor="trade-plan-invalidation"
+              className="block text-xs font-medium text-muted-foreground mb-1.5"
+            >
               {c(
                 "Invalidation Thesis (When is this trade wrong?)",
                 "交易失败条件（什么情况说明判断错误？）",
               )}
             </label>
-            <textarea
+            <Textarea
+              id="trade-plan-invalidation"
               required
               rows={2}
               value={invalidationReason}
               onChange={(e) => setInvalidationReason(e.target.value)}
-              className="w-full rounded-2xl border border-input bg-background/50 px-3.5 py-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-h-24 rounded-2xl leading-6 sm:min-h-20"
               placeholder="e.g. Failure to hold support on closing basis..."
             />
           </div>
@@ -360,7 +395,7 @@ export function TradePlanBuilder({
             type="submit"
             disabled={submitting || !selectedAccountId}
             size="sm"
-            className="rounded-full px-5 text-xs font-semibold"
+            className="min-h-[44px] w-full rounded-full px-5 text-sm font-semibold sm:min-h-0 sm:w-auto sm:text-xs"
           >
             {submitting ? (
               <>

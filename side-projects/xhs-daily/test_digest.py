@@ -58,10 +58,10 @@ def raw_run():
 
 LABELS = {
     "posts": [
-        {"id": A, "related": True, "stance": "fear_panic"},
-        {"id": B, "related": True, "stance": "mixed_cautious_buy"},
-        {"id": C, "related": False, "stance": "neutral"},
-        {"id": D, "related": True, "stance": "neutral"},
+        {"id": "1", "related": True, "stance": "fear_panic"},
+        {"id": "2", "related": True, "stance": "mixed_cautious_buy"},
+        {"id": "3", "related": False, "stance": "neutral"},
+        {"id": "4", "related": True, "stance": "neutral"},
     ]
 }
 TOPICS = {
@@ -144,6 +144,17 @@ def test_counts_come_from_labels_and_invented_ids_are_dropped():
 
     validated = digest.validate(day, date(2026, 11, 20))
     assert validated["topics"][0]["id"] == "dca-profit-wiped"
+
+
+def test_classification_uses_short_ids_and_restores_original_ids(monkeypatch):
+    monkeypatch.setattr(digest, "CLASSIFY_BATCH", 2)
+    first = {"posts": [LABELS["posts"][1], LABELS["posts"][0]]}
+    second = {"posts": [LABELS["posts"][3], LABELS["posts"][2]]}
+    assert digest.classify(client_for(first, second), raw_run()["posts"]) == {
+        A: "fear_panic",
+        B: "mixed_cautious_buy",
+        D: "neutral",
+    }
 
 
 def test_missing_label_fails_instead_of_guessing():
