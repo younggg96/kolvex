@@ -126,3 +126,24 @@ async def test_cache_timeout_returns_original_content():
     cache.mget = AsyncMock(side_effect=TimeoutError)
     assert await enrich_headlines(cache, [{"title": "Market news"}]) == [{"title": "Market news"}]
     assert await enrich_posts(cache, [{"text": "Shares rise"}]) == [{"text": "Shares rise"}]
+
+
+@pytest.mark.asyncio
+async def test_logs_upstream_failure_reasons_without_source_text(caplog):
+    def upstream(request):
+        if request.url.host == "translate.googleapis.com":
+            return httpx.Response(429)
+        return httpx.Response(302, headers={"location": "https://www.google.com/sorry/index?q=x"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+
+        async def provider(text):
+            return await translate(client, text)
+
+        with caplog.at_level("INFO", logger="app.services.content_translation"):
+            await pretranslate(MemoryCache(), ["Secret headline"], provider)
+
+    assert "Public translations prepared: 0/1" in caplog.text
+    assert "translate.googleapis.com 429 x1" in caplog.text
+    assert "translate.google.com 302 -> www.google.com/sorry/index x1" in caplog.text
+    assert "Secret headline" not in caplog.text

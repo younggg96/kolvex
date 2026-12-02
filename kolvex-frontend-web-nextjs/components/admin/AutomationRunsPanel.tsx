@@ -1,9 +1,11 @@
 "use client";
 
-import { Activity, ArrowUpRight, ChevronDown, RefreshCw } from "lucide-react";
+import { useState } from "react";
+import { Activity, ArrowUpRight, ChevronDown, Loader2, Play, RefreshCw } from "lucide-react";
 import { useCopy } from "@/components/decision/shared";
 import { Button } from "@/components/ui/button";
 import { ContentLoading } from "@/components/ui/content-loading";
+import { InfoTip } from "@/components/ui/info-tip";
 import { ListCard, ListEmptyState } from "@/components/ui/list-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCachedResource } from "@/hooks/useCachedResource";
@@ -50,6 +52,7 @@ type Run = {
 type Job = {
   state: Status;
   stale?: boolean;
+  run_requested_at?: string | null;
   reported_at?: string | null;
   exit_code?: number | null;
   schedule?: {
@@ -193,10 +196,128 @@ function eventLabel(code: string, c: Copy): string {
     : c("Worker reported an error", "任务报告出错");
 }
 
+type JobId = (typeof jobs)[number][0];
+
+/** Jobs that can be started from here; 动态 runs on an external scheduler. */
+const runnable = new Set<string>(["x", "xhs", "fear-greed", "youtube", "options"]);
+/** Jobs whose run calls a paid model. */
+const usesModel = new Set<string>(["x", "xhs", "youtube", "options"]);
+
+const runErrors: Record<string, [string, string]> = {
+  reporter_offline: [
+    "The Mac reporter is offline, so this Mac job cannot be started.",
+    "本机上报器离线，无法启动这台 Mac 上的任务。",
+  ],
+  run_in_progress: ["This job is already running.", "这个任务正在运行。"],
+  run_requested: [
+    "Already requested. The Mac starts it within a minute.",
+    "已请求运行，本机一分钟内会启动。",
+  ],
+  worker_not_configured: [
+    "The YouTube worker token is not configured.",
+    "后端没有配置 YouTube worker 凭证。",
+  ],
+  options_data_not_configured: ["Options data is not configured.", "后端没有配置期权数据源。"],
+};
+
+async function startRun(job: string): Promise<void> {
+  const response = await fetch(`/api/admin/automation-runs/${job}/run`, { method: "POST" });
+  if (response.ok) return;
+  const data = await response.json().catch(() => ({}));
+  throw Object.assign(new Error("automation_run_failed"), {
+    detail: typeof data?.detail === "string" ? data.detail : undefined,
+  });
+}
+
+function RunNowButton({
+  id,
+  job,
+  c,
+  onStarted,
+}: {
+  id: JobId;
+  job: Job;
+  c: Copy;
+  onStarted: () => void;
+}) {
+  const [starting, setStarting] = useState(false);
+  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const requested = Boolean(job.run_requested_at);
+  const machine = id === "x" || id === "xhs" || id === "fear-greed";
+
+  const run = async () => {
+    setStarting(true);
+    setMessage(null);
+    try {
+      await startRun(id);
+      setMessage({
+        text: machine
+          ? c("Requested. The Mac starts it within a minute.", "已请求，本机一分钟内启动。")
+          : c("Started.", "已开始运行。"),
+        error: false,
+      });
+      onStarted();
+    } catch (error) {
+      const detail = (error as { detail?: string }).detail;
+      setMessage({
+        text:
+          detail && Object.prototype.hasOwnProperty.call(runErrors, detail)
+            ? c(...runErrors[detail])
+            : c("Could not start the job. Try again.", "无法启动任务，请重试。"),
+        error: true,
+      });
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={starting || requested || job.state === "running"}
+        onClick={() => void run()}
+      >
+        {starting ? (
+          <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden />
+        ) : (
+          <Play className="h-4 w-4" aria-hidden />
+        )}
+        {requested ? c("Requested", "已请求运行") : c("Run now", "立即运行")}
+      </Button>
+      {(usesModel.has(id) || id === "xhs") && (
+        <InfoTip label={c("About running now", "立即运行说明")}>
+          {[
+            usesModel.has(id) &&
+              c(
+                "Running now calls the AI model and incurs model costs.",
+                "立即运行会调用 AI 模型分析，产生模型费用。",
+              ),
+            id === "xhs" &&
+              c(
+                "The digest only runs after 21:00 PT and once per day; earlier requests are skipped.",
+                "日报只在太平洋时间 21:00 后生成、每天一次，之前请求会被跳过。",
+              ),
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        </InfoTip>
+      )}
+      {message && (
+        <span
+          role={message.error ? "alert" : "status"}
+          className={cn("text-xs", message.error ? "text-negative" : "text-muted-foreground")}
+        >
+          {message.text}
+        </span>
+      )}
+    </span>
+  );
+}
+
 const disclosureClass =
   "min-h-11 cursor-pointer list-none rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden";
-
-type JobId = (typeof jobs)[number][0];
 
 export default function AutomationRunsPanel({
   adminId,
@@ -308,6 +429,9 @@ export default function AutomationRunsPanel({
                     </summary>
 
                     <div className="space-y-2 pb-3 pl-2 pr-2 sm:pl-10">
+                      {runnable.has(id) && (
+                        <RunNowButton id={id} job={job} c={c} onStarted={refresh} />
+                      )}
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                         {job.reported_at && (
                           <span>

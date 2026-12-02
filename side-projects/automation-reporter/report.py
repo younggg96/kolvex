@@ -6,6 +6,8 @@ import os
 import plistlib
 import re
 import subprocess
+import sys
+import time
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -362,8 +364,33 @@ def report(origin, endpoint, token, payload):
         method="PUT",
     )
     with urlopen(request, timeout=15) as response:
-        if response.status != 204:
+        if response.status == 204:
+            return {}
+        if response.status != 200:
             raise ValueError("Unexpected reporting API response")
+        body = json.loads(response.read() or b"{}")
+        return body if isinstance(body, dict) else {}
+
+
+# Admin "run now" requests name these jobs; each maps to its launchd label.
+RUN_LABELS = {"x": "x-posts", "xhs": "xhs-daily", "fear-greed": "fear-greed"}
+
+
+def start_requested(jobs):
+    """Start each requested launchd job now. A job that is already running is left alone."""
+    started = []
+    for job in jobs:
+        name = RUN_LABELS.get(job)
+        if not name:
+            continue
+        result = command(
+            "/bin/launchctl", "kickstart", f"gui/{os.getuid()}/app.kolvex.{name}"
+        )
+        if result and result.returncode == 0:
+            started.append(job)
+        else:
+            print(f"Could not start {job} now.", file=sys.stderr)
+    return started
 
 
 def main():
@@ -395,7 +422,11 @@ def main():
     if not origin or not token:
         parser.error(f"Set KOLVEX_API_URL and {token_name}.")
     try:
-        report(origin, args.job, token, payload)
+        response = report(origin, args.job, token, payload)
+        if args.job == "mac" and start_requested(response.get("run_requests") or []):
+            # Report again so the admin page shows the job running without waiting a cycle.
+            time.sleep(3)
+            report(origin, args.job, token, machine_snapshot())
     except HTTPError as error:
         parser.exit(1, f"Reporting failed (HTTP {error.code}).\n")
     except (URLError, TimeoutError, ValueError):

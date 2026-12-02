@@ -41,7 +41,7 @@ def main():
                     sys.executable,
                 ],
                 "WorkingDirectory": str(RUNTIME),
-                "StartInterval": 300,
+                "StartInterval": 60,
                 "RunAtLoad": True,
                 "StandardOutPath": log,
                 "StandardErrorPath": log,

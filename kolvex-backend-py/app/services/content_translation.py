@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import logging
 import re
+from collections import Counter
 from collections.abc import Awaitable, Callable, Iterable
 from urllib.parse import quote
 from uuid import uuid4
@@ -24,6 +25,23 @@ ORIGINS = ("https://translate.googleapis.com", "https://translate.google.com")
 IDENTIFIERS = re.compile(r"https?://[^\s]+|(?a:\$[A-Za-z][A-Za-z0-9.\-]{0,14}\b)")
 PLACEHOLDER = re.compile(r"⟨([0-9]{1,5})⟩")
 BROKEN_PLACEHOLDER = re.compile(r"⟨[0-9]*⟩?")
+# Upstream failure reasons for the current cycle, logged with the cycle summary.
+# Only origins, status codes and error types are recorded, never source text.
+upstream_failures: Counter[str] = Counter()
+
+
+def failure_reason(error: Exception) -> str:
+    if isinstance(error, httpx.HTTPStatusError):
+        response = error.response
+        reason = str(response.status_code)
+        location = response.headers.get("location")
+        if response.is_redirect and location:
+            target = httpx.URL(location)
+            reason += f" -> {target.host}{target.path}"
+        return reason
+    if isinstance(error, httpx.HTTPError):
+        return type(error).__name__
+    return "invalid_response"
 
 
 def translation_key(text: str) -> str | None:
@@ -112,8 +130,9 @@ async def translate_chunk(client: httpx.AsyncClient, text: str) -> str | None:
             )
             if translated.strip():
                 return translated.strip()
-        except (httpx.HTTPError, ValueError, TypeError, IndexError, KeyError):
-            continue
+            upstream_failures[f"{origin} empty_response"] += 1
+        except (httpx.HTTPError, ValueError, TypeError, IndexError, KeyError) as error:
+            upstream_failures[f"{origin} {failure_reason(error)}"] += 1
     return None
 
 
@@ -176,9 +195,16 @@ async def pretranslate(
             await cache.set(retry_keys[key], "retry", RETRY_TTL)
             return False
 
+    upstream_failures.clear()
     results = await asyncio.gather(*(process(key, text) for key, text in work))
     if results:
         logger.info("Public translations prepared: %d/%d", sum(results), len(results))
+    if upstream_failures:
+        logger.warning(
+            "Public translation upstream failures: %s",
+            ", ".join(f"{reason} x{count}" for reason, count in upstream_failures.most_common()),
+        )
+        upstream_failures.clear()
 
 
 def recent_post_sources() -> list[str]:

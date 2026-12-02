@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Daily Xiaohongshu sentiment: local Aside browser collection → DeepSeek digest → validated upsert.
 
-launchd starts this once a day at RUN_TIME (Pacific). If the Mac was asleep, launchd runs it on
+launchd wakes this at RUN_TIME and again at RETRY_TIME (Pacific); the daily gate makes the retry a
+no-op once the day is done, so a busy browser or a crash gets a second attempt. If the Mac was asleep, launchd runs it on
 wake; a wake-up before RUN_AFTER_HOUR is skipped rather than collecting a thin early-morning sample
 for a new day. A captcha or login wall ends the day:
 it is never retried automatically and never bypassed.
@@ -34,6 +35,7 @@ import digest  # noqa: E402
 LABEL = "app.kolvex.xhs-daily"
 LOS_ANGELES = ZoneInfo("America/Los_Angeles")
 RUN_TIME = (21, 30)  # Pacific time (this Mac's local time zone).
+RETRY_TIME = (22, 30)  # Second wake for MAX_ATTEMPTS_PER_DAY; skipped when the day is done.
 RUN_AFTER_HOUR = RUN_TIME[0]
 MAX_ATTEMPTS_PER_DAY = 2
 STOP_FOR_DAY = {"login_required", "blocked"}
@@ -328,7 +330,9 @@ def schedule(action):
         "Label": LABEL,
         "ProgramArguments": ["/bin/bash", str(runtime_root / "run.sh"), "run"],
         "WorkingDirectory": str(runtime_root.parents[1]),
-        "StartCalendarInterval": {"Hour": RUN_TIME[0], "Minute": RUN_TIME[1]},
+        "StartCalendarInterval": [
+            {"Hour": hour, "Minute": minute} for hour, minute in (RUN_TIME, RETRY_TIME)
+        ],
         "RunAtLoad": False,
         "ProcessType": "Background",
         "EnvironmentVariables": {
@@ -360,7 +364,8 @@ def schedule(action):
     subprocess.run(["launchctl", "enable", f"{target}/{LABEL}"], check=True)
     subprocess.run(["launchctl", "bootstrap", target, str(path)], check=True)
     print(
-        f"已启用小红书每日采集：每天 {RUN_TIME[0]}:{RUN_TIME[1]:02d}（本机时间）在 Aside 浏览器里采集一轮。"
+        f"已启用小红书每日采集：每天 {RUN_TIME[0]}:{RUN_TIME[1]:02d}（本机时间）在 Aside 浏览器里采集一轮，"
+        f"失败时 {RETRY_TIME[0]}:{RETRY_TIME[1]:02d} 再试一次。"
     )
     print(
         "请确认 Aside 正在运行，并在 ~/Library/Application Support/Kolvex/aside.json "

@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -20,6 +21,18 @@ class MemoryRedis:
         assert ttl == 30 * 86400
         self.values[key] = value
         return True
+
+    async def set_if_absent(self, key, value, ttl):
+        if key in self.values:
+            return False
+        self.values[key] = json.loads(value)
+        return True
+
+    async def exists(self, key):
+        return key in self.values
+
+    async def delete(self, key):
+        return self.values.pop(key, None) is not None
 
     async def health_check(self):
         return {"status": "healthy"}
@@ -93,9 +106,9 @@ def test_snapshot_and_history_are_visible_to_admin(api):
         "fear-greed": {"state": "disabled"},
     }
     mac_headers = {"X-Reporter-Token": "mac-reporter"}
-    assert (
-        api.client.put("/automation-reports/mac", headers=mac_headers, json=mac).status_code == 204
-    )
+    assert api.client.put("/automation-reports/mac", headers=mac_headers, json=mac).json() == {
+        "run_requests": []
+    }
     admin = {"Authorization": "Bearer admin"}
     response = api.client.get("/admin/automation-runs", headers=admin)
     assert response.headers["Cache-Control"] == "private, no-store"
@@ -157,3 +170,78 @@ def test_backend_source_failure_is_visible_and_isolated(api, monkeypatch):
     assert jobs["options"]["state"] == "unavailable"
     assert jobs["youtube"]["state"] == "online"
     assert "private provider error" not in response.text
+
+
+MAC_SNAPSHOT = {
+    "x": {"state": "idle"},
+    "xhs": {"state": "running"},
+    "fear-greed": {"state": "idle"},
+}
+ADMIN = {"Authorization": "Bearer admin"}
+MAC_HEADERS = {"X-Reporter-Token": "mac-reporter"}
+
+
+def test_mac_run_now_is_claimed_once_by_reporter(api):
+    assert api.client.post("/admin/automation-runs/x/run", headers=ADMIN).json()["detail"] == (
+        "reporter_offline"
+    )
+    api.client.put("/automation-reports/mac", headers=MAC_HEADERS, json=MAC_SNAPSHOT)
+
+    response = api.client.post("/admin/automation-runs/x/run", headers=ADMIN)
+    assert response.status_code == 202 and response.json()["status"] == "requested"
+    again = api.client.post("/admin/automation-runs/x/run", headers=ADMIN)
+    assert again.status_code == 409 and again.json()["detail"] == "run_requested"
+    running = api.client.post("/admin/automation-runs/xhs/run", headers=ADMIN)
+    assert running.status_code == 409 and running.json()["detail"] == "run_in_progress"
+    jobs = api.client.get("/admin/automation-runs", headers=ADMIN).json()["jobs"]
+    assert jobs["x"]["run_requested_at"] and "run_requested_at" not in jobs["fear-greed"]
+
+    claimed = api.client.put("/automation-reports/mac", headers=MAC_HEADERS, json=MAC_SNAPSHOT)
+    assert claimed.json() == {"run_requests": ["x"]}
+    second = api.client.put("/automation-reports/mac", headers=MAC_HEADERS, json=MAC_SNAPSHOT)
+    assert second.json() == {"run_requests": []}
+
+
+def test_run_now_requires_admin_and_known_job(api):
+    assert api.client.post("/admin/automation-runs/x/run").status_code == 401
+    assert api.client.post("/admin/automation-runs/x/run", headers=MAC_HEADERS).status_code == 401
+    assert (
+        api.client.post("/admin/automation-runs/person-updates/run", headers=ADMIN).status_code
+        == 422
+    )
+
+
+def test_server_jobs_run_now(api, monkeypatch):
+    class Store:
+        def __init__(self, _):
+            pass
+
+        def create_run(self, trigger, requested_by):
+            assert (trigger, requested_by) == ("manual", "admin-id")
+            return {"status": "queued", "created_at": "2026-12-02T10:00:00+00:00"}
+
+    monkeypatch.setattr(reports.settings, "YOUTUBE_IMPORT_WORKER_TOKEN", "worker")
+    monkeypatch.setattr(reports, "get_supabase_service", lambda: None)
+    monkeypatch.setattr(reports.youtube_auto_import, "YouTubeAutoImportStore", Store)
+    assert (
+        api.client.post("/admin/automation-runs/youtube/run", headers=ADMIN).json()["status"]
+        == "queued"
+    )
+
+    sessions = []
+    monkeypatch.setattr(
+        reports.options_service.options_activity_service,
+        "collector",
+        SimpleNamespace(configured=True),
+    )
+    monkeypatch.setattr(reports.options_service, "due_session", lambda now: None)
+    monkeypatch.setattr(
+        reports.options_service,
+        "start_manual_run",
+        lambda session: sessions.append(session) or True,
+    )
+    assert api.client.post("/admin/automation-runs/options/run", headers=ADMIN).status_code == 202
+    assert sessions == ["post"]
+    monkeypatch.setattr(reports.options_service, "start_manual_run", lambda session: False)
+    busy = api.client.post("/admin/automation-runs/options/run", headers=ADMIN)
+    assert busy.status_code == 409 and busy.json()["detail"] == "run_in_progress"

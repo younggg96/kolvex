@@ -2,11 +2,12 @@
 
 import asyncio
 import hmac
+import json
 import logging
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Response, status
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from app.api.dependencies.auth import verify_admin
@@ -21,6 +22,7 @@ logger = logging.getLogger(__name__)
 admin_router = APIRouter(prefix="/automation-runs")
 reporter_router = APIRouter(prefix="/automation-reports", tags=["Automation Reports"])
 MachineJob = Literal["x", "xhs", "fear-greed"]
+RunnableJob = Literal["x", "xhs", "fear-greed", "youtube", "options"]
 Code = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,39}$")]
 Identifier = Annotated[str, Field(pattern=r"^[a-zA-Z0-9_.:+-]{1,80}$")]
 ClockTime = Annotated[str, Field(pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")]
@@ -30,6 +32,10 @@ MACHINE_JOBS = ("x", "xhs", "fear-greed")
 MAX_RUNS = 12
 MAC_REPORT = "automation-runs:v1:mac"
 PERSON_REPORT = "automation-runs:v1:person-updates"
+# One key per Mac job; the reporter claims it on its next report and starts the launchd job.
+RUN_REQUEST = "automation-runs:v1:run-request:"
+RUN_REQUEST_TTL = 15 * 60
+REPORT_STALE_AFTER = timedelta(minutes=20)
 
 
 class ReportModel(BaseModel):
@@ -79,8 +85,19 @@ def person_reporter(x_reporter_token: Annotated[str | None, Header()] = None) ->
     require_reporter(x_reporter_token, settings.PERSON_UPDATES_REPORTER_TOKEN)
 
 
-@reporter_router.put("/mac", status_code=204, dependencies=[Depends(machine_reporter)])
-async def put_machine_report(snapshots: dict[MachineJob, Snapshot]) -> Response:
+async def claim_run_requests() -> list[str]:
+    """Hand pending admin "run now" requests to the reporter, at most once each."""
+    redis = get_redis()
+    claimed = []
+    for job in MACHINE_JOBS:
+        key = RUN_REQUEST + job
+        if await redis.get_json(key) is not None and await redis.delete(key):
+            claimed.append(job)
+    return claimed
+
+
+@reporter_router.put("/mac", dependencies=[Depends(machine_reporter)])
+async def put_machine_report(snapshots: dict[MachineJob, Snapshot]) -> dict:
     if set(snapshots) != set(MACHINE_JOBS):
         raise HTTPException(422, "incomplete_machine_snapshot")
     reported_at = datetime.now(timezone.utc).isoformat()
@@ -90,7 +107,7 @@ async def put_machine_report(snapshots: dict[MachineJob, Snapshot]) -> Response:
     }
     if not await get_redis().set_json(MAC_REPORT, payload, ttl=REPORT_TTL):
         raise HTTPException(503, "report_store_unavailable")
-    return Response(status_code=204)
+    return {"run_requests": await claim_run_requests()}
 
 
 @reporter_router.put("/person-updates", status_code=204, dependencies=[Depends(person_reporter)])
@@ -113,14 +130,17 @@ async def read_reported_jobs(now: datetime) -> dict:
     missing_state = "waiting"
     if (mac is None or person is None) and (await redis.health_check())["status"] != "healthy":
         missing_state = "unavailable"
+    requests = await asyncio.gather(*(redis.get_json(RUN_REQUEST + job) for job in MACHINE_JOBS))
     jobs = {}
-    for job in MACHINE_JOBS:
+    for job, request in zip(MACHINE_JOBS, requests, strict=True):
         if not mac:
             jobs[job] = {"state": missing_state, "runs": []}
-            continue
-        reported_at = mac["reported_at"]
-        stale = now - datetime.fromisoformat(reported_at) > timedelta(minutes=20)
-        jobs[job] = {**mac["jobs"][job], "reported_at": reported_at, "stale": stale}
+        else:
+            reported_at = mac["reported_at"]
+            stale = now - datetime.fromisoformat(reported_at) > REPORT_STALE_AFTER
+            jobs[job] = {**mac["jobs"][job], "reported_at": reported_at, "stale": stale}
+        if request:
+            jobs[job]["run_requested_at"] = request["requested_at"]
     jobs["person-updates"] = person or {"state": missing_state, "runs": []}
     return jobs
 
@@ -237,3 +257,50 @@ async def get_automation_runs(response: Response, _: str = Depends(verify_admin)
             result = {"state": "unavailable", "runs": []}
         jobs[name] = result
     return {"jobs": jobs}
+
+
+async def request_machine_run(job: str, admin_id: str, now: datetime) -> dict:
+    redis = get_redis()
+    mac = await redis.get_json(MAC_REPORT)
+    if not mac or now - datetime.fromisoformat(mac["reported_at"]) > REPORT_STALE_AFTER:
+        raise HTTPException(status.HTTP_409_CONFLICT, "reporter_offline")
+    if mac["jobs"][job]["state"] == "running":
+        raise HTTPException(status.HTTP_409_CONFLICT, "run_in_progress")
+    request = {"requested_at": now.isoformat(), "requested_by": admin_id}
+    if not await redis.set_if_absent(RUN_REQUEST + job, json.dumps(request), RUN_REQUEST_TTL):
+        if await redis.exists(RUN_REQUEST + job):
+            raise HTTPException(status.HTTP_409_CONFLICT, "run_requested")
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "report_store_unavailable")
+    return {"job": job, "status": "requested", "requested_at": request["requested_at"]}
+
+
+def request_youtube_run(admin_id: str) -> dict:
+    if not settings.YOUTUBE_IMPORT_WORKER_TOKEN:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "worker_not_configured")
+    store = youtube_auto_import.YouTubeAutoImportStore(get_supabase_service())
+    try:
+        run = store.create_run("manual", admin_id)
+    except youtube_auto_import.RunConflict:
+        raise HTTPException(status.HTTP_409_CONFLICT, "run_in_progress")
+    return {"job": "youtube", "status": run["status"], "requested_at": run["created_at"]}
+
+
+def request_options_run(now: datetime) -> dict:
+    if not options_service.options_activity_service.collector.configured:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "options_data_not_configured")
+    # The latest session that has started today (ET); after-close outside trading hours.
+    session = options_service.due_session(now) or "post"
+    if not options_service.start_manual_run(session):
+        raise HTTPException(status.HTTP_409_CONFLICT, "run_in_progress")
+    return {"job": "options", "status": "running", "requested_at": now.isoformat()}
+
+
+@admin_router.post("/{job}/run", status_code=202)
+async def run_job_now(job: RunnableJob, admin_id: str = Depends(verify_admin)) -> dict:
+    """Start one automation job now, outside its schedule."""
+    now = datetime.now(timezone.utc)
+    if job == "youtube":
+        return await asyncio.to_thread(request_youtube_run, admin_id)
+    if job == "options":
+        return request_options_run(now)
+    return await request_machine_run(job, admin_id, now)
