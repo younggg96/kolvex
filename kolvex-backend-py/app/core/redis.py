@@ -3,6 +3,8 @@ Redis 缓存服务
 提供统一的缓存管理接口，支持连接池、键前缀管理、装饰器缓存等功能
 """
 
+import asyncio
+import contextlib
 import functools
 import hashlib
 import json
@@ -34,6 +36,7 @@ class RedisService:
     _pool: Optional[ConnectionPool] = None
     _client: Optional[redis.Redis] = None
     _initialized: bool = False
+    _failure_logged: bool = False
 
     def __new__(cls) -> "RedisService":
         """单例模式"""
@@ -83,11 +86,17 @@ class RedisService:
             await self._client.ping()
 
             self._initialized = True
+            self._failure_logged = False
             safe_url = redis_url.split("@")[-1] if "@" in redis_url else redis_url
             logger.info(f"✅ Redis 连接成功: {safe_url}")
 
         except Exception as e:
-            logger.warning(f"⚠️ Redis 连接失败，缓存功能将不可用: {e}")
+            if not self._failure_logged:
+                logger.warning(f"⚠️ Redis 连接失败，缓存功能暂不可用，将在后台重试: {e}")
+                self._failure_logged = True
+            if self._pool is not None:
+                with contextlib.suppress(Exception):
+                    await self._pool.disconnect()
             self._initialized = False
             self._client = None
             self._pool = None
@@ -457,13 +466,33 @@ def get_redis() -> RedisService:
     return redis_service
 
 
-async def init_redis() -> None:
-    """初始化 Redis（用于应用启动）"""
+REDIS_RECONNECT_SECONDS = 60
+_reconnect_task: Optional[asyncio.Task] = None
+
+
+async def _reconnect_until_connected(interval: float) -> None:
+    """启动时没连上 Redis 时在后台定期重试，连上后结束，不需要重启进程。"""
+    while not redis_service.is_connected:
+        await asyncio.sleep(interval)
+        await redis_service.initialize()
+
+
+async def init_redis(reconnect_interval: float = REDIS_RECONNECT_SECONDS) -> None:
+    """初始化 Redis（用于应用启动）；失败时在后台持续重连。"""
+    global _reconnect_task
     await redis_service.initialize()
+    if not redis_service.is_connected and (_reconnect_task is None or _reconnect_task.done()):
+        _reconnect_task = asyncio.create_task(_reconnect_until_connected(reconnect_interval))
 
 
 async def close_redis() -> None:
     """关闭 Redis（用于应用关闭）"""
+    global _reconnect_task
+    if _reconnect_task is not None:
+        _reconnect_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await _reconnect_task
+        _reconnect_task = None
     await redis_service.close()
 
 

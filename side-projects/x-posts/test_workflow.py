@@ -129,45 +129,37 @@ class WorkflowTests(unittest.TestCase):
         path = self.root / "Library" / "LaunchAgents" / f"{workflow.LABEL}.plist"
         self.assertEqual(plistlib.loads(path.read_bytes())["StartInterval"], 2700)
 
-    def test_daily_browser_mode_is_remembered_and_passed_to_collector(self):
-        self.assertEqual(workflow.browser_mode(self.root), "dedicated")
-        with (
-            patch.object(workflow.sys, "platform", "darwin"),
-            patch.object(workflow.Path, "home", return_value=self.root),
-            patch.object(workflow, "deploy_runtime", return_value=self.root),
-            patch.object(workflow.subprocess, "run"),
-        ):
-            workflow.schedule("install", 120, "daily")
-            workflow.schedule("install", 120)
-        self.assertEqual(workflow.browser_mode(self.root), "daily")
-        daemon = self.root / "Library" / "LaunchAgents" / f"{workflow.DAEMON_LABEL}.plist"
-        config = plistlib.loads(daemon.read_bytes())
-        self.assertEqual(config["ProgramArguments"][-1], "serve")
-        self.assertTrue(config["KeepAlive"])
-        directory = self.root / "run"
-        directory.mkdir()
-        process = Mock(returncode=0)
-        with patch.object(workflow.subprocess, "Popen", return_value=process) as popen:
-            workflow.collect(directory, 5, self.root)
-        self.assertEqual(popen.call_args.kwargs["env"]["KOLVEX_X_BROWSER"], "daily")
-
-    def test_dedicated_mode_removes_daemon_and_pause_stops_both(self):
-        daemon = self.root / "Library" / "LaunchAgents" / f"{workflow.DAEMON_LABEL}.plist"
+    def test_install_removes_the_old_chrome_daemon_and_pause_stops_it(self):
+        agents = self.root / "Library" / "LaunchAgents"
+        agents.mkdir(parents=True)
+        legacy = agents / f"{workflow.LEGACY_DAEMON_LABEL}.plist"
+        legacy.write_bytes(plistlib.dumps({"Label": workflow.LEGACY_DAEMON_LABEL}))
+        (self.root / "state").mkdir()
+        (self.root / "state" / "browser.json").write_text('{"mode": "daily"}')
         with (
             patch.object(workflow.sys, "platform", "darwin"),
             patch.object(workflow.Path, "home", return_value=self.root),
             patch.object(workflow, "deploy_runtime", return_value=self.root),
             patch.object(workflow.subprocess, "run") as run,
         ):
-            workflow.schedule("install", 120, "daily")
-            self.assertTrue(daemon.exists())
+            workflow.schedule("install", 120)
+            self.assertFalse(legacy.exists())
+            self.assertFalse((self.root / "state" / "browser.json").exists())
             run.reset_mock()
             workflow.schedule("pause")
             stopped = [call.args[0][-1] for call in run.call_args_list]
-            workflow.schedule("install", 120, "dedicated")
-        self.assertFalse(daemon.exists())
-        self.assertIn(f"gui/{workflow.os.getuid()}/{workflow.DAEMON_LABEL}", stopped)
+        self.assertIn(f"gui/{workflow.os.getuid()}/{workflow.LEGACY_DAEMON_LABEL}", stopped)
         self.assertIn(f"gui/{workflow.os.getuid()}/{workflow.LABEL}", stopped)
+
+    def test_collector_runs_browser_mjs_without_extra_environment(self):
+        directory = self.root / "run"
+        directory.mkdir()
+        process = Mock(returncode=0)
+        with patch.object(workflow.subprocess, "Popen", return_value=process) as popen:
+            self.assertEqual(workflow.collect(directory, 5, self.root), 0)
+        command = popen.call_args.args[0]
+        self.assertEqual(command[1:], [str(self.root / "browser.mjs"), "collect", str(directory)])
+        self.assertNotIn("env", popen.call_args.kwargs)
 
     def test_scheduler_uses_shell_every_two_hours_without_a_model(self):
         with (

@@ -1,19 +1,19 @@
 # 小红书每日情绪 · 本机自动采集
 
-每天由本机定时任务（macOS LaunchAgent）在**你日常使用、已登录小红书的 Chrome** 里读取小红书搜索结果，再用 DeepSeek V4.1 Flash（`deepseek-flash`）给帖子标情绪、归纳话题，经过与后台导入**相同的校验**后写入 `xhs_daily_sentiment`。功能说明见 [docs/xhs-sentiment.md](../../docs/xhs-sentiment.md)。
+每天由本机定时任务（macOS LaunchAgent）在**你已登录小红书的 Aside 浏览器**里读取小红书搜索结果，再用 DeepSeek V4.1 Flash（`deepseek-flash`）给帖子标情绪、归纳话题，经过与后台导入**相同的校验**后写入 `xhs_daily_sentiment`。功能说明见 [docs/xhs-sentiment.md](../../docs/xhs-sentiment.md)。
 
 浏览器操作不调用任何模型；模型只看采集到的文字，不操作浏览器。
 
-## 浏览器：借用 X 的日常 Chrome 常驻连接
+## 浏览器：Aside
 
-不另开浏览器，也不另建 Chrome 配置目录。X 采集的常驻连接进程 `app.kolvex.x-posts.browser`（`side-projects/x-posts/browser.mjs serve`）已经保持着一条你点过「允许」的日常 Chrome 连接；小红书采集通过同一个 Unix socket 请它在**新标签页**里跑 `collect.mjs` 的 `collectInSession`，跑完关掉这些标签页，不碰你自己的标签，也不退出 Chrome。这样 Chrome 只需要确认一次连接。
+`collect.mjs` 启动 `aside mcp`，只调用其中的 `repl` 工具，在 Aside 的**新标签页**里逐步执行固定的 Playwright 式步骤（通用接口见 [`side-projects/aside/aside-page.mjs`](../aside/aside-page.mjs)），跑完关掉这些标签页，不碰你自己的标签，也不退出 Aside。不调用 Aside 的 AI（`exec`）。和 X 采集各自开会话，同时运行也互不等待。
 
 前提：
 
-- 已启用 X 的日常 Chrome 模式：`./side-projects/x-posts/run.sh install --browser daily`，Chrome 里打开了 `chrome://inspect/#remote-debugging` 的「允许远程调试」。X 的 `browser.mjs` 改过以后要重新执行这条命令，常驻进程才会拿到新代码，Chrome 会再弹一次确认。
-- 日常 Chrome 已登录小红书。
-- 21:30 时 Chrome 开着。没开或者没连上，当天记为 `browser_unavailable`，不写库。
-- 如果 X 正在用这条连接采集，小红书会每分钟重试一次，最多等 30 分钟。
+- Aside 正在运行，`aside` CLI 已登录（`aside login`），默认路径 `~/.local/bin/aside`（可用 `KOLVEX_ASIDE_BIN` 指定）。
+- `~/Library/Application Support/Kolvex/aside.json` 的 `profile` 指向已登录小红书的浏览器配置（与 X、恐慌贪婪采集共用；可用 `KOLVEX_ASIDE_PROFILE` 覆盖）。
+- 21:30 时 Aside 开着。连不上 Aside 时当天这次记为 `browser_unavailable`（原因 `aside_unavailable`），不写库；当天还可再试一次。
+- 旧方案（借用 X 的日常 Chrome 常驻连接）已移除。
 
 ## 首次设置
 
@@ -83,9 +83,10 @@ node --test collect.test.mjs
 
 ## 已知局限
 
+- 2026-12-02 改到 Aside 后实测（只采集，不调模型、不写库）：一轮约 3.5 分钟，5 个默认关键词共 265 条帖子，全部带 `xsec_token` 链接，「最新」排序成功，5 篇深读都拿到正文和热评，无警告。
 - 2026-11-27 在日常 Chrome 里实测（`--no-ai`）：一轮约 3 分钟，当时 4 个关键词（美股、英伟达、特斯拉、纳斯达克）共采到 279–332 条帖子，全部带 note_id、`xsec_token` 链接、作者和时间；5 篇深读都拿到了正文和热评。小红书改版后，`status` 会显示 `empty`，或者带 `no_cards:<关键词>` 警告。
 - 同日用一轮采集（266 条）跑通了 DeepSeek 归纳和校验，没有写库：183 条判为美股相关，生成了 12 个话题、5 条传闻，出处全部能回到采集到的帖子。DeepSeek 的 `json_object` 模式要求提示词里出现 "json"，否则返回 400；这类失败的原因会带上 DeepSeek 的报错原文（`deepseek_http_400:…`）。
 - 关键词「特斯拉」搜出来的大多是买车、租车帖，基本都会被判为无关（这一轮 70 条里 0 条相关），所以默认关键词改成了不含个股名的通用词；个股讨论会在这些词的结果里自然出现。
 - 「最新」排序的做法是悬停 `div.filter` 打开 `.filter-panel`，点击文字为「最新」的 `div.tags`，再确认它变成 `.active` 才算成功。失败时记 `sort_latest_unavailable` 警告，页面的覆盖说明里会写明；当时面板的结构写进 `raw.json` 的 `diagnostics.sort`，方便排查。
-- 采集时会在日常 Chrome 里打开新标签页（跑完会关掉）；机器休眠、用户退出登录、或者 Chrome 没开时不会采集。
-- 小红书风控针对的是日常 Chrome 里登录的那个账号。
+- 采集时会在 Aside 里打开新标签页（跑完会关掉）；机器休眠、用户退出登录、或者 Aside 没开时不会采集。
+- 小红书风控针对的是 Aside 里登录的那个账号。

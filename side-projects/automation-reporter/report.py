@@ -47,7 +47,9 @@ REASONS = {
     "no_raw_output",
     "interrupted",
     "rate_limited",
+    # Older Chrome-based runs; current collectors report aside_unavailable instead.
     "daily_chrome_unavailable",
+    "aside_unavailable",
     "browser_error",
     "collection_interrupted",
     "limit",

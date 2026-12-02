@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, ChevronDown, RefreshCw } from "lucide-react";
+import { Activity, ArrowUpRight, ChevronDown, RefreshCw } from "lucide-react";
 import { useCopy } from "@/components/decision/shared";
 import { Button } from "@/components/ui/button";
 import { ContentLoading } from "@/components/ui/content-loading";
@@ -115,6 +115,7 @@ const eventLabels: Record<string, [string, string]> = {
   collection_interrupted: ["Collection interrupted", "采集中断"],
   rate_limited: ["Rate limited", "站点限流"],
   daily_chrome_unavailable: ["Chrome connection unavailable", "Chrome 连接不可用"],
+  aside_unavailable: ["Aside browser unavailable", "Aside 浏览器不可用"],
   browser_error: ["Browser error", "浏览器操作失败"],
   limit: ["Run limit reached before checkpoint", "达到本轮采集上限，未到检查点"],
   profile_unavailable: ["Profile unavailable", "博主主页不可用"],
@@ -195,7 +196,16 @@ function eventLabel(code: string, c: Copy): string {
 const disclosureClass =
   "min-h-11 cursor-pointer list-none rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden";
 
-export default function AutomationRunsPanel({ adminId }: { adminId: string }) {
+type JobId = (typeof jobs)[number][0];
+
+export default function AutomationRunsPanel({
+  adminId,
+  onOpen,
+}: {
+  adminId: string;
+  /** Opens the admin section that manages this job (settings, manual run, imports). */
+  onOpen?: (job: JobId) => void;
+}) {
   const c = useCopy();
   const { data, loading, refreshing, error, refresh } = useCachedResource(
     `admin:automation-runs:${adminId}`,
@@ -214,11 +224,8 @@ export default function AutomationRunsPanel({ adminId }: { adminId: string }) {
   const count = new Intl.NumberFormat(c("en-US", "zh-CN"));
 
   return (
-    <section aria-labelledby="automation-runs-heading" className="space-y-3">
-      <header className="flex items-center justify-between gap-3">
-        <h2 id="automation-runs-heading" className="text-lg font-semibold">
-          {c("Scheduled jobs", "自动任务")}
-        </h2>
+    <section aria-label={c("Scheduled jobs", "自动任务")} className="space-y-3">
+      <header className="flex items-center justify-end gap-3">
         <Button variant="outline" size="sm" onClick={refresh} disabled={loading || refreshing}>
           <RefreshCw
             className={cn("h-4 w-4", refreshing && "motion-safe:animate-spin")}
@@ -301,7 +308,7 @@ export default function AutomationRunsPanel({ adminId }: { adminId: string }) {
                     </summary>
 
                     <div className="space-y-2 pb-3 pl-2 pr-2 sm:pl-10">
-                      <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                         {job.reported_at && (
                           <span>
                             {c("Last report", "最近上报")} · {time(job.reported_at)}
@@ -316,6 +323,16 @@ export default function AutomationRunsPanel({ adminId }: { adminId: string }) {
                           <span>
                             {c("Last exit code", "最近退出码")} · {job.exit_code}
                           </span>
+                        )}
+                        {onOpen && (
+                          <Button
+                            variant="text"
+                            className="ms-auto gap-1 text-xs font-semibold"
+                            onClick={() => onOpen(id)}
+                          >
+                            {c("Manage", "去管理")}
+                            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+                          </Button>
                         )}
                       </div>
                       {job.runs.length === 0 ? (

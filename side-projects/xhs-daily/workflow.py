@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Daily Xiaohongshu sentiment: local Playwright collection → DeepSeek digest → validated upsert.
+"""Daily Xiaohongshu sentiment: local Aside browser collection → DeepSeek digest → validated upsert.
 
 launchd starts this once a day at RUN_TIME (Pacific). If the Mac was asleep, launchd runs it on
 wake; a wake-up before RUN_AFTER_HOUR is skipped rather than collecting a thin early-morning sample
@@ -37,9 +37,9 @@ RUN_TIME = (21, 30)  # Pacific time (this Mac's local time zone).
 RUN_AFTER_HOUR = RUN_TIME[0]
 MAX_ATTEMPTS_PER_DAY = 2
 STOP_FOR_DAY = {"login_required", "blocked"}
-# Up to 30 minutes waiting for an X run on the shared Chrome connection, then the collection.
+# A normal run takes a few minutes in Aside.
 COLLECT_TIMEOUT_SECONDS = 3600
-BROWSER_DAEMON_LABEL = "app.kolvex.x-posts.browser"
+ASIDE_MODULE = ROOT.parent / "aside" / "aside-page.mjs"
 TABLE = "xhs_daily_sentiment"
 
 
@@ -259,6 +259,9 @@ def deploy_runtime():
     with workflow_lock(destination):
         for name in RUNTIME_FILES:
             shutil.copy2(ROOT / name, destination / name)
+        # collect.mjs imports ../aside/aside-page.mjs; keep the same layout in the runtime.
+        (destination.parent / "aside").mkdir(exist_ok=True)
+        shutil.copy2(ASIDE_MODULE, destination.parent / "aside" / ASIDE_MODULE.name)
         if (ROOT / "config.json").exists() and not (destination / "config.json").exists():
             shutil.copy2(ROOT / "config.json", destination / "config.json")
         backend = runtime / "kolvex-backend-py"
@@ -357,15 +360,12 @@ def schedule(action):
     subprocess.run(["launchctl", "enable", f"{target}/{LABEL}"], check=True)
     subprocess.run(["launchctl", "bootstrap", target, str(path)], check=True)
     print(
-        f"已启用小红书每日采集：每天 {RUN_TIME[0]}:{RUN_TIME[1]:02d}（本机时间）用日常 Chrome 采集一轮。"
+        f"已启用小红书每日采集：每天 {RUN_TIME[0]}:{RUN_TIME[1]:02d}（本机时间）在 Aside 浏览器里采集一轮。"
     )
-    daemon = Path.home() / "Library" / "LaunchAgents" / f"{BROWSER_DAEMON_LABEL}.plist"
-    if not daemon.exists():
-        print(
-            "注意：没有找到日常 Chrome 常驻连接进程。请先运行 "
-            "./side-projects/x-posts/run.sh install --browser daily，并在 Chrome 弹窗里点允许。"
-        )
-    print("请确认日常 Chrome 已登录小红书。")
+    print(
+        "请确认 Aside 正在运行，并在 ~/Library/Application Support/Kolvex/aside.json "
+        "指定的浏览器配置里登录了小红书。"
+    )
     return 0
 
 

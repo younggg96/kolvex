@@ -1,4 +1,5 @@
-/* Import in CUA REPL. All browser access uses the supplied temporary tab. */
+/* Shared X collector. browser.mjs runs it against an Aside tab (Playwright-style API).
+   All browser access uses the supplied temporary tab. */
 
 /** Runs in the page. Reads the profile header only when it belongs to `handle`. */
 export function readProfile(handle) {
@@ -124,7 +125,10 @@ export async function createXCollector(tab, root, runDirectory) {
         if (stale >= 5 || order.size >= source.max_posts || scroll === source.max_scrolls) break;
         await tab.pressKey(null, "PageDown");
       }
-    } catch {
+    } catch (error) {
+      // Logged to the run's browser.log; URLs are dropped so no tokens are kept.
+      const detail = String(error?.message || "").split("\n")[0].replace(/https?:\/\/\S+/g, "<url>").slice(0, 200);
+      console.error(`${handle}: browser_error (${error?.name || "Error"}: ${detail})`);
       reason = "browser_error";
     }
     await saveCapture();

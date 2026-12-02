@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 本地 worker | `side-projects/youtube-notes/auto_import.py`（`./start.sh worker`） | 每分钟向后端领取任务；有任务时读取网站未追踪视频（同 `batch untracked`），本地获取字幕（同 `batch run --transcript-only`，无字幕用 MLX Whisper），逐个把字幕发给后端 |
 | 后端 | `kolvex-backend-py/app/services/youtube_auto_import.py`、`app/api/routes/youtube_auto_import.py` | 管理排队、定时、进度；用 DeepSeek 分析字幕，再走与「JSON 导入」相同的校验和写入（`YouTubeStockOpinionService.upload_import`） |
-| 管理后台 | `/dashboard/admin` →「YouTube 导入」→「自动导入」 | 显示定时、worker 是否在线、最近 5 次运行与每个视频结果；「立即运行」 |
+| 管理后台 | `/dashboard/admin?tab=youtube`（「博主内容」→「YouTube 导入」→「自动导入」） | 显示定时、worker 是否在线、最近 5 次运行与每个视频结果；「立即运行」 |
 
 字幕需要在 Mac 上获取（YouTube 常拦截云服务器 IP，Whisper 依赖 Apple Silicon），所以 worker 跑在本地；DeepSeek Key 只在后端。
 

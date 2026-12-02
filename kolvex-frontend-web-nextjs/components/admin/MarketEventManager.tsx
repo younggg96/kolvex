@@ -11,11 +11,7 @@ import {
   EVENT_CATEGORIES,
 } from "@/lib/marketEvents";
 
-async function request<T>(
-  query = "",
-  body?: string,
-  signal?: AbortSignal,
-): Promise<T> {
+async function request<T>(query = "", body?: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`/api/admin/market-events${query}`, {
     method: body === undefined ? "GET" : "POST",
     headers: { "Content-Type": "application/json" },
@@ -66,8 +62,7 @@ export default function MarketEventManager() {
         if (!controller.signal.aborted) setList(data);
       })
       .catch(() => {
-        if (!controller.signal.aborted)
-          setListError("无法读取事件列表，请刷新重试。");
+        if (!controller.signal.aborted) setListError("无法读取事件列表，请刷新重试。");
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -93,11 +88,10 @@ export default function MarketEventManager() {
   return (
     <div className="min-w-0 space-y-6">
       <div className="space-y-2">
-        <h2 className="text-xl font-semibold">重大事件管理</h2>
         <p id="event-help" className="text-sm leading-6 text-muted-foreground">
           粘贴或上传 kolvex-market-events/1.0 JSON，校验预览后保存。同一 ID
-          会覆盖原事件，其他事件保留。published 且 importance 为 high 或 is_hot
-          为 true 的事件，才会在行情日历中显示；draft 和 cancelled
+          会覆盖原事件，其他事件保留。published 且 importance 为 high 或 is_hot 为 true
+          的事件，才会在行情日历中显示；draft 和 cancelled
           可用于下架。日历仅展示美东时间上周、本周和下周。
         </p>
         <a
@@ -110,22 +104,22 @@ export default function MarketEventManager() {
       </div>
       <SettingsGroup>
         <SettingsRow input label={<label htmlFor="event-file">上传 JSON（最大 1 MB）</label>}>
-        <Input
-          id="event-file"
-          type="file"
-          accept=".json,application/json"
-          disabled={busy || dirty}
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (!file) return;
-            void run(async () => {
-              if (file.size > 1024 * 1024) throw new Error("JSON 超过 1 MB。");
-              update((await file.text()).replace(/^\uFEFF/, ""));
-            });
-          }}
-        />
-      </SettingsRow>
+          <Input
+            id="event-file"
+            type="file"
+            accept=".json,application/json"
+            disabled={busy || dirty}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (!file) return;
+              void run(async () => {
+                if (file.size > 1024 * 1024) throw new Error("JSON 超过 1 MB。");
+                update((await file.text()).replace(/^\uFEFF/, ""));
+              });
+            }}
+          />
+        </SettingsRow>
       </SettingsGroup>
       <div className="space-y-2">
         <label htmlFor="event-json" className="text-sm font-medium">
@@ -151,10 +145,7 @@ export default function MarketEventManager() {
             void run(async () => {
               if (new TextEncoder().encode(text).length > 1024 * 1024)
                 throw new Error("JSON 超过 1 MB。");
-              const result = await request<{ payload: MarketEventEnvelope }>(
-                "?validate=1",
-                text,
-              );
+              const result = await request<{ payload: MarketEventEnvelope }>("?validate=1", text);
               setPreview(result.payload);
             })
           }
@@ -166,10 +157,7 @@ export default function MarketEventManager() {
           onClick={() =>
             void run(async () => {
               if (!preview) return;
-              const result = await request<{ saved: number }>(
-                "",
-                JSON.stringify(preview),
-              );
+              const result = await request<{ saved: number }>("", JSON.stringify(preview));
               setMessage(`已保存 ${result.saved} 个事件。`);
               setDirty(false);
               setPreview(null);
@@ -179,11 +167,7 @@ export default function MarketEventManager() {
         >
           保存事件
         </Button>
-        <Button
-          variant="ghost"
-          disabled={busy || !text}
-          onClick={() => update("")}
-        >
+        <Button variant="ghost" disabled={busy || !text} onClick={() => update("")}>
           清空编辑器
         </Button>
         {busy && (
@@ -213,21 +197,17 @@ export default function MarketEventManager() {
       )}
       {preview && (
         <section className="space-y-4">
-          <h3 className="font-semibold">
-            保存预览 · {preview.events.length} 个事件
-          </h3>
+          <h3 className="font-semibold">保存预览 · {preview.events.length} 个事件</h3>
           <p className="text-sm text-muted-foreground">
-            保存将更新这些 ID 的全部字段。若要下架，将 status 改为 draft 或
-            cancelled 后重新保存。
+            保存将更新这些 ID 的全部字段。若要下架，将 status 改为 draft 或 cancelled 后重新保存。
           </p>
           <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card [&>li]:px-4">
             {preview.events.map((event) => (
               <li key={event.id} className="break-words py-3 text-sm">
                 <strong>{event.title}</strong>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {event.id} · {event.event_date} ·{" "}
-                  {EVENT_CATEGORIES[event.category][1]} · {event.status} ·{" "}
-                  {event.importance}
+                  {event.id} · {event.event_date} · {EVENT_CATEGORIES[event.category][1]} ·{" "}
+                  {event.status} · {event.importance}
                   {event.is_hot && " · 热门"}
                 </p>
               </li>
@@ -254,27 +234,18 @@ export default function MarketEventManager() {
         ) : loading ? (
           <AdminRowsSkeleton label="正在加载事件列表" />
         ) : !list?.events.length ? (
-          <p className="text-sm text-muted-foreground">
-            暂无事件，请导入第一份 JSON。
-          </p>
+          <p className="text-sm text-muted-foreground">暂无事件，请导入第一份 JSON。</p>
         ) : (
           <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card [&>li]:px-4">
             {list.events.map((event) => (
-              <li
-                key={event.id}
-                className="flex items-start justify-between gap-4 py-4"
-              >
+              <li key={event.id} className="flex items-start justify-between gap-4 py-4">
                 <div className="min-w-0">
                   <p className="text-xs text-muted-foreground">
                     {event.event_date} · {event.status} · {event.importance}
                     {event.is_hot && " · 热门"}
                   </p>
-                  <p className="mt-1 break-words text-sm font-semibold">
-                    {event.title}
-                  </p>
-                  <p className="mt-1 break-all text-xs text-muted-foreground">
-                    {event.id}
-                  </p>
+                  <p className="mt-1 break-words text-sm font-semibold">{event.title}</p>
+                  <p className="mt-1 break-all text-xs text-muted-foreground">{event.id}</p>
                 </div>
                 <Button
                   size="sm"

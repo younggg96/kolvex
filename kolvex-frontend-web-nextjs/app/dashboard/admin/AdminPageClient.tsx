@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { SettingsGroup, SettingsRow } from "@/components/ui/settings-group";
 import { SearchInput } from "@/components/ui/search-input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import dynamic from "next/dynamic";
 
 // The options tab is the only admin tab that draws charts; keep recharts out of the page's first load.
@@ -30,19 +31,58 @@ const OptionsActivityManager = dynamic(() => import("@/components/admin/OptionsA
   loading: () => <Skeleton className="h-64 w-full rounded-xl" />,
 });
 
-const DIRECT_ADMIN_TABS = new Set([
-  "automations",
-  "x",
-  "events",
-  "fear-greed",
-  "briefs",
-  "options",
-  "email",
-  "youtube",
-  "institutions",
-  "person-updates",
-  "xhs",
-]);
+/**
+ * Admin sections, grouped so the top switcher stays short. Each item id is the
+ * `?tab=` value, so older deep links (e.g. `?tab=fear-greed`) keep working.
+ */
+const ADMIN_GROUPS = [
+  {
+    id: "system",
+    label: ["System", "系统"],
+    items: [
+      ["automations", "Scheduled jobs", "自动任务"],
+      ["database", "Database", "数据库"],
+      ["users", "Users", "用户"],
+    ],
+  },
+  {
+    id: "creators",
+    label: ["Creator content", "博主内容"],
+    items: [
+      ["creators", "YouTube opinions", "YouTube 观点"],
+      ["youtube", "YouTube import", "YouTube 导入"],
+      ["x", "X", "X 内容"],
+      ["xhs", "RedNote", "小红书情绪"],
+    ],
+  },
+  {
+    id: "market",
+    label: ["Market data", "市场数据"],
+    items: [
+      ["events", "Market events", "重大事件"],
+      ["options", "Options activity", "期权异动"],
+      ["fear-greed", "Fear & Greed", "恐慌与贪婪"],
+      ["person-updates", "Updates", "动态"],
+      ["institutions", "Superinvestors", "超级投资者"],
+    ],
+  },
+  {
+    id: "publishing",
+    label: ["Briefs & email", "日报与邮件"],
+    items: [
+      ["briefs", "Daily briefs", "日报"],
+      ["email", "Email", "邮件设置"],
+    ],
+  },
+] as const;
+
+type AdminGroup = (typeof ADMIN_GROUPS)[number]["id"];
+type AdminTab = (typeof ADMIN_GROUPS)[number]["items"][number][0];
+
+const groupOf = (tab: AdminTab): AdminGroup =>
+  ADMIN_GROUPS.find((group) => group.items.some(([id]) => id === tab))!.id;
+const isAdminTab = (value: string | undefined): value is AdminTab =>
+  ADMIN_GROUPS.some((group) => group.items.some(([id]) => id === value));
 
 interface AdminUser {
   id: string;
@@ -68,6 +108,18 @@ export default function AdminPageClient({ initialTab }: { initialTab?: string })
   const [total, setTotal] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [tab, setTab] = useState<AdminTab>(isAdminTab(initialTab) ? initialTab : "automations");
+  // Remembers the last sub-section of each group, so switching back lands where you left.
+  const [lastTab, setLastTab] = useState<Partial<Record<AdminGroup, AdminTab>>>({});
+  const group = groupOf(tab);
+
+  const openTab = useCallback((next: AdminTab) => {
+    setTab(next);
+    setLastTab((previous) => ({ ...previous, [groupOf(next)]: next }));
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", next);
+    window.history.replaceState(window.history.state, "", url);
+  }, []);
 
   const refresh = useCallback(async () => {
     if (!profile?.is_admin) return;
@@ -119,19 +171,13 @@ export default function AdminPageClient({ initialTab }: { initialTab?: string })
           className="mx-auto min-h-0 w-full px-[16px] pb-8 pt-6 md:px-8 md:pt-8"
         >
           <div className="space-y-8">
-            <Skeleton className="h-4 w-32 rounded-md" />
-            <div className="grid grid-cols-3 border-y border-border">
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="flex flex-col gap-2 py-4 pr-4">
-                  <Skeleton className="h-3.5 w-14 rounded-md" />
-                  <Skeleton className="h-6 w-16 rounded-md" />
-                </div>
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-1">
-              {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-                <Skeleton key={i} className="h-10 w-20 rounded-full" />
-              ))}
+            <div className="space-y-4">
+              <Skeleton className="h-10 w-80 max-w-full rounded-full" />
+              <div className="flex gap-4 border-b border-border pb-3">
+                {[0, 1, 2].map((i) => (
+                  <Skeleton key={i} className="h-4 w-16 rounded-md" />
+                ))}
+              </div>
             </div>
             <div>
               <div className="border-b border-border py-2.5">
@@ -161,52 +207,53 @@ export default function AdminPageClient({ initialTab }: { initialTab?: string })
   return (
     <DashboardLayout title="管理后台">
       <div className="mx-auto min-h-0 w-full  flex-1 space-y-8 overflow-y-auto overscroll-contain px-[16px] pb-8 pt-6 md:px-8 md:pt-8">
-        <SettingsGroup label="概览">
-          {[
-            { label: "数据表", value: tableCount },
-            { label: "记录总数", value: recordCount },
-            { label: "用户", value: total },
-          ].map((item) => (
-            <SettingsRow key={item.label} label={item.label}>
-              <span className="figure text-base font-semibold text-foreground">
-                {item.value.toLocaleString()}
-              </span>
-            </SettingsRow>
-          ))}
-        </SettingsGroup>
-
         {error && (
           <p role="alert" className="rounded-3xl bg-negative/10 px-4 py-3 text-sm text-foreground">
             {error}
           </p>
         )}
 
-        <Tabs
-          defaultValue={initialTab && DIRECT_ADMIN_TABS.has(initialTab) ? initialTab : "database"}
-        >
-          <TabsList className="max-w-full flex-wrap h-auto">
-            <TabsTrigger value="database">数据库</TabsTrigger>
-            <TabsTrigger value="users">用户</TabsTrigger>
-            <TabsTrigger value="automations">{c("Automations", "自动任务")}</TabsTrigger>
-            <TabsTrigger value="creators">博主观点</TabsTrigger>
-            <TabsTrigger value="youtube">YouTube 导入</TabsTrigger>
-            <TabsTrigger value="x">X 内容</TabsTrigger>
-            <TabsTrigger value="xhs">{c("Xiaohongshu", "小红书情绪")}</TabsTrigger>
-            <TabsTrigger value="events">重大事件</TabsTrigger>
-            <TabsTrigger value="fear-greed">{c("Fear & Greed", "恐慌与贪婪")}</TabsTrigger>
-            <TabsTrigger value="briefs">日报管理</TabsTrigger>
-            <TabsTrigger value="person-updates">{c("动态 · Updates", "动态")}</TabsTrigger>
-            <TabsTrigger value="options">期权异动</TabsTrigger>
-            <TabsTrigger value="email">邮件设置</TabsTrigger>
-            <TabsTrigger value="institutions">超级投资者</TabsTrigger>
+        <SegmentedControl
+          label={c("Admin sections", "管理分区")}
+          semantics="nav"
+          value={group}
+          onChange={(next) => {
+            const target = ADMIN_GROUPS.find((item) => item.id === next)!;
+            openTab(lastTab[next] ?? target.items[0][0]);
+          }}
+          options={ADMIN_GROUPS.map((item) => ({
+            value: item.id,
+            label: c(item.label[0], item.label[1]),
+          }))}
+        />
+
+        <Tabs value={tab} onValueChange={(next) => openTab(next as AdminTab)}>
+          <TabsList variant="default">
+            {ADMIN_GROUPS.find((item) => item.id === group)!.items.map(([id, en, zh]) => (
+              <TabsTrigger key={id} value={id}>
+                {c(en, zh)}
+              </TabsTrigger>
+            ))}
           </TabsList>
 
           <TabsContent value="automations" className="mt-6">
-            <AutomationRunsPanel key={profile.id} adminId={profile.id} />
+            <AutomationRunsPanel key={profile.id} adminId={profile.id} onOpen={openTab} />
           </TabsContent>
 
-          <TabsContent value="database" className="mt-6">
-            <SettingsGroup label="数据表">
+          <TabsContent value="database" className="mt-6 space-y-8">
+            <SettingsGroup label={c("Overview", "概览")}>
+              {[
+                { label: c("Tables", "数据表"), value: tableCount },
+                { label: c("Total records", "记录总数"), value: recordCount },
+              ].map((item) => (
+                <SettingsRow key={item.label} label={item.label}>
+                  <span className="figure text-base font-semibold text-foreground">
+                    {item.value.toLocaleString()}
+                  </span>
+                </SettingsRow>
+              ))}
+            </SettingsGroup>
+            <SettingsGroup label={c("Tables", "数据表")}>
               {Object.entries(tables).map(([name, count]) => (
                 <SettingsRow
                   key={name}

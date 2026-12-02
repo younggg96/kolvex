@@ -4,9 +4,8 @@ import { mkdtemp, mkdir, copyFile, writeFile, readFile, rm } from "node:fs/promi
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
-import {
-  allowedRunDirectory, browserTab, describeFailure, requestCollect, serveCollections, shouldConnect, signedIn,
-} from "./browser.mjs";
+// Headless Chrome only serves fixture pages to test the collector logic; production runs in Aside.
+import { browserTab, collectRun, describeFailure, signedIn } from "./browser.mjs";
 import { createXCollector } from "./collect-in-cua.mjs";
 
 test("Playwright adapter preserves original text and safe checkpoint evidence", async () => {
@@ -50,9 +49,8 @@ test("Playwright adapter preserves original text and safe checkpoint evidence", 
 test("login failures explain the cause without leaking URLs", () => {
   const timeout = Object.assign(new Error("locator.waitFor: Timeout 900000ms exceeded."), { name: "TimeoutError" });
   assert.match(describeFailure(timeout, "login"), /15 分钟/);
-  assert.match(describeFailure(new Error("Target page, context or browser has been closed")), /窗口被关闭/);
-  assert.match(describeFailure(Object.assign(new Error("x"), { name: "DailyChromeUnavailable" })), /remote-debugging/);
-  assert.match(describeFailure(new Error("Failed to create a ProcessSingleton for your profile directory")), /另一个 Chrome/);
+  assert.match(describeFailure(new Error("Target page, context or browser has been closed")), /标签页被关闭/);
+  assert.match(describeFailure(Object.assign(new Error("x"), { name: "AsideUnavailable" })), /aside\.json/);
   const other = describeFailure(new TypeError("bad https://x.com/i/flow?token=abc\nstack"));
   assert.match(other, /TypeError/);
   assert.doesNotMatch(other, /token|stack/);
@@ -71,75 +69,30 @@ test("signed-in detection accepts the narrow-window profile link", async () => {
   }
 });
 
-test("daemon asks Chrome for approval at most once per debugging session", () => {
-  const idle = { connected: false, connecting: null, failedSignature: null };
-  assert.equal(shouldConnect({ ...idle, signature: "1:9222" }), true);
-  // Chrome not running or remote debugging off: nothing to ask.
-  assert.equal(shouldConnect({ ...idle, signature: null }), false);
-  // A prompt is already waiting, or the connection is up.
-  assert.equal(shouldConnect({ ...idle, connecting: Promise.resolve(), signature: "1:9222" }), false);
-  assert.equal(shouldConnect({ ...idle, connected: true, signature: "1:9222" }), false);
-  // Declined or unanswered: stay quiet until Chrome restarts with a new session.
-  assert.equal(shouldConnect({ ...idle, signature: "1:9222", failedSignature: "1:9222" }), false);
-  assert.equal(shouldConnect({ ...idle, signature: "2:9222", failedSignature: "1:9222" }), true);
-});
-
-test("daemon socket runs one collection at a time and rejects foreign directories", async () => {
-  const base = await mkdtemp(join(tmpdir(), "kx-"));
-  const path = join(base, "s.sock");
-  const run = join(base, "run-1");
-  let release;
-  const seen = [];
-  const server = await serveCollections({
-    path,
-    base,
-    run: async (directory, signal) => {
-      seen.push(directory);
-      await new Promise(done => { release = done; });
-      return signal.aborted ? 130 : 0;
-    },
-  });
+test("a signed-out Aside session marks every source login_required", async () => {
+  const root = await mkdtemp(join(tmpdir(), "kolvex-x-login-"));
   try {
-    const first = requestCollect(run, path);
-    await new Promise(done => setTimeout(done, 50));
-    assert.equal(await requestCollect(join(base, "run-2"), path), 75);
-    assert.equal(await requestCollect("/etc", path), 64);
-    assert.equal(await requestCollect(join(base, "..", "x"), path), 64);
-    release();
-    assert.equal(await first, 0);
-    assert.deepEqual(seen, [run]);
+    await writeFile(join(root, "plan.json"), JSON.stringify({ sources: [{ username: "a" }, { username: "b" }] }));
+    const closed = [];
+    const session = {
+      async newPage() {
+        return {
+          setDefaultTimeout() {},
+          setDefaultNavigationTimeout() {},
+          goto: async () => null,
+          locator: () => ({ first: () => ({ waitFor: async () => { throw Object.assign(new Error("t"), { name: "TimeoutError" }); } }) }),
+          close: async () => { closed.push(true); },
+        };
+      },
+    };
+    assert.equal(await collectRun(session, root), 2);
+    for (const handle of ["a", "b"]) {
+      const summary = JSON.parse(await readFile(join(root, handle + "-summary.json"), "utf8"));
+      assert.equal(summary.reason, "login_required");
+    }
+    assert.equal(closed.length, 1);
   } finally {
-    server.close();
-    await rm(base, { recursive: true, force: true });
-  }
-  await assert.rejects(requestCollect(run, path), { name: "BrowserDaemonUnavailable" });
-  assert.equal(allowedRunDirectory("relative/dir", "/tmp"), false);
-});
-
-test("daemon routes Xiaohongshu jobs only to that collector's data folder", async () => {
-  const base = await mkdtemp(join(tmpdir(), "kx-"));
-  const path = join(base, "s.sock");
-  const xhsBase = join(base, "xhs");
-  const seen = [];
-  const server = await serveCollections({
-    path,
-    base: join(base, "x"),
-    xhsBase,
-    run: async (directory, _signal, request) => {
-      seen.push([directory, request.job, request.options]);
-      return 0;
-    },
-  });
-  try {
-    const xhsRun = join(xhsBase, "run-1");
-    assert.equal(await requestCollect(xhsRun, path, { job: "xhs", options: { deepReads: 2 } }), 0);
-    // An X run directory is not a valid Xiaohongshu directory, and the reverse.
-    assert.equal(await requestCollect(join(base, "x", "run-1"), path, { job: "xhs" }), 64);
-    assert.equal(await requestCollect(xhsRun, path), 64);
-    assert.deepEqual(seen, [[xhsRun, "xhs", { deepReads: 2 }]]);
-  } finally {
-    server.close();
-    await rm(base, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true });
   }
 });
 

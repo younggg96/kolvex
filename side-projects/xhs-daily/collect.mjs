@@ -1,19 +1,14 @@
-// Read public Xiaohongshu search results in the user's own signed-in Chrome.
-// The X collector's daemon (app.kolvex.x-posts.browser) holds the one approved Chrome connection;
-// this script asks it over a user-only Unix socket to run collectInSession in new tabs, which are
-// closed afterwards. The user's own tabs and Chrome itself are never touched.
+// Read public Xiaohongshu search results in the user's own signed-in Aside browser.
+// collectInSession runs in new Aside tabs (Playwright-style calls through ../aside/aside-page.mjs),
+// which are closed afterwards. The user's own tabs and Aside itself are never touched.
 // Facts only: note ids, titles, raw times, like counts, and a few hot comments (text + likes).
 // No model drives the browser. Captchas and login walls stop the run; they are never bypassed.
-import { access, writeFile } from "node:fs/promises";
-import { createConnection } from "node:net";
-import { homedir } from "node:os";
+import { writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const socketPath = process.env.KOLVEX_X_BROWSER_SOCKET
-  || join(homedir(), "Library", "Application Support", "Kolvex", "x-browser.sock");
-const BUSY_RETRY_MS = 60000;
-const BUSY_WAIT_MS = 30 * 60000;
+import { AsideSession, readConfig } from "../aside/aside-page.mjs";
+
 const ORIGIN = "https://www.xiaohongshu.com";
 
 // Selectors come from the public web app and may change; a miss is reported, never guessed around.
@@ -275,7 +270,7 @@ async function signedIn(page, timeout) {
     .waitFor({ state: "visible", timeout }).then(() => true, () => false);
 }
 
-/** Runs inside the daemon with its approved Chrome connection. Returns an exit code. */
+/** Runs in an open browser session (an AsideSession in production). Returns an exit code. */
 export async function collectInSession(session, directory, input, signal) {
   const options = collectorOptions(input);
   const warnings = new Set();
@@ -322,61 +317,39 @@ export async function collectInSession(session, directory, input, signal) {
   return result.status === "complete" ? 0 : 1;
 }
 
-/** One request to the daemon. Resolves its exit code; 75 means it is busy with an X run. */
-export function requestDaemon(directory, options, path = socketPath) {
-  return new Promise((done, fail) => {
-    const socket = createConnection(path);
-    let buffer = "";
-    socket.setEncoding("utf8");
-    socket.on("connect", () => socket.write(JSON.stringify({ job: "xhs", directory, options }) + "\n"));
-    socket.on("data", chunk => { buffer += chunk; });
-    socket.on("end", () => {
-      try {
-        done(JSON.parse(buffer.trim()).code);
-      } catch {
-        fail(Object.assign(new Error("no reply"), { name: "BrowserDaemonUnavailable" }));
-      }
-    });
-    socket.on("error", error => fail(["ENOENT", "ECONNREFUSED"].includes(error.code)
-      ? Object.assign(new Error(error.code), { name: "BrowserDaemonUnavailable" })
-      : error));
-  });
-}
-
-/** Wait out an X run in progress, then collect. Always leaves a raw.json behind. */
-export async function collectViaDaemon(directory, options, {
-  path = socketPath, retryMs = BUSY_RETRY_MS, waitMs = BUSY_WAIT_MS,
+/** Open Aside, collect, close the tabs. Always leaves a raw.json behind. */
+export async function collectWithAside(directory, options, {
+  openSession = () => AsideSession.open(readConfig()), signal,
 } = {}) {
-  const deadline = Date.now() + waitMs;
-  let code;
-  let reason = "browser_unavailable";
+  let session;
   try {
-    for (;;) {
-      code = await requestDaemon(directory, options, path);
-      if (code !== 75 || Date.now() + retryMs > deadline) break;
-      await new Promise(done => setTimeout(done, retryMs));
-    }
-    if (code === 75) reason = "browser_busy";
+    session = await openSession();
   } catch (error) {
-    if (error.name !== "BrowserDaemonUnavailable") throw error;
-    code = 2;
-    reason = "daemon_not_running";
-  }
-  const raw = join(directory, "raw.json");
-  if (!(await access(raw).then(() => true, () => false))) {
-    // The daemon could not reach Chrome (closed, or remote debugging off) or never ran the job.
-    await writeFile(raw, JSON.stringify({
-      status: "browser_unavailable", reason, captured_at: new Date().toISOString(), posts: [], deep_reads: [], warnings: [],
+    if (error.name !== "AsideUnavailable") throw error;
+    // Aside is not running, its CLI is signed out, or the configured profile is gone.
+    await writeFile(join(directory, "raw.json"), JSON.stringify({
+      status: "browser_unavailable", reason: "aside_unavailable", captured_at: new Date().toISOString(),
+      posts: [], deep_reads: [], warnings: [],
     }), { mode: 0o600 });
+    return 2;
   }
-  return code;
+  try {
+    return await collectInSession(session, directory, options, signal);
+  } finally {
+    await session.close();
+  }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const [command, directory, optionsJson] = process.argv.slice(2);
   const run = async () => {
     if (command === "collect" && directory) {
-      return collectViaDaemon(resolve(directory), collectorOptions(optionsJson ? JSON.parse(optionsJson) : {}));
+      const controller = new AbortController();
+      // collectInSession stops between steps and still writes raw.json; the session closes its tabs.
+      for (const name of ["SIGTERM", "SIGINT"]) process.once(name, () => controller.abort());
+      return collectWithAside(resolve(directory), collectorOptions(optionsJson ? JSON.parse(optionsJson) : {}), {
+        signal: controller.signal,
+      });
     }
     console.error("usage: collect.mjs collect <directory> [options-json]");
     return 2;

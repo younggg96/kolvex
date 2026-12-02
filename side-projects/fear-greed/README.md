@@ -1,9 +1,9 @@
 # CNN 恐慌与贪婪指数采集
 
-用本机浏览器（Playwright + Google Chrome）打开 CNN 指数页，截取页面自己加载的图表 JSON，发给 Kolvex 后端写库。功能说明和解析规则见 [docs/fear-greed.md](../../docs/fear-greed.md)。
+用本机 Aside 浏览器（`aside repl`，不调用模型）在新标签页打开 CNN 指数页，取出页面自己加载的图表 JSON，发给 Kolvex 后端写库，用完关掉标签页。需要 Aside 正在运行、CLI 已登录；浏览器配置读 `~/Library/Application Support/Kolvex/aside.json`（与 X、小红书采集共用）。功能说明和解析规则见 [docs/fear-greed.md](../../docs/fear-greed.md)。
 
 ```bash
-./setup.sh                      # 建 .venv 并安装 Playwright（没装 Chrome 时加 --chromium）
+./setup.sh                      # 建 .venv（只用标准库，不再需要 Playwright）
 cp .env.worker.example .env.worker   # 填 KOLVEX_API_URL 和 KOLVEX_WORKER_TOKEN
 ./start.sh --dry-run            # 只抓取并打印摘要，不写库
 ./start.sh                      # 抓取并同步一次
@@ -11,4 +11,6 @@ cp .env.worker.example .env.worker   # 填 KOLVEX_API_URL 和 KOLVEX_WORKER_TOKE
 ./install_worker.sh --uninstall # 移除
 ```
 
-日志：`logs/collect.log`。失败（CNN 拦截、页面没加载数据、后端拒绝）会记一行原因并以非零状态退出，不写任何数据。
+日志：`logs/collect.log`。失败（Aside 没开、CNN 拦截、页面没加载数据、后端拒绝）会记一行原因并以非零状态退出，不写任何数据。
+
+测试：`python3 -m unittest discover -s side-projects/fear-greed -p 'test_*.py'`

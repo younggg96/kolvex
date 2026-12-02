@@ -2,7 +2,7 @@
   "name": "kolvex-x-local-collector",
   "private": true,
   "type": "module",
-  "dependencies": {
+  "devDependencies": {
     "playwright-core": "^1.65.0"
   }
 }

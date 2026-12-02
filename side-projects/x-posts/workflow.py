@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run public X collection with local Playwright, then commit validated exports."""
+"""Run public X collection in the user's Aside browser, then commit validated exports."""
 
 import argparse
 import fcntl
@@ -22,7 +22,9 @@ import sync
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parents[1]
 LABEL = "app.kolvex.x-posts"
-DAEMON_LABEL = "app.kolvex.x-posts.browser"
+# The old daily-Chrome connection daemon; removed on install now that collection runs in Aside.
+LEGACY_DAEMON_LABEL = "app.kolvex.x-posts.browser"
+ASIDE_MODULE = ROOT.parent / "aside" / "aside-page.mjs"
 
 
 def deploy_runtime():
@@ -43,12 +45,14 @@ def deploy_runtime():
             "extract-posts.js",
             "run.sh",
             "package.json",
-            "package-lock.json",
             "COLLECTOR.md",
             "README.md",
         )
         for name in files:
             shutil.copy2(ROOT / name, destination / name)
+        # browser.mjs imports ../aside/aside-page.mjs; keep the same layout in the runtime.
+        (destination.parent / "aside").mkdir(exist_ok=True)
+        shutil.copy2(ASIDE_MODULE, destination.parent / "aside" / ASIDE_MODULE.name)
         # Seed public data once. Never copy the browser profile or its credentials.
         if not (destination / "sources.json").exists():
             shutil.copy2(ROOT / "sources.json", destination / "sources.json")
@@ -103,37 +107,14 @@ def deploy_runtime():
             check=True,
             stdout=subprocess.DEVNULL,
         )
-        npm = shutil.which("npm")
-        if not npm:
-            raise RuntimeError("npm is required to install the browser runtime.")
-        subprocess.run(
-            [npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
-            cwd=destination,
-            check=True,
-            stdout=subprocess.DEVNULL,
-        )
+        # Playwright is no longer needed at runtime: the browser is Aside.
+        shutil.rmtree(destination / "node_modules", ignore_errors=True)
+        (destination / "package-lock.json").unlink(missing_ok=True)
         (destination / ".runtime-ready").touch(mode=0o600)
         return destination
 
 
 DEFAULT_INTERVAL_MINUTES = 120
-BROWSER_MODES = ("dedicated", "daily")
-
-
-def browser_mode(root=ROOT):
-    """dedicated: Playwright's own Chrome profile; daily: attach to the user's running Chrome."""
-    mode = (sync.read_json(root / "state" / "browser.json", {}) or {}).get("mode")
-    return mode if mode in BROWSER_MODES else "dedicated"
-
-
-def set_browser_mode(root, mode):
-    sync.atomic_json(root / "state" / "browser.json", {"mode": mode})
-
-
-def browser_env(root=ROOT):
-    return {**os.environ, "KOLVEX_X_BROWSER": browser_mode(root)}
-
-
 def load_agent(path, config, target):
     """Write a LaunchAgent and (re)load it."""
     label = config["Label"]
@@ -164,61 +145,38 @@ def load_agent(path, config, target):
     subprocess.run(["launchctl", "bootstrap", target, str(path)], check=True)
 
 
-def schedule(action, interval_minutes=DEFAULT_INTERVAL_MINUTES, browser=None):
+def schedule(action, interval_minutes=DEFAULT_INTERVAL_MINUTES):
     if sys.platform != "darwin":
         raise RuntimeError("The built-in scheduler requires macOS launchd.")
     agents = Path.home() / "Library" / "LaunchAgents"
     path = agents / f"{LABEL}.plist"
-    daemon_path = agents / f"{DAEMON_LABEL}.plist"
+    legacy_path = agents / f"{LEGACY_DAEMON_LABEL}.plist"
     target = f"gui/{os.getuid()}"
     if action == "schedule-status":
-        code = subprocess.call(["launchctl", "print", f"{target}/{LABEL}"])
-        if daemon_path.exists():
-            subprocess.call(["launchctl", "print", f"{target}/{DAEMON_LABEL}"])
-        return code
+        return subprocess.call(["launchctl", "print", f"{target}/{LABEL}"])
     if action in ("pause", "uninstall"):
-        for label, agent in ((LABEL, path), (DAEMON_LABEL, daemon_path)):
+        for label, agent in ((LABEL, path), (LEGACY_DAEMON_LABEL, legacy_path)):
             subprocess.run(["launchctl", "bootout", f"{target}/{label}"], check=False)
             if action == "uninstall":
                 agent.unlink(missing_ok=True)
-        print("已停用本地 X 定时采集（含日常 Chrome 常驻连接）。")
+        print("已停用本地 X 定时采集。")
         return 0
     runtime_root = deploy_runtime()
-    if browser:
-        set_browser_mode(runtime_root, browser)
     log_dir = runtime_root / "state"
     log_dir.mkdir(parents=True, exist_ok=True)
+    # Collection now runs in Aside: stop and remove the old daily-Chrome connection daemon.
+    subprocess.run(
+        ["launchctl", "bootout", f"{target}/{LEGACY_DAEMON_LABEL}"],
+        check=False,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    legacy_path.unlink(missing_ok=True)
+    (runtime_root / "state" / "browser.json").unlink(missing_ok=True)
     environment = {
         "PATH": os.environ.get("PATH", "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"),
         "NODE_BIN": node_binary(),
     }
-    daily = browser_mode(runtime_root) == "daily"
-    if daily:
-        # Holds one approved Chrome connection so scheduled runs need no new approval.
-        load_agent(
-            daemon_path,
-            {
-                "Label": DAEMON_LABEL,
-                "ProgramArguments": [node_binary(), str(runtime_root / "browser.mjs"), "serve"],
-                "WorkingDirectory": str(runtime_root),
-                "RunAtLoad": True,
-                "KeepAlive": True,
-                "ThrottleInterval": 60,
-                "ProcessType": "Interactive",
-                "EnvironmentVariables": environment,
-                "StandardOutPath": str(log_dir / "browser-daemon.log"),
-                "StandardErrorPath": str(log_dir / "browser-daemon.log"),
-            },
-            target,
-        )
-    else:
-        subprocess.run(
-            ["launchctl", "bootout", f"{target}/{DAEMON_LABEL}"],
-            check=False,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        daemon_path.unlink(missing_ok=True)
     load_agent(
         path,
         {
@@ -234,10 +192,7 @@ def schedule(action, interval_minutes=DEFAULT_INTERVAL_MINUTES, browser=None):
         },
         target,
     )
-    label = "日常 Chrome · 常驻连接" if daily else "专用 Chrome"
-    print(f"已启用本地 X 定时采集（Playwright · {label}），每 {interval_minutes} 分钟执行一次。")
-    if daily:
-        print("常驻连接进程正在连接日常 Chrome，请在 Chrome 弹出的确认框里点允许。")
+    print(f"已启用本地 X 定时采集（Aside 浏览器），每 {interval_minutes} 分钟执行一次。")
     return 0
 
 
@@ -257,7 +212,7 @@ def workflow_lock(root):
 
 
 def collect(directory, timeout, root=ROOT):
-    """Launch the deterministic browser collector without a model."""
+    """Launch the deterministic Aside browser collector without a model."""
     command = [node_binary(), str(root / "browser.mjs"), "collect", str(directory)]
     log_path = directory / "browser.log"
     with log_path.open("w") as log:
@@ -265,7 +220,6 @@ def collect(directory, timeout, root=ROOT):
         process = subprocess.Popen(
             command,
             stdin=subprocess.DEVNULL,
-            env=browser_env(root),
             stdout=log,
             stderr=log,
             text=True,
@@ -459,11 +413,6 @@ def main():
         default=DEFAULT_INTERVAL_MINUTES,
         help="Minutes between scheduled runs (minimum 30)",
     )
-    commands.choices["install"].add_argument(
-        "--browser",
-        choices=BROWSER_MODES,
-        help="dedicated: separate Chrome profile; daily: your running Chrome (kept if omitted)",
-    )
     add = commands.add_parser("add")
     add.add_argument("profiles", nargs="+")
     sentiment = commands.add_parser(
@@ -494,13 +443,13 @@ def main():
     if args.command == "install":
         if args.interval_minutes < 30:
             parser.error("Interval must be at least 30 minutes to stay gentle on X")
-        return schedule("install", args.interval_minutes, args.browser)
+        return schedule("install", args.interval_minutes)
     if args.command in ("pause", "uninstall", "schedule-status"):
         return schedule(args.command)
     if args.command == "login":
         with workflow_lock(ROOT):
             code = subprocess.call(
-                [node_binary(), str(ROOT / "browser.mjs"), "login"], env=browser_env(ROOT)
+                [node_binary(), str(ROOT / "browser.mjs"), "login"]
             )
         if code:
             sync.atomic_json(

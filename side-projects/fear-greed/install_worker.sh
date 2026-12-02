@@ -30,7 +30,7 @@ cat > "$plist" <<PLIST
   <array><string>$root/start.sh</string></array>
   <key>WorkingDirectory</key><string>$root</string>
   <key>EnvironmentVariables</key>
-  <dict><key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
+  <dict><key>PATH</key><string>$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
   <key>RunAtLoad</key><true/>
   <key>StartInterval</key><integer>$((minutes * 60))</integer>
   <key>StandardOutPath</key><string>$root/logs/collect.log</string>

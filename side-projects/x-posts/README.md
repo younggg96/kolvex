@@ -2,7 +2,7 @@
 
 首批目标：`https://x.com/MentoviaX`。
 
-默认由本机 Playwright 定时任务（macOS LaunchAgent）每 2 小时采集公开 Posts，导入 Kolvex 生产库，再执行 DeepSeek 逐帖分析和媒体归档。整个流程不调用 Codex 或其他 AI 来操作浏览器。设置方法见下文「Playwright 自动同步」，停止规则见 [COLLECTOR.md](./COLLECTOR.md)。
+默认由本机定时任务（macOS LaunchAgent）每 2 小时在 Aside 浏览器里采集公开 Posts，导入 Kolvex 生产库，再执行 DeepSeek 逐帖分析和媒体归档。整个流程不调用 Codex 或其他 AI 来操作浏览器。设置方法见下文「Aside 自动同步」，停止规则见 [COLLECTOR.md](./COLLECTOR.md)。
 
 ## 最初手工导出
 
@@ -18,36 +18,29 @@
 
 原始数据和检查点被本目录 `.gitignore` 排除，不包含登录 Cookie、Token 或其他账号凭证。
 
-## Playwright 自动同步（默认）
+## Aside 自动同步（默认）
 
-入口为 `run.sh`，由 Python 编排 Playwright 采集、生产入库、DeepSeek 逐帖分析和媒体归档。浏览器操作不调用 Codex 或其他模型；只有入库后的逐帖摘要使用后端 `DEEPSEEK_API_KEY`。浏览器使用独立 Chrome 配置目录，由用户首次手动登录 X。脚本只读取公开时间线和详情页的渲染 DOM。
+入口为 `run.sh`，由 Python 编排浏览器采集、生产入库、DeepSeek 逐帖分析和媒体归档。浏览器是用户自己的 **Aside 浏览器**：`browser.mjs` 启动 `aside mcp`，只调用其中的 `repl` 工具，把固定的 Playwright 式步骤（打开页面、滚动、读取渲染 DOM）逐步发给 Aside 执行，不调用 Aside 的 AI（`exec`），也不调用 Codex 或其他模型；只有入库后的逐帖摘要使用后端 `DEEPSEEK_API_KEY`。通用接口在 [`side-projects/aside/aside-page.mjs`](../aside/aside-page.mjs)，小红书采集共用它。
 
-### 浏览器模式
-
-- `dedicated`（默认）：Playwright 自己启动一个专用 Chrome 配置目录，需要在其中单独登录 X（`run.sh login`）。
-- `daily`：连接你正在使用、已登录 X 的日常 Chrome。用 `./side-projects/x-posts/run.sh install --browser daily` 切换，设置会被记住。新版 Chrome 不允许自动化程序直接打开日常配置，所以需要你在日常 Chrome 打开 `chrome://inspect/#remote-debugging`，手动勾选「允许远程调试」，页面出现 `Server running at 127.0.0.1:9222` 才算生效。
-  - **常驻连接**：Chrome 每次被连接都会弹窗确认，所以 `install --browser daily` 会另装一个 LaunchAgent `app.kolvex.x-posts.browser`（`browser.mjs serve`，KeepAlive）。它连接一次、你点一次允许，之后一直保持连接；每 2 小时的定时任务通过仅当前用户可读写的 Unix socket（`~/Library/Application Support/Kolvex/x-browser.sock`）请求它采集，不再弹窗。
-  - 小红书每日采集（`side-projects/xhs-daily/`）也借用这条连接：请求里带 `"job": "xhs"`，常驻进程从小红书运行目录加载 `collect.mjs` 并在新标签页里采集，运行目录必须在 `xhs-worker/.../data/` 下。两边同时请求时后到的会收到 busy，小红书会自己重试。
-  - 需要再次点允许的情况：Chrome 退出重开、电脑重启、重新 `install`、常驻进程崩溃被重启、连接意外断开。常驻进程每 30 秒检查一次 Chrome 的调试端口是否开着（`DevToolsActivePort` 记录的端口），**每个 Chrome 调试会话最多弹一次窗**：弹窗会一直等你回来点允许（最长 12 小时），期间不会再弹新窗。弹窗被取消或超时后不再自动弹窗，直到 Chrome 退出重开或远程调试关了再开（端口关闭后重新打开；30 秒内完成的快速重启可能察觉不到）；想立即重试，执行 `launchctl kickstart -k gui/$(id -u)/app.kolvex.x-posts.browser`。等待确认期间到点的采集不会等待，直接记为 `daily_chrome_unavailable`，下一轮再试。
-  - 脚本只新开并关闭自己的标签页，结束时只断开连接，不关闭 Chrome，也不读取 Cookie。日志在运行目录 `state/browser-daemon.log`。
-  - 风险：开关打开期间，本机任何程序都能操控这个已登录的浏览器；常驻连接也让 Kolvex 一直保持对它的控制。不需要时请执行 `run.sh pause`（同时停掉常驻进程）并关掉开关。
-  - 采集时会在日常 Chrome 里短暂打开 X 标签页。Chrome 未运行、开关未开、弹窗未确认或常驻进程未运行时，本轮标记为 `daily_chrome_unavailable`，下一轮再试。
+- **浏览器配置**：读 `~/Library/Application Support/Kolvex/aside.json` 的 `profile`（`aside host profiles` 列出的 ID），必须是已登录 X 的那个配置；也可用环境变量 `KOLVEX_ASIDE_PROFILE` 覆盖。CLI 默认 `~/.local/bin/aside`，可用 `KOLVEX_ASIDE_BIN` 或 `aside.json` 的 `bin` 指定。小红书、恐慌贪婪采集读同一个文件。
+- **标签页**：每个账号开一个新标签页，跑完关掉；不动用户自己的标签页，也不退出 Aside。Aside 每次调用最多 120 秒，采集器按步骤调用，所以整轮时长不受此限制。
+- **不可用时**：Aside 没开、CLI 未登录（`aside login`）或配置不存在时，本轮各账号记为 `aside_unavailable`，下一轮再试。Aside 里 X 未登录时记为 `login_required`。
+- 旧的 Chrome 方案（专用 Chrome 配置目录、日常 Chrome 远程调试 + 常驻连接进程 `app.kolvex.x-posts.browser`）已移除；`install` 会停掉并删除旧的常驻连接 LaunchAgent。日常 Chrome 里的「允许远程调试」开关不再需要，可以关掉。
 
 **切换前先停用 Codex 自动化 `x-kolvex`**（在 Codex 桌面应用里关闭），否则两套采集会同时运行。两者共用检查点和数据库 ID 去重，不会写入重复帖子，但会重复打开 X。
 
 ### 首次设置
 
-在仓库根目录执行以下命令。后端虚拟环境与 `kolvex-backend-py/.env` 需要已有有效数据库连接，Node.js 版本至少为 20，并安装 Google Chrome。
+在仓库根目录执行以下命令。后端虚拟环境与 `kolvex-backend-py/.env` 需要已有有效数据库连接，Node.js 版本至少为 20，并安装 Aside（CLI 在 `~/.local/bin/aside`，已 `aside login`）。
 
 ```bash
-npm --prefix side-projects/x-posts ci --ignore-scripts
 ./side-projects/x-posts/run.sh install
-./side-projects/x-posts/run.sh login
+./side-projects/x-posts/run.sh login   # 仅当 Aside 里 X 还没登录时需要
 ```
 
-`login` 打开专用 Chrome，等待用户手动完成登录。确认登录成功后自动关闭登录窗口，恢复已安装的定时任务并立即开始首轮同步。登录等待最多 15 分钟。若 X 限制登录或要求验证，由用户在浏览器里处理；脚本不会自动提交账号密码或绕过验证。
+`login` 在 Aside 里打开 X，等待用户手动完成登录（最多 15 分钟），确认后关闭该标签页，恢复已安装的定时任务并立即开始首轮同步。若 X 限制登录或要求验证，由用户在 Aside 里处理；脚本不会自动提交账号密码或绕过验证。
 
-`install` 创建当前 macOS 用户的 LaunchAgent，默认每 120 分钟运行一次；可用 `./side-projects/x-posts/run.sh install --interval-minutes 60` 调整，最短 30 分钟。重新 `login` 会保留已选间隔。首次安装本身不会立即采集。登录成功会开始首轮；以后由系统调度。无需保持终端打开，但需要本机开机、用户会话与网络可用。机器休眠或用户退出登录期间不能保证采集。专用配置目录可能在运行时打开 Chrome 窗口。
+`install` 创建当前 macOS 用户的 LaunchAgent，默认每 120 分钟运行一次；可用 `./side-projects/x-posts/run.sh install --interval-minutes 60` 调整，最短 30 分钟。重新 `login` 会保留已选间隔。首次安装本身不会立即采集。无需保持终端打开，但需要本机开机、用户会话、Aside 运行与网络可用。机器休眠或用户退出登录期间不能保证采集。
 
 ### 日常命令
 
@@ -75,25 +68,28 @@ npm --prefix side-projects/x-posts ci --ignore-scripts
 
 ### 数据与恢复
 
-每轮先恢复以前的导出并重试已保存批次，再生成 `plan.json`。旧运行目录里的完整导出若早于当前检查点（之后已有更新的扫描），恢复时跳过，不会回退检查点。某个旧目录校验失败时只把目录名记入 `workflow.json` 的 `recovery_errors`，本轮照常采集，该目录保留到下一轮再试。Playwright 调用共享采集器 `collect-in-cua.mjs`，按帖子 ID 去重、展开长文、验证非置顶检查点。所有导出先经过 `sync.py ingest` 的相同校验逻辑，再使用已有原子导入流程入库。数据库确认后才更新本地检查点。随后与 `sync.py finish` 一样处理分析队列和媒体清单；即使本轮没有新帖也会重试。分析或归档失败只记录错误类型，不影响已入库正文，下一轮继续。未配置 `DEEPSEEK_API_KEY` 时帖子照常入库，分析留在队列中。
+每轮先恢复以前的导出并重试已保存批次，再生成 `plan.json`。旧运行目录里的完整导出若早于当前检查点（之后已有更新的扫描），恢复时跳过，不会回退检查点。某个旧目录校验失败时只把目录名记入 `workflow.json` 的 `recovery_errors`，本轮照常采集，该目录保留到下一轮再试。`browser.mjs` 调用共享采集器 `collect-in-cua.mjs`，按帖子 ID 去重、展开长文、验证非置顶检查点。所有导出先经过 `sync.py ingest` 的相同校验逻辑，再使用已有原子导入流程入库。数据库确认后才更新本地检查点。随后与 `sync.py finish` 一样处理分析队列和媒体清单；即使本轮没有新帖也会重试。分析或归档失败只记录错误类型，不影响已入库正文，下一轮继续。未配置 `DEEPSEEK_API_KEY` 时帖子照常入库，分析留在队列中。
 
 采集异常、缺少账号摘要或扫描未完成时，结果标记 `partial`，可入库完整正文并保留旧边界。订阅者专属帖和经详情页确认只有引用内容的帖记入摘要的 `unavailable`，不入库，也不再阻止检查点；遇到它们时继续向下扫描到旧检查点。完整扫描即使全是已入库帖子，也会提交一个只用于推进检查点的批次（数据库按 ID 跳过，不重复写入）。采集器单轮超时默认 90 分钟（`run --timeout` 可改）。数据库失败记录为 `failed`，数据留在本地，下轮重试。整轮文件锁防止同一终端工作流重叠。
 
 `run` 返回 0 表示全部来源完成安全扫描，返回 1 表示部分完成、失败或已有任务运行。安装后脚本运行目录为 `~/Library/Application Support/Kolvex/x-worker/side-projects/x-posts/`，用于避开 macOS 对 Documents 的后台访问限制。仓库中的 `run.sh` 会自动转发到该目录。首次安装复制已有公开数据和检查点，专用浏览器需要重新手动登录；后续 `install` 更新代码、X 相关后端服务（入库、分析、媒体）及 Supabase/DeepSeek 配置，保留运行数据。运行目录的 `.env` 权限为 600。
 
-结果位于运行目录的 `state/workflow.json` 和每轮目录的 `workflow-result.json`；浏览器日志为 `browser.log`。系统日志为 `state/scheduler.log` 与 `state/scheduler-error.log`。
+结果位于运行目录的 `state/workflow.json` 和每轮目录的 `workflow-result.json`；浏览器日志为 `browser.log`（采集中途出错时记一行错误类型和去掉链接的简短原因）。系统日志为 `state/scheduler.log` 与 `state/scheduler-error.log`。
 
-Chrome 自行保存在运行目录下的专用目录 `state/chrome-profile/` 的登录状态。程序不读取或导出 Cookie、Token、Local Storage，不复制日常 Chrome 配置。该目录及原始数据均被 gitignore 排除。日志也不记录账号密码或数据库密钥。
+登录状态由 Aside 自己保管。程序不读取或导出 Cookie、Token、Local Storage。原始数据被 gitignore 排除。日志也不记录账号密码或数据库密钥。
 
 ### 本机设置状态
 
 2026-11-26 用户要求改为 Playwright 自动采集，不再使用 Codex。代码默认间隔改为 2 小时，并补齐入库后的分析与媒体归档。需要本机执行 `install` 和 `login` 才会生效；Codex 自动化需在其应用中手动停用。此前专用 Chrome 的登录曾受到 X 限制，若再次出现需在窗口内手动处理。
 
+2026-12-02 用户要求所有浏览器自动化改在 Aside 里运行：采集改为通过 `aside mcp` 驱动 Aside 标签页，移除专用 Chrome 与日常 Chrome 常驻连接。需要重新执行 `run.sh install` 生效。
+
 ### 验证
 
 ```bash
 kolvex-backend-py/venv/bin/python -m unittest discover -s side-projects/x-posts -p 'test_*.py' -q
-node --test side-projects/x-posts/extract-posts.test.cjs side-projects/x-posts/browser.test.mjs
+npm --prefix side-projects/x-posts ci --ignore-scripts   # 仅测试需要：本机无头 Chrome 只用来加载假页面验证采集逻辑
+node --test side-projects/x-posts/extract-posts.test.cjs side-projects/x-posts/browser.test.mjs side-projects/aside/aside-page.test.mjs
 ```
 
 ### 每日情绪

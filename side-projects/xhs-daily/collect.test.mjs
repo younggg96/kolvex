@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import {
   collectorOptions,
-  collectViaDaemon,
+  collectWithAside,
   DEFAULTS,
   isRecent,
   parseCommentTotal,
@@ -63,55 +62,41 @@ test("options keep only known, bounded values", () => {
   assert.equal("evil" in options, false);
 });
 
-// A fake daemon: answers each request with the next code; on 0 it writes raw.json like the real one.
-async function fakeDaemon(codes) {
-  const base = await mkdtemp(join(tmpdir(), "kxhs-"));
-  const path = join(base, "s.sock");
-  const requests = [];
-  const server = createServer(socket => {
-    socket.setEncoding("utf8");
-    socket.once("data", async line => {
-      const request = JSON.parse(line);
-      requests.push(request);
-      const code = codes.shift();
-      if (code === 0) await writeFile(join(request.directory, "raw.json"), JSON.stringify({ status: "complete" }));
-      socket.end(JSON.stringify({ code }) + "\n");
-    });
-  });
-  await new Promise(done => server.listen(path, done));
-  return { base, path, requests, close: () => new Promise(done => server.close(done)) };
-}
-
-test("waits while the daemon is busy with an X run, then collects", async () => {
-  const daemon = await fakeDaemon([75, 75, 0]);
-  try {
-    const code = await collectViaDaemon(daemon.base, { deepReads: 1 }, { path: daemon.path, retryMs: 5, waitMs: 1000 });
-    assert.equal(code, 0);
-    assert.equal(daemon.requests.length, 3);
-    assert.deepEqual(daemon.requests[0], { job: "xhs", directory: daemon.base, options: { deepReads: 1 } });
-    assert.equal(JSON.parse(await readFile(join(daemon.base, "raw.json"), "utf8")).status, "complete");
-  } finally {
-    await daemon.close();
-    await rm(daemon.base, { recursive: true, force: true });
-  }
-});
-
-test("a missing daemon or a Chrome it cannot reach still leaves an honest raw.json", async () => {
+test("an unreachable Aside still leaves an honest raw.json", async () => {
   const base = await mkdtemp(join(tmpdir(), "kxhs-"));
   try {
-    assert.equal(await collectViaDaemon(base, {}, { path: join(base, "none.sock") }), 2);
+    const openSession = async () => { throw Object.assign(new Error("not running"), { name: "AsideUnavailable" }); };
+    assert.equal(await collectWithAside(base, {}, { openSession }), 2);
     const raw = JSON.parse(await readFile(join(base, "raw.json"), "utf8"));
-    assert.deepEqual([raw.status, raw.reason, raw.posts], ["browser_unavailable", "daemon_not_running", []]);
+    assert.deepEqual([raw.status, raw.reason, raw.posts], ["browser_unavailable", "aside_unavailable", []]);
   } finally {
     await rm(base, { recursive: true, force: true });
   }
-  const daemon = await fakeDaemon([2]);
+});
+
+test("a signed-out session stops the day as login_required and closes the session", async () => {
+  const base = await mkdtemp(join(tmpdir(), "kxhs-"));
+  let closed = false;
+  const page = {
+    setDefaultTimeout() {},
+    setDefaultNavigationTimeout() {},
+    url: () => "https://www.xiaohongshu.com/explore",
+    goto: async () => null,
+    locator: () => ({
+      first: () => ({
+        waitFor: async () => { throw Object.assign(new Error("t"), { name: "TimeoutError" }); },
+        isVisible: async () => false,
+      }),
+      innerText: async () => "",
+    }),
+  };
+  const openSession = async () => ({ newPage: async () => page, close: async () => { closed = true; } });
   try {
-    assert.equal(await collectViaDaemon(daemon.base, {}, { path: daemon.path }), 2);
-    const raw = JSON.parse(await readFile(join(daemon.base, "raw.json"), "utf8"));
-    assert.equal(raw.reason, "browser_unavailable");
+    assert.equal(await collectWithAside(base, {}, { openSession }), 1);
+    const raw = JSON.parse(await readFile(join(base, "raw.json"), "utf8"));
+    assert.deepEqual([raw.status, raw.reason], ["login_required", "not_signed_in"]);
+    assert.equal(closed, true);
   } finally {
-    await daemon.close();
-    await rm(daemon.base, { recursive: true, force: true });
+    await rm(base, { recursive: true, force: true });
   }
 });

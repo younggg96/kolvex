@@ -2,15 +2,15 @@
 
 Web「市场概览」右侧栏顶部（自选股上方）显示最新 CNN Fear & Greed Index 分数、观察日期和最近一个月的走势（以最新观察日期往前推一个自然月）。分数下方是一条横向分档刻度，带分数标记，按 CNN 的五档区间（0–25、25–45、45–55、55–75、75–100）分色。分数范围为 0 至 100。评级按 CNN 原始评级展示，留空时只显示分数。页面链接至 [CNN 指数原页](https://www.cnn.com/markets/fear-and-greed)。
 
-市场指数卡片中的 Cboe VIX 沿用原来的自动行情来源。生产库中曾为手动 VIX 方案创建空表 `vix_daily_bars`，对应迁移保留以匹配线上记录。CNN 指数的数据由本机 Playwright 脚本自动同步，管理员 CSV 导入保留作补数和纠错。
+市场指数卡片中的 Cboe VIX 沿用原来的自动行情来源。生产库中曾为手动 VIX 方案创建空表 `vix_daily_bars`，对应迁移保留以匹配线上记录。CNN 指数的数据由本机脚本在 Aside 浏览器里自动同步，管理员 CSV 导入保留作补数和纠错。
 
-## 自动同步（本机 Playwright）
+## 自动同步（本机 Aside 浏览器）
 
-CNN 拒绝普通 HTTP 客户端，所以由本机浏览器打开 [CNN 指数页](https://www.cnn.com/markets/fear-and-greed)，截取页面自己请求的图表数据（`production.dataviz.cnn.io/index/fearandgreed/graphdata`），原样发给后端。
+CNN 拒绝普通 HTTP 客户端，所以由本机 Aside 浏览器（`aside repl`，不调用模型）打开 [CNN 指数页](https://www.cnn.com/markets/fear-and-greed)，等页面请求图表数据（`production.dataviz.cnn.io/index/fearandgreed/graphdata`）后，在页面里再取一次同一地址，原样发给后端。
 
 | 部分 | 位置 | 作用 |
 | --- | --- | --- |
-| 本机脚本 | `side-projects/fear-greed/collect.py`（`./start.sh`） | 用本机 Google Chrome（无头模式）打开 CNN 页面，截取图表 JSON，带 `X-Worker-Token` POST 给后端。没截到数据或后端拒绝时以非零状态退出，不写任何数据 |
+| 本机脚本 | `side-projects/fear-greed/collect.py`（`./start.sh`） | 在 Aside 新标签页打开 CNN 页面（用完即关），取出图表 JSON，带 `X-Worker-Token` POST 给后端。没截到数据或后端拒绝时以非零状态退出，不写任何数据 |
 | 定时 | `side-projects/fear-greed/install_worker.sh [分钟]` | 安装 macOS LaunchAgent `app.kolvex.fear-greed`，登录后立即跑一次，之后每 60 分钟（可改，最少 15）跑一次；日志在 `logs/collect.log`。Mac 休眠时不跑，唤醒后补跑 |
 | 后端 | `POST /api/v1/fear-greed/worker/cnn` | 校验 `FEAR_GREED_WORKER_TOKEN`（为空则返回 503，整个功能关闭），解析后按日期 upsert，`updated_by` 为空表示自动同步 |
 | 管理后台 | `/dashboard/admin?tab=fear-greed` 顶部 | 显示是否开启、最新一天的日期 / 分数 / 来源（自动同步或管理员导入）/ 更新时间；开启时超过 24 小时没更新会提示检查 Mac |
@@ -26,7 +26,7 @@ CNN 拒绝普通 HTTP 客户端，所以由本机浏览器打开 [CNN 指数页]
 1. 在 Railway API 服务设置 `FEAR_GREED_WORKER_TOKEN`（随机长字符串），部署后端和 Web。
 2. 在 Mac 上：`cd side-projects/fear-greed && ./setup.sh`，复制 `.env.worker.example` 为 `.env.worker` 并填写 `KOLVEX_API_URL`、`KOLVEX_WORKER_TOKEN`。
 3. `./start.sh --dry-run` 试抓（不写库），再 `./start.sh` 同步一次，确认后台显示「自动同步」，最后 `./install_worker.sh`。
-4. 无头模式被 CNN 拦截时，在 `.env.worker` 设 `FEAR_GREED_HEADLESS=false`；没装 Chrome 时运行 `./setup.sh --chromium` 并设 `FEAR_GREED_BROWSER_CHANNEL=`。
+4. 需要 Aside 正在运行、Aside CLI 已登录（`aside login`）。浏览器配置读 `~/Library/Application Support/Kolvex/aside.json` 的 `profile`（与 X、小红书采集共用），也可用环境变量 `KOLVEX_ASIDE_PROFILE` 覆盖；CLI 默认 `~/.local/bin/aside`，可用 `KOLVEX_ASIDE_BIN` 指定。Aside 没开或连不上时本轮失败退出、不写库，下一轮再试。
 
 ## 手动导入（补数 / 纠错）
 
