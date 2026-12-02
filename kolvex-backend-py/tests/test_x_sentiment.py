@@ -160,10 +160,27 @@ def test_split_posts_skips_truncated_and_counts_pending_and_missing():
         post("3", truncated=True, ai_analysis={"status": "pending"}),
         post("4", ai_analysis={"status": "pending"}),
         post("5", ai_analysis=None),
+        post("6", ai_analysis={"status": "failed", "error": "invalid_model_response"}),
     ]
-    related, unrelated, pending, missing = service.split_posts(posts)
+    related, unrelated, pending, missing, failed = service.split_posts(posts)
     assert [row["id"] for row in related] == ["1"]
-    assert (unrelated, pending, missing) == (1, 1, 1)
+    assert (unrelated, pending, missing, failed) == (1, 1, 1, 1)
+
+
+def test_posts_the_model_could_not_analyse_are_left_out_and_noted():
+    posts = [post("101"), post("102", author="bob")]
+    day = service.build_day(
+        DAY,
+        posts,
+        0,
+        {"101": "bullish", "102": "neutral"},
+        topic_result(),
+        ["alice", "bob"],
+        NOW,
+        2,
+    )
+    assert "另有 2 条推文 AI 未能分析，未计入。" in day["limitations"]
+    assert validate_day(day, TODAY)[1] == []
 
 
 # ---------- model ----------

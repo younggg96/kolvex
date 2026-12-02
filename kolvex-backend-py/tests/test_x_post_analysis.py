@@ -107,3 +107,59 @@ def test_provider_failure_keeps_result_pending_without_leaking_details():
     assert result["error"] == "deepseek_http_429"
     assert result["analyzed"] == result["low_relevance"] == 0
     table.update.assert_not_called()
+
+
+def queue_db(batches):
+    """A db whose pending queue returns the given batches, then nothing; every update saves."""
+    db = Mock()
+    table = db.table.return_value
+    query = table.select.return_value.eq.return_value.eq.return_value.order.return_value.limit
+    query.return_value.execute.return_value = Mock(data=batches[0])
+    query.return_value.gt.return_value.execute.side_effect = [Mock(data=b) for b in batches[1:]] + [
+        Mock(data=[])
+    ]
+    table.update.return_value.eq.return_value.eq.return_value.execute.return_value = Mock(
+        data=[{"id": "saved"}]
+    )
+    return db, table
+
+
+def test_unusable_batch_is_retried_one_by_one_and_a_bad_post_leaves_the_queue():
+    good = {**POST, "id": "1"}
+    bad = {**POST, "id": "2"}
+    db, table = queue_db([[good, bad]])
+    analysis = {key: value for key, value in LABEL.items() if key != "id"}
+
+    def model(_client, posts):
+        if len(posts) > 1 or posts[0]["id"] == "2":
+            raise AnalysisError("invalid_model_response")
+        return {"1": {**analysis, "status": "complete"}}
+
+    with patch("app.services.x_post_analysis.analyze_batch", side_effect=model):
+        result = analyze_pending(db, "test-key")
+    assert "error" not in result
+    assert (result["analyzed"], result["failed"]) == (1, 1)
+    saved = [call.args[0]["ai_analysis"] for call in table.update.call_args_list]
+    assert saved[0]["status"] == "complete"
+    assert saved[1]["status"] == "failed"
+    assert saved[1]["error"] == "invalid_model_response"
+    assert "summary_zh" not in saved[1]
+
+
+def test_provider_error_during_single_retries_keeps_untried_posts_pending():
+    first, second = {**POST, "id": "1"}, {**POST, "id": "2"}
+    db, table = queue_db([[first, second]])
+
+    def model(_client, posts):
+        if len(posts) > 1:
+            raise AnalysisError("invalid_model_response")
+        if posts[0]["id"] == "1":
+            raise AnalysisError("invalid_model_response")
+        raise AnalysisError("deepseek_http_429")
+
+    with patch("app.services.x_post_analysis.analyze_batch", side_effect=model):
+        result = analyze_pending(db, "test-key")
+    assert result["error"] == "deepseek_http_429"
+    assert result["failed"] == 1
+    table.update.assert_called_once()
+    table.update.return_value.eq.assert_called_once_with("id", "1")

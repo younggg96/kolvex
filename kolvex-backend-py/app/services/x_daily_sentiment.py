@@ -115,18 +115,21 @@ def _status(post) -> str | None:
 
 
 def split_posts(posts):
-    """(related, unrelated_count, pending_count, missing_count) from one day's rows.
+    """(related, unrelated, pending, missing, failed) from one day's rows; all but related are counts.
 
     pending: queued for the per-post analysis. missing: imported before that analysis
-    existed (ai_analysis is null) and never queued; the backfill queues them.
+    existed (ai_analysis is null) and never queued; the backfill queues them. failed: the
+    model could not analyse the post even on its own; left out and noted in limitations.
     """
-    related, unrelated, pending, missing = [], 0, 0, 0
+    related, unrelated, pending, missing, failed = [], 0, 0, 0, 0
     for post in posts:
         if post.get("truncated"):
             continue
         status = _status(post)
         if status == "pending":
             pending += 1
+        elif status == "failed":
+            failed += 1
         elif status == "complete":
             if post["ai_analysis"].get("stock_relevance") == "related":
                 related.append(post)
@@ -134,7 +137,7 @@ def split_posts(posts):
                 unrelated += 1
         else:
             missing += 1
-    return related, unrelated, pending, missing
+    return related, unrelated, pending, missing, failed
 
 
 def queue_unanalyzed(db, date_pt: date) -> int:
@@ -291,7 +294,7 @@ def source_for(post):
     }
 
 
-def build_day(date_pt: date, posts, unrelated, labels, topic_result, accounts, captured):
+def build_day(date_pt: date, posts, unrelated, labels, topic_result, accounts, captured, failed=0):
     by_id = {post["id"]: post for post in posts}
     related_ids = set(by_id)
     counts = Counter(labels[post["id"]] for post in posts)
@@ -352,6 +355,8 @@ def build_day(date_pt: date, posts, unrelated, labels, topic_result, accounts, c
     ]
     if unrelated:
         limitations.append(f"另有 {unrelated} 条与股票无关的推文未计入。")
+    if failed:
+        limitations.append(f"另有 {failed} 条推文 AI 未能分析，未计入。")
     for note in topic_result.get("limitations") or []:
         if isinstance(note, str) and note.strip() and len(limitations) < 5:
             limitations.append(_clip(note, 300))
@@ -383,7 +388,7 @@ def tracked_accounts(db) -> list[str]:
 def make_day(db, client, date_pt: date, now: datetime | None = None):
     """Build and validate one day. Returns (day, None) or (None, skip reason)."""
     now = now or datetime.now(timezone.utc)
-    related, unrelated, pending, missing = split_posts(load_posts(db, date_pt))
+    related, unrelated, pending, missing, failed = split_posts(load_posts(db, date_pt))
     if pending:
         return None, "analysis_pending"
     if missing:
@@ -393,7 +398,7 @@ def make_day(db, client, date_pt: date, now: datetime | None = None):
         return None, "no_related_posts"
     labels = classify(client, related)
     topics = call_model(client, TOPIC_PROMPT, topic_input(related, labels), 8192)
-    day = build_day(date_pt, related, unrelated, labels, topics, tracked_accounts(db), now)
+    day = build_day(date_pt, related, unrelated, labels, topics, tracked_accounts(db), now, failed)
     valid, errors = validate_day(day, now.astimezone(LOS_ANGELES).date())
     if errors:
         raise DigestError("validation_failed:" + "; ".join(errors)[:500])

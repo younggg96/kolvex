@@ -90,12 +90,35 @@ def analyze_batch(client, posts):
         raise AnalysisError("invalid_model_response") from None
 
 
+def analyze_singly(client, posts):
+    """Analyse posts one at a time after their batch came back unusable.
+
+    Returns (analyses, stop_error). A post whose own reply is still invalid gets a
+    final failed status. Any other error (HTTP, network) stops the run; posts not yet
+    tried stay pending for the next run.
+    """
+    analyses = {}
+    for post in posts:
+        try:
+            analyses.update(analyze_batch(client, [post]))
+        except AnalysisError as error:
+            if str(error) != "invalid_model_response":
+                return analyses, str(error)
+            analyses[post["id"]] = {
+                "status": "failed",
+                "error": "invalid_model_response",
+                "model": MODEL,
+                "analyzed_at": datetime.now(timezone.utc).isoformat(),
+            }
+    return analyses, None
+
+
 def analyze_pending(db, api_key, on_batch=None):
     """Drain the import queue. A failed analysis leaves committed source data and queue intact.
 
     on_batch, if given, receives the running result after each batch (for progress logs).
     """
-    result = {"model": MODEL, "analyzed": 0, "low_relevance": 0, "uncertain": 0, "deferred": 0}
+    result = {"model": MODEL, "analyzed": 0, "low_relevance": 0, "uncertain": 0, "failed": 0}
     after = None
     with httpx.Client(headers={"Authorization": f"Bearer {api_key}"}, timeout=75) as client:
         while True:
@@ -118,16 +141,16 @@ def analyze_pending(db, api_key, on_batch=None):
             if not api_key:
                 return {**result, "error": "deepseek_key_missing"}
             after = posts[-1]["id"]
+            stop = None
             try:
                 analyses = analyze_batch(client, posts)
             except AnalysisError as error:
-                if str(error) == "invalid_model_response":
-                    result["deferred"] += len(posts)
-                    result["error"] = str(error)
-                    if on_batch:
-                        on_batch(dict(result))
-                    continue
-                return {**result, "error": str(error)}
+                if str(error) != "invalid_model_response":
+                    return {**result, "error": str(error)}
+                # One bad post makes the whole batch unusable. Retry one by one so the
+                # rest are analysed and a post the model cannot handle leaves the queue
+                # as failed instead of holding its day's sentiment digest back forever.
+                analyses, stop = analyze_singly(client, posts)
             for post_id, analysis in analyses.items():
                 try:
                     saved = (
@@ -139,9 +162,15 @@ def analyze_pending(db, api_key, on_batch=None):
                     )
                 except Exception:
                     return {**result, "error": "analysis_save_failed"}
-                if saved.data:
-                    result["analyzed"] += 1
-                    result["low_relevance"] += int(analysis["stock_relevance"] == "low")
-                    result["uncertain"] += int(analysis["stock_relevance"] == "uncertain")
+                if not saved.data:
+                    continue
+                if analysis.get("status") == "failed":
+                    result["failed"] += 1
+                    continue
+                result["analyzed"] += 1
+                result["low_relevance"] += int(analysis["stock_relevance"] == "low")
+                result["uncertain"] += int(analysis["stock_relevance"] == "uncertain")
+            if stop:
+                return {**result, "error": stop}
             if on_batch:
                 on_batch(dict(result))

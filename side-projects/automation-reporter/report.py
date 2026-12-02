@@ -161,6 +161,25 @@ def normalize_reason(value):
     return "error"
 
 
+def sentiment_events(digest):
+    """Written / to-build / skipped-by-reason counts of one X sentiment digest step."""
+    events = []
+    written, skipped = digest.get("written"), digest.get("skipped")
+    if isinstance(written, list):
+        events.append({"code": "sentiment_days_written", "count": len(written)})
+    if type(digest.get("todo")) is int:
+        events.append({"code": "sentiment_days_todo", "count": digest["todo"]})
+    if isinstance(skipped, dict):
+        reasons = Counter(
+            code if code in DIGEST_REASONS else normalize_reason(str(reason))
+            for reason in skipped.values()
+            for code in [str(reason).partition(":")[0]]
+        )
+        for code, total in sorted(reasons.items()):
+            events.append({"code": "skip_" + code, "count": total})
+    return events
+
+
 def workflow_run(job, result, state, log_time=None):
     raw = result.get("status")
     started = timestamp(result.get("started_at"))
@@ -172,21 +191,9 @@ def workflow_run(job, result, state, log_time=None):
     events = []
     if result.get("kind") == "sentiment":
         events.append({"code": "sentiment_backfill"})
-        written, skipped = result.get("written"), result.get("skipped")
-        if isinstance(written, list):
-            events.append({"code": "sentiment_days_written", "count": len(written)})
-        if type(result.get("todo")) is int:
-            events.append({"code": "sentiment_days_todo", "count": result["todo"]})
+        events += sentiment_events(result)
         if type(result.get("days")) is int:
             events.append({"code": "sentiment_days_total", "count": result["days"]})
-        if isinstance(skipped, dict):
-            reasons = Counter(
-                code if code in DIGEST_REASONS else normalize_reason(str(reason))
-                for reason in skipped.values()
-                for code in [str(reason).partition(":")[0]]
-            )
-            for code, total in sorted(reasons.items()):
-                events.append({"code": "skip_" + code, "count": total})
         if type(result.get("queued_for_analysis")) is int:
             events.append({"code": "queued_for_analysis", "count": result["queued_for_analysis"]})
     if raw in ACTIVE:
@@ -208,12 +215,19 @@ def workflow_run(job, result, state, log_time=None):
         if type(result.get(key)) is int:
             events.append({"code": code, "count": result[key]})
     if job == "x":
-        if type((result.get("analysis") or {}).get("analyzed")) is int:
-            events.append({"code": "analyzed", "count": result["analysis"]["analyzed"]})
+        analysis = result.get("analysis") or {}
+        if type(analysis.get("analyzed")) is int:
+            events.append({"code": "analyzed", "count": analysis["analyzed"]})
+        if type(analysis.get("failed")) is int and analysis["failed"]:
+            events.append({"code": "analysis_failed_posts", "count": analysis["failed"]})
+        digest = result.get("daily_sentiment")
+        if isinstance(digest, dict) and result.get("kind") != "sentiment":
+            events += sentiment_events(digest)
         for code, value in (
             ("analysis", "analysis_error"),
             ("media", "media_error"),
             ("profiles", "profiles_error"),
+            ("daily_sentiment", "sentiment_error"),
         ):
             if (result.get(code) or {}).get("error"):
                 events.append({"code": value})

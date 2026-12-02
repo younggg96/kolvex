@@ -94,6 +94,8 @@ const eventLabels: Record<string, [string, string]> = {
   video_failures: ["Failed videos", "失败视频"],
   error: ["Worker reported an error", "任务报告出错"],
   analysis_error: ["Post analysis failed", "帖子分析失败"],
+  analysis_failed_posts: ["Posts the model could not analyze", "AI 无法分析的帖子"],
+  sentiment_error: ["Daily sentiment step failed", "每日情绪生成失败"],
   media_error: ["Media archiving failed", "媒体归档失败"],
   profiles_error: ["Profile sync failed", "博主资料同步失败"],
   before_run_hour: ["Outside the collection window", "已错过采集时段"],

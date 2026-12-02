@@ -24,13 +24,15 @@
 由 `kolvex-backend-py/app/services/x_daily_sentiment.py` 的 `build_pending_days` 完成，挂在 X 采集每轮的入库后处理（`side-projects/x-posts/sync.py` 的 `post_process`，在逐帖分析和媒体归档之后）。
 
 1. **哪些天**：最近 3 个已结束的太平洋时间自然日；为了等最后几条推文被采到，午夜后 3 小时才算结束。已有记录的日期不重写，每轮最多生成 2 天。
-2. **哪些推文**：`published_at` 落在这一天的推文；跳过 `truncated`；逐帖分析（`ai_analysis`）为 `related` 的计入，`low` / `uncertain` 只计入「另有 N 条与股票无关」。这一天还有推文在等逐帖分析时，整天推迟到下一轮。没有相关推文的日期不生成。
+2. **哪些推文**：`published_at` 落在这一天的推文；跳过 `truncated`；逐帖分析（`ai_analysis`）为 `related` 的计入，`low` / `uncertain` 只计入「另有 N 条与股票无关」。这一天还有推文在等逐帖分析时，整天推迟到下一轮。逐帖分析失败（`failed`，模型对单条推文也返回无效结果）的推文不计入，覆盖说明里写「另有 N 条推文 AI 未能分析，未计入」。没有相关推文的日期不生成。
 3. **模型**：DeepSeek V4.1 Flash（`deepseek-flash`，关闭思考模式，使用 `DEEPSEEK_API_KEY`）。一次按正文逐条标五档情绪（每批 40 条，漏标任何一条整天失败），一次归纳 3–12 个话题和传言。
 4. **拼装**：计数、每个账号的条数、出处（推文 ID、x.com 链接、正文前 200 字、作者、发布时间、赞数和回复数）全部由脚本从数据库行拼出；模型给出不存在的 ID 一律丢弃，没有出处的话题丢弃。话题热度是涉及推文数和赞数之和；任何一条赞数缺失时赞数写 `null`，不补 0。
 5. **覆盖说明**固定写明「由 AI 自动生成，可能有误」和「只统计 Kolvex 跟踪的 N 个账号」，再加最多 3 条模型给的说明。
 6. **校验**：写库前走 `app/schemas/x_sentiment.py`（`x-daily.v1`），不通过就不写，原因记在本轮 `workflow-result.json` 的 `daily_sentiment.skipped`。
 
 失败或推迟不影响推文入库，下一轮自动重试；没有 `DEEPSEEK_API_KEY` 时记 `deepseek_key_missing`。
+
+定时采集每一轮的日报结果（已写入几天、按原因汇总的跳过天数、AI 无法分析的推文数）由 Mac 上报器报到管理后台「博主内容 → X 内容 → 自动采集」，展开某一轮即可看到。
 
 ### 2.1 补历史日期
 
