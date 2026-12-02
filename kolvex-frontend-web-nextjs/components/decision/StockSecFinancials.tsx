@@ -38,13 +38,37 @@ const metrics: Metric[] = [
   { key: "assets", en: "Total assets", zh: "总资产" },
   { key: "liabilities", en: "Total liabilities", zh: "总负债" },
   { key: "equity", en: "Shareholders’ equity", zh: "股东权益" },
-  { key: "revenue_growth", en: "Revenue growth YoY", zh: "营收同比增长", kind: "percent", ratio: true },
+  {
+    key: "revenue_growth",
+    en: "Revenue growth YoY",
+    zh: "营收同比增长",
+    kind: "percent",
+    ratio: true,
+  },
   { key: "gross_margin", en: "Gross margin", zh: "毛利率", kind: "percent", ratio: true },
-  { key: "operating_margin", en: "Operating margin", zh: "营业利润率", kind: "percent", ratio: true },
+  {
+    key: "operating_margin",
+    en: "Operating margin",
+    zh: "营业利润率",
+    kind: "percent",
+    ratio: true,
+  },
   { key: "net_margin", en: "Net margin", zh: "净利率", kind: "percent", ratio: true },
-  { key: "fcf_margin", en: "Free cash flow margin", zh: "自由现金流利润率", kind: "percent", ratio: true },
+  {
+    key: "fcf_margin",
+    en: "Free cash flow margin",
+    zh: "自由现金流利润率",
+    kind: "percent",
+    ratio: true,
+  },
   { key: "roe", en: "Return on equity", zh: "净资产收益率", kind: "percent", ratio: true },
-  { key: "liabilities_to_equity", en: "Liabilities / equity", zh: "负债权益比", kind: "multiple", ratio: true },
+  {
+    key: "liabilities_to_equity",
+    en: "Liabilities / equity",
+    zh: "负债权益比",
+    kind: "multiple",
+    ratio: true,
+  },
 ];
 
 /** Statements come from the provider; long-term history comes from SEC filings. */
@@ -76,9 +100,7 @@ export default function StockFinancialsTab({
       <div hidden={view !== "statements"}>
         <StockFinancials symbol={symbol} currency={currency} />
       </div>
-      <div hidden={view !== "history"}>
-        {visited && <StockSecFinancials symbol={symbol} />}
-      </div>
+      <div hidden={view !== "history"}>{visited && <StockSecFinancials symbol={symbol} />}</div>
     </div>
   );
 }
@@ -87,12 +109,10 @@ function StockSecFinancials({ symbol }: { symbol: string }) {
   const c = useCopy();
   const f = useFinancialFormat();
   const [quarterly, setQuarterly] = useState(false);
-  const resource = useFreeResearch<SecFinancials>(
-    freeResearchKey(symbol, "financials"),
-  );
+  const resource = useFreeResearch<SecFinancials>(freeResearchKey(symbol, "financials"));
   const data = resource.data;
   const history = (quarterly ? data?.quarterly : data?.annual) ?? [];
-  const ttm = !quarterly ? data?.ttm ?? null : null;
+  const ttm = !quarterly ? (data?.ttm ?? null) : null;
   const columns: { id: string; label: string; row: FinancialRow; fullYear: boolean }[] = [
     ...(ttm ? [{ id: "ttm", label: "TTM", row: ttm, fullYear: true }] : []),
     ...history.map((row) => ({
@@ -103,11 +123,12 @@ function StockSecFinancials({ symbol }: { symbol: string }) {
     })),
   ];
   const value = (column: (typeof columns)[number], metric: Metric) =>
-    metric.ratio && !(metric.key in column.row && column.row[metric.key as keyof FinancialRow] !== undefined)
+    metric.ratio &&
+    !(metric.key in column.row && column.row[metric.key as keyof FinancialRow] !== undefined)
       ? financialRatios(column.row, history, column.fullYear)[
           metric.key as "revenue_growth" | "fcf_margin" | "roe" | "liabilities_to_equity"
         ]
-      : (column.row[metric.key as keyof FinancialRow] as number | null | undefined) ?? null;
+      : ((column.row[metric.key as keyof FinancialRow] as number | null | undefined) ?? null);
   const format = (metric: Metric, raw: number | null) =>
     metric.kind === "percent"
       ? f.percent(raw)
@@ -127,7 +148,10 @@ function StockSecFinancials({ symbol }: { symbol: string }) {
     : "";
   const exportCsv = () => {
     const csv = [
-      [c("Metric", "指标"), ...columns.map((column) => (column.id === "ttm" ? `TTM ${column.row.period}` : column.id))],
+      [
+        c("Metric", "指标"),
+        ...columns.map((column) => (column.id === "ttm" ? `TTM ${column.row.period}` : column.id)),
+      ],
       ...available.map((metric) => [
         c(metric.en, metric.zh),
         ...columns.map((column) => value(column, metric)),
@@ -135,9 +159,7 @@ function StockSecFinancials({ symbol }: { symbol: string }) {
     ]
       .map((row) => row.map((cell) => csvCell(cell as string | number | null)).join(","))
       .join("\r\n");
-    const url = URL.createObjectURL(
-      new Blob(["﻿", csv], { type: "text/csv;charset=utf-8" }),
-    );
+    const url = URL.createObjectURL(new Blob(["﻿", csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
     link.download = `${symbol}-sec-${quarterly ? "quarterly" : "annual"}.csv`;
@@ -148,9 +170,7 @@ function StockSecFinancials({ symbol }: { symbol: string }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="text-xl font-semibold">
-            {c("Long-term financials", "长期财务")}
-          </h2>
+          <h2 className="text-xl font-semibold">{c("Long-term financials", "长期财务")}</h2>
           {!!history.length && (
             <p className="mt-1 text-xs text-muted-foreground">
               {data?.currency} · {history.length} {c("periods", "个报告期")} · {span}
@@ -167,19 +187,14 @@ function StockSecFinancials({ symbol }: { symbol: string }) {
               { value: "quarterly", label: c("Quarterly", "季度") },
             ]}
           />
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!columns.length}
-            onClick={exportCsv}
-          >
+          <Button size="sm" variant="outline" disabled={!columns.length} onClick={exportCsv}>
             <Download aria-hidden="true" className="h-4 w-4" />
             CSV
           </Button>
         </div>
       </div>
       <SecState
-        skeleton={<StatementSkeleton charts={3} columns={6} />}
+        skeleton={<StatementSkeleton charts={3} columns={6} table />}
         loading={resource.loading}
         error={resource.error}
         empty={!resource.loading && !columns.length}
@@ -188,10 +203,7 @@ function StockSecFinancials({ symbol }: { symbol: string }) {
           "SEC has no US-GAAP financial data for this security. Foreign issuers filing under IFRS and ETFs are not covered.",
           "SEC 没有这只证券的美国会计准则财务数据。按 IFRS 申报的外国公司和 ETF 不在覆盖范围内。",
         )}
-        errorText={c(
-          "SEC data could not be loaded. Try again.",
-          "SEC 数据加载失败，请重试。",
-        )}
+        errorText={c("SEC data could not be loaded. Try again.", "SEC 数据加载失败，请重试。")}
       />
       {!!columns.length && (
         <>
@@ -253,8 +265,14 @@ function StockSecFinancials({ symbol }: { symbol: string }) {
                         </span>
                       ) : (
                         <SecLink
-                          href={Object.values(column.row.sources).find((source) => source.source_url)?.source_url}
-                          label={c(`SEC filing for ${column.label}`, `${column.label} 的 SEC 申报原文`)}
+                          href={
+                            Object.values(column.row.sources).find((source) => source.source_url)
+                              ?.source_url
+                          }
+                          label={c(
+                            `SEC filing for ${column.label}`,
+                            `${column.label} 的 SEC 申报原文`,
+                          )}
                         >
                           {column.label}
                         </SecLink>

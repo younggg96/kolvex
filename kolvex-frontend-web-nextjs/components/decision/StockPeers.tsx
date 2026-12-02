@@ -312,6 +312,15 @@ export default function StockPeers({ symbol }: { symbol: string }) {
           className="mt-4 flex flex-wrap gap-x-6 gap-y-2"
           aria-label={c("Return over the range", "区间收益")}
         >
+          {historyLoading &&
+            !lines.length &&
+            // Legend placeholders keep the row's height until the returns arrive.
+            [0, 1, 2, 3].map((i) => (
+              <li key={i} aria-hidden className="flex h-5 items-center gap-2">
+                <Skeleton className="h-0.5 w-4 rounded-full" />
+                <Skeleton className="h-3.5 w-20 rounded-md" />
+              </li>
+            ))}
           {lines.map((item) => (
             <li key={item} className="flex items-center gap-2 text-sm">
               <span
@@ -402,6 +411,11 @@ export default function StockPeers({ symbol }: { symbol: string }) {
             </div>
           )}
         </div>
+        {historyLoading && !chart.start && (
+          <div aria-hidden className="mt-3 flex h-4 items-center">
+            <Skeleton className="h-3 w-2/3 rounded-md" />
+          </div>
+        )}
         {!!chart.start && (
           <p className="mt-3 text-xs text-muted-foreground">
             {c(

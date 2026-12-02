@@ -72,6 +72,7 @@ class ToolSelectionTests(unittest.TestCase):
                 "get_macro_indicators",
                 "get_fedwatch",
                 "get_fear_greed",
+                "get_market_risk",
                 "get_social_sentiment",
                 "get_person_updates",
                 "get_polymarket_tech",

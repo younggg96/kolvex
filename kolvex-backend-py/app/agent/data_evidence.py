@@ -1,4 +1,4 @@
-"""Checkable figures from the macro, FedWatch, Fear & Greed, social-sentiment, valuation, 13F and
+"""Checkable figures from the macro, FedWatch, Fear & Greed, market-risk, social-sentiment, valuation, 13F and
 options-flow tools.
 
 Same evidence shape as financial_evidence.py (value, kind, label, the words that name the metric), so
@@ -290,6 +290,54 @@ def fear_greed(data: dict) -> list[dict]:
     return items
 
 
+_RISK_SCORE = r"风险|压力|评分|分|risk|stress|score"
+_PERCENTILE = r"分位|百分位|percentile"
+
+
+def market_risk(data: dict) -> list[dict]:
+    """The stress score (today, the previous session, a week and a month earlier) in index points,
+    and each index's 3-year percentile. VIX levels are bare numbers the answer check does not read."""
+    score = data.get("score") or {}
+    items = [
+        _item(score.get("value"), "points", f"market risk score {data.get('as_of')}", _RISK_SCORE),
+        _item(
+            score.get("previous_value"),
+            "points",
+            f"market risk score {score.get('previous_date')}",
+            _RISK_SCORE,
+        ),
+    ]
+    for key in ("one_week_ago", "one_month_ago"):
+        point = score.get(key) or {}
+        items.append(
+            _item(
+                point.get("score"), "points", f"market risk score {point.get('date')}", _RISK_SCORE
+            )
+        )
+    for event in data.get("recent_stage_changes") or []:
+        if isinstance(event, dict):
+            items.append(
+                _item(
+                    event.get("score"),
+                    "points",
+                    f"market risk score {event.get('date')}",
+                    _RISK_SCORE,
+                )
+            )
+    for metric in data.get("metrics") or []:
+        if isinstance(metric, dict):
+            name = str(metric.get("metric") or "")
+            items.append(
+                _item(
+                    metric.get("percentile_3y"),
+                    "percent",
+                    f"{name} 3-year percentile",
+                    _PERCENTILE + "|" + re.escape(name.split("_")[0].upper()),
+                )
+            )
+    return items
+
+
 _STANCE_WORDS = {
     "fear_panic": r"恐慌|fear|panic",
     "bearish": r"看空|看跌|悲观|bearish",
@@ -397,6 +445,7 @@ EXTRACTORS: dict[str, Callable[[dict], list]] = {
     "get_polymarket_tech": polymarket,
     "get_fedwatch": fedwatch,
     "get_fear_greed": fear_greed,
+    "get_market_risk": market_risk,
     "get_social_sentiment": social_sentiment,
     "get_macro_indicators": macro,
     "get_valuation": valuation,

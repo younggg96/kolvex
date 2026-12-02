@@ -169,6 +169,10 @@ export default function PaperTradingWorkspace() {
               </h1>
             </div>
             <div className="flex flex-wrap gap-2">
+              {!account && loading && (
+                // Holds the "New virtual order" button's place so the header doesn't grow on load.
+                <Skeleton aria-hidden className="h-11 w-36 rounded-full" />
+              )}
               {account && (
                 <Button
                   variant="secondary"
@@ -209,7 +213,7 @@ export default function PaperTradingWorkspace() {
             <div
               role="status"
               aria-label={c("Loading virtual account", "正在加载虚拟账户")}
-              className="space-y-6"
+              className="space-y-6 md:space-y-8"
             >
               {/* Line boxes follow the account cards: text-xs label, text-xl/2xl value, text-xs detail. */}
               <div aria-hidden="true" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
@@ -235,11 +239,25 @@ export default function PaperTradingWorkspace() {
                 <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_24rem]">
                   <div className="min-w-0 space-y-8">
                     <div>
-                      <div className="flex h-14 items-end">
-                        <Skeleton className="h-6 w-28 rounded-md" />
+                      <div className="mb-3 flex min-h-14 items-center max-md:min-h-0">
+                        <div className="flex h-7 items-center">
+                          <Skeleton className="h-5 w-28 rounded-md" />
+                        </div>
                       </div>
-                      <Card className="mt-3 p-4 sm:p-6">
-                        <Skeleton className="h-[15.25rem] w-full rounded-2xl" />
+                      {/* Same rem-based boxes as EquityChart: range labels, plot, dates, samples toggle. */}
+                      <Card className="p-3 sm:p-4">
+                        <div className="mb-2 flex h-4 items-center justify-between">
+                          <Skeleton className="h-3 w-16 rounded-md" />
+                          <Skeleton className="h-3 w-16 rounded-md" />
+                        </div>
+                        <Skeleton className="h-40 w-full rounded-xl sm:h-48" />
+                        <div className="flex h-4 items-center justify-between">
+                          <Skeleton className="h-3 w-24 rounded-md" />
+                          <Skeleton className="h-3 w-24 rounded-md" />
+                        </div>
+                        <div className="mt-3 flex h-4 items-center">
+                          <Skeleton className="h-3 w-24 rounded-md" />
+                        </div>
                       </Card>
                     </div>
                     <div>

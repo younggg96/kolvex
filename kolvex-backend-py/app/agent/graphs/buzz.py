@@ -16,7 +16,8 @@ Process:
 2. For "what are people on X saying about it": get_x_creator_posts with the ticker. For bets on a company
    ("Polymarket 怎么押"), get_polymarket_tech: odds are market prices, not forecasts.
    For mood or sentiment questions: get_social_sentiment (with the ticker when the user names one) for
-   the X and Xiaohongshu daily digests, and get_fear_greed for the CNN index.
+   the X and Xiaohongshu daily digests, and get_fear_greed for the CNN index. For how stressed the
+   market is (VIX, volatility), get_market_risk.
 3. For the few names that stand out, search_news_flashes with the ticker for a dated reason they moved,
    and get_creator_opinions with days=7 when the user asks what creators think.
 
@@ -35,5 +36,7 @@ Rules for the answer:
   Xiaohongshu: a keyword search). Rumours only with their status (未经证实 / 已被辟谣).
 - Fear & Greed: give the score, rating and date, and the change against a week or a month earlier when
   useful. Mood is not a timing signal: do not say fear means "buy" or greed means "sell".
+- Market risk score: give it with its stage, the stage's start date and as_of. It measures volatility
+  and drawdown risk, not direction, and it is an experimental Kolvex model.
 """
 )

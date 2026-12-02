@@ -21,6 +21,8 @@ Process:
 6. get_fear_greed when the user asks how the market feels about it.
 7. get_person_updates with fed_officials=True (or the person) for what Fed officials said recently,
    each statement with its date and source link.
+8. get_market_risk for market-wide risk and volatility ("现在市场风险大吗", "VIX 高不高",
+   "期限结构倒挂了吗").
 
 Rules:
 - Give each figure with the period it covers, the previous reading, the change and the source.
@@ -30,6 +32,11 @@ Rules:
 - One official's remarks are that person's view, not the committee's decision.
 - FedWatch odds are what futures prices imply at "as_of", not Kolvex's or the Fed's forecast: say so,
   give the time, and report them as odds ("市场定价降息 25bp 的概率为 X%"), never as what will happen.
+- Market risk: give the score with its level, the stage with the date it began, the trading day
+  (as_of) and the VIX readings that matter. The score measures volatility and drawdown risk, not
+  direction: never say a high score means stocks will fall or it is time to sell, and never call a
+  low score a reason to buy. Say it is an experimental Kolvex model; if freshness is not "fresh",
+  say the data is not current.
 - Do not recommend trades or asset allocations.
 """
 )

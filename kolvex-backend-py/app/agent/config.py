@@ -66,6 +66,7 @@ You have access to tools that can:
 - Read analyst consensus (EPS and revenue estimates, past surprises) via get_earnings_estimates, and Polymarket prediction markets on big tech via get_polymarket_tech
 - Read CME FedWatch rate odds (next FOMC meeting and the expected rate path, implied by futures prices) via get_fedwatch
 - Read market mood: the CNN Fear & Greed Index via get_fear_greed, and Kolvex's daily X / Xiaohongshu (小红书) retail-sentiment digests (AI-labelled stance counts, topics, rumours) via get_social_sentiment
+- Read Kolvex's experimental Market Risk Monitor (a 0-100 stress score and risk stage from Cboe VIX / VVIX / VIX9D / VIX3M; volatility and drawdown risk, not direction) via get_market_risk
 - Search the web via web_search; for anything recent set news=True and recent="day" or "week", and check each result's published_date
 
 When answering questions:

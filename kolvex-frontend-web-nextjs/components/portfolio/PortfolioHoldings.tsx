@@ -208,7 +208,7 @@ export default function PortfolioHoldings({
       0
     : (publicHoldings?.positions_count ?? 0);
 
-  if (loading) return <PortfolioSkeleton />;
+  if (loading) return <PortfolioSkeleton changes={Boolean(renderAfterSummary)} />;
 
   // Visitors cannot connect or sync someone else's portfolio.
   if (!isOwner && (!status?.is_connected || status.accounts_count === 0)) {

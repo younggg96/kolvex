@@ -27,6 +27,8 @@ TOOL_CACHE_SECONDS: dict[str, float] = {
     # FedWatch refreshes every 15 minutes upstream; Fear & Greed and the sentiment digests daily.
     "get_fedwatch": 5 * 60,
     "get_fear_greed": 30 * 60,
+    # End-of-day data; the service keeps its own 15-minute evaluation cache.
+    "get_market_risk": 15 * 60,
     "get_social_sentiment": 30 * 60,
     "get_x_creator_posts": 5 * 60,
     "get_research_reports": 10 * 60,

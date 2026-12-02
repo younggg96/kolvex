@@ -38,8 +38,8 @@ export function PortfolioPageContent() {
   if (isLoading) {
     return (
       <DashboardLayout title={t("portfolio.loadingTitle")}>
-        <div className="mx-auto w-full  px-[16px] pt-6 md:px-8">
-          <PortfolioSkeleton className="!mt-0" />
+        <div className="mx-auto w-full px-[16px] pt-4 md:px-8 md:pt-6">
+          <PortfolioSkeleton className="!mt-0" changes />
         </div>
       </DashboardLayout>
     );

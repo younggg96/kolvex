@@ -514,22 +514,8 @@ export function WatchlistPageSkeleton({ noTransition = false }: { noTransition?:
   return (
     <DashboardLayout title={c("Watchlist", "自选股")} noTransition={noTransition}>
       <main className="flex-1 overflow-y-auto">
+        {/* Same frame as the loaded page, which opens directly on the saved-stocks card. */}
         <div className="mx-auto max-w-[100rem] space-y-6 px-[16px] pb-10 pt-6 md:px-8 md:pt-8">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex flex-col gap-3">
-              <Skeleton className="h-8 w-28 rounded-lg sm:h-9" />
-              <Skeleton className="h-4 w-60 rounded-md" />
-            </div>
-            <Skeleton className="h-11 w-11 rounded-full" />
-          </div>
-          <div className="space-y-2">
-            <Skeleton className="h-4 w-20 rounded-md" />
-            <div className="flex gap-2">
-              <Skeleton className="h-11 flex-1 rounded-xl" />
-              <Skeleton className="h-11 w-20 rounded-full" />
-            </div>
-            <Skeleton className="h-3 w-64 rounded-md" />
-          </div>
           <WatchlistCardSkeleton />
         </div>
       </main>

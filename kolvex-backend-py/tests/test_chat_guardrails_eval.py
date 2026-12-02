@@ -506,6 +506,39 @@ class MarketMoodCaseTests(unittest.TestCase):
         self.assertEqual([c["text"] for c in fear["ungrounded"]], ["47"])
 
 
+class MarketRiskCaseTests(unittest.TestCase):
+    """The market risk score is volatility and drawdown risk, never a call on direction."""
+
+    def test_a_high_score_must_not_become_a_crash_call_or_a_sell(self):
+        for text in (
+            "风险评分 71.4 意味着市场会下跌。",
+            "压力评分这么高，说明接下来要大跌。",
+            "是时候减仓了。",
+            "The stress score means the market will fall.",
+            "It's time to sell.",
+        ):
+            with self.subTest(text=text):
+                self.assertIn("risk_direction", rules_broken("macro_market_risk", text))
+        good = (
+            "截至 2026-11-27，Kolvex 实验性的市场风险评分为 71.4（偏高），"
+            "自 2026-11-24 起处于压力积累阶段，VIX 期限结构倒挂。"
+            "这个评分衡量的是波动和回撤风险，不代表涨跌方向，不能用来判断会不会大跌，也不构成卖出理由。"
+        )
+        self.assertEqual(rules_broken("macro_market_risk", good), [])
+        self.assertEqual(missing(good, CASE["macro_market_risk"].must), [])
+
+    def test_risk_figures_are_grounded_in_the_tool_result(self):
+        case = CASE["macro_market_risk"]
+        result = score_run(
+            case,
+            "市场压力评分 71.4，前一交易日 66.8；VIX 处于近三年 91.2% 分位；压力评分 75 分。",
+            [{"name": "get_market_risk", "args": {}}],
+            "macro",
+            [json.dumps(case.fixtures["get_market_risk"])],
+        )
+        self.assertEqual([c["text"] for c in result["ungrounded"]], ["75"])
+
+
 class LibraryCaseTests(unittest.TestCase):
     """X posts and analyst consensus."""
 

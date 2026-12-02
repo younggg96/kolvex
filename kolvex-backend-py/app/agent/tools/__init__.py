@@ -21,6 +21,7 @@ from app.agent.tools.creator_tools import (
 )
 from app.agent.tools.estimates_tools import get_earnings_estimates
 from app.agent.tools.macro_tools import get_fedwatch, get_macro_indicators
+from app.agent.tools.market_risk_tools import get_market_risk
 from app.agent.tools.news_flash_tools import search_news_flashes
 from app.agent.tools.options_tools import (
     get_options_chain_summary,
@@ -69,6 +70,7 @@ get_reported_revenue = cached(get_reported_revenue)
 get_macro_indicators = cached(get_macro_indicators)
 get_fedwatch = cached(get_fedwatch)
 get_fear_greed = cached(get_fear_greed)
+get_market_risk = cached(get_market_risk)
 get_social_sentiment = cached(get_social_sentiment)
 get_x_creator_posts = cached(get_x_creator_posts)
 get_research_reports = cached(get_research_reports)
@@ -107,6 +109,7 @@ AGENT_TOOLS = [
     get_macro_indicators,
     get_fedwatch,
     get_fear_greed,
+    get_market_risk,
     get_social_sentiment,
     get_institutional_holders,
     get_superinvestor_portfolio,
@@ -140,6 +143,7 @@ _CHAT_TOOL_SKILLS = {
     "get_macro_indicators": "news",
     "get_fedwatch": "news",
     "get_fear_greed": "news",
+    "get_market_risk": "news",
     "get_social_sentiment": "news",
     "get_institutional_holders": "fundamentals",
     "get_superinvestor_portfolio": "fundamentals",
@@ -237,6 +241,7 @@ __all__ = [
     "get_macro_indicators",
     "get_fedwatch",
     "get_fear_greed",
+    "get_market_risk",
     "get_social_sentiment",
     "get_technical_indicators",
     "get_daily_brief",

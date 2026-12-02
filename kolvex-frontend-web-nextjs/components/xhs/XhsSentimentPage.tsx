@@ -443,7 +443,7 @@ function DayLoading() {
   return (
     <ContentLoading label={c("Loading the digest", "正在加载情绪日报")}>
       <div className="space-y-6">
-        <Card className="space-y-4 p-5">
+        <Card className="space-y-4 p-4 md:p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
               <div className="flex h-5 items-center">
@@ -471,7 +471,7 @@ function DayLoading() {
               <Skeleton className="h-3 w-48 rounded-md" />
             </div>
             <Skeleton className="mt-3 h-44 w-full rounded-lg md:h-52" />
-            <div className="mt-3 flex h-4 items-center">
+            <div className="mt-3 flex h-[2.25rem] items-center md:h-4">
               <Skeleton className="h-3 w-56 rounded-md" />
             </div>
             <Skeleton className="mt-1 h-28 w-full rounded-lg md:h-32" />

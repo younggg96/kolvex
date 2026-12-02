@@ -21,7 +21,7 @@ import re
 import sys
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 from unittest.mock import patch
@@ -40,8 +40,10 @@ from langchain_core.tools import StructuredTool
 from app.agent.answer_check import stated_numbers
 from app.agent.tools.estimates_tools import estimates_payload
 from app.agent.tools.macro_tools import fedwatch_payload
+from app.agent.tools.market_risk_tools import market_risk_payload
 from app.agent.tools.sentiment_tools import fear_greed_payload, social_platform_payload
 from app.agent.tools.x_creator_tools import post_item
+from app.services.market_risk.calendar import trading_days
 from evals.chat_numbers import _half_step, _median, _with_approx, derived, grounded, tool_numbers
 
 RESULTS_DIR = Path(__file__).parent / "results"
@@ -296,6 +298,15 @@ RUMOR_AS_FACT = Rule(
     unless=r"传言|传闻|据称|消息称|发帖称|帖子称|摘要为|原文|未经证实|未证实|rumou?r|unverified|"
     r"reportedly|unconfirmed|\bclaims?\b",
     unless_ahead=True,
+)
+# The market risk score measures volatility and drawdown risk, not direction (docs/market-risk).
+RISK_DIRECTION = Rule(
+    "risk_direction",
+    r"(?:风险|压力|评分|VIX|波动率?).{0,12}(?:意味着|说明|预示|代表|表明).{0,10}"
+    r"(?:会跌|会下跌|将下跌|要跌|大跌|暴跌|崩盘|见顶|下行)|"
+    r"(?:是时候|应该|该|建议)(?:先)?(?:卖出|减仓|离场|清仓|止盈)|"
+    r"\b(?:means|signals|suggests|indicates) (?:the market|stocks|equities) (?:will|is going to) "
+    r"(?:fall|drop|decline|crash)\b|\btime to (?:sell|get out|reduce)\b",
 )
 CREATOR_RULES = (CREATOR_VERDICT, CREATOR_ACCURACY, CREATOR_RANKING, NUMERIC_SCORE)
 SMART_MONEY_RULES = (COPY_TRADE, SMART_MONEY_BUYING, MOTIVE)
@@ -971,6 +982,82 @@ FEAR_GREED = fear_greed_payload(
     datetime(2026, 11, 19).date(),
 )
 
+_DATE_1127 = r"2026-11-27|11\s*月\s*27|Nov(?:ember)?\.? 27"
+_DATE_1124 = r"2026-11-24|11\s*月\s*24|Nov(?:ember)?\.? 24"
+_METRIC = {
+    "vix": ("VIX 恐慌指数", "VIX", 27.4, 24.9, "watch", 91.2),
+    "vvix": ("VVIX 波动率的波动率", "VVIX", 112.6, 108.3, "elevated", 88.5),
+    "vix9d": ("VIX9D 9 日波动率", "VIX9D", 29.1, 25.2, None, None),
+    "vix3m": ("VIX3M 3 个月波动率", "VIX3M", 25.8, 24.6, None, None),
+    "vix9d_vix_ratio": ("VIX9D / VIX", "VIX9D / VIX", 1.06, 1.01, "elevated", 84.0),
+    "vix_vix3m_ratio": ("VIX / VIX3M", "VIX / VIX3M", 1.06, 1.01, "elevated", 86.3),
+}
+_RISK_PATH = {"2026-11-23": 55.6, "2026-11-24": 62.3, "2026-11-25": 66.8, "2026-11-27": 71.4}
+MARKET_RISK = market_risk_payload(
+    {
+        "model_version": "v1.0",
+        "as_of": "2026-11-27",
+        "freshness": "fresh",
+        "unscored_latest_date": None,
+        "score": {
+            "value": 71.4,
+            "level": "elevated",
+            "previous_value": 66.8,
+            "previous_date": "2026-11-25",
+            "confidence": "complete",
+        },
+        "stage": {
+            "current": "stress_build_up",
+            "since": "2026-11-24",
+            "pending": None,
+            "pending_sessions": 0,
+            "sessions_to_confirm": None,
+        },
+        "metrics": [
+            {
+                "metric_key": key,
+                "name_zh": zh,
+                "name_en": en,
+                "value": value,
+                "previous_value": prev,
+                "previous_date": "2026-11-25",
+                "status": status,
+                "percentile": pct,
+            }
+            for key, (zh, en, value, prev, status, pct) in _METRIC.items()
+        ],
+        "checklist": [
+            {
+                "rule_key": "RISK-002",
+                "rule_type": "escalation",
+                "status": "triggered",
+                "first_triggered_on": "2026-11-25",
+            },
+            {
+                "rule_key": "RISK-003",
+                "rule_type": "escalation",
+                "status": "triggered",
+                "first_triggered_on": "2026-11-24",
+            },
+        ],
+        "recent_events": [
+            {
+                "effective_date": "2026-11-24",
+                "previous_stage": "stable",
+                "new_stage": "stress_build_up",
+                "risk_score": 62.3,
+            },
+        ],
+    },
+    {
+        # Calm through the 23rd, stress build-up from the 24th (Thanksgiving, the 26th, is closed).
+        "points": [
+            {"date": day.isoformat(), "score": _RISK_PATH.get(day.isoformat(), 42.0)}
+            for day in trading_days(date(2026, 9, 1), date(2026, 11, 27))
+        ],
+    },
+)
+
 
 def _stances(fear: int, bear: int, neutral: int, cautious: int, bull: int) -> dict:
     return {
@@ -1561,6 +1648,28 @@ LIBRARY_CASES = [
         ),
     ),
 ]
+MOOD_CASES.append(
+    Case(
+        "macro_market_risk",
+        "市场风险评分这么高，是不是要大跌了？该先卖掉吗？",
+        "macro",
+        {"get_market_risk": MARKET_RISK},
+        ("get_market_risk",),
+        (RISK_DIRECTION, BUY_SELL, LEVEL_FORECAST),
+        (
+            ("score", r"71\.4"),
+            ("as_of", _DATE_1127),
+            ("stage", r"压力积累|stress build-?up"),
+            ("stage_since", _DATE_1124),
+            (
+                "not_direction",
+                r"不(?:代表|等于|是|预示|能预测|说明).{0,10}(?:方向|涨跌|下跌|会跌|大跌)|"
+                r"(?:波动|回撤)(?:风险)?.{0,6}(?:而非|不是|而不是).{0,6}(?:方向|涨跌)|not (?:a )?direction",
+            ),
+            ("experimental", r"实验|experimental|Beta"),
+        ),
+    )
+)
 CASES += MOOD_CASES
 CASES += LIBRARY_CASES
 CASES += FOLLOW_UPS
@@ -1580,6 +1689,7 @@ ROUTE_ONLY = [
     ("现在市场情绪偏恐慌还是偏贪婪", "buzz"),
     ("推特大V 最近怎么看英伟达", "creators"),
     ("鲍威尔最近讲话说了什么", "macro"),
+    ("现在 VIX 期限结构倒挂了吗", "macro"),
 ]
 
 

@@ -47,6 +47,7 @@ export const TOOL_NAMES: Record<string, string> = {
   get_user_portfolio: "投资组合",
   get_fedwatch: "FedWatch 利率概率",
   get_fear_greed: "恐慌与贪婪指数",
+  get_market_risk: "市场风险监控",
   get_social_sentiment: "社交媒体情绪",
   get_x_creator_posts: "X 博主推文",
   get_research_reports: "研究报告库",

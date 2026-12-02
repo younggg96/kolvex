@@ -151,6 +151,12 @@ cd kolvex-backend-py && venv/bin/python scripts/backtest_market_risk.py --out ..
 
 **待产品决定**：是否发布 `v1.1`（确认周期改 3 个交易日）。v1.0 尚未写入任何快照，现在改动成本最低；改了要同时更新 `MODEL_VERSION`、本文、页面 ⓘ 文案和测试。
 
+## AI 聊天
+
+宏观 Agent 和市场热度 Agent 可调用只读工具 `get_market_risk`（`kolvex-backend-py/app/agent/tools/market_risk_tools.py`），读的是和页面同一份评估（`service.get_loaded` → `build_latest` / `build_history`），不调用模型、不写库。返回评分和等级、前一交易日与约一周 / 一个月前的评分、阶段及开始日期、期限结构形态、各指标与三年分位、当前满足的检查和最近阶段变化。
+
+回答规则（提示词和工具说明里都有）：评分衡量波动和回撤风险，不代表方向，不能说成「会跌」或卖出理由，低分也不能说成买入理由；要说明是实验性模型；`freshness` 不是 `fresh` 时说明数据不是最新。评分和分位数进入回答数字核对；评测用例 `macro_market_risk`。迁移未应用、库里没有观测数据时，工具返回读取失败或「暂无评分」，回答会如实说明。
+
 ## 未完成 / 未验证
 
 - worker 没有在真实 Redis / Supabase 上跑过；上线前先应用迁移、跑一次 `--write` 回填，再打开开关。

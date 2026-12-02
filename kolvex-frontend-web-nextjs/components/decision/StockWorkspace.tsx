@@ -311,15 +311,22 @@ export default function StockWorkspace({
                         priceLabel(quote?.price)
                       )}
                     </div>
-                    {quote && (
-                      <span
-                        className={cn(
-                          "figure text-xs font-semibold sm:text-sm",
-                          up ? "text-positive" : "text-negative",
-                        )}
-                      >
-                        {changeLabel(quote.change)} ({signedPercent(quote.changePercent)})
+                    {loading && !quote ? (
+                      // Holds the change line's box so the tabs below don't shift when it arrives.
+                      <span aria-hidden className="flex h-4 items-center sm:h-5">
+                        <Skeleton className="h-3 w-28 rounded-md" />
                       </span>
+                    ) : (
+                      quote && (
+                        <span
+                          className={cn(
+                            "figure text-xs font-semibold sm:text-sm",
+                            up ? "text-positive" : "text-negative",
+                          )}
+                        >
+                          {changeLabel(quote.change)} ({signedPercent(quote.changePercent)})
+                        </span>
+                      )
                     )}
                   </div>
                   {/* Server and browser ICU can name the time zone differently. */}
@@ -327,12 +334,18 @@ export default function StockWorkspace({
                     className="mt-1 text-[0.6875rem] text-muted-foreground sm:mt-2 sm:text-xs"
                     suppressHydrationWarning
                   >
-                    {quote?.marketTime
-                      ? new Date(quote.marketTime * 1000).toLocaleString(t("common.intlLocale"), {
-                          timeZone: "America/New_York",
-                          timeZoneName: "short",
-                        })
-                      : c("Latest available quote", "最新可用报价")}
+                    {quote?.marketTime ? (
+                      new Date(quote.marketTime * 1000).toLocaleString(t("common.intlLocale"), {
+                        timeZone: "America/New_York",
+                        timeZoneName: "short",
+                      })
+                    ) : loading && !quote ? (
+                      <span aria-hidden className="flex h-4 items-center">
+                        <Skeleton className="h-2.5 w-36 rounded-md" />
+                      </span>
+                    ) : (
+                      c("Latest available quote", "最新可用报价")
+                    )}
                   </p>
                 </div>
                 {latestQuote && latestQuote.session !== "regular" && (

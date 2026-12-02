@@ -189,6 +189,7 @@ export const TOOL_LABELS: Record<string, string> = {
   get_macro_indicators: "Reading macro indicators",
   get_fedwatch: "Reading CME FedWatch rate odds",
   get_fear_greed: "Reading the Fear & Greed Index",
+  get_market_risk: "Reading the market risk monitor",
   get_social_sentiment: "Reading daily X and RedNote sentiment",
   get_x_creator_posts: "Reading tracked X posts",
   get_research_reports: "Reading Kolvex research reports",

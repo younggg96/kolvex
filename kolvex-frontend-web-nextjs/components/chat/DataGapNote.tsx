@@ -22,6 +22,7 @@ const SOURCES: Record<string, string> = {
   get_macro_indicators: "macro",
   get_fedwatch: "fedwatch",
   get_fear_greed: "fearGreed",
+  get_market_risk: "marketRisk",
   get_social_sentiment: "socialSentiment",
   get_x_creator_posts: "xPosts",
   get_research_reports: "research",

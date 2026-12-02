@@ -7,13 +7,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { freeResearchKey, insiderSummary, type SecInsiders } from "@/lib/freeResearch";
 import { cn } from "@/lib/utils";
-import {
-  FactList,
-  SecLink,
-  SecState,
-  SourceNote,
-  useFreeResearch,
-} from "./SecData";
+import { FactList, SecLink, SecState, SourceNote, useFreeResearch } from "./SecData";
 import { useFinancialFormat } from "./StockFinancialData";
 import { useCopy } from "./shared";
 
@@ -30,8 +24,10 @@ export default function StockOwnership({ symbol }: { symbol: string }) {
           <h2 id="stock-congress-title" className="text-lg font-semibold">
             {c("Recent Congress trades", "近期国会议员交易")}
           </h2>
-          <Link href={`/dashboard/congress-trades?ticker=${encodeURIComponent(symbol)}`}
-            className="inline-flex min-h-10 items-center gap-1 text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:underline">
+          <Link
+            href={`/dashboard/congress-trades?ticker=${encodeURIComponent(symbol)}`}
+            className="inline-flex min-h-10 items-center gap-1 text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:underline"
+          >
             {c("All disclosures for this stock", "查看该股票的全部披露")}
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </Link>
@@ -42,7 +38,10 @@ export default function StockOwnership({ symbol }: { symbol: string }) {
         href="/dashboard/superinvestors"
         className="inline-flex min-h-10 items-center gap-1 text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:underline"
       >
-        {c("Institutional 13F holdings are now in Superinvestors", "投资机构 13F 持仓已移至「超级投资者」")}
+        {c(
+          "Institutional 13F holdings are now in Superinvestors",
+          "投资机构 13F 持仓已移至「超级投资者」",
+        )}
         <ChevronRight className="h-4 w-4" aria-hidden="true" />
       </Link>
     </div>
@@ -52,16 +51,12 @@ export default function StockOwnership({ symbol }: { symbol: string }) {
 function Insiders({ symbol }: { symbol: string }) {
   const c = useCopy();
   const f = useFinancialFormat();
-  const resource = useFreeResearch<SecInsiders>(
-    freeResearchKey(symbol, "insiders"),
-  );
+  const resource = useFreeResearch<SecInsiders>(freeResearchKey(symbol, "insiders"));
   const data = resource.data;
   const rows = data?.transactions ?? [];
   const summary = insiderSummary(rows);
   const total = (side: typeof summary.buys) =>
-    side.count
-      ? `$${f.number(side.value)}${side.incomplete ? "+" : ""}`
-      : c("None", "无");
+    side.count ? `$${f.number(side.value)}${side.incomplete ? "+" : ""}` : c("None", "无");
   const codeLabel = (code: string | null) =>
     (code &&
       {
@@ -83,7 +78,23 @@ function Insiders({ symbol }: { symbol: string }) {
         {c("Insider trades", "内部人交易")}
       </h2>
       <SecState
-        skeleton={<div className="space-y-6"><div className="grid grid-cols-2 gap-6 border-b border-border pb-6 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i}><Skeleton className="h-3 w-24 rounded-md" /><Skeleton className="mt-2 h-6 w-20 rounded-md" /></div>)}</div><DataTableSkeleton columns={8} rows={8} /></div>}
+        skeleton={
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 gap-6 border-b border-border pb-6 lg:grid-cols-4">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i}>
+                  <div className="flex h-4 items-center">
+                    <Skeleton className="h-3 w-24 rounded-md" />
+                  </div>
+                  <div className="mt-2 flex h-7 items-center">
+                    <Skeleton className="h-5 w-20 rounded-md" />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <DataTableSkeleton columns={8} rows={8} rowClassName="min-h-[3.8125rem] py-3" />
+          </div>
+        }
         loading={resource.loading}
         error={resource.error}
         empty={!resource.loading && !rows.length}
@@ -153,18 +164,11 @@ function Insiders({ symbol }: { symbol: string }) {
               </thead>
               <tbody>
                 {rows.map((row, index) => (
-                  <tr
-                    key={`${row.source_url}-${index}`}
-                    className="border-t border-border"
-                  >
-                    <td className="figure px-4 py-3">
-                      {row.date ? f.date(row.date) : "—"}
-                    </td>
+                  <tr key={`${row.source_url}-${index}`} className="border-t border-border">
+                    <td className="figure px-4 py-3">{row.date ? f.date(row.date) : "—"}</td>
                     <td className="px-4 py-3">
                       <span className="block font-medium">{row.owner}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        {row.position}
-                      </span>
+                      <span className="block text-xs text-muted-foreground">{row.position}</span>
                     </td>
                     <td
                       className={cn(

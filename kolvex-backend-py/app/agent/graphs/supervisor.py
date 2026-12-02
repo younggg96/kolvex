@@ -114,6 +114,7 @@ AGENT_TOOL_NAMES: Dict[str, set] = {
         "get_macro_indicators",
         "get_fedwatch",
         "get_fear_greed",
+        "get_market_risk",
         "get_person_updates",
         "get_market_events",
         "get_daily_brief",
@@ -141,6 +142,7 @@ AGENT_TOOL_NAMES: Dict[str, set] = {
         "get_market_buzz",
         "get_social_sentiment",
         "get_fear_greed",
+        "get_market_risk",
         "get_x_creator_posts",
         "get_polymarket_tech",
         "get_creator_opinions",
@@ -183,7 +185,7 @@ Choose ONE of:
 - "portfolio": Questions about the user's own holdings or watchlist as a whole, like "what should I watch in my portfolio this week", "any news on my stocks".
 - "creators": Questions about what YouTube creators, tracked X (Twitter) accounts / KOLs / bloggers said: one creator's recent calls or posts, which creators are bullish on a stock, who mentioned a topic.
 - "earnings": Questions about earnings reports: upcoming earnings dates, consensus estimates, what to watch before a report, how a report came in.
-- "macro": Questions about the economy, the Fed and what Fed officials said, interest rates, rate-cut odds (CME FedWatch), Treasury yields, inflation (CPI), jobs or GDP.
+- "macro": Questions about the economy, the Fed and what Fed officials said, interest rates, rate-cut odds (CME FedWatch), Treasury yields, inflation (CPI), jobs or GDP; market-wide risk and volatility (VIX, VVIX, the volatility term structure, Kolvex's market risk score).
 - "smart_money": Questions about superinvestors' 13F holdings (Buffett, 段永平, ARK ...), congress members' trades, or unusual options activity / options flow.
 - "valuation": Whether a stock is expensive or cheap, its PE versus history, reference value ranges.
 - "buzz": What is moving or trending today: top movers, volume spikes, Reddit or X attention; market mood and retail sentiment (X / Xiaohongshu daily sentiment, CNN Fear & Greed); Polymarket prediction markets.
@@ -786,8 +788,11 @@ _CREATOR_WORDS = re.compile(
 )
 _MACRO_WORDS = re.compile(
     r"宏观|美联储|联储|议息|降息|加息|(?<![净毛])利率|fed\s*watch|鲍威尔|沃什|沃勒|\b(?:Powell|Warsh|Waller)\b|美债|国债|收益率曲线|通胀|CPI|PCE|非农|失业率|就业数据|GDP|"
+    # Market-wide volatility and the Market Risk Monitor (get_market_risk).
+    # A single stock's implied volatility is an options question, so "波动率" alone is not enough.
+    r"市场风险|风险评分|压力评分|(?:市场|大盘|美股)波动率?|波动率指数|期限结构|\bV?VIX(?:9D|3M)?\b|"
     r"\b(?:FOMC|the Fed|Fed (?:meeting|rate|decision)|rate (?:cut|hike)s?|interest rates?|inflation|"
-    r"treasury yields?|payrolls|unemployment|recession|macro)\b",
+    r"treasury yields?|payrolls|unemployment|recession|macro|market risk|volatility index|term structure)\b",
     re.IGNORECASE,
 )
 

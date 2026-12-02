@@ -71,10 +71,11 @@ _MULTIPLE = re.compile(
     rf"|current ratio|quick ratio|流动比率|速动比率)\s*(?:ratio|为|是|of|约|at|is|:|：|~|～|\s)*(?P<num2>{_NUMBER})(?!\s?[%％])",
     re.IGNORECASE,
 )
-# An index score named as such ("恐慌与贪婪指数 64.5", "Fear & Greed at 64.5") or written with 分 / "/100"
+# An index score named as such ("恐慌与贪婪指数 64.5", "Fear & Greed at 64.5", "压力评分 62") or written with 分 / "/100"
 # ("64.5 分"; "3 分钟" is not a score). Other bare numbers stay unread: they are counts, years, levels.
 _POINTS = re.compile(
-    rf"(?:恐慌(?:与|和|及)?贪婪指数|恐惧(?:与|和)?贪婪指数|贪婪指数|fear\s*(?:&|and)\s*greed(?:\s+index)?)"
+    rf"(?:恐慌(?:与|和|及)?贪婪指数|恐惧(?:与|和)?贪婪指数|贪婪指数|fear\s*(?:&|and)\s*greed(?:\s+index)?"
+    rf"|(?:市场)?(?:风险|压力)评分|(?:market\s+)?(?:risk|stress)\s+score)"
     rf"\s*(?:读数|分数|得分|score)?\s*(?:为|是|报|在|约|升至|降至|回落至|回升至|at|of|is|was|:|：|~|～|\s)*"
     rf"(?P<num>{_NUMBER})(?!\s?[%％])"
     rf"|(?P<num2>{_NUMBER})\s?(?:分(?![\u4e00-\u9fff])|/\s?100\b)",
