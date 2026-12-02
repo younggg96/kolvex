@@ -208,7 +208,8 @@ export async function createXCollector(tab, root, runDirectory) {
         scope: stops.size ? "Incremental public Posts" : "Initial public Posts window",
         scan_complete: complete,
         stop_reason: stopReason,
-        posts: [...ids].map(id => {
+        // Subscriber-only and quote-only posts never get a full text; they are reported, not exported.
+        posts: [...ids].filter(id => full.has(id)).map(id => {
           const { media_sources, ...post } = full.get(id);
           return post;
         }),

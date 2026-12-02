@@ -41,7 +41,7 @@ const labels = {
 } as const;
 
 type Status = keyof typeof labels;
-type Copy = ReturnType<typeof useCopy>;
+export type Copy = ReturnType<typeof useCopy>;
 type Run = {
   id: string;
   status: Status;
@@ -49,7 +49,7 @@ type Run = {
   finished_at?: string | null;
   events: { code: string; count?: number | null; subject?: string | null }[];
 };
-type Job = {
+export type Job = {
   state: Status;
   stale?: boolean;
   run_requested_at?: string | null;
@@ -63,7 +63,7 @@ type Job = {
   };
   runs: Run[];
 };
-type Summary = { jobs: Record<(typeof jobs)[number][0], Job> };
+export type Summary = { jobs: Record<(typeof jobs)[number][0], Job> };
 
 const eventLabels: Record<string, [string, string]> = {
   preparing: ["Preparing collection", "准备采集"],
@@ -127,7 +127,7 @@ const eventLabels: Record<string, [string, string]> = {
   no_cards: ["Searches with no results", "未采到帖子的搜索数"],
 };
 
-async function fetchRuns(signal: AbortSignal): Promise<Summary> {
+export async function fetchRuns(signal: AbortSignal): Promise<Summary> {
   const response = await fetch("/api/admin/automation-runs", { signal, cache: "no-store" });
   if (!response.ok) {
     throw Object.assign(new Error("automation_runs_request_failed"), { status: response.status });
@@ -135,7 +135,7 @@ async function fetchRuns(signal: AbortSignal): Promise<Summary> {
   return response.json();
 }
 
-function Badge({ status, c }: { status: Status; c: Copy }) {
+export function Badge({ status, c }: { status: Status; c: Copy }) {
   const [english, chinese] = labels[status];
   return (
     <span
@@ -152,7 +152,7 @@ function Badge({ status, c }: { status: Status; c: Copy }) {
   );
 }
 
-function scheduleLabel(schedule: Job["schedule"], c: Copy) {
+export function scheduleLabel(schedule: Job["schedule"], c: Copy) {
   if (schedule?.times?.length) {
     const zone =
       schedule.timezone === "America/Los_Angeles"
@@ -196,7 +196,7 @@ function eventLabel(code: string, c: Copy): string {
     : c("Worker reported an error", "任务报告出错");
 }
 
-type JobId = (typeof jobs)[number][0];
+export type JobId = (typeof jobs)[number][0];
 
 /** Jobs that can be started from here; 动态 runs on an external scheduler. */
 const runnable = new Set<string>(["x", "xhs", "fear-greed", "youtube", "options"]);
@@ -229,16 +229,19 @@ async function startRun(job: string): Promise<void> {
   });
 }
 
-function RunNowButton({
+export function RunNowButton({
   id,
   job,
   c,
   onStarted,
+  prominent = false,
 }: {
   id: JobId;
   job: Job;
   c: Copy;
   onStarted: () => void;
+  /** Primary-sized button, used as the main action of a job's own admin tab. */
+  prominent?: boolean;
 }) {
   const [starting, setStarting] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
@@ -274,8 +277,8 @@ function RunNowButton({
   return (
     <span className="flex flex-wrap items-center gap-2">
       <Button
-        variant="outline"
-        size="sm"
+        variant={prominent ? "default" : "outline"}
+        size={prominent ? "default" : "sm"}
         disabled={starting || requested || job.state === "running"}
         onClick={() => void run()}
       >
@@ -319,6 +322,112 @@ function RunNowButton({
 const disclosureClass =
   "min-h-11 cursor-pointer list-none rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden";
 
+/** Time and number formats shared by the job lists; times are shown in PT. */
+export function useRunFormat(c: Copy) {
+  const format = new Intl.DateTimeFormat(c("en-US", "zh-CN"), {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: "America/Los_Angeles",
+  });
+  return {
+    time: (iso: string) => `${format.format(new Date(iso))} PT`,
+    count: new Intl.NumberFormat(c("en-US", "zh-CN")),
+  };
+}
+
+/** One job's recent runs, each expandable to its reported events. */
+export function RecentRuns({ job, c }: { job: Job; c: Copy }) {
+  const { time, count } = useRunFormat(c);
+  return (
+    <>
+      {job.runs.length === 0 ? (
+        <p className="pb-1 text-sm text-muted-foreground">
+          {job.state === "waiting"
+            ? c("No reports received yet.", "还没有收到这个任务的运行记录。")
+            : job.state === "unavailable"
+              ? c("The log source is unavailable.", "暂时无法读取日志来源。")
+              : c("No recent runs.", "暂无执行记录。")}
+        </p>
+      ) : (
+        <ul
+          aria-label={c("Recent runs", "最近执行")}
+          className="divide-y divide-border border-t border-border"
+        >
+          {job.runs.map((run) => {
+            const at = run.started_at ?? run.finished_at;
+            const duration =
+              run.started_at && run.finished_at
+                ? Math.max(
+                    0,
+                    Math.round((Date.parse(run.finished_at) - Date.parse(run.started_at)) / 1000),
+                  )
+                : null;
+            const minutes = duration == null ? 0 : Math.floor(duration / 60);
+            const seconds = duration == null ? 0 : duration % 60;
+            const elapsed =
+              minutes > 0
+                ? c(`${minutes}m ${seconds}s`, `${minutes} 分 ${seconds} 秒`)
+                : c(`${seconds}s`, `${seconds} 秒`);
+            const metric = run.events.find((event) => event.count != null);
+            return (
+              <li key={run.id}>
+                <details className="group/run">
+                  <summary
+                    className={cn(
+                      disclosureClass,
+                      "flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-2 text-xs",
+                    )}
+                  >
+                    <ChevronDown
+                      className="h-3.5 w-3.5 shrink-0 text-muted-foreground group-open/run:rotate-180"
+                      aria-hidden
+                    />
+                    {at && (
+                      <time dateTime={at} className="font-medium tabular-nums">
+                        {time(at)}
+                      </time>
+                    )}
+                    <Badge status={run.status} c={c} />
+                    <span className="ms-auto text-muted-foreground">
+                      {metric && `${eventLabel(metric.code, c)} ${count.format(metric.count!)}`}
+                      {metric && duration != null && " · "}
+                      {duration != null && elapsed}
+                    </span>
+                  </summary>
+                  {run.events.length ? (
+                    <ul className="space-y-1.5 border-l border-border pb-2 pl-3 text-xs">
+                      {run.events.map((event, index) => (
+                        <li key={index} className="flex flex-wrap gap-x-2 text-muted-foreground">
+                          {event.subject && (
+                            <span className="font-mono text-foreground">@{event.subject}</span>
+                          )}
+                          <span>{eventLabel(event.code, c)}</span>
+                          {event.count != null && (
+                            <span className="font-medium tabular-nums text-foreground">
+                              {count.format(event.count)}
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="px-2 pb-2 text-xs text-muted-foreground">
+                      {c("No additional details.", "没有更多日志。")}
+                    </p>
+                  )}
+                </details>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
+  );
+}
+
 export default function AutomationRunsPanel({
   adminId,
   onOpen,
@@ -333,16 +442,7 @@ export default function AutomationRunsPanel({
     fetchRuns,
     { ttl: 15_000, maxAge: 120_000 },
   );
-  const format = new Intl.DateTimeFormat(c("en-US", "zh-CN"), {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    timeZone: "America/Los_Angeles",
-  });
-  const time = (iso: string) => `${format.format(new Date(iso))} PT`;
-  const count = new Intl.NumberFormat(c("en-US", "zh-CN"));
+  const { time } = useRunFormat(c);
 
   return (
     <section aria-label={c("Scheduled jobs", "自动任务")} className="space-y-3">
@@ -459,96 +559,7 @@ export default function AutomationRunsPanel({
                           </Button>
                         )}
                       </div>
-                      {job.runs.length === 0 ? (
-                        <p className="pb-1 text-sm text-muted-foreground">
-                          {job.state === "waiting"
-                            ? c("No reports received yet.", "还没有收到这个任务的运行记录。")
-                            : job.state === "unavailable"
-                              ? c("The log source is unavailable.", "暂时无法读取日志来源。")
-                              : c("No recent runs.", "暂无执行记录。")}
-                        </p>
-                      ) : (
-                        <ul
-                          aria-label={c("Recent runs", "最近执行")}
-                          className="divide-y divide-border border-t border-border"
-                        >
-                          {job.runs.map((run) => {
-                            const at = run.started_at ?? run.finished_at;
-                            const duration =
-                              run.started_at && run.finished_at
-                                ? Math.max(
-                                    0,
-                                    Math.round(
-                                      (Date.parse(run.finished_at) - Date.parse(run.started_at)) /
-                                        1000,
-                                    ),
-                                  )
-                                : null;
-                            const minutes = duration == null ? 0 : Math.floor(duration / 60);
-                            const seconds = duration == null ? 0 : duration % 60;
-                            const elapsed =
-                              minutes > 0
-                                ? c(`${minutes}m ${seconds}s`, `${minutes} 分 ${seconds} 秒`)
-                                : c(`${seconds}s`, `${seconds} 秒`);
-                            const metric = run.events.find((event) => event.count != null);
-                            return (
-                              <li key={run.id}>
-                                <details className="group/run">
-                                  <summary
-                                    className={cn(
-                                      disclosureClass,
-                                      "flex flex-wrap items-center gap-x-2 gap-y-1 px-2 py-2 text-xs",
-                                    )}
-                                  >
-                                    <ChevronDown
-                                      className="h-3.5 w-3.5 shrink-0 text-muted-foreground group-open/run:rotate-180"
-                                      aria-hidden
-                                    />
-                                    {at && (
-                                      <time dateTime={at} className="font-medium tabular-nums">
-                                        {time(at)}
-                                      </time>
-                                    )}
-                                    <Badge status={run.status} c={c} />
-                                    <span className="ms-auto text-muted-foreground">
-                                      {metric &&
-                                        `${eventLabel(metric.code, c)} ${count.format(metric.count!)}`}
-                                      {metric && duration != null && " · "}
-                                      {duration != null && elapsed}
-                                    </span>
-                                  </summary>
-                                  {run.events.length ? (
-                                    <ul className="space-y-1.5 border-l border-border pb-2 pl-3 text-xs">
-                                      {run.events.map((event, index) => (
-                                        <li
-                                          key={index}
-                                          className="flex flex-wrap gap-x-2 text-muted-foreground"
-                                        >
-                                          {event.subject && (
-                                            <span className="font-mono text-foreground">
-                                              @{event.subject}
-                                            </span>
-                                          )}
-                                          <span>{eventLabel(event.code, c)}</span>
-                                          {event.count != null && (
-                                            <span className="font-medium tabular-nums text-foreground">
-                                              {count.format(event.count)}
-                                            </span>
-                                          )}
-                                        </li>
-                                      ))}
-                                    </ul>
-                                  ) : (
-                                    <p className="px-2 pb-2 text-xs text-muted-foreground">
-                                      {c("No additional details.", "没有更多日志。")}
-                                    </p>
-                                  )}
-                                </details>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      )}
+                      <RecentRuns job={job} c={c} />
                     </div>
                   </details>
                 </li>

@@ -96,7 +96,7 @@ test("a signed-out Aside session marks every source login_required", async () =>
   }
 });
 
-async function runCollector({ timeline, details = {}, synced = [] }) {
+async function runCollector({ timeline, details = {}, synced = [], stops = ["10"] }) {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   const root = await mkdtemp(join(tmpdir(), "kolvex-x-gaps-"));
   try {
@@ -112,7 +112,7 @@ async function runCollector({ timeline, details = {}, synced = [] }) {
     }
     await copyFile(new URL("./extract-posts.js", import.meta.url), join(root, "extract-posts.js"));
     await writeFile(join(root, "plan.json"), JSON.stringify({ sources: [
-      { username: "testuser", url: "https://x.com/testuser", stop_ids: ["10"], max_posts: 50, max_scrolls: 2 },
+      { username: "testuser", url: "https://x.com/testuser", stop_ids: stops, max_posts: 60, max_scrolls: 2 },
     ] }));
     const collector = await createXCollector(browserTab(page), root, root);
     const summary = await collector.collect("testuser");
@@ -163,4 +163,18 @@ test("a complete scan of already-imported posts still exports the new checkpoint
   assert.equal(summary.new_posts, 0);
   assert.equal(exported.scan_complete, true);
   assert.deepEqual(exported.posts.map(post => post.id).sort(), ["10", "11"]);
+});
+
+test("a first scan exports full posts and skips subscriber-only ones instead of failing", async () => {
+  const posts = Array.from({ length: 50 }, (_, index) => {
+    const id = String(1000 - index);
+    const inner = index === 3 ? "<a>Subscribe to unlock</a>" : `<div data-testid="tweetText">Post ${id}</div>`;
+    return `<article data-testid="tweet"><a href="/testuser/status/${id}"><time datetime="2026-11-20T12:00:00Z">t</time></a>${inner}</article>`;
+  });
+  const { summary, exported } = await runCollector({ timeline: tabs + posts.join(""), stops: [] });
+  assert.equal(summary.reason, "initial_window");
+  assert.equal(summary.complete, true);
+  assert.deepEqual(summary.unavailable.map(item => item.id), ["997"]);
+  assert.equal(exported.posts.length, 49);
+  assert.ok(!exported.posts.some(post => post.id === "997"));
 });

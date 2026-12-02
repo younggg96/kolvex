@@ -36,9 +36,10 @@ export function describeFailure(error, mode) {
 
 // Implement the collector's small tab interface using rendered DOM only.
 export function browserTab(page) {
-  const signature = () => page.locator("article time").evaluateAll(
-    nodes => nodes.map(node => node.closest("a")?.getAttribute("href")).join("|")
-  );
+  // One in-page read: X removes timeline articles while scrolling, so reading them one by one
+  // through a locator can fail with "article time:nth(N) not found".
+  const signature = () => page.evaluate(() => [...document.querySelectorAll("article time")]
+    .map(node => node.closest("a")?.getAttribute("href")).join("|"));
   return {
     playwright: page,
     url: async () => page.url(),
@@ -100,7 +101,10 @@ export async function collectRun(session, directory, { signal } = {}) {
     try {
       const collector = await createXCollector(browserTab(sourcePage), root, directory);
       console.log(JSON.stringify(await collector.collect(source.username)));
-    } catch {
+    } catch (error) {
+      // Logged to the run's browser.log like collector errors; URLs are dropped so no tokens are kept.
+      const detail = String(error?.message || "").split("\n")[0].replace(/https?:\/\/\S+/g, "<url>").slice(0, 200);
+      console.error(`${source.username}: browser_error (${error?.name || "Error"}: ${detail})`);
       await writeFile(join(directory, source.username + "-summary.json"), JSON.stringify({
         handle: source.username, new_posts: 0, complete: false, reason: "browser_error", missing: [],
       }));

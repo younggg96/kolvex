@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import FearGreedImporter from "@/components/admin/FearGreedImporter";
 import AutomationRunsPanel from "@/components/admin/AutomationRunsPanel";
+import AutomationJobPanel from "@/components/admin/AutomationJobPanel";
 import MarketEventManager from "@/components/admin/MarketEventManager";
 import PersonUpdatesManager from "@/components/admin/PersonUpdatesManager";
 import XhsSentimentImporter from "@/components/admin/XhsSentimentImporter";
@@ -340,10 +341,24 @@ export default function AdminPageClient({ initialTab }: { initialTab?: string })
             </div>
           </TabsContent>
 
-          <TabsContent value="xhs" forceMount className="mt-6 data-[state=inactive]:hidden">
+          <TabsContent
+            value="xhs"
+            forceMount
+            className="mt-6 space-y-10 data-[state=inactive]:hidden"
+          >
+            <AutomationJobPanel adminId={profile.id} job="xhs" active={tab === "xhs"} />
             <XhsSentimentImporter />
           </TabsContent>
-          <TabsContent value="fear-greed" forceMount className="mt-6 data-[state=inactive]:hidden">
+          <TabsContent
+            value="fear-greed"
+            forceMount
+            className="mt-6 space-y-10 data-[state=inactive]:hidden"
+          >
+            <AutomationJobPanel
+              adminId={profile.id}
+              job="fear-greed"
+              active={tab === "fear-greed"}
+            />
             <FearGreedImporter />
           </TabsContent>
           <TabsContent value="events" forceMount className="mt-6 data-[state=inactive]:hidden">
@@ -373,6 +388,7 @@ export default function AdminPageClient({ initialTab }: { initialTab?: string })
             <YouTubeOpinionImporter onImported={() => void refresh()} />
           </TabsContent>
           <TabsContent value="x" className="mt-6 space-y-10">
+            <AutomationJobPanel adminId={profile.id} job="x" />
             <XCrawlerSettingsPanel />
             <XContentManager onSaved={() => void refresh()} />
           </TabsContent>
