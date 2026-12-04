@@ -9,6 +9,7 @@ export type ProductFeatureId =
   | "briefs"
   | "news"
   | "portfolio"
+  | "community"
   | "paperTrading"
   | "superinvestors"
   | "congressTrades"
@@ -178,6 +179,14 @@ export const PRODUCT_FEATURES = [
     apiPrefixes: ["/api/portfolio", "/api/plaid", "/api/stocks"],
     componentDirs: ["components/portfolio"],
     libFiles: ["lib/portfolioApi.ts", "lib/plaidApi.ts", "lib/stockApi.ts"],
+  },
+  {
+    id: "community",
+    label: "Community",
+    enabled: true,
+    routePrefixes: ["/dashboard/community"],
+    componentDirs: ["components/community"],
+    libFiles: ["lib/portfolioCommunity.ts"],
   },
   {
     id: "settings",

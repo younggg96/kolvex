@@ -31,7 +31,7 @@ Kolvex：面向中文用户的美股研究产品。核心是**博主观点记录
 ## 3. 硬性规则（无论什么任务）
 
 1. **以代码为准，不以文档为准**。文档和代码冲突时，按 [docs/README.md](docs/README.md) 的「事实来源优先级」判断，并在交付时指出冲突。
-2. **功能开关只看 `kolvex-frontend-web-nextjs/lib/productFeatures.ts`**。`RETIRED_PRODUCT_ROUTE_PREFIXES` 里的功能（KOL tracker、选股器、通知/预警、社区等）不得重新出现在导航里。
+2. **功能开关只看 `kolvex-frontend-web-nextjs/lib/productFeatures.ts`**。`RETIRED_PRODUCT_ROUTE_PREFIXES` 里的功能（KOL tracker、选股器、通知/预警、旧社区 `/community` 等）不得重新出现在导航里。持仓社区 `/dashboard/community`（功能开关 `community`）是 2026-12 经确认新增的功能，不属于退役的旧社区，见 [docs/community-holdings.md](docs/community-holdings.md)。
 3. **不编造数据**：不造博主、不造观点、不造收益率、不造报价。接口失败就显示失败，不能用演示数据或 0 冒充真实值。
 4. **颜色与方向**：品牌色和语义色只从 `kolvex-frontend-web-nextjs/app/globals.css` 的 token 取，不写死 hex。涨跌必须同时有符号或文字，不能只靠颜色。
 5. **中文优先，双语**：所有界面文案都要有中英文两份（Web 用 `useCopy`/`useTranslation`，App 规则见移植规范）。不要翻译用户输入和原始来源正文。
