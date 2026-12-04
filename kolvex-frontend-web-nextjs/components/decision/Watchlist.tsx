@@ -44,6 +44,7 @@ import { Change, money, useCopy, useCreatorCatalogue } from "./shared";
 import StockTrend from "./StockTrend";
 import WatchlistButton from "./WatchlistButton";
 import WatchlistStockSheet from "./WatchlistStockSheet";
+import FollowedStockActivity from "./FollowedStockActivity";
 import StockDirectoryInsight from "@/components/youtube/StockDirectoryRow";
 import type { YouTubeStockSummary } from "@/lib/youtubeOpinionsApi";
 
@@ -168,6 +169,9 @@ export default function Watchlist() {
     <DashboardLayout title={c("Watchlist", "自选股")}>
       <main className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[100rem] space-y-6 px-[16px] pb-10 pt-6 md:px-8 md:pt-8">
+          {ready && userId && !error && (
+            <FollowedStockActivity key={userId} watchlist={watchlist} />
+          )}
           {!ready ? (
             <WatchlistCardSkeleton />
           ) : (!userId || error) && !watchlist.length ? null : !watchlist.length ? (

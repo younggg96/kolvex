@@ -2,8 +2,7 @@
 
 The database of record is the existing hosted Supabase project
 `zekbqxpgivgznhnheima`. The frontend's authenticated Next.js server routes access
-it directly, matching the journal architecture. No Python backend change,
-service-role browser credential, or new environment variable is required.
+it directly for watchlist sync.
 
 ## Schema and ownership
 
@@ -50,6 +49,12 @@ Visible pages refresh on focus, reconnection, visibility return and each 30s;
 there is no realtime claim. Each mutation changes only one ticker. Different
 stocks added on different devices survive; the last committed operation on the
 same ticker wins. Saved order comes from database timestamps.
+
+## 我的关注动态
+
+Web 自选股页按股票汇总美东近 7 日的 YouTube 观点和从今天起 7 日内已发布、带出处的财报日程。「我的持仓」切换到现有持仓中的非期权证券，范围记在 `?activity=holdings`。只用自选股也能阅读。点击股票打开个股的博主情报或财报，展开观点可查看原视频。
+
+观点使用 `GET /api/v1/youtube-opinions/activity?date_from=…&date_to=…`，查询最多 35 个自然日的观点，方便用较早的同一位博主、同一只股票的明确看多／看空观点判断转向。日程来自已登录的 `GET /api/v1/market/events`。自选与持仓的交集在客户端计算，公开观点接口无需提供账户、自选股或持仓列表。来源失败时可重试，另一来源的数据仍可阅读。
 
 ## Legacy migration
 

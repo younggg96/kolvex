@@ -26,7 +26,7 @@ export function DirectionBadge({
   direction,
   className,
 }: {
-  direction: Direction | null | undefined;
+  direction: Direction | "mixed" | null | undefined;
   className?: string;
 }) {
   const c = useCopy();
@@ -37,7 +37,9 @@ export function DirectionBadge({
         ? c("Bearish", "看空")
         : direction === "neutral"
           ? c("Neutral", "中性")
-          : c("Not assessed", "未评估");
+          : direction === "mixed"
+            ? c("Mixed", "分歧")
+            : c("Not assessed", "未评估");
   return (
     <span
       className={cn(
@@ -221,11 +223,11 @@ export const signedMoney = (value: number) => withSign(value, money);
 
 /** Shared resources paint cached data immediately and only block on a cold visit. */
 export function useHeldTickers(attempt = 0, enabled = isProductFeatureEnabled("portfolio")) {
-  const resource = useCachedResource(
-    "/api/portfolio/holdings",
-    getMyHoldings,
-    { ttl: 30_000, maxAge: 60_000, enabled },
-  );
+  const resource = useCachedResource("/api/portfolio/holdings", getMyHoldings, {
+    ttl: 30_000,
+    maxAge: 60_000,
+    enabled,
+  });
   const tickers = [
     ...new Set(
       (resource.data?.accounts ?? [])

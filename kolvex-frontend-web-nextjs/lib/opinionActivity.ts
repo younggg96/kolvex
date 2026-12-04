@@ -25,6 +25,7 @@ export async function loadOpinionActivity(key: string, signal: AbortSignal) {
   if (!response.ok)
     throw Object.assign(new Error("Opinion activity unavailable"), { status: response.status });
   const { opinions }: { opinions: ActivityOpinion[] } = await response.json();
+  if (!Array.isArray(opinions)) throw new Error("Invalid opinion activity");
   return opinions;
 }
 
@@ -32,8 +33,13 @@ export async function loadOpinionActivity(key: string, signal: AbortSignal) {
 export function recentOpinionUpdates(rows: ActivityOpinion[], from: string, to: string) {
   const previous = new Map<string, ActivityOpinion>();
   const updates = [];
-  // The endpoint returns newest first. Walking backwards also preserves its stable publication order.
-  for (const opinion of [...rows].reverse()) {
+  const ordered = [...rows].sort(
+    (left, right) =>
+      left.opinion_date.localeCompare(right.opinion_date) ||
+      (Date.parse(left.video_published_at ?? "") || 0) -
+        (Date.parse(right.video_published_at ?? "") || 0),
+  );
+  for (const opinion of ordered) {
     if (!opinion.opinion_date || opinion.opinion_date > to) continue;
     const key = JSON.stringify([opinion.ticker, opinion.channel_id]);
     const prior = previous.get(key);

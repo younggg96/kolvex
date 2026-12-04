@@ -46,6 +46,7 @@ import {
 } from "@/lib/researchWorkspaceApi";
 import { AnswerCheckNote } from "../AnswerCheckNote";
 import { AgentDesk } from "./AgentDesk";
+import { ResearchRunComparison } from "./ResearchRunComparison";
 import type { ChatWorkspace } from "./useChatWorkspace";
 import { workspaceErrorCode } from "./useChatWorkspace";
 import {
@@ -199,7 +200,17 @@ export function WorkspacePanel({
   const research = (
     <>
       <ResearchLauncher workspace={workspace} model={model} running={running} c={c} />
-      {run && <RunView run={run} c={c} locale={locale} symbols={detail.tickers} />}
+      {run && (
+        <>
+          <ResearchRunComparison
+            key={run.id}
+            current={run}
+            history={detail.runs}
+            symbols={detail.tickers}
+          />
+          <RunView run={run} c={c} locale={locale} symbols={detail.tickers} />
+        </>
+      )}
     </>
   );
 

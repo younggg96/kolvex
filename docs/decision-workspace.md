@@ -88,6 +88,12 @@ opinion request shows an error with retry, and missing opinions show a browse
 creators action and explain that AI analysis and research remain available. Changing the ticker resets this component's selection and
 expansion through its keyed mount.
 
+## 财报前后对照
+
+Web 个股财报页可按明确的发布日期（美东时间）选择季报，选中的日期记在 `earningsReport`。实际 EPS 和历史 EPS 预期读 `earnings_dates`，财季截止日和当期营收预期不能代替历史发布日期或历史一致预期。
+
+对照列出财报日前后各 7 个自然日内每位博主各自最新的观点，附观点日期和可用的原视频链接。财报当天的观点不进入前后两列。股价反应用财报日前一交易日和财报日后首个交易日的已完成日线收盘价，展示两端日期。尚缺任一端日线时显示暂无。
+
 ## Latest creator video feed
 
 The YouTube overview's 博主最新视频 preview uses `latest_videos` from the dashboard
