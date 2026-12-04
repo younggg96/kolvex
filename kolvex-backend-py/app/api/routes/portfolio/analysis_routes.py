@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.dependencies.auth import get_current_user_id
 from app.services.portfolio import PortfolioService, get_portfolio_service
+from app.services.portfolio.position_plan_ai import NonPositiveNetValue, run_position_plan
 from app.services.portfolio_ai_analysis import (
     AiKeyRejected,
     AiRateLimited,
@@ -171,6 +172,91 @@ async def analyze_user_portfolio(
         created_at=row["created_at"] if row else None,
         locale=request.locale,
     )
+
+
+class CurrentPlan(BaseModel):
+    target_exposure_pct: Optional[float] = Field(None, ge=0, le=300)
+    max_position_pct: Optional[float] = Field(None, ge=0, le=100)
+
+
+class PositionPlanRequest(BaseModel):
+    """Request for an AI position-plan suggestion"""
+
+    model: Optional[str] = Field(None, description="Model ID; runs on the user's own API key")
+    locale: Literal["zh", "en"] = "zh"
+    risk_profile: Optional[Literal["conservative", "balanced", "aggressive"]] = None
+    user_context: Optional[str] = Field(None, max_length=500)
+    current_plan: Optional[CurrentPlan] = None
+
+
+class PositionPlanTarget(BaseModel):
+    symbol: str
+    current_pct: float
+    target_pct: Optional[float] = None
+    action: Optional[str] = None
+    reason: Optional[str] = None
+
+
+class PositionPlanResponse(BaseModel):
+    summary: str
+    target_exposure_pct: float
+    max_position_pct: float
+    current_exposure_pct: float
+    targets: List[PositionPlanTarget]
+    risks: List[str] = []
+    steps: List[str] = []
+    model: str
+    analyzed_at: str
+
+
+@router.post(
+    "/analysis/position-plan",
+    response_model=PositionPlanResponse,
+    summary="Suggest Position Plan",
+)
+async def suggest_position_plan(
+    request: PositionPlanRequest,
+    current_user_id: str = Depends(get_current_user_id),
+    service: PortfolioService = Depends(get_portfolio_service),
+    api_keys: UserApiKeysService = Depends(get_user_api_keys_service),
+):
+    """
+    Suggest an overall exposure, a single-name cap and a target for each holding, with the
+    model the user picked on their own API key. Not saved.
+
+    Errors: ai_not_configured, ai_key_rejected, ai_rate_limited, ai_analysis_invalid,
+    ai_analysis_timeout, ai_unavailable, no_positions, non_positive_net_value.
+    """
+    holdings = await service.get_user_holdings(current_user_id)
+    if not holdings or not holdings.get("accounts"):
+        raise HTTPException(status_code=404, detail="no_positions")
+    try:
+        return await run_position_plan(
+            holdings,
+            model_id=request.model,
+            user_api_keys=await api_keys.get_keys_dict(current_user_id),
+            locale=request.locale,
+            risk_profile=request.risk_profile,
+            user_context=request.user_context,
+            current_plan=request.current_plan.model_dump() if request.current_plan else None,
+        )
+    except AiNotConfigured as exc:
+        raise HTTPException(503, "ai_not_configured") from exc
+    except NoPositions as exc:
+        raise HTTPException(404, "no_positions") from exc
+    except NonPositiveNetValue as exc:
+        raise HTTPException(422, "non_positive_net_value") from exc
+    except AiKeyRejected as exc:
+        raise HTTPException(400, "ai_key_rejected") from exc
+    except AiRateLimited as exc:
+        raise HTTPException(429, "ai_rate_limited") from exc
+    except PortfolioAnalysisInvalid as exc:
+        raise HTTPException(502, "ai_analysis_invalid") from exc
+    except asyncio.TimeoutError as exc:
+        raise HTTPException(504, "ai_analysis_timeout") from exc
+    except Exception as exc:
+        logger.warning("Position plan AI unavailable (%s)", type(exc).__name__)
+        raise HTTPException(503, "ai_unavailable") from exc
 
 
 @router.get(

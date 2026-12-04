@@ -14,6 +14,7 @@ from cryptography.fernet import Fernet
 from app.core.config import settings
 from app.core.supabase import get_supabase_service
 from app.services.plaid_history import calculate_snapshot, capture_session, connected_during_session
+from app.services.portfolio.options import parse_occ_symbol
 from app.services.portfolio_snapshot_service import get_portfolio_snapshot_service
 
 logger = logging.getLogger(__name__)
@@ -78,6 +79,26 @@ def _first_present(*values: Any) -> Optional[str]:
         if text:
             return text
     return None
+
+
+def _option_contract_fields(security: Dict[str, Any]) -> Dict[str, Any]:
+    """Underlying, call/put, strike and expiration from Plaid's option_contract, else the OCC symbol.
+
+    Quantity and prices stay as Plaid reports them; portfolio.options converts them on read.
+    """
+    contract = security.get("option_contract") or {}
+    parsed = parse_occ_symbol(security.get("ticker_symbol")) or {}
+    contract_type = str(contract.get("contract_type") or "").lower()
+    return {
+        "underlying_symbol": _first_present(contract.get("underlying_security_ticker"))
+        or parsed.get("underlying_symbol"),
+        "option_type": contract_type
+        if contract_type in {"call", "put"}
+        else parsed.get("option_type"),
+        "strike_price": _safe_float(contract.get("strike_price")) or parsed.get("strike_price"),
+        "expiration_date": _first_present(contract.get("expiration_date"))
+        or parsed.get("expiration_date"),
+    }
 
 
 class PlaidService:
@@ -589,6 +610,8 @@ class PlaidService:
                 or "USD",
                 "position_type": position_type,
             }
+            if position_type == "option":
+                data.update(_option_contract_fields(security))
             self.supabase.table("portfolio_positions").upsert(
                 data, on_conflict="account_id,symbol,position_type"
             ).execute()

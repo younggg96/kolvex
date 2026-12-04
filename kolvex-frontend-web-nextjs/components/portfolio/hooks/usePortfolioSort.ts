@@ -1,42 +1,24 @@
 import { useState, useCallback, useMemo } from "react";
-import { equityOpenPnl } from "@/lib/portfolioApi";
+import {
+  OPTION_CONTRACT_MULTIPLIER,
+  optionCost,
+  equityOpenPnl,
+  equityPnlPerShare,
+} from "@/lib/portfolioApi";
 import type { PortfolioPosition, EquitySortKey, OptionSortKey } from "../types";
-
-const OPTION_CONTRACT_MULTIPLIER = 100;
-
-function normalizeOptionCost(rawAveragePrice: number, currentPremium: number) {
-  if (!Number.isFinite(rawAveragePrice) || rawAveragePrice <= 0) {
-    return { premiumPerShare: 0, costPerContract: 0 };
-  }
-
-  const looksLikeContractCost =
-    rawAveragePrice > 50 ||
-    (currentPremium > 0 && rawAveragePrice > currentPremium * 10);
-  const premiumPerShare = looksLikeContractCost
-    ? rawAveragePrice / OPTION_CONTRACT_MULTIPLIER
-    : rawAveragePrice;
-
-  return {
-    premiumPerShare,
-    costPerContract: premiumPerShare * OPTION_CONTRACT_MULTIPLIER,
-  };
-}
 
 function getOptionMetrics(position: PortfolioPosition) {
   const signedContracts = Number(position.units || 0);
   const contracts = Math.abs(signedContracts);
   const currentPremium = Math.abs(Number(position.price || 0));
-  const { premiumPerShare, costPerContract } = normalizeOptionCost(
+  const { premiumPerShare, costPerContract } = optionCost(
     Math.abs(Number(position.average_purchase_price || 0)),
-    currentPremium
   );
   const marketValue = currentPremium * contracts * OPTION_CONTRACT_MULTIPLIER;
   const totalCost = costPerContract * contracts;
-  const isShort =
-    signedContracts < 0 || (!signedContracts && (position.weight_percent || 0) < 0);
+  const isShort = signedContracts < 0 || (!signedContracts && (position.weight_percent || 0) < 0);
   const pnl = isShort ? totalCost - marketValue : marketValue - totalCost;
-  const pnlPerShare =
-    contracts > 0 ? pnl / (contracts * OPTION_CONTRACT_MULTIPLIER) : 0;
+  const pnlPerShare = contracts > 0 ? pnl / (contracts * OPTION_CONTRACT_MULTIPLIER) : 0;
 
   return {
     contracts,
@@ -70,7 +52,7 @@ export function useEquitySort() {
         setSortDir("desc");
       }
     },
-    [sortKey, sortDir]
+    [sortKey, sortDir],
   );
 
   const sortPositions = useCallback(
@@ -97,16 +79,16 @@ export function useEquitySort() {
             bVal = b.units || 0;
             break;
           case "value":
-            aVal = (a.price || 0) * a.units;
-            bVal = (b.price || 0) * b.units;
+            aVal = Math.abs((a.price || 0) * a.units);
+            bVal = Math.abs((b.price || 0) * b.units);
             break;
           case "pnl":
             aVal = equityOpenPnl(a) ?? 0;
             bVal = equityOpenPnl(b) ?? 0;
             break;
           case "pnl_per_share":
-            aVal = (a.price || 0) - (a.average_purchase_price || 0);
-            bVal = (b.price || 0) - (b.average_purchase_price || 0);
+            aVal = equityPnlPerShare(a);
+            bVal = equityPnlPerShare(b);
             break;
           case "weight":
             aVal = a.weight_percent || 0;
@@ -114,16 +96,14 @@ export function useEquitySort() {
             break;
         }
         if (typeof aVal === "string" && typeof bVal === "string") {
-          return sortDir === "asc"
-            ? aVal.localeCompare(bVal)
-            : bVal.localeCompare(aVal);
+          return sortDir === "asc" ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
         }
         return sortDir === "asc"
           ? (aVal as number) - (bVal as number)
           : (bVal as number) - (aVal as number);
       });
     },
-    [sortKey, sortDir]
+    [sortKey, sortDir],
   );
 
   return { sortKey, sortDir, handleSort, sortPositions };
@@ -150,7 +130,7 @@ export function useOptionSort() {
         setSortDir("desc");
       }
     },
-    [sortKey, sortDir]
+    [sortKey, sortDir],
   );
 
   const sortPositions = useCallback(
@@ -203,16 +183,14 @@ export function useOptionSort() {
             break;
         }
         if (typeof aVal === "string" && typeof bVal === "string") {
-          return sortDir === "asc"
-            ? aVal.localeCompare(bVal)
-            : bVal.localeCompare(aVal);
+          return sortDir === "asc" ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
         }
         return sortDir === "asc"
           ? (aVal as number) - (bVal as number)
           : (bVal as number) - (aVal as number);
       });
     },
-    [sortKey, sortDir]
+    [sortKey, sortDir],
   );
 
   return { sortKey, sortDir, handleSort, sortPositions };

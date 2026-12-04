@@ -755,6 +755,8 @@
       "share": "Allocation",
       "stockAndOption": "Stock + option",
       "option": "Option",
+      "optionBullish": "Option · bullish",
+      "optionBearish": "Option · bearish",
       "positionCount": "Positions: {count}"
     },
     "stats": {
@@ -1112,7 +1114,7 @@
       "margin": "Margin",
       "noNetValue": "Net value is not positive, so exposure can't be calculated",
       "infoLabel": "How exposure is calculated",
-      "info": "Exposure = securities value ÷ net value, where net value = securities + cash (margin debt counts as negative cash). Above 100% means you are using margin. Options count at premium value under their underlying. Targets are saved on this device only.",
+      "info": "Exposure = securities value ÷ net value, where net value = securities + cash (margin debt counts as negative cash). Above 100% means you are using margin. Options count at premium value under their underlying. Templates are common starting rules; \"Fill targets from current mix\" scales your holdings to the target exposure and spreads anything above the single-name cap across the rest. Your plan is saved on this device only.",
       "targetExposure": "Target exposure",
       "maxPosition": "Single-position cap",
       "toTargetAdd": "Add {amount} to reach target",
@@ -1132,7 +1134,58 @@
       "overCapCount": "{count} over the single-position cap",
       "clearTargets": "Clear targets",
       "invalid": "Enter a number from 0 to {max}",
-      "empty": "No securities held"
+      "empty": "No securities held",
+      "preset": "Template",
+      "presetCustom": "Custom",
+      "presetOption": "{name} · exposure {exposure} / cap {cap}",
+      "presets": {
+        "conservative": "Conservative",
+        "balanced": "Balanced",
+        "aggressive": "Aggressive"
+      },
+      "fillProportional": "Fill targets from current mix",
+      "fillNeedsExposure": "Set a target exposure first",
+      "fillConfirm": "This replaces the {count} targets you entered. Continue?",
+      "checkMargin": "Margin {pct} of net value",
+      "checkLargest": "Largest: {symbol} at {pct}",
+      "checkTop5": "Top 5 are {pct} of longs",
+      "checkHoldings": "{count} holdings",
+      "ai": {
+        "title": "AI position plan",
+        "infoLabel": "How the AI position plan works",
+        "info": "The AI sees only your holdings' market values, cash and margin, and suggests a target exposure, a single-name cap and a target for each holding. Current weights are computed by Kolvex, and the AI's targets are held within the cap and exposure it proposes. It does not read news or valuations, and nothing is saved.",
+        "risk": "Risk preference",
+        "riskAny": "Not specified",
+        "notes": "Notes (optional)",
+        "notesPlaceholder": "e.g. need some cash within a year, no margin",
+        "generate": "Get AI plan",
+        "regenerate": "Regenerate",
+        "generating": "Generating…",
+        "cost": "Runs the selected model on your own API key, which costs money. Results are not saved.",
+        "noApiKey": "Add a model API key in Settings to get an AI plan.",
+        "openSettings": "Open Settings",
+        "suggestedExposure": "Suggested exposure",
+        "suggestedCap": "Suggested cap",
+        "currentExposure": "Now {pct}",
+        "current": "Now",
+        "suggested": "Suggested",
+        "action": {
+          "add": "Add",
+          "trim": "Trim",
+          "hold": "Hold",
+          "exit": "Exit"
+        },
+        "noTarget": "None given",
+        "risks": "Watch out for",
+        "steps": "Order of changes",
+        "apply": "Replace my plan with the AI plan",
+        "applyConfirm": "This replaces your target exposure, single-name cap and every target with the AI plan. Continue?",
+        "applied": "Plan updated. You can keep editing it in the table above.",
+        "disclaimer": "AI suggestions are for reference only and are not investment advice.",
+        "errors": {
+          "non_positive_net_value": "Net value is not positive, so no plan can be suggested."
+        }
+      }
     }
   },
   "community": {

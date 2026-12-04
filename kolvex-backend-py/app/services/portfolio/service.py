@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional
 from app.core.supabase import get_supabase_service
 from app.services.portfolio.cash import split_cash
 from app.services.portfolio.live_prices import QuoteProvider, mark_to_market
+from app.services.portfolio.options import normalize_option_positions, position_value
 from supabase import Client
 
 logger = logging.getLogger(__name__)
@@ -55,31 +56,26 @@ class PortfolioService:
         accounts_data = _tag_sources(accounts.data or [], connections)
         # 现金（Plaid 的 CUR:USD）不是持仓：单独记在账户上，不参与报价和权重
         total_cash = split_cash(accounts_data)
+        normalize_option_positions(accounts_data)
         await mark_to_market(accounts_data, self.quote_provider)
 
-        # 计算证券总市值（权重以它为分母）
+        # 证券净市值（空头为负）；权重以各持仓市值绝对值之和为分母，空头不会把分母抵小
         total_portfolio_value = 0.0
+        gross_exposure = 0.0
         for account in accounts_data:
             for pos in account.get("portfolio_positions", []):
-                price = pos.get("price") or 0
-                units = pos.get("units") or 0
-                position_type = pos.get("position_type", "equity")
-                multiplier = 100 if position_type == "option" else 1
-                value = price * units * multiplier
+                value = position_value(pos)
                 total_portfolio_value += value
+                gross_exposure += abs(value)
 
-        # 为每个持仓计算权重百分比
+        # 为每个持仓计算权重百分比（空头为负）
         for account in accounts_data:
             for pos in account.get("portfolio_positions", []):
-                price = pos.get("price") or 0
-                units = pos.get("units") or 0
-                position_type = pos.get("position_type", "equity")
-                multiplier = 100 if position_type == "option" else 1
-                value = price * units * multiplier
+                value = position_value(pos)
 
                 # 计算持仓权重 (0-100)
-                if total_portfolio_value > 0:
-                    pos["weight_percent"] = round((value / total_portfolio_value) * 100, 2)
+                if gross_exposure > 0:
+                    pos["weight_percent"] = round((value / gross_exposure) * 100, 2)
                 else:
                     pos["weight_percent"] = 0.0
 
@@ -157,10 +153,12 @@ class PortfolioService:
         ]
         _tag_sources(accounts_data, public_connections)
         total_cash = split_cash(accounts_data, include_hidden=False)
+        normalize_option_positions(accounts_data)
         await mark_to_market(accounts_data, self.quote_provider)
 
         # 计算总市值和盈亏（仅计算可见持仓用于统计）
         total_portfolio_value = 0.0
+        gross_exposure = 0.0
         total_pnl = 0.0
         positions_count = 0
         hidden_positions_count = 0
@@ -172,12 +170,9 @@ class PortfolioService:
                     hidden_positions_count += 1
                     continue  # 隐藏持仓不计入总值统计
 
-                price = pos.get("price") or 0
-                units = pos.get("units") or 0
-                position_type = pos.get("position_type", "equity")
-                multiplier = 100 if position_type == "option" else 1
-                value = price * units * multiplier
+                value = position_value(pos)
                 total_portfolio_value += value
+                gross_exposure += abs(value)
                 total_pnl += pos.get("open_pnl") or 0
                 positions_count += 1
 
@@ -185,14 +180,10 @@ class PortfolioService:
         for account in accounts_data:
             for pos in account.get("portfolio_positions", []):
                 is_hidden = pos.get("is_hidden", False)
-                price = pos.get("price") or 0
-                units = pos.get("units") or 0
-                position_type = pos.get("position_type", "equity")
-                multiplier = 100 if position_type == "option" else 1
-                value = price * units * multiplier
+                value = position_value(pos)
 
-                if total_portfolio_value > 0 and not is_hidden:
-                    pos["weight_percent"] = round((value / total_portfolio_value) * 100, 2)
+                if gross_exposure > 0 and not is_hidden:
+                    pos["weight_percent"] = round((value / gross_exposure) * 100, 2)
                 else:
                     pos["weight_percent"] = 0.0
 

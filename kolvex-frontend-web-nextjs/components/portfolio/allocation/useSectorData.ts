@@ -2,15 +2,10 @@
 
 import { useMemo, useEffect, useState, useCallback } from "react";
 import type { PortfolioPosition } from "@/lib/supabase/database.types";
-import type {
-  SectorData,
-  PositionInfo,
-  AggregatedPosition,
-  SortKey,
-  SortDirection,
-} from "./types";
+import type { SectorData, PositionInfo, AggregatedPosition, SortKey, SortDirection } from "./types";
+import { OPTION_CONTRACT_MULTIPLIER, optionCost } from "@/lib/portfolioApi";
 import { getSectorColor } from "./constants";
-import { parseOptionSymbol, getUnderlyingSymbol } from "./utils";
+import { getUnderlyingSymbol, optionBias, optionTypeOf } from "./utils";
 
 interface UseSectorDataOptions {
   holdings: PortfolioPosition[];
@@ -28,32 +23,13 @@ interface UseSectorDataResult {
   requiredSymbols: string[];
 }
 
-const OPTION_CONTRACT_MULTIPLIER = 100;
-
-function normalizeOptionCost(rawAveragePrice: number, currentPremium: number) {
-  if (!Number.isFinite(rawAveragePrice) || rawAveragePrice <= 0) {
-    return { costPerContract: 0 };
-  }
-
-  const looksLikeContractCost =
-    rawAveragePrice > 50 ||
-    (currentPremium > 0 && rawAveragePrice > currentPremium * 10);
-  const premiumPerShare = looksLikeContractCost
-    ? rawAveragePrice / OPTION_CONTRACT_MULTIPLIER
-    : rawAveragePrice;
-
-  return { costPerContract: premiumPerShare * OPTION_CONTRACT_MULTIPLIER };
-}
-
 export function useSectorData({
   holdings,
   sortKey,
   sortDir,
   cachedSectorMap,
 }: UseSectorDataOptions): UseSectorDataResult {
-  const [localSectorMap, setLocalSectorMap] = useState<Map<string, string>>(
-    new Map()
-  );
+  const [localSectorMap, setLocalSectorMap] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
 
   // Get unique symbols from holdings
@@ -64,7 +40,7 @@ export function useSectorData({
       const sym = getUnderlyingSymbol(
         pos.symbol,
         pos.underlying_symbol,
-        pos.position_type === "option"
+        pos.position_type === "option",
       );
       if (sym) symbols.add(sym.trim().toUpperCase());
     });
@@ -72,10 +48,7 @@ export function useSectorData({
   }, [holdings]);
 
   // Create a stable key for symbols to prevent infinite loops
-  const symbolsKey = useMemo(
-    () => requiredSymbols.sort().join(","),
-    [requiredSymbols]
-  );
+  const symbolsKey = useMemo(() => requiredSymbols.sort().join(","), [requiredSymbols]);
 
   // Use cached map if provided, otherwise use local map
   const sectorMap = cachedSectorMap || localSectorMap;
@@ -109,9 +82,7 @@ export function useSectorData({
         await Promise.all(
           batch.map(async (normalizedSymbol) => {
             try {
-              const res = await fetch(
-                `/api/stocks?action=overview&symbol=${normalizedSymbol}`
-              );
+              const res = await fetch(`/api/stocks?action=overview&symbol=${normalizedSymbol}`);
               if (res.ok) {
                 const data = await res.json();
                 if (data.company?.sector) {
@@ -119,12 +90,9 @@ export function useSectorData({
                 }
               }
             } catch (error) {
-              console.error(
-                `Failed to fetch sector for ${normalizedSymbol}:`,
-                error
-              );
+              console.error(`Failed to fetch sector for ${normalizedSymbol}:`, error);
             }
-          })
+          }),
         );
       }
 
@@ -176,35 +144,32 @@ export function useSectorData({
       const isOption = pos.position_type === "option";
       const contracts = Math.abs(pos.units || 0);
       const optionPremium = Math.abs(pos.price || 0);
-      const optionMarketValue =
-        optionPremium * contracts * OPTION_CONTRACT_MULTIPLIER;
-      const { costPerContract } = normalizeOptionCost(
-        Math.abs(pos.average_purchase_price || 0),
-        optionPremium
-      );
+      const optionMarketValue = optionPremium * contracts * OPTION_CONTRACT_MULTIPLIER;
+      const { costPerContract } = optionCost(Math.abs(pos.average_purchase_price || 0));
       const optionCostBasis = costPerContract * contracts;
       const isShortOption = isOption && (pos.units || 0) < 0;
+      // Short positions are liabilities: their value counts against the sector.
       const marketValue = isOption
-        ? optionMarketValue
-        : pos.market_value ?? (pos.price ?? 0) * pos.units;
+        ? isShortOption
+          ? -optionMarketValue
+          : optionMarketValue
+        : (pos.market_value ?? (pos.price ?? 0) * pos.units);
       const costBasis = isOption
         ? optionCostBasis
-        : (pos.average_purchase_price ?? 0) * pos.units;
-      const gain =
-        isOption
-          ? isShortOption
-            ? optionCostBasis - optionMarketValue
-            : optionMarketValue - optionCostBasis
-          : pos.open_pnl ?? marketValue - costBasis;
+        : Math.abs((pos.average_purchase_price ?? 0) * pos.units);
+      const gain = isOption
+        ? isShortOption
+          ? optionCostBasis - optionMarketValue
+          : optionMarketValue - optionCostBasis
+        : (pos.open_pnl ??
+          (pos.price != null && pos.average_purchase_price
+            ? (pos.price - pos.average_purchase_price) * pos.units
+            : 0));
       const gainPercent = costBasis > 0 ? (gain / costBasis) * 100 : 0;
 
       // Determine sector - use underlying symbol for options
       // Normalize the symbol to ensure consistent aggregation (trim whitespace, uppercase)
-      const rawDisplaySymbol = getUnderlyingSymbol(
-        pos.symbol,
-        pos.underlying_symbol,
-        isOption
-      );
+      const rawDisplaySymbol = getUnderlyingSymbol(pos.symbol, pos.underlying_symbol, isOption);
       const displaySymbol = rawDisplaySymbol.trim().toUpperCase();
       let sector = sectorMap.get(displaySymbol) || "Other";
 
@@ -235,8 +200,7 @@ export function useSectorData({
       sectors[sector].gain += gain;
       sectors[sector].count += 1;
 
-      // Parse option info if applicable
-      const optionInfo = isOption ? parseOptionSymbol(pos.symbol) : null;
+      const optionType = isOption ? optionTypeOf(pos) : undefined;
 
       // Create position info
       const positionInfo: PositionInfo = {
@@ -248,7 +212,8 @@ export function useSectorData({
         gain,
         gainPercent,
         isOption,
-        optionType: optionInfo?.type,
+        optionType,
+        optionBias: isOption ? optionBias(optionType, pos.units) : undefined,
         positionDirection: pos.units >= 0 ? "long" : "short",
         units: pos.units,
         price: pos.price ?? 0,
@@ -293,8 +258,7 @@ export function useSectorData({
         value: sector.value,
         invested: sector.invested,
         gain: sector.gain,
-        gainPercent:
-          sector.invested > 0 ? (sector.gain / sector.invested) * 100 : 0,
+        gainPercent: sector.invested > 0 ? (sector.gain / sector.invested) * 100 : 0,
         count: positions.length, // Count unique symbols, not individual positions
         color: sector.color,
         positions,
@@ -326,10 +290,7 @@ export function useSectorData({
   }, [holdings, sectorMap, sortKey, sortDir]);
 
   // Calculate total value
-  const totalValue = useMemo(
-    () => sectorData.reduce((acc, s) => acc + s.value, 0),
-    [sectorData]
-  );
+  const totalValue = useMemo(() => sectorData.reduce((acc, s) => acc + s.value, 0), [sectorData]);
 
   return { sectorData, totalValue, loading, requiredSymbols };
 }

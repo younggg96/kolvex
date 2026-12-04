@@ -4,6 +4,7 @@ YouTube creator stock opinion API routes.
 
 import asyncio
 import logging
+from datetime import date
 from typing import Any, Dict, List, Optional, Union
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Query, status
@@ -127,6 +128,25 @@ async def get_youtube_opinions_dashboard(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to load YouTube opinions: {str(e)}",
         )
+
+
+@router.get("/activity")
+async def get_youtube_opinion_activity(
+    date_from: date,
+    date_to: date,
+    ticker: Optional[str] = Query(default=None, pattern=r"^[A-Za-z0-9^][A-Za-z0-9.^=-]{0,19}$"),
+    service: YouTubeStockOpinionService = Depends(get_service),
+):
+    """Read source-linked stock opinions for a bounded publication-date window."""
+    if not 0 <= (date_to - date_from).days < 35:
+        raise HTTPException(status_code=422, detail="Select a date range of at most 35 days")
+    try:
+        return await service.get_opinion_activity(
+            date_from.isoformat(), date_to.isoformat(), ticker=ticker
+        )
+    except Exception as exc:
+        logger.exception("YouTube opinion activity read failed")
+        raise HTTPException(status_code=503, detail="Opinion activity unavailable") from exc
 
 
 @router.get("/videos")

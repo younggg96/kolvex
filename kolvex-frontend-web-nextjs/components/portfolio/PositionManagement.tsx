@@ -5,6 +5,13 @@ import { Briefcase } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { InfoTip } from "@/components/ui/info-tip";
 import { EmptyState } from "@/components/common/EmptyState";
 import { formatCurrency } from "@/lib/portfolioApi";
@@ -13,17 +20,24 @@ import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
   EMPTY_PLAN,
+  PLAN_PRESETS,
   PLAN_STORAGE_PREFIX,
+  applyPreset,
   buildPositionRows,
+  checkPlan,
   exposureAdjustment,
+  matchingPreset,
   parsePctInput,
   parsePlan,
+  proportionalTargets,
   summarizeExposure,
   targetsTotal,
   type PlanAccount,
+  type PlanPresetId,
   type PositionPlan,
   type PositionRow,
 } from "@/lib/positionManagement";
+import { PositionPlanAI } from "./PositionPlanAI";
 
 interface PositionManagementProps {
   accounts: PlanAccount[];
@@ -176,6 +190,22 @@ export function PositionManagement({ accounts, userId }: PositionManagementProps
   const hasTargets = Object.keys(plan.targets).some((symbol) => symbols.includes(symbol));
   const overCap = rows.filter((row) => row.overCap).length;
   const canPlan = summary.exposurePct !== null;
+  const check = checkPlan(summary, rows);
+  const preset = matchingPreset(plan);
+
+  const fillProportional = () => {
+    if (plan.targetExposurePct === null) return;
+    const count = Object.keys(plan.targets).length;
+    if (
+      count > 0 &&
+      !window.confirm(t("portfolio.positionMgmt.fillConfirm", { count: String(count) }))
+    )
+      return;
+    setPlan({
+      ...plan,
+      targets: proportionalTargets(rows, plan.targetExposurePct, plan.maxPositionPct),
+    });
+  };
 
   const setTarget = (symbol: string, value: number | null) => {
     const targets = { ...plan.targets };
@@ -217,14 +247,70 @@ export function PositionManagement({ accounts, userId }: PositionManagementProps
         />
       </dl>
 
+      <p className="flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem] text-muted-foreground">
+        {check.marginPct !== null && check.marginPct > 0 && (
+          <span className="text-negative">
+            {t("portfolio.positionMgmt.checkMargin", { pct: pct(check.marginPct) })}
+          </span>
+        )}
+        {check.largest && (
+          <span
+            className={cn(
+              plan.maxPositionPct !== null &&
+                check.largest.weightPct > plan.maxPositionPct + 0.005 &&
+                "text-negative",
+            )}
+          >
+            {t("portfolio.positionMgmt.checkLargest", {
+              symbol: check.largest.symbol,
+              pct: pct(check.largest.weightPct),
+            })}
+          </span>
+        )}
+        {check.top5Pct !== null && check.holdings > 5 && (
+          <span>{t("portfolio.positionMgmt.checkTop5", { pct: pct(check.top5Pct) })}</span>
+        )}
+        <span>{t("portfolio.positionMgmt.checkHoldings", { count: String(check.holdings) })}</span>
+      </p>
+
       {!canPlan ? (
         <p className="text-sm text-muted-foreground">{t("portfolio.positionMgmt.noNetValue")}</p>
       ) : (
-        <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+        <div className="grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap sm:gap-x-6">
+          <label className="col-span-2 flex flex-col gap-1 text-[0.8125rem] text-muted-foreground">
+            {t("portfolio.positionMgmt.preset")}
+            <Select
+              value={preset ?? "custom"}
+              onValueChange={(value) => {
+                if (value !== "custom") setPlan(applyPreset(plan, value as PlanPresetId));
+              }}
+            >
+              <SelectTrigger
+                className="h-8 w-full sm:w-56"
+                aria-label={t("portfolio.positionMgmt.preset")}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(Object.keys(PLAN_PRESETS) as PlanPresetId[]).map((id) => (
+                  <SelectItem key={id} value={id}>
+                    {t("portfolio.positionMgmt.presetOption", {
+                      name: t(`portfolio.positionMgmt.presets.${id}`),
+                      exposure: `${PLAN_PRESETS[id].targetExposurePct}%`,
+                      cap: `${PLAN_PRESETS[id].maxPositionPct}%`,
+                    })}
+                  </SelectItem>
+                ))}
+                <SelectItem value="custom" disabled>
+                  {t("portfolio.positionMgmt.presetCustom")}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </label>
           <label className="flex flex-col gap-1 text-[0.8125rem] text-muted-foreground">
             {t("portfolio.positionMgmt.targetExposure")}
             <PctInput
-              className="w-28"
+              className="w-full sm:w-28"
               value={plan.targetExposurePct}
               max={300}
               label={t("portfolio.positionMgmt.targetExposure")}
@@ -234,7 +320,7 @@ export function PositionManagement({ accounts, userId }: PositionManagementProps
           <label className="flex flex-col gap-1 text-[0.8125rem] text-muted-foreground">
             {t("portfolio.positionMgmt.maxPosition")}
             <PctInput
-              className="w-28"
+              className="w-full sm:w-28"
               value={plan.maxPositionPct}
               max={100}
               label={t("portfolio.positionMgmt.maxPosition")}
@@ -242,7 +328,7 @@ export function PositionManagement({ accounts, userId }: PositionManagementProps
             />
           </label>
           {adjustment !== null && (
-            <p className="pb-1.5 text-sm font-medium text-foreground">
+            <p className="col-span-2 text-sm font-medium text-foreground sm:pb-1.5">
               {Math.abs(adjustment) < 0.5
                 ? t("portfolio.positionMgmt.onTarget")
                 : t(
@@ -253,7 +339,25 @@ export function PositionManagement({ accounts, userId }: PositionManagementProps
                   )}
             </p>
           )}
-          <InfoTip label={t("portfolio.positionMgmt.infoLabel")} className="mb-2 ml-auto">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 justify-self-start"
+            disabled={plan.targetExposurePct === null}
+            title={
+              plan.targetExposurePct === null
+                ? t("portfolio.positionMgmt.fillNeedsExposure")
+                : undefined
+            }
+            onClick={fillProportional}
+          >
+            {t("portfolio.positionMgmt.fillProportional")}
+          </Button>
+          <InfoTip
+            label={t("portfolio.positionMgmt.infoLabel")}
+            className="mb-2 justify-self-end sm:ml-auto"
+          >
             {t("portfolio.positionMgmt.info")}
           </InfoTip>
         </div>
@@ -395,6 +499,8 @@ export function PositionManagement({ accounts, userId }: PositionManagementProps
           )}
         </div>
       )}
+
+      {canPlan && <PositionPlanAI plan={plan} onApply={setPlan} />}
     </div>
   );
 }

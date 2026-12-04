@@ -20,6 +20,8 @@ export interface PositionInfo {
   gainPercent: number;
   isOption: boolean;
   optionType?: "call" | "put";
+  /** Long call / short put: bullish; long put / short call: bearish. */
+  optionBias?: "bullish" | "bearish";
   positionDirection?: "long" | "short";
   units: number;
   price: number;
@@ -80,4 +82,3 @@ export interface SectorLegendProps {
   expandedSectors: Set<string>;
   toggleSector: (sectorName: string) => void;
 }
-

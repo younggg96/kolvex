@@ -6,13 +6,120 @@ Portfolio Tools
 
 import json
 import logging
+from typing import Any, Dict, List, Optional, Tuple
 
 from langchain_core.tools import tool
 
 from app.core.supabase import get_supabase_service
 from app.services.portfolio.cash import cash_amount, is_cash_position
+from app.services.portfolio.options import (
+    OPTION_MULTIPLIER,
+    normalize_option_positions,
+    position_value,
+)
 
 logger = logging.getLogger(__name__)
+
+
+def _option_pnl(position: Dict[str, Any], market_value: float) -> Optional[float]:
+    """Long options gain as the premium rises, short ones as it falls."""
+    average = position.get("average_purchase_price")
+    if not isinstance(average, (int, float)) or average <= 0:
+        return None
+    units = float(position.get("units") or 0)
+    cost = abs(average) * abs(units) * OPTION_MULTIPLIER
+    return cost - abs(market_value) if units < 0 else abs(market_value) - cost
+
+
+def option_bias(option_type: Any, units: float) -> Optional[str]:
+    """Long call / short put are bullish; long put / short call are bearish."""
+    kind = str(option_type or "").lower()
+    if kind not in {"call", "put"} or not units:
+        return None
+    return "bullish" if (kind == "call") == (units > 0) else "bearish"
+
+
+def summarize_holdings(
+    accounts: List[Dict[str, Any]],
+) -> Tuple[List[Dict[str, Any]], float, float]:
+    """Visible holdings for the agent, their net market value and broker cash.
+
+    Options are normalized first (contracts and per-share premium), the same way the
+    holdings API does. Weights divide by the sum of absolute market values, so short
+    positions do not shrink the base; their weights come out negative.
+    """
+    visible = []
+    cash_balance = 0.0
+    for account in accounts:
+        positions = []
+        for pos in account.get("portfolio_positions") or []:
+            # 跳过隐藏的持仓
+            if pos.get("is_hidden", False):
+                continue
+            # 券商现金（CUR:USD）单独汇总，不算持仓；负数是融资欠款
+            if is_cash_position(pos):
+                cash_balance += cash_amount(pos)
+                continue
+            positions.append(dict(pos))
+        visible.append({**account, "portfolio_positions": positions})
+    normalize_option_positions(visible)
+
+    holdings = []
+    total_value = 0.0
+    gross = 0.0
+    for account in visible:
+        for pos in account["portfolio_positions"]:
+            units = float(pos.get("units") or 0)
+            position_type = pos.get("position_type", "equity")
+            is_option = position_type == "option"
+            multiplier = OPTION_MULTIPLIER if is_option else 1
+            market_value = position_value(pos)
+            total_value += market_value
+            gross += abs(market_value)
+
+            avg_cost = pos.get("average_purchase_price")
+            if is_option:
+                gain = _option_pnl(pos, market_value)
+            else:
+                raw = pos.get("open_pnl")
+                gain = float(raw) if isinstance(raw, (int, float)) else None
+            cost_basis = (
+                abs(float(avg_cost)) * abs(units) * multiplier
+                if isinstance(avg_cost, (int, float)) and avg_cost > 0
+                else 0.0
+            )
+            holding = {
+                "symbol": pos.get("symbol"),
+                "name": pos.get("security_name"),
+                "quantity": units,
+                "direction": "short" if units < 0 else "long",
+                "avg_cost": avg_cost,
+                "current_price": pos.get("price"),
+                "market_value": round(market_value, 2),
+                "gain_loss": round(gain, 2) if gain is not None else None,
+                "gain_loss_percent": round(gain / cost_basis * 100, 2)
+                if gain is not None and cost_basis > 0
+                else None,
+                "position_type": position_type,
+                "currency": pos.get("currency"),
+            }
+            if is_option:
+                holding.update(
+                    {
+                        "underlying_symbol": pos.get("underlying_symbol"),
+                        "option_type": pos.get("option_type"),
+                        "strike_price": pos.get("strike_price"),
+                        "expiration_date": pos.get("expiration_date"),
+                        "contract_multiplier": OPTION_MULTIPLIER,
+                        "bias": option_bias(pos.get("option_type"), units),
+                    }
+                )
+            holdings.append(holding)
+
+    for h in holdings:
+        h["weight_percent"] = round(h["market_value"] / gross * 100, 2) if gross > 0 else 0.0
+    holdings.sort(key=lambda x: abs(x["market_value"]), reverse=True)
+    return holdings, total_value, cash_balance
 
 
 def _fetch_portfolio(user_id: str) -> str:
@@ -43,7 +150,10 @@ def _fetch_portfolio(user_id: str) -> str:
 
         # 1. 获取用户的直连券商缓存
         conn_result = (
-            supabase.table("portfolio_connections").select("id").eq("user_id", user_id).execute()
+            supabase.table("portfolio_connections")
+            .select("id, provider")
+            .eq("user_id", user_id)
+            .execute()
         )
 
         if not conn_result.data:
@@ -58,35 +168,33 @@ def _fetch_portfolio(user_id: str) -> str:
                 }
             )
 
-        connection_ids = [row["id"] for row in conn_result.data]
+        connections = {row["id"]: row for row in conn_result.data}
 
         # 2. 通过连接 → 账户 → 持仓关系链查询（Plaid 与手动导入合并）
         accounts_result = (
             supabase.table("portfolio_accounts")
-            .select("id, portfolio_positions(*)")
-            .in_("connection_id", connection_ids)
+            .select("id, connection_id, portfolio_positions(*)")
+            .in_("connection_id", list(connections))
             .execute()
         )
 
-        # 3. 汇总所有账户的持仓
-        all_positions = []
-        cash_balance = 0.0
-        for account in accounts_result.data or []:
-            for pos in account.get("portfolio_positions", []):
-                # 跳过隐藏的持仓
-                if pos.get("is_hidden", False):
-                    continue
-                # 券商现金（CUR:USD）单独汇总，不算持仓；负数是融资欠款
-                if is_cash_position(pos):
-                    cash_balance += cash_amount(pos)
-                    continue
-                all_positions.append(pos)
+        # 3. 汇总可见持仓：剔除现金行，期权换算成「合约数 + 每股权利金」，算市值、盈亏和权重
+        accounts = [
+            {
+                **account,
+                "source": connections.get(account.get("connection_id"), {}).get(
+                    "provider", "plaid"
+                ),
+            }
+            for account in accounts_result.data or []
+        ]
+        holdings, total_value, cash_balance = summarize_holdings(accounts)
 
         logger.info(
-            f"Portfolio query returned {len(all_positions)} visible positions for user_id={user_id}"
+            f"Portfolio query returned {len(holdings)} visible positions for user_id={user_id}"
         )
 
-        if not all_positions:
+        if not holdings:
             return json.dumps(
                 {
                     "status": "empty",
@@ -96,51 +204,6 @@ def _fetch_portfolio(user_id: str) -> str:
                     "positions": [],
                 }
             )
-
-        # 4. 格式化持仓数据
-        holdings = []
-        total_value = 0.0
-
-        for pos in all_positions:
-            price = float(pos.get("price") or 0)
-            units = float(pos.get("units") or 0)
-            position_type = pos.get("position_type", "equity")
-            multiplier = 100 if position_type == "option" else 1
-            market_value = price * units * multiplier
-            total_value += market_value
-
-            avg_cost = pos.get("average_purchase_price")
-            open_pnl = float(pos.get("open_pnl") or 0)
-
-            # 计算盈亏百分比
-            gain_loss_percent = None
-            if avg_cost and float(avg_cost) > 0:
-                cost_basis = float(avg_cost) * units * multiplier
-                if cost_basis > 0:
-                    gain_loss_percent = round(open_pnl / cost_basis * 100, 2)
-
-            holdings.append(
-                {
-                    "symbol": pos.get("symbol"),
-                    "name": pos.get("security_name"),
-                    "quantity": units,
-                    "avg_cost": avg_cost,
-                    "current_price": price,
-                    "market_value": round(market_value, 2),
-                    "gain_loss": round(open_pnl, 2),
-                    "gain_loss_percent": gain_loss_percent,
-                    "position_type": position_type,
-                    "currency": pos.get("currency"),
-                }
-            )
-
-        # 5. 计算权重
-        for h in holdings:
-            mv = float(h.get("market_value") or 0)
-            h["weight_percent"] = round(mv / max(total_value, 1) * 100, 2)
-
-        # 6. 按市值排序
-        holdings.sort(key=lambda x: float(x.get("market_value") or 0), reverse=True)
 
         return json.dumps(
             {

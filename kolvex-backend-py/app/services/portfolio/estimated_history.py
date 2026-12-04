@@ -194,11 +194,8 @@ async def estimate_history(
     if live_at:
         live_key = live_at.isoformat() if intraday else live_at.date().isoformat()
     days = sorted({day for row in tracked for day in closes[row["symbol"]]})
-    days = [
-        day
-        for day in days
-        if first_common and day >= first_common and (live_key is None or day < live_key)
-    ]
+    if live_key is not None:
+        days = [day for day in days if day < live_key]
 
     def point(day: str, values: List[float]) -> Dict[str, Any]:
         value = sum(values) + fixed_value
@@ -219,6 +216,10 @@ async def estimate_history(
             close = closes[row["symbol"]].get(day)
             if close is not None:
                 last_close[row["symbol"]] = close
+        # Earlier bars only seed the carried-forward close: a thinly traded symbol may
+        # have no bar at the first common time (e.g. a quiet pre-market 15m bar).
+        if day < first_common:
+            continue
         data.append(point(day, [row["units"] * last_close[row["symbol"]] for row in tracked]))
 
     if rows and live_key:

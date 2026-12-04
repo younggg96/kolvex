@@ -33,6 +33,7 @@ import CreatorAvatar from "@/components/youtube/CreatorAvatar";
 import { useCachedResource } from "@/hooks/useCachedResource";
 import { useWatchlist } from "@/hooks/useWatchlist";
 import { validTicker } from "@/lib/decision";
+import { rankStockResults, type StockResult } from "@/lib/searchStocks";
 import type { RedditRanking } from "@/lib/redditOpinions";
 import {
   addToSearchHistory,
@@ -58,6 +59,7 @@ import {
   personUpdatesHref,
   useCongressSearch,
   useLatestOptionsRun,
+  useMarketStockSearch,
   usePersonUpdates,
   useSuperinvestorManagers,
   type CongressTrade,
@@ -65,24 +67,14 @@ import {
 import { useCopy, useDayLabel } from "./shared";
 
 type Filter = "all" | "stocks" | "creators" | "research" | "flows" | "updates";
-type StockResult = { ticker: string; name: string };
 const RESULT_LIMIT = 8;
 const RESEARCH_LIMIT = 5;
 /** Superinvestors, congress members, options tickers and updates each show this many. */
 const FLOW_LIMIT = 5;
 const RESEARCH_DEBOUNCE_MS = 300;
+/** Flow and update results also match the first few stocks the query found, e.g. "nvidia" → NVDA. */
+const LINKED_TICKER_LIMIT = 3;
 const sectionIconClass = "h-4 w-4 text-muted-foreground";
-
-/** Lower scores list first; null means the stock doesn't match. */
-function stockMatchScore({ ticker, name }: StockResult, query: string) {
-  const symbol = ticker.toLowerCase();
-  const company = name.toLowerCase();
-  if (symbol === query) return 0;
-  if (symbol.startsWith(query)) return 1;
-  if (company.startsWith(query)) return 2;
-  if (company.includes(` ${query}`)) return 3;
-  return company.includes(query) ? 4 : null;
-}
 
 function Section({
   title,
@@ -289,19 +281,26 @@ export default function SearchPage() {
     return [...stocks.values()];
   }, [opinions.data, reddit.data]);
 
+  const market = useMarketStockSearch(query, {
+    enabled: !composing,
+    delay: RESEARCH_DEBOUNCE_MS,
+  });
   const stockResults = useMemo(() => {
     if (!query) return [];
-    const matches = catalogue
-      .map((stock) => ({ stock, score: stockMatchScore(stock, query) }))
-      .filter((match): match is { stock: StockResult; score: number } => match.score !== null)
-      .sort((a, b) => a.score - b.score)
-      .map((match) => match.stock);
-    // Tickers outside the catalogue still open directly: coverage doesn't limit lookup.
     const typed = query.toUpperCase();
-    if (validTicker(typed) && !matches.some((stock) => stock.ticker === typed))
-      matches.unshift({ ticker: typed, name: typed });
-    return matches.slice(0, RESULT_LIMIT);
-  }, [catalogue, query]);
+    return rankStockResults({
+      catalogue,
+      market: market.results,
+      query,
+      typedTicker: validTicker(typed) ? typed : null,
+      marketSettled: !market.pending && !market.failed,
+      limit: RESULT_LIMIT,
+    });
+  }, [catalogue, market.results, market.pending, market.failed, query]);
+  const linkedTickers = useMemo(
+    () => new Set(stockResults.slice(0, LINKED_TICKER_LIMIT).map((stock) => stock.ticker)),
+    [stockResults],
+  );
 
   const creatorResults = useMemo(() => {
     if (!query) return [];
@@ -346,16 +345,23 @@ export default function SearchPage() {
   const optionsResults = useMemo(() => {
     if (!query) return [];
     return optionsTickersByPremium(optionsRun.data)
-      .filter((ticker) => ticker.symbol.toLowerCase().startsWith(query))
+      .filter(
+        (ticker) =>
+          ticker.symbol.toLowerCase().startsWith(query) || linkedTickers.has(ticker.symbol),
+      )
       .slice(0, FLOW_LIMIT);
-  }, [optionsRun.data, query]);
+  }, [optionsRun.data, query, linkedTickers]);
 
   const personResults = useMemo(() => {
     if (!query) return [];
     return (personUpdates.data?.items ?? [])
-      .filter((item) => matchesPersonUpdate(item, query))
+      .filter(
+        (item) =>
+          matchesPersonUpdate(item, query) ||
+          item.tickers.some((ticker) => linkedTickers.has(ticker.toUpperCase())),
+      )
       .slice(0, FLOW_LIMIT);
-  }, [personUpdates.data, query]);
+  }, [personUpdates.data, query, linkedTickers]);
 
   const topTicker = stockResults[0]?.ticker;
   useEffect(() => {
@@ -419,7 +425,8 @@ export default function SearchPage() {
   const catalogueFailed =
     Boolean(opinions.error || reddit.error || xCreators.error) ||
     flowSources.some((source) => source.error) ||
-    congress.failed;
+    congress.failed ||
+    market.failed;
   const includesResearch = filter === "all" || filter === "research";
   const researchPending = includesResearch && Boolean(topTicker) && research?.ticker !== topTicker;
   const researchFailed = includesResearch && research?.ticker === topTicker && research?.failed;
@@ -438,7 +445,7 @@ export default function SearchPage() {
     showCongress ||
     showOptions ||
     showUpdates;
-  const pending = catalogueLoading || researchPending || congress.pending;
+  const pending = catalogueLoading || researchPending || congress.pending || market.pending;
 
   const filters: { value: Filter; label: string }[] = [
     { value: "all", label: c("All", "全部") },
@@ -912,6 +919,7 @@ export default function SearchPage() {
                         xCreators.refresh();
                         for (const source of flowSources) if (source.error) source.refresh();
                         if (congress.failed) congress.retry();
+                        if (market.failed) market.retry();
                       }}
                     >
                       {c("Retry", "重试")}

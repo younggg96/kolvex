@@ -16,7 +16,7 @@ import { SortableHeader } from "@/components/ui/sortable-header";
 import CompanyLogo from "@/components/ui/company-logo";
 import { WeightIndicator } from "@/components/ui/weight-indicator";
 import MiniSparkline from "@/components/common/MiniSparkline";
-import { formatCurrency } from "@/lib/portfolioApi";
+import { OPTION_CONTRACT_MULTIPLIER, optionCost, formatCurrency } from "@/lib/portfolioApi";
 import { marketStockHref } from "@/lib/stockLinks";
 import { useTranslation } from "@/lib/i18n";
 import type { OptionPositionsTableProps, PortfolioPosition } from "./types";
@@ -24,28 +24,6 @@ import type { OptionPositionsTableProps, PortfolioPosition } from "./types";
 // Helper to check if a value is hidden
 const isHiddenValue = (val: any): val is string =>
   val === "***" || val === null || val === undefined;
-
-const OPTION_CONTRACT_MULTIPLIER = 100;
-
-function normalizeOptionCost(rawAveragePrice: number, currentPremium: number) {
-  if (!Number.isFinite(rawAveragePrice) || rawAveragePrice <= 0) {
-    return { premiumPerShare: 0, costPerContract: 0 };
-  }
-
-  // Plaid option positions are stored as total contract cost
-  // (average option premium * 100). Portfolio-style payloads can be
-  // per-share premium, so normalize before calculating P&L.
-  const looksLikeContractCost =
-    rawAveragePrice > 50 || (currentPremium > 0 && rawAveragePrice > currentPremium * 10);
-  const premiumPerShare = looksLikeContractCost
-    ? rawAveragePrice / OPTION_CONTRACT_MULTIPLIER
-    : rawAveragePrice;
-
-  return {
-    premiumPerShare,
-    costPerContract: premiumPerShare * OPTION_CONTRACT_MULTIPLIER,
-  };
-}
 
 /** Contract count, cost, value and P&L for one option position (shared by table and phone cards). */
 function optionFigures(pos: PortfolioPosition) {
@@ -57,10 +35,7 @@ function optionFigures(pos: PortfolioPosition) {
   const signedContracts = isHiddenValue(pos.units) ? 0 : Number(pos.units || 0);
   const contracts = Math.abs(signedContracts);
   const currentPremium = Math.abs(Number(safePrice || 0));
-  const { costPerContract } = normalizeOptionCost(
-    Math.abs(Number(safeAvgPrice || 0)),
-    currentPremium,
-  );
+  const { costPerContract } = optionCost(Math.abs(Number(safeAvgPrice || 0)));
   const computedMarketValue = currentPremium * contracts * OPTION_CONTRACT_MULTIPLIER;
   const storedMarketValue = isHiddenValue(pos.market_value)
     ? 0

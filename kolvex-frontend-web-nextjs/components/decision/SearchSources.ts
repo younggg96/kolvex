@@ -14,6 +14,7 @@ import { INSTITUTIONS_KEY, type InstitutionManager } from "@/lib/freeResearch";
 import { isProductFeatureEnabled } from "@/lib/productFeatures";
 import { runKey, type ActivityRun, type ActivityTicker } from "@/lib/optionsActivity";
 import type { PersonUpdate } from "@/lib/personUpdates";
+import type { MarketStock } from "@/lib/searchStocks";
 import { loadFundamentals } from "@/lib/stockFundamentals";
 
 export type Resource<T> = { data?: T; loading: boolean; error: unknown; refresh: () => void };
@@ -156,6 +157,56 @@ export function useCongressSearch(
   const current = active && state?.key === key ? state : null;
   return {
     trades: current?.trades ?? [],
+    pending: active && !current,
+    failed: Boolean(current?.failed),
+    retry: () => {
+      setState(null);
+      setAttempt((value) => value + 1);
+    },
+  };
+}
+
+/**
+ * Every listed company matching the query by ticker or name (`/api/market/search`).
+ * The search page's own catalogue only knows stocks creators covered; this finds the rest.
+ */
+export function useMarketStockSearch(
+  query: string,
+  { enabled, delay }: { enabled: boolean; delay: number },
+) {
+  const [state, setState] = useState<{
+    key: string;
+    results: MarketStock[];
+    failed?: boolean;
+  } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const active = enabled && Boolean(query);
+
+  useEffect(() => {
+    if (!active) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      fetchJson<{ results?: MarketStock[] }>(
+        `/api/market/search?${new URLSearchParams({ q: query })}`,
+        controller.signal,
+      )
+        .then((data) => {
+          if (!controller.signal.aborted)
+            setState({ key: query, results: Array.isArray(data.results) ? data.results : [] });
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setState({ key: query, results: [], failed: true });
+        });
+    }, delay);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [active, query, delay, attempt]);
+
+  const current = active && state?.key === query ? state : null;
+  return {
+    results: current?.results ?? [],
     pending: active && !current,
     failed: Boolean(current?.failed),
     retry: () => {

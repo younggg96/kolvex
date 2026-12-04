@@ -738,6 +738,8 @@
       "share": "占比",
       "stockAndOption": "股票与期权",
       "option": "期权",
+      "optionBullish": "期权 · 偏多",
+      "optionBearish": "期权 · 偏空",
       "positionCount": "{count} 个仓位"
     },
     "stats": {
@@ -1095,7 +1097,7 @@
       "margin": "融资",
       "noNetValue": "净资产不为正，无法计算仓位比例",
       "infoLabel": "仓位怎么算",
-      "info": "股票仓位 = 证券市值 ÷ 净资产，净资产 = 证券市值 + 现金（融资欠款记为负现金）。超过 100% 表示在用融资。期权按权利金市值计入标的。目标只保存在这台设备上。",
+      "info": "股票仓位 = 证券市值 ÷ 净资产，净资产 = 证券市值 + 现金（融资欠款记为负现金）。超过 100% 表示在用融资。期权按权利金市值计入标的。模板只是常见的仓位纪律起点；「按当前比例填入目标」把现有持仓按比例缩放到目标股票仓位，再把超过单只上限的部分分给其他股票。计划只保存在这台设备上。",
       "targetExposure": "目标股票仓位",
       "maxPosition": "单只上限",
       "toTargetAdd": "达到目标需加仓 {amount}",
@@ -1115,7 +1117,58 @@
       "overCapCount": "{count} 只超过单只上限",
       "clearTargets": "清空目标",
       "invalid": "请输入 0–{max} 之间的数字",
-      "empty": "暂无证券持仓"
+      "empty": "暂无证券持仓",
+      "preset": "模板",
+      "presetCustom": "自定义",
+      "presetOption": "{name} · 仓位 {exposure} / 单只 {cap}",
+      "presets": {
+        "conservative": "保守",
+        "balanced": "均衡",
+        "aggressive": "进取"
+      },
+      "fillProportional": "按当前比例填入目标",
+      "fillNeedsExposure": "先设目标股票仓位",
+      "fillConfirm": "会覆盖已填写的 {count} 个目标，继续吗？",
+      "checkMargin": "融资占净资产 {pct}",
+      "checkLargest": "最大一只 {symbol} 占 {pct}",
+      "checkTop5": "前五大占多头 {pct}",
+      "checkHoldings": "共 {count} 个标的",
+      "ai": {
+        "title": "AI 仓位建议",
+        "infoLabel": "AI 仓位建议怎么用",
+        "info": "AI 只根据你的持仓市值、现金和融资给出目标股票仓位、单只上限和每只目标占比；所有现价占比都由系统计算，AI 给的目标会被限制在它自己建议的上限和总仓位以内。不看新闻和估值，不保存。",
+        "risk": "风险偏好",
+        "riskAny": "不指定",
+        "notes": "补充说明（可选）",
+        "notesPlaceholder": "如：一年内要用一笔钱、不想用融资",
+        "generate": "生成 AI 建议",
+        "regenerate": "重新生成",
+        "generating": "生成中…",
+        "cost": "使用你自己的 API Key 调用所选模型，会产生费用；结果不保存。",
+        "noApiKey": "在设置里添加模型 API Key 后可以生成 AI 建议。",
+        "openSettings": "去设置",
+        "suggestedExposure": "建议股票仓位",
+        "suggestedCap": "建议单只上限",
+        "currentExposure": "当前 {pct}",
+        "current": "当前",
+        "suggested": "建议",
+        "action": {
+          "add": "加仓",
+          "trim": "减仓",
+          "hold": "持有",
+          "exit": "清仓"
+        },
+        "noTarget": "未给出",
+        "risks": "需要注意",
+        "steps": "调整顺序",
+        "apply": "用 AI 建议覆盖我的计划",
+        "applyConfirm": "会用 AI 建议覆盖目标股票仓位、单只上限和所有目标，继续吗？",
+        "applied": "已写入计划，可以在上面的表格里继续改。",
+        "disclaimer": "AI 建议仅供参考，不构成投资建议。",
+        "errors": {
+          "non_positive_net_value": "净资产不为正，无法生成建议。"
+        }
+      }
     }
   },
   "community": {

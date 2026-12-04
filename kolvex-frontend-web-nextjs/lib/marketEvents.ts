@@ -27,6 +27,13 @@ export type MarketCalendar = MarketEventEnvelope & {
   total: number;
   page: number;
 };
+
+export async function loadMarketCalendar(signal: AbortSignal): Promise<MarketCalendar> {
+  const response = await fetch("/api/market/events", { signal, cache: "no-store" });
+  if (!response.ok)
+    throw Object.assign(new Error("Calendar unavailable"), { status: response.status });
+  return response.json();
+}
 export const EVENT_CATEGORIES = {
   earnings: ["Earnings", "财报"],
   fed: ["Federal Reserve", "美联储"],

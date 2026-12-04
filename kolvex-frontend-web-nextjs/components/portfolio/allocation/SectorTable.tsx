@@ -168,6 +168,16 @@ export function SectorTable({
                   const posIsPositive = aggPos.gain >= 0;
                   const posAllocation = totalValue > 0 ? (aggPos.value / totalValue) * 100 : 0;
                   const hasMultiple = aggPos.subPositions.length > 1;
+                  // One lean for the option legs when they all point the same way.
+                  const biases = new Set(
+                    aggPos.subPositions.filter((p) => p.isOption).map((p) => p.optionBias),
+                  );
+                  const optionLabel =
+                    biases.size === 1 && biases.has("bullish")
+                      ? t("portfolio.allocation.optionBullish")
+                      : biases.size === 1 && biases.has("bearish")
+                        ? t("portfolio.allocation.optionBearish")
+                        : t("portfolio.allocation.option");
 
                   return (
                     <TableRow
@@ -208,7 +218,7 @@ export function SectorTable({
                                   variant="outline"
                                   className="!text-[0.5625rem] sm:!text-[0.6875rem]"
                                 >
-                                  {t("portfolio.allocation.option")}
+                                  {optionLabel}
                                 </Badge>
                               )}
                               {hasMultiple && (

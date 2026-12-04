@@ -110,3 +110,30 @@ class HistoryKeepsCashTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ShortWeightTest(unittest.TestCase):
+    def test_short_positions_do_not_shrink_the_weight_base(self):
+        accounts = _accounts()
+        accounts[0]["portfolio_positions"].append(
+            {"symbol": "TSLA", "units": -2, "price": 400.0, "position_type": "equity"}
+        )
+        supabase = _Supabase(
+            {
+                "portfolio_connections": [
+                    {"id": "c1", "provider": "plaid", "is_connected": True, "is_public": False}
+                ],
+                "portfolio_accounts": accounts,
+            }
+        )
+        service = PortfolioService(supabase=supabase, quote_provider=_no_quote)
+        holdings = asyncio.run(service.get_user_holdings("u1"))
+        weights = {
+            p["symbol"]: p["weight_percent"] for p in holdings["accounts"][0]["portfolio_positions"]
+        }
+        gross = 17 * 43.77 + 10 * 200.0 + 2 * 400.0
+        self.assertEqual(weights["AAPL"], round(2000 / gross * 100, 2))
+        self.assertEqual(weights["TSLA"], round(-800 / gross * 100, 2))
+        self.assertAlmostEqual(sum(abs(w) for w in weights.values()), 100, places=1)
+        # Net value still nets the short out.
+        self.assertEqual(holdings["securities_value"], round(17 * 43.77 + 2000 - 800, 2))

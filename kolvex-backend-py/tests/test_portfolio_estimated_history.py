@@ -139,3 +139,34 @@ class EstimatedHistoryTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SparseIntradayBarsTest(unittest.TestCase):
+    def test_symbol_without_a_bar_at_the_common_start_carries_its_last_close(self):
+        # DUOL trades thinly pre-market: no 04:15 bar, though it had one at 04:00.
+        bars = {
+            "DUOL": [
+                {"date": "2026-11-18T04:00:00-05:00", "close": 200.0},
+                {"date": "2026-11-18T04:30:00-05:00", "close": 202.0},
+            ],
+            "QUIET": [
+                {"date": "2026-11-18T04:15:00-05:00", "close": 10.0},
+                {"date": "2026-11-18T04:30:00-05:00", "close": 11.0},
+            ],
+        }
+        out = run(
+            [
+                live(symbol="DUOL", units=1, price=205.0),
+                live(symbol="QUIET", units=1, price=12.0),
+            ],
+            period="1W",
+            history=lambda symbol, period, interval: bars.get(symbol, []),
+        )
+        self.assertEqual(
+            [(p["date"], p["value"]) for p in out["data"]],
+            [
+                ("2026-11-18T04:15:00-05:00", 210.0),
+                ("2026-11-18T04:30:00-05:00", 213.0),
+                ("2026-11-18T14:55:00-05:00", 217.0),
+            ],
+        )

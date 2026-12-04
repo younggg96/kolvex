@@ -220,15 +220,11 @@ export const money = (value: number | null | undefined) =>
 export const signedMoney = (value: number) => withSign(value, money);
 
 /** Shared resources paint cached data immediately and only block on a cold visit. */
-export function useHeldTickers(attempt = 0) {
-  const enabled = isProductFeatureEnabled("portfolio");
+export function useHeldTickers(attempt = 0, enabled = isProductFeatureEnabled("portfolio")) {
   const resource = useCachedResource(
     "/api/portfolio/holdings",
-    (signal) =>
-      enabled
-        ? getMyHoldings(signal)
-        : Promise.resolve({ accounts: [], is_connected: false, is_public: false }),
-    { ttl: 30_000, maxAge: 60_000 },
+    getMyHoldings,
+    { ttl: 30_000, maxAge: 60_000, enabled },
   );
   const tickers = [
     ...new Set(

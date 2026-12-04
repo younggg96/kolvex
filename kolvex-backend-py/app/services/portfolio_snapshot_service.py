@@ -12,7 +12,6 @@ from app.core.supabase import get_supabase_service
 
 logger = logging.getLogger(__name__)
 
-OPTION_CONTRACT_MULTIPLIER = 100
 CURRENT_SNAPSHOT_CALCULATION_VERSION = 2
 
 
@@ -28,54 +27,6 @@ def _is_missing_calculation_version_error(error: Exception) -> bool:
             and ("schema cache" in error_message or "could not find" in error_message)
         )
     )
-
-
-def _safe_number(value: Any) -> float:
-    try:
-        return float(value or 0)
-    except (TypeError, ValueError):
-        return 0.0
-
-
-def calculate_position_snapshot_metrics(
-    position: Dict[str, Any],
-) -> Dict[str, float]:
-    """Calculate market value, cost basis and unrealized P&L consistently."""
-    position_type = position.get("position_type", "equity")
-    signed_units = _safe_number(position.get("units"))
-    units = abs(signed_units)
-    price = abs(_safe_number(position.get("price")))
-    average_price = abs(_safe_number(position.get("average_purchase_price")))
-    is_short = signed_units < 0
-    # Without a cost basis the gain is unknown; count it as zero, not as the full value.
-    has_cost = average_price > 0
-
-    if position_type == "option":
-        market_value = price * units * OPTION_CONTRACT_MULTIPLIER
-        # Option average_purchase_price is stored as cost/credit per contract.
-        cost_basis = average_price * units
-        if not has_cost:
-            unrealized_pnl = 0.0
-        else:
-            unrealized_pnl = cost_basis - market_value if is_short else market_value - cost_basis
-        signed_market_value = -market_value if is_short else market_value
-    else:
-        market_value = price * units
-        cost_basis = average_price * units
-        raw_open_pnl = position.get("open_pnl")
-        if raw_open_pnl is not None:
-            unrealized_pnl = _safe_number(raw_open_pnl)
-        elif not has_cost:
-            unrealized_pnl = 0.0
-        else:
-            unrealized_pnl = cost_basis - market_value if is_short else market_value - cost_basis
-        signed_market_value = -market_value if is_short else market_value
-
-    return {
-        "market_value": signed_market_value,
-        "cost_basis": cost_basis,
-        "unrealized_pnl": unrealized_pnl,
-    }
 
 
 class PortfolioSnapshotService:

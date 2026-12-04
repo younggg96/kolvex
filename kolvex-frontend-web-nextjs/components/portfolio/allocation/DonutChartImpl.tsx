@@ -104,12 +104,14 @@ export function DonutChart({
   toggleSector,
 }: DonutChartProps) {
   const { t } = useTranslation();
+  // A pie cannot draw a negative slice: sectors that net short stay in the table only.
+  const slices = sectorData.filter((sector) => sector.value > 0);
   return (
     <div className="relative w-full aspect-square">
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
           <Pie
-            data={sectorData}
+            data={slices}
             cx="50%"
             cy="50%"
             innerRadius="55%"
@@ -118,11 +120,11 @@ export function DonutChart({
             dataKey="value"
             labelLine={false}
             label={renderCustomLabel}
-            onClick={(_, index) => toggleSector(sectorData[index].name)}
-            onMouseEnter={(_, index) => setHoveredSector(sectorData[index].name)}
+            onClick={(_, index) => toggleSector(slices[index].name)}
+            onMouseEnter={(_, index) => setHoveredSector(slices[index].name)}
             onMouseLeave={() => setHoveredSector(null)}
           >
-            {sectorData.map((entry, index) => (
+            {slices.map((entry, index) => (
               <Cell
                 key={`cell-${index}`}
                 fill={entry.color}

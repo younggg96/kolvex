@@ -335,6 +335,53 @@ export async function analyzePortfolio(options: {
   });
 }
 
+export interface PositionPlanSuggestionTarget {
+  symbol: string;
+  /** Share of net value now, computed by the server from the holdings. */
+  current_pct: number;
+  /** Suggested share of net value; null when the model gave none for this holding. */
+  target_pct: number | null;
+  action: "add" | "trim" | "hold" | "exit" | null;
+  reason: string | null;
+}
+
+export interface PositionPlanSuggestion {
+  summary: string;
+  target_exposure_pct: number;
+  max_position_pct: number;
+  current_exposure_pct: number;
+  targets: PositionPlanSuggestionTarget[];
+  risks: string[];
+  steps: string[];
+  model: string;
+  analyzed_at: string;
+}
+
+/** AI position plan on the user's own API key; not saved by the server. */
+export async function suggestPositionPlan(options: {
+  model: string;
+  locale: "zh" | "en";
+  riskProfile?: "conservative" | "balanced" | "aggressive";
+  userContext?: string;
+  currentPlan?: { targetExposurePct: number | null; maxPositionPct: number | null };
+}): Promise<PositionPlanSuggestion> {
+  return apiRequest<PositionPlanSuggestion>("/analysis/position-plan", {
+    method: "POST",
+    body: JSON.stringify({
+      model: options.model,
+      locale: options.locale,
+      risk_profile: options.riskProfile,
+      user_context: options.userContext || undefined,
+      current_plan: options.currentPlan
+        ? {
+            target_exposure_pct: options.currentPlan.targetExposurePct,
+            max_position_pct: options.currentPlan.maxPositionPct,
+          }
+        : undefined,
+    }),
+  });
+}
+
 /** The user's saved analyses, newest first. */
 export async function listPortfolioAnalyses(limit = 20): Promise<PortfolioAnalysisRunItem[]> {
   const data = await apiRequest<{ items: PortfolioAnalysisRunItem[] }>(
@@ -381,20 +428,19 @@ export async function checkAnalysisHealth(): Promise<AnalysisHealthResponse> {
 
 // ========== Helper Functions ==========
 
-const OPTION_CONTRACT_MULTIPLIER = 100;
+export const OPTION_CONTRACT_MULTIPLIER = 100;
 
-function normalizeOptionCost(rawAveragePrice: number, currentPremium: number) {
-  if (!Number.isFinite(rawAveragePrice) || rawAveragePrice <= 0) {
-    return { costPerContract: 0 };
-  }
-
-  const looksLikeContractCost =
-    rawAveragePrice > 50 || (currentPremium > 0 && rawAveragePrice > currentPremium * 10);
-  const premiumPerShare = looksLikeContractCost
-    ? rawAveragePrice / OPTION_CONTRACT_MULTIPLIER
-    : rawAveragePrice;
-
-  return { costPerContract: premiumPerShare * OPTION_CONTRACT_MULTIPLIER };
+/**
+ * Cost of one option contract. The holdings API always returns
+ * average_purchase_price as the premium per share (Plaid rows are converted
+ * on the server), so a contract costs that times 100.
+ */
+export function optionCost(averagePrice: number) {
+  const premiumPerShare = Number.isFinite(averagePrice) && averagePrice > 0 ? averagePrice : 0;
+  return {
+    premiumPerShare,
+    costPerContract: premiumPerShare * OPTION_CONTRACT_MULTIPLIER,
+  };
 }
 
 /**
@@ -450,6 +496,15 @@ export function equityOpenPnl(position: PortfolioPosition): number | null {
   return null;
 }
 
+/** Gain per share: price minus cost for a long, cost minus price for a short. */
+export function equityPnlPerShare(position: PortfolioPosition): number {
+  const price = typeof position.price === "number" ? position.price : 0;
+  const average =
+    typeof position.average_purchase_price === "number" ? position.average_purchase_price : 0;
+  const units = typeof position.units === "number" ? position.units : 0;
+  return units < 0 ? average - price : price - average;
+}
+
 /**
  * Calculate total P&L
  * For options: always calculate from current value - cost basis (API returns 0)
@@ -465,10 +520,7 @@ export function calculateTotalPnL(holdings: PortfolioHoldings): number {
           const contracts = Math.abs(position.units || 0);
           const currentPremium = Math.abs(position.price || 0);
           const currentValue = currentPremium * contracts * OPTION_CONTRACT_MULTIPLIER;
-          const { costPerContract } = normalizeOptionCost(
-            Math.abs(position.average_purchase_price || 0),
-            currentPremium,
-          );
+          const { costPerContract } = optionCost(Math.abs(position.average_purchase_price || 0));
           const costBasis = costPerContract * contracts;
           const isShort = (position.units || 0) < 0;
           total += isShort ? costBasis - currentValue : currentValue - costBasis;

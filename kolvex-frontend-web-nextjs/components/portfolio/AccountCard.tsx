@@ -94,9 +94,12 @@ export function AccountCard({
           {t("portfolio.manualImport.badge")}
         </Badge>
       )}
-      <Badge variant="default" className="whitespace-nowrap text-xs">
-        {t("portfolio.holdings.positions", { count: String(accountPositions) })}
-      </Badge>
+      {/* Stocks and options are counted apart, so an option is not counted twice. */}
+      {(equityPositions.length > 0 || optionPositions.length === 0) && (
+        <Badge variant="default" className="whitespace-nowrap text-xs">
+          {t("portfolio.holdings.positions", { count: String(equityPositions.length) })}
+        </Badge>
+      )}
       {optionPositions.length > 0 && (
         <Badge
           variant="outline"

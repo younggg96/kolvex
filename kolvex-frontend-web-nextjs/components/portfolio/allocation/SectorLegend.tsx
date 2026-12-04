@@ -44,7 +44,8 @@ export function SectorLegend({
               <div
                 className="h-full rounded-sm transition-all"
                 style={{
-                  width: `${allocation}%`,
+                  // Net-short sectors have a negative share: draw no bar rather than an invalid width.
+                  width: `${Math.min(100, Math.max(0, allocation))}%`,
                   backgroundColor: sector.color,
                   opacity: isHovered || isExpanded ? 1 : 0.8,
                 }}

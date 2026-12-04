@@ -12,6 +12,7 @@ import {
   EVENT_CATEGORIES,
   eventTime,
   eventOrder,
+  loadMarketCalendar,
   type MarketCalendar,
 } from "@/lib/marketEvents";
 import { cn } from "@/lib/utils";
@@ -59,11 +60,7 @@ export default function MarketEventCalendar({ toolbar }: { toolbar: HTMLElement 
   const [scrollBounds, setScrollBounds] = useState({ left: false, right: false });
   const { data, error, loading, refreshing, refresh, revalidate } = useCachedResource<MarketCalendar>(
     "/api/market/events",
-    async signal => {
-      const response = await fetch("/api/market/events", { signal, cache: "no-store" });
-      if (!response.ok) throw Object.assign(new Error("Calendar unavailable"), { status: response.status });
-      return response.json();
-    },
+    loadMarketCalendar,
     { ttl: 60_000, maxAge: 5 * 60_000 },
   );
   useEffect(() => {

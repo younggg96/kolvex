@@ -142,6 +142,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
  * - /api/portfolio/positions/visibility/batch -> POST /batch-toggle-position-visibility
  * - /api/portfolio/analysis -> POST /analysis (AI portfolio analysis)
  * - /api/portfolio/analysis/stock -> POST /analysis/stock (AI single stock analysis)
+ * - /api/portfolio/analysis/position-plan -> POST /analysis/position-plan (AI position plan)
  */
 export async function POST(request: NextRequest, { params }: RouteParams) {
   const { path } = await params;
@@ -188,6 +189,11 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         });
       } else if (path[1] === "stock") {
         return proxyRequest(request, "/analysis/stock", {
+          method: "POST",
+          hasBody: true,
+        });
+      } else if (path[1] === "position-plan") {
+        return proxyRequest(request, "/analysis/position-plan", {
           method: "POST",
           hasBody: true,
         });

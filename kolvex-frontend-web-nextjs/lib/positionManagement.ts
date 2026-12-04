@@ -1,6 +1,7 @@
 /**
  * 仓位管理：把持仓和券商现金换算成「仓位」，并对照用户自己设的目标给出差额。
- * 纯函数，不读接口、不碰存储；只做算术，不给买卖建议。
+ * 纯函数，不读接口、不碰存储；只做算术。规则模板和「按比例生成目标」都是用户自己的选择，
+ * AI 建议由后端 `/portfolio/analysis/position-plan` 给出，这里只负责把它写进计划。
  */
 
 export const OPTION_MULTIPLIER = 100;
@@ -107,6 +108,22 @@ export function parsePctInput(text: string, max: number): number | null | undefi
   return clean === null ? undefined : clean;
 }
 
+// OCC 期权代码：标的（1–6 位）+ YYMMDD + C/P + 8 位行权价，标的后可能有空格。
+const OCC_SYMBOL = /^([A-Z][A-Z0-9.]{0,5})\s*\d{6}[CP]\d{8}$/;
+
+/** 期权归到标的；接口没给标的时从 OCC 代码里读。 */
+export function groupSymbol(position: PlanPosition): string {
+  const symbol = normalizeSymbol(position.symbol || "");
+  if (position.position_type !== "option") return symbol;
+  const underlying = normalizeSymbol(position.underlying_symbol || "");
+  if (underlying) return underlying;
+  return OCC_SYMBOL.exec(symbol)?.[1] ?? symbol;
+}
+
+function visiblePositions(account: PlanAccount): PlanPosition[] {
+  return (account.portfolio_positions ?? []).filter((position) => !position.is_hidden);
+}
+
 function positionValue(position: PlanPosition): number | null {
   const units = num(position.units);
   const price = num(position.price);
@@ -120,7 +137,7 @@ export function summarizeExposure(accounts: PlanAccount[]): ExposureSummary {
   let cash = 0;
   for (const account of accounts) {
     cash += num(account.cash_balance) ?? 0;
-    for (const position of account.portfolio_positions ?? []) {
+    for (const position of visiblePositions(account)) {
       const value = positionValue(position);
       if (value === null) continue;
       if (value >= 0) longValue += value;
@@ -154,13 +171,11 @@ export function buildPositionRows(
     { value: number; shares: number; price: number | null; hasOptions: boolean }
   >();
   for (const account of accounts) {
-    for (const position of account.portfolio_positions ?? []) {
+    for (const position of visiblePositions(account)) {
       const value = positionValue(position);
       if (value === null) continue;
       const isOption = position.position_type === "option";
-      const symbol = normalizeSymbol(
-        (isOption && position.underlying_symbol) || position.symbol || "",
-      );
+      const symbol = groupSymbol(position);
       if (!symbol) continue;
       const group = groups.get(symbol) ?? { value: 0, shares: 0, price: null, hasOptions: false };
       group.value += value;
@@ -215,4 +230,109 @@ export function targetsTotal(plan: PositionPlan, symbols?: string[]): number {
   return Object.entries(plan.targets)
     .filter(([symbol]) => !keep || keep.has(symbol))
     .reduce((sum, [, pct]) => sum + pct, 0);
+}
+
+// ---------- 帮用户起步：规则模板、按比例生成目标、体检 ----------
+
+export type PlanPresetId = "conservative" | "balanced" | "aggressive";
+
+/** 常见的仓位纪律模板，只是起点，用户可以再改。 */
+export const PLAN_PRESETS: Record<
+  PlanPresetId,
+  { targetExposurePct: number; maxPositionPct: number }
+> = {
+  conservative: { targetExposurePct: 60, maxPositionPct: 10 },
+  balanced: { targetExposurePct: 90, maxPositionPct: 15 },
+  aggressive: { targetExposurePct: 100, maxPositionPct: 25 },
+};
+
+export function applyPreset(plan: PositionPlan, preset: PlanPresetId): PositionPlan {
+  return { ...plan, ...PLAN_PRESETS[preset] };
+}
+
+/** 当前计划正好等于哪个模板；都不是时为 null。 */
+export function matchingPreset(plan: PositionPlan): PlanPresetId | null {
+  for (const [id, preset] of Object.entries(PLAN_PRESETS) as [
+    PlanPresetId,
+    typeof PLAN_PRESETS.balanced,
+  ][]) {
+    if (
+      plan.targetExposurePct === preset.targetExposurePct &&
+      plan.maxPositionPct === preset.maxPositionPct
+    ) {
+      return id;
+    }
+  }
+  return null;
+}
+
+/**
+ * 按当前多头市值的比例，把各股票目标缩放到「目标股票仓位」，再套用单只上限：
+ * 超过上限的部分按比例分给没超的股票，直到都不超（全都封顶时总和会低于目标仓位）。
+ * 空头和市值不为正的标的不生成目标。结果保留一位小数，合计不超过目标仓位。
+ */
+export function proportionalTargets(
+  rows: Pick<PositionRow, "symbol" | "value">[],
+  targetExposurePct: number,
+  maxPositionPct: number | null,
+): Record<string, number> {
+  const longs = rows.filter((row) => row.value > 0);
+  const total = longs.reduce((sum, row) => sum + row.value, 0);
+  if (total <= 0 || targetExposurePct <= 0) return {};
+  const cap = maxPositionPct ?? Infinity;
+  const result: Record<string, number> = {};
+  let free = longs;
+  let budget = targetExposurePct;
+  // 每轮把会超上限的封顶，剩下的预算再按比例分给其余股票。
+  for (let round = 0; round < longs.length && free.length > 0; round += 1) {
+    const freeTotal = free.reduce((sum, row) => sum + row.value, 0);
+    const capped = free.filter((row) => (row.value / freeTotal) * budget > cap);
+    if (capped.length === 0) {
+      for (const row of free) result[row.symbol] = (row.value / freeTotal) * budget;
+      free = [];
+      break;
+    }
+    for (const row of capped) {
+      result[row.symbol] = cap;
+      budget -= cap;
+    }
+    free = free.filter((row) => !capped.includes(row));
+    if (budget <= 0) break;
+  }
+  for (const row of free) result[row.symbol] ??= 0;
+  // 向下取到一位小数，保证合计不会因四舍五入超过目标。
+  for (const symbol of Object.keys(result)) {
+    result[symbol] = Math.floor(result[symbol] * 10 + 1e-9) / 10;
+  }
+  return result;
+}
+
+export interface PlanCheck {
+  /** 融资欠款占净资产的百分比；没用融资时为 0。 */
+  marginPct: number | null;
+  /** 最大的一只及其占净资产比例。 */
+  largest: { symbol: string; weightPct: number } | null;
+  /** 前五大占多头市值的比例。 */
+  top5Pct: number | null;
+  /** 持有的标的数（合并账户与期权后）。 */
+  holdings: number;
+}
+
+/** 只列事实：融资多大、最大一只多重、前五大多集中。 */
+export function checkPlan(summary: ExposureSummary, rows: PositionRow[]): PlanCheck {
+  const longs = rows.filter((row) => row.value > 0).sort((a, b) => b.value - a.value);
+  const longTotal = longs.reduce((sum, row) => sum + row.value, 0);
+  const first = longs[0];
+  return {
+    marginPct: summary.netValue > 0 ? (Math.max(0, -summary.cash) / summary.netValue) * 100 : null,
+    largest:
+      first && first.weightPct !== null
+        ? { symbol: first.symbol, weightPct: first.weightPct }
+        : null,
+    top5Pct:
+      longTotal > 0
+        ? (longs.slice(0, 5).reduce((sum, row) => sum + row.value, 0) / longTotal) * 100
+        : null,
+    holdings: rows.length,
+  };
 }

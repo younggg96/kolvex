@@ -193,7 +193,7 @@ function PointList({ items }: { items: string[] }) {
 function StockAnalysisItem({ stock, t }: { stock: StockAnalysis; t: TFunction }) {
   const hasWeight = stock.current_weight !== undefined && stock.current_weight !== null;
   return (
-    <AccordionItem value={stock.symbol} className="border-b border-border last:border-0">
+    <AccordionItem value={stock.symbol} className="border-0">
       <AccordionTrigger className="list-control min-h-16 gap-3 rounded-2xl px-2 py-3 text-left hover:bg-foreground/[0.06] hover:no-underline focus-visible:bg-foreground/[0.06] focus-visible:outline-2 focus-visible:outline-primary max-md:px-0 [&>svg]:text-muted-foreground">
         <span className="flex min-w-0 flex-1 items-center gap-3">
           <span aria-hidden="true" className="shrink-0">

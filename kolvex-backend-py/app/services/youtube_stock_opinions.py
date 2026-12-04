@@ -896,6 +896,33 @@ class YouTubeStockOpinionService:
         # Reuse the cached full read instead of paging the table again.
         return self._fetch_rows()
 
+    async def get_opinion_activity(
+        self, date_from: str, date_to: str, *, ticker: Optional[str] = None
+    ) -> dict:
+        rows = await asyncio.to_thread(
+            self._fetch_rows, ticker=ticker, date_from=date_from, date_to=date_to
+        )
+        fields = (
+            "id",
+            "ticker",
+            "channel_id",
+            "channel_title",
+            "video_title",
+            "video_url",
+            "video_published_at",
+            "opinion_date",
+            "sentiment",
+            "summary",
+            "thesis",
+        )
+        return {
+            "opinions": [
+                {field: row.get(field) for field in fields}
+                for row in rows
+                if row.get("ticker") and row["ticker"] != VIDEO_ANALYSIS_TICKER
+            ]
+        }
+
     async def get_stock_detail(
         self,
         ticker: str,

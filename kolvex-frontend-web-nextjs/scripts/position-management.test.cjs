@@ -102,3 +102,81 @@ test("plan parsing drops invalid values and upper-cases symbols", () => {
   assert.equal(lib.parsePctInput("abc", 100), undefined);
   assert.equal(lib.targetsTotal(lib.parsePlan({ targets: { A: 10, B: 15 } }), ["a"]), 10);
 });
+
+test("options without an underlying are grouped by their OCC root; hidden rows are skipped", () => {
+  const rows = lib.buildPositionRows(
+    [
+      {
+        cash_balance: 0,
+        portfolio_positions: [
+          { symbol: "SPCX270617P00050000", units: 1, price: 54, position_type: "option" },
+          { symbol: "SOFI  270115C00022000", units: 1, price: 2, position_type: "option" },
+          { symbol: "HIDE", units: 10, price: 10, is_hidden: true },
+        ],
+      },
+    ],
+    10000,
+    lib.EMPTY_PLAN,
+  );
+  assert.deepEqual(plain(rows.map((r) => [r.symbol, r.value, r.hasOptions])), [
+    ["SPCX", 5400, true],
+    ["SOFI", 200, true],
+  ]);
+  const s = lib.summarizeExposure([
+    {
+      cash_balance: 0,
+      portfolio_positions: [{ symbol: "HIDE", units: 1, price: 5, is_hidden: true }],
+    },
+  ]);
+  assert.equal(s.securitiesValue, 0);
+});
+
+test("presets fill exposure and cap and are recognised", () => {
+  const plan = lib.applyPreset(lib.parsePlan({ targets: { A: 5 } }), "balanced");
+  assert.equal(plan.targetExposurePct, 90);
+  assert.equal(plan.maxPositionPct, 15);
+  assert.equal(plan.targets.A, 5);
+  assert.equal(lib.matchingPreset(plan), "balanced");
+  assert.equal(lib.matchingPreset({ ...plan, maxPositionPct: 16 }), null);
+});
+
+test("proportional targets scale to exposure and spread what is above the cap", () => {
+  const rows = [
+    { symbol: "A", value: 6000 },
+    { symbol: "B", value: 3000 },
+    { symbol: "C", value: 1000 },
+    { symbol: "S", value: -500 }, // short: no target
+  ];
+  // no cap: plain scaling to 80
+  assert.deepEqual(plain(lib.proportionalTargets(rows, 80, null)), { A: 48, B: 24, C: 8 });
+  // cap 40: A capped, its excess spread over B and C 3:1
+  const capped = lib.proportionalTargets(rows, 80, 40);
+  assert.deepEqual(plain(capped), { A: 40, B: 30, C: 10 });
+  // cascading: B also capped once A's excess arrives
+  assert.deepEqual(plain(lib.proportionalTargets(rows, 90, 35)), { A: 35, B: 35, C: 20 });
+  // everyone capped: total stays below the exposure target
+  const all = lib.proportionalTargets(rows, 100, 20);
+  assert.deepEqual(plain(all), { A: 20, B: 20, C: 20 });
+  // rounding never pushes the total over
+  const odd = lib.proportionalTargets(
+    [
+      { symbol: "X", value: 1 },
+      { symbol: "Y", value: 1 },
+      { symbol: "Z", value: 1 },
+    ],
+    100,
+    null,
+  );
+  assert.ok(Object.values(odd).reduce((a, b) => a + b, 0) <= 100);
+  assert.deepEqual(plain(lib.proportionalTargets(rows, 0, null)), {});
+});
+
+test("plan check reports margin, the largest holding and top-5 share", () => {
+  const s = lib.summarizeExposure(accounts);
+  const rows = lib.buildPositionRows(accounts, s.netValue, lib.EMPTY_PLAN);
+  const check = lib.checkPlan(s, rows);
+  assert.equal(check.largest.symbol, rows[0].symbol);
+  assert.equal(check.holdings, rows.length);
+  assert.equal(check.top5Pct, 100);
+  assert.ok(check.marginPct > 0);
+});
