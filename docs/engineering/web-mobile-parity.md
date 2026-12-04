@@ -43,7 +43,7 @@ Web 在手机上把根字号设为 14px，所以 **1rem = 14px**，Tailwind 的�
 | `gap-2` / `gap-3` / `gap-4` | 8 / 12 / 16 | `Glass` 内直接写桌面 px；裸 `View` 用 `phone(px)` |
 | `rounded-3xl` 卡片 | 24 | `Glass` 已内置 |
 | 分段控件 md / sm | 高 40 / 32 | `Chip` / `Filters` 已内置 |
-| 输入框字号 | — | 固定 **16px**（防止 iOS 自动放大） |
+| 输入框字号 | 手机 / 触屏固定 14px（iOS 用 `maximum-scale=1` 防聚焦放大） | 14pt（`phone(16)`，原生输入框不会聚焦放大） |
 
 - **先读 Web 组件里 `max-md:` / `sm:` 分支的 class**，按手机分支换算，不要凭感觉。
 - `Button` / `Chip` 已内置尺寸，不要自己写 padding 覆盖。

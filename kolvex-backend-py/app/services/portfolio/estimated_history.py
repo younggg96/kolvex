@@ -118,6 +118,19 @@ def _position_rows(accounts: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
                     "as_of": _market_time(position),
                 }
             )
+        # Broker cash was split off the positions; it holds its value over the window.
+        cash = _number(account.get("cash_balance"))
+        if cash:
+            rows.append(
+                {
+                    "symbol": None,
+                    "label": "CASH",
+                    "units": cash,
+                    "value": cash,
+                    "cost": None,
+                    "as_of": None,
+                }
+            )
     return rows
 
 

@@ -60,6 +60,15 @@ export interface PortfolioAccount {
   created_at: string;
   updated_at: string;
   portfolio_positions?: PortfolioPosition[];
+  /** Broker cash split off the positions (Plaid `CUR:USD`); negative is margin debt. "***" when masked. */
+  cash_balance?: number | string;
+  cash_positions?: PortfolioCashPosition[];
+}
+
+export interface PortfolioCashPosition {
+  symbol: string;
+  currency: string;
+  amount: number;
 }
 
 export interface PortfolioPosition {
@@ -110,7 +119,9 @@ export interface PortfolioHoldings {
   is_public: boolean;
   last_synced_at?: string;
   accounts: PortfolioAccount[];
-  total_value?: number | string; // Total portfolio value ("***" if hidden in public view)
+  total_value?: number | string; // Net value: securities plus cash ("***" if hidden in public view)
+  securities_value?: number | string; // Securities only, the base of position weights
+  cash_value?: number | string; // Broker cash across accounts; negative is margin debt
   privacy_settings?: PrivacySettings; // Privacy settings for public view
   hidden_positions_count?: number; // Number of hidden positions (public view only)
   hidden_accounts_count?: number; // Number of hidden accounts (public view only)

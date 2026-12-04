@@ -72,6 +72,7 @@ import CreatorProfileDialog from "./CreatorProfileDialog";
 import OpinionCard from "./OpinionCard";
 import { useStockOutcomes } from "@/hooks/useStockOutcomes";
 import OtherCreatorOpinions from "./OtherCreatorOpinions";
+import CreatorDistillationCard from "./CreatorDistillationCard";
 import CreatorReviewCard from "./CreatorReviewCard";
 import OpinionDistribution from "./OpinionDistribution";
 import OpinionStrength from "./OpinionStrength";
@@ -1890,6 +1891,10 @@ export default function YouTubeOpinionExplorer({ allStocks = false }: { allStock
                       </>
                     )}
                   </div>
+
+                  {creatorOverview && route.creator && (
+                    <CreatorDistillationCard key={route.creator} channelId={route.creator} />
+                  )}
 
                   {creatorOverview && (
                     <section className="min-w-0" aria-labelledby="creator-detail-latest-title">

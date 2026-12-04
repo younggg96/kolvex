@@ -97,3 +97,16 @@
 用户先选模型，只有已配置自己 API Key 的服务商的模型可选；没有任何 Key 时显示一句话和「前往设置添加」。分析只用用户自己的 Key，不回退到服务器模型。模型读取当前持仓（隐藏持仓除外），按界面语言（中 / 英）写分析；失败返回固定错误码（`ai_not_configured`、`ai_key_rejected`、`ai_rate_limited`、`ai_analysis_invalid`、`ai_analysis_timeout`、`no_positions`、`ai_unavailable`），界面显示对应文案，不显示占位结果。
 
 每次成功的分析都会保存，右侧（窄屏在下方）「历史分析」按时间倒序列出日期、模型和摘要，点一条即可打开当时的完整结果；进入页面时自动打开最近一次。保存失败时仍显示本次结果，并提示「未能保存到历史记录」。迁移未执行时历史接口返回 503，界面显示「历史记录暂时无法加载」，分析本身照常可用。单股分析 `POST /analysis/stock` 仍走服务器 Ollama，未改动。
+
+## 现金与仓位管理
+
+| 项目 | 位置 |
+| --- | --- |
+| 现金拆分（后端） | `kolvex-backend-py/app/services/portfolio/cash.py`，在 `PortfolioService.get_user_holdings` / `get_public_holdings` 里调用 |
+| 仓位计算 | `lib/positionManagement.ts`（测试 `scripts/position-management.test.cjs`） |
+| 仓位管理界面 | `components/portfolio/PositionManagement.tsx`，持仓页「仓位管理」标签（仅本人） |
+
+Plaid 把账户现金报成 `CUR:USD` 这样的持仓（负数是融资欠款）。`/portfolio/holdings` 现在把这些行从 `portfolio_positions` 里拿掉，改放到每个账户的 `cash_balance`（和 `cash_positions`），响应里加 `securities_value`、`cash_value`；`total_value` 仍是净资产（证券 + 现金），持仓权重 `weight_percent` 只以证券市值为分母，不再被现金占掉。数据库里的行不变，所以无需迁移。公开页在关闭「显示总价值」时现金一并显示为 `***`；隐藏的现金行不计入。收益图估算和每日快照把现金当作不变的值计入，跟净资产对得上。AI 聊天的持仓工具返回单独的 `cash_balance`。
+
+「仓位管理」：股票仓位 = 证券净市值 ÷ 净资产（超过 100% 标「融资」）；同一标的的正股和期权合并一行，期权按权利金市值计。用户可设目标股票仓位（0–300%）、单只上限（0–100%）和每只目标占比，页面算出达到目标还差多少金额 / 约多少股、哪些超过上限。只做算术，不给买卖建议；目标存在浏览器 `localStorage`（`kolvex:position-plan:<userId>`），换设备不同步。
+

@@ -145,7 +145,7 @@ Editable controls are a fixed-pixel exception: `app/globals.css` owns a
 and touch devices, including landscape. This covers shared Input, SearchInput,
 Textarea and native fields, selects and editable regions, whatever their local
 text utilities. iOS would zoom a focused field below 16px, so
-`IosInputZoomGuard` sets `maximum-scale=1` on iOS and iPadOS only. Non-text input types
+a viewport boot script in `app/layout.tsx` sets `maximum-scale=1` on iOS and iPadOS only, before first paint. Non-text input types
 retain their own geometry; textareas retain their existing height/autogrow behavior.
 Desktop pointer layouts retain their existing type sizes, and manual page zoom
 stays available: iOS honours pinch zoom despite that limit, and other platforms

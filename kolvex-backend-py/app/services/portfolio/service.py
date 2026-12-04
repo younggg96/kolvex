@@ -8,6 +8,7 @@ import logging
 from typing import Any, Dict, List, Optional
 
 from app.core.supabase import get_supabase_service
+from app.services.portfolio.cash import split_cash
 from app.services.portfolio.live_prices import QuoteProvider, mark_to_market
 from supabase import Client
 
@@ -52,9 +53,11 @@ class PortfolioService:
         )
 
         accounts_data = _tag_sources(accounts.data or [], connections)
+        # 现金（Plaid 的 CUR:USD）不是持仓：单独记在账户上，不参与报价和权重
+        total_cash = split_cash(accounts_data)
         await mark_to_market(accounts_data, self.quote_provider)
 
-        # 计算总市值
+        # 计算证券总市值（权重以它为分母）
         total_portfolio_value = 0.0
         for account in accounts_data:
             for pos in account.get("portfolio_positions", []):
@@ -88,7 +91,9 @@ class PortfolioService:
             "is_public": connection.get("is_public", False),
             "last_synced_at": _latest_sync(connections),
             "accounts": accounts_data,
-            "total_value": round(total_portfolio_value, 2),
+            "total_value": round(total_portfolio_value + total_cash, 2),
+            "securities_value": round(total_portfolio_value, 2),
+            "cash_value": total_cash,
         }
 
     async def get_public_holdings(self, user_id: str) -> Optional[Dict[str, Any]]:
@@ -151,6 +156,7 @@ class PortfolioService:
             acc for acc in (accounts.data or []) if acc.get("id") not in hidden_account_ids
         ]
         _tag_sources(accounts_data, public_connections)
+        total_cash = split_cash(accounts_data, include_hidden=False)
         await mark_to_market(accounts_data, self.quote_provider)
 
         # 计算总市值和盈亏（仅计算可见持仓用于统计）
@@ -224,9 +230,16 @@ class PortfolioService:
 
         # 根据隐私设置决定是否返回汇总数据，隐藏时返回 "***"
         if privacy_settings.get("show_total_value"):
-            response["total_value"] = round(total_portfolio_value, 2)
+            response["total_value"] = round(total_portfolio_value + total_cash, 2)
+            response["securities_value"] = round(total_portfolio_value, 2)
+            response["cash_value"] = total_cash
         else:
             response["total_value"] = "***"
+            response["securities_value"] = "***"
+            response["cash_value"] = "***"
+            for account in accounts_data:
+                account["cash_balance"] = "***"
+                account["cash_positions"] = []
 
         if privacy_settings.get("show_total_pnl"):
             response["total_pnl"] = round(total_pnl, 2)

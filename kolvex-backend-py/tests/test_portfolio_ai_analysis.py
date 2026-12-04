@@ -17,7 +17,9 @@ from app.services.portfolio_ai_analysis import (
     PortfolioAnalysisRuns,
     build_messages,
     get_portfolio_analysis_runs,
+    position_weights,
     run_portfolio_analysis,
+    to_detail,
 )
 from app.services.technical_analysis import AiNotConfigured
 from app.services.user_api_keys_service import get_user_api_keys_service
@@ -98,6 +100,51 @@ class RunAnalysisTests(unittest.TestCase):
         self.assertEqual(data["positions_analyzed"], 2)
         self.assertEqual(data["overall_analysis"]["risk_level"], "high")
         self.assertEqual(data["stock_analyses"][0]["symbol"], "NVDA")
+
+    def test_weights_come_from_holdings_not_the_model(self):
+        answer = json.loads(json.dumps(ANSWER))
+        answer["stock_analyses"][0]["current_weight"] = 0.6  # a model writing a fraction
+        answer["stock_analyses"].append(
+            {"symbol": "ZZZ", "sentiment": "neutral", "recommendation": "hold", "confidence": 0.5}
+        )
+        data = run(llm=FakeLlm(PortfolioAiResult.model_validate(answer)))
+        weights = {s["symbol"]: s["current_weight"] for s in data["stock_analyses"]}
+        self.assertEqual(weights["NVDA"], 60.0)  # 1500 / 2500
+        self.assertIsNone(weights["ZZZ"])  # not held: no made-up weight
+
+    def test_position_weights_sum_same_symbol_across_accounts(self):
+        holdings = {
+            "accounts": [
+                {"portfolio_positions": [{"symbol": "aapl", "price": 100, "units": 1}]},
+                {
+                    "portfolio_positions": [
+                        {"symbol": "AAPL", "price": 100, "units": 1},
+                        {"symbol": "MSFT", "price": 200, "units": 1},
+                    ]
+                },
+            ]
+        }
+        self.assertEqual(position_weights(holdings), {"AAPL": 50.0, "MSFT": 50.0})
+
+    def test_saved_fractional_weights_are_shown_as_percent(self):
+        def detail(weights):
+            result = json.loads(json.dumps(ANSWER))
+            result["stock_analyses"] = [
+                {
+                    "symbol": f"S{i}",
+                    "sentiment": "neutral",
+                    "recommendation": "hold",
+                    "confidence": 0.5,
+                    "current_weight": w,
+                }
+                for i, w in enumerate(weights)
+            ]
+            row = {"id": "r", "created_at": "t", "result": result}
+            return [s["current_weight"] for s in to_detail(row)["stock_analyses"]]
+
+        self.assertEqual(detail([0.287, 0.15, None]), [28.7, 15.0, None])
+        self.assertEqual(detail([28.7, 15.0]), [28.7, 15.0])
+        self.assertEqual(detail([0.8, 0.5]), [0.8, 0.5])  # sums past 100%: already percent
 
     def test_requires_model_selection_and_the_users_own_key(self):
         with self.assertRaises(AiNotConfigured):

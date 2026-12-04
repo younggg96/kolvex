@@ -6,12 +6,13 @@ import asyncio
 import logging
 from typing import Any, Dict, List, Optional, Union
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Query, status
 from pydantic import BaseModel, ConfigDict, Field, StrictStr
 
 from app.api.dependencies.auth import verify_admin
+from app.core.config import settings
 from app.core.supabase import get_supabase_service
-from app.services import opinion_outcomes, opinion_review
+from app.services import creator_distill, opinion_outcomes, opinion_review
 from app.services.youtube_stock_opinions import YouTubeStockOpinionService
 from supabase import Client
 
@@ -350,6 +351,59 @@ async def get_creator_public_profile(
         return await service.get_creator_profile(channel_id)
     except LookupError:
         raise HTTPException(status_code=404, detail="Creator not found")
+
+
+def get_distill_store(
+    supabase: Client = Depends(get_supabase_service),
+) -> creator_distill.DistillationStore:
+    return creator_distill.DistillationStore(supabase)
+
+
+@router.get("/creators/{channel_id}/distillation")
+async def get_creator_distillation(
+    channel_id: str,
+    service: YouTubeStockOpinionService = Depends(get_service),
+    store: creator_distill.DistillationStore = Depends(get_distill_store),
+):
+    """The creator's latest distilled profile (claims cite live opinions) and any newer run."""
+    try:
+        records, rows = await asyncio.gather(
+            asyncio.to_thread(store.recent, channel_id),
+            asyncio.to_thread(service._fetch_rows, channel_id=channel_id),
+        )
+    except Exception:
+        logger.exception("Failed to load creator distillation for %s", channel_id)
+        raise HTTPException(status_code=500, detail="Failed to load creator profile")
+    if not rows and not records:
+        raise HTTPException(status_code=404, detail="Creator not found")
+    return creator_distill.public_view(channel_id, records, rows)
+
+
+@router.post("/creators/{channel_id}/distillation", status_code=status.HTTP_202_ACCEPTED)
+async def start_creator_distillation(
+    channel_id: str,
+    background: BackgroundTasks,
+    admin_id: str = Depends(verify_admin),
+    service: YouTubeStockOpinionService = Depends(get_service),
+    store: creator_distill.DistillationStore = Depends(get_distill_store),
+):
+    """Admin only: one paid model call in the background; poll the GET for the result."""
+    rows = await asyncio.to_thread(service._fetch_rows, channel_id=channel_id)
+    if not rows:
+        raise HTTPException(status_code=404, detail="Creator not found")
+    count = len([row for row in rows if row.get("ticker")])
+    if count < creator_distill.MIN_OPINIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"至少需要 {creator_distill.MIN_OPINIONS} 条观点才能生成画像（当前 {count} 条）。",
+        )
+    model = settings.YOUTUBE_IMPORT_MODEL
+    try:
+        run = await asyncio.to_thread(store.start, channel_id, admin_id, model)
+    except creator_distill.DistillConflict:
+        raise HTTPException(status_code=409, detail="该博主的画像正在生成中。")
+    background.add_task(creator_distill.run, store, run["id"], rows, model)
+    return {"status": "running", "started_at": run.get("created_at")}
 
 
 @router.post("/validate")

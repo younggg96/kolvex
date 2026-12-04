@@ -13,6 +13,7 @@ import { OptionPositionsTable } from "./OptionPositionsTable";
 import { useTranslation } from "@/lib/i18n";
 import type { PortfolioPosition, EquitySortKey, OptionSortKey } from "./types";
 import type { PrivacySettings } from "@/lib/supabase/database.types";
+import { formatCurrency } from "@/lib/portfolioApi";
 
 interface PortfolioAccount {
   id: string;
@@ -21,6 +22,7 @@ interface PortfolioAccount {
   brokerage_name?: string;
   source?: string;
   portfolio_positions?: PortfolioPosition[];
+  cash_balance?: number | string;
 }
 
 interface AccountCardProps {
@@ -73,9 +75,20 @@ export function AccountCard({
   const optionPositions =
     account.portfolio_positions?.filter((p) => p.position_type === "option") || [];
   const accountPositions = account.portfolio_positions?.length || 0;
+  const cash = typeof account.cash_balance === "number" ? account.cash_balance : null;
 
   const badges = (
     <>
+      {cash !== null && cash !== 0 && (
+        <Badge
+          variant="outline"
+          className={`figure whitespace-nowrap text-xs ${cash < 0 ? "text-negative" : ""}`}
+        >
+          {t(cash < 0 ? "portfolio.holdings.marginDebt" : "portfolio.holdings.cash", {
+            amount: formatCurrency(Math.abs(cash)),
+          })}
+        </Badge>
+      )}
       {account.source === "manual" && (
         <Badge variant="outline" className="whitespace-nowrap text-xs">
           {t("portfolio.manualImport.badge")}

@@ -1,4 +1,5 @@
 import { invalidateClientCache, subscribeClientCache } from "./clientCache";
+import type { CreatorDistillation } from "./creatorDistillation";
 import type { OpinionOutcomes } from "./opinionOutcome";
 import type {
   CreatorOpinions,
@@ -389,6 +390,22 @@ export async function getYouTubeCreatorReview(
   signal?: AbortSignal,
 ): Promise<CreatorReview> {
   return apiRequest<CreatorReview>(`/creators/${encodeURIComponent(channelId)}/review`, { signal });
+}
+
+/** The creator's latest distilled profile and any newer generation run. */
+export function getCreatorDistillation(channelId: string, signal?: AbortSignal) {
+  return apiRequest<CreatorDistillation>(
+    `/creators/${encodeURIComponent(channelId)}/distillation`,
+    { signal },
+  );
+}
+
+/** Admin only: starts one paid model run in the background; poll the GET for the result. */
+export function startCreatorDistillation(channelId: string) {
+  return apiRequest<{ status: "running"; started_at: string | null }>(
+    `/creators/${encodeURIComponent(channelId)}/distillation`,
+    { method: "POST", body: "{}" },
+  );
 }
 
 /** Creators with scored opinions, for the review page's picker. */

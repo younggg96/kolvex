@@ -10,6 +10,8 @@ interface PortfolioStatsGridProps {
   pnlPercent: number | string; // "***" if hidden
   totalPositions: number | string; // "***" if hidden
   accountsCount: number | string; // "***" if hidden
+  /** Broker cash across accounts; negative is margin debt. Omitted when unknown. */
+  cashValue?: number | string;
   /** Number of hidden positions (only shown in public view) */
   hiddenPositionsCount?: number;
   /** Number of hidden accounts (only shown in public view) */
@@ -56,11 +58,14 @@ export function PortfolioStatsGrid({
   pnlPercent,
   totalPositions,
   accountsCount,
+  cashValue,
   hiddenPositionsCount = 0,
   hiddenAccountsCount = 0,
   showTotalValue = false,
 }: PortfolioStatsGridProps) {
   const { t } = useTranslation();
+  const showCash = cashValue !== undefined && cashValue !== 0;
+  const columns = (showTotalValue ? 1 : 0) + (showCash ? 1 : 0) + 3;
   const pnlTone = isHidden(totalPnL) ? undefined : totalPnL >= 0 ? "positive" : "negative";
   const hiddenNote = (count: number) =>
     count > 0 ? (
@@ -73,7 +78,7 @@ export function PortfolioStatsGrid({
     <dl
       className={cn(
         "grid grid-cols-2 border-b border-border",
-        showTotalValue ? "sm:grid-cols-4" : "sm:grid-cols-3",
+        columns === 5 ? "sm:grid-cols-5" : columns === 4 ? "sm:grid-cols-4" : "sm:grid-cols-3",
       )}
     >
       {showTotalValue && (
@@ -84,7 +89,7 @@ export function PortfolioStatsGrid({
       )}
       <Stat
         // With three stats, P&L takes the full first row on phones so the two counts pair up.
-        className={showTotalValue ? undefined : "col-span-2 sm:col-span-1"}
+        className={columns % 2 === 1 ? "col-span-2 sm:col-span-1" : undefined}
         label={t("portfolio.stats.unrealizedPnl")}
         tone={pnlTone}
         value={isHidden(totalPnL) ? totalPnL : withSign(totalPnL, formatCurrency)}
@@ -101,6 +106,17 @@ export function PortfolioStatsGrid({
           )
         }
       />
+      {showCash && (
+        <Stat
+          label={
+            !isHidden(cashValue!) && (cashValue as number) < 0
+              ? t("portfolio.stats.marginDebt")
+              : t("portfolio.stats.cash")
+          }
+          tone={!isHidden(cashValue!) && (cashValue as number) < 0 ? "negative" : undefined}
+          value={isHidden(cashValue!) ? cashValue : formatCurrency(Math.abs(cashValue as number))}
+        />
+      )}
       <Stat
         label={t("portfolio.stats.positions")}
         value={totalPositions}

@@ -186,6 +186,9 @@ async def trigger_portfolio_snapshot(
                             pnl = pos.get("open_pnl") or (position_value - cost_basis)
                         total_pnl += pnl
 
+                # 券商现金已从持仓拆出，快照总值仍按净资产（含现金 / 融资）记录
+                total_value += sum(float(a.get("cash_balance") or 0) for a in holdings["accounts"])
+
                 # 记录快照
                 logger.info(
                     f"Recording snapshot for user {user_id[:8]}: value=${total_value:.2f}, positions={positions_count}"

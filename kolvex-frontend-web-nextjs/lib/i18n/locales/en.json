@@ -763,13 +763,16 @@
       "allTime": "all time",
       "positions": "Positions",
       "accounts": "Accounts",
-      "hidden": "hidden"
+      "hidden": "hidden",
+      "cash": "Cash",
+      "marginDebt": "Margin debt"
     },
     "tabs": {
       "holdings": "Holdings",
       "transactions": "Transactions",
       "analytics": "Analytics",
-      "aiInsights": "AI Insights"
+      "aiInsights": "AI Insights",
+      "positionManagement": "Position sizing"
     },
     "transactions": {
       "emptyTitle": "No synced transactions",
@@ -887,7 +890,9 @@
       "noAccountDataDesc": "Sync to fetch your latest positions from your connected broker",
       "syncNow": "Sync Now",
       "notShared": "This portfolio isn't shared.",
-      "aiOnlyOwner": "AI analysis is only available for your own portfolio."
+      "aiOnlyOwner": "AI analysis is only available for your own portfolio.",
+      "cash": "Cash {amount}",
+      "marginDebt": "Margin debt {amount}"
     },
     "disconnectDialog": {
       "title": "Disconnect Broker?",
@@ -1097,6 +1102,37 @@
         "optionFields": "{account} · {symbol}: option needs underlying, option_type, strike and expiration",
         "duplicatePosition": "{account} · {symbol} appears twice; merge it into one row"
       }
+    },
+    "positionMgmt": {
+      "netValue": "Net value",
+      "securities": "Securities",
+      "cash": "Cash",
+      "marginDebt": "Margin debt",
+      "exposure": "Exposure",
+      "margin": "Margin",
+      "noNetValue": "Net value is not positive, so exposure can't be calculated",
+      "infoLabel": "How exposure is calculated",
+      "info": "Exposure = securities value ÷ net value, where net value = securities + cash (margin debt counts as negative cash). Above 100% means you are using margin. Options count at premium value under their underlying. Targets are saved on this device only.",
+      "targetExposure": "Target exposure",
+      "maxPosition": "Single-position cap",
+      "toTargetAdd": "Add {amount} to reach target",
+      "toTargetReduce": "Reduce {amount} to reach target",
+      "onTarget": "At target exposure",
+      "symbol": "Symbol",
+      "value": "Value",
+      "weight": "Of net value",
+      "target": "Target",
+      "delta": "Difference",
+      "deltaShares": "≈ {shares} sh",
+      "overCap": "Over cap",
+      "withOptions": "Incl. options",
+      "targetFor": "{symbol} target share",
+      "targetsTotal": "Targets total {total}",
+      "targetsOverExposure": "Targets total {total}, above target exposure {exposure}",
+      "overCapCount": "{count} over the single-position cap",
+      "clearTargets": "Clear targets",
+      "invalid": "Enter a number from 0 to {max}",
+      "empty": "No securities held"
     }
   },
   "community": {
@@ -1278,7 +1314,10 @@
       "themeSystemDesc": "Follow system",
       "followMarket": "Follow the market",
       "followMarketTip": "During US regular hours the colour follows the S&P 500 today: green when it's up or flat, red when it's down. Outside trading hours the page turns black and white. Your own palette comes back when you turn this off.",
-      "palette": { "light": "Light palette", "dark": "Dark palette" },
+      "palette": {
+        "light": "Light palette",
+        "dark": "Dark palette"
+      },
       "palettes": {
         "light": {
           "green": "Green",
@@ -1309,8 +1348,14 @@
       "tickers": "Stocks looked up most",
       "preferences": "Answer preferences",
       "preference": {
-        "answer_length": { "short": "Short answers", "detailed": "Detailed answers" },
-        "horizon": { "long_term": "Long-term investing", "short_term": "Short-term trading" }
+        "answer_length": {
+          "short": "Short answers",
+          "detailed": "Detailed answers"
+        },
+        "horizon": {
+          "long_term": "Long-term investing",
+          "short_term": "Short-term trading"
+        }
       },
       "notYet": "Nothing yet",
       "clear": "Clear memory",

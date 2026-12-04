@@ -67,7 +67,10 @@ class OverallAnalysis(BaseModel):
 class StockAnalysis(BaseModel):
     symbol: str
     name: Optional[str] = None
-    current_weight: Optional[float] = None
+    current_weight: Optional[float] = Field(
+        default=None,
+        description="Share of total portfolio value in percent, 0-100 (e.g. 28.7, not 0.287)",
+    )
     sentiment: str = Field(description="bullish, bearish or neutral")
     analysis: Optional[str] = None
     recommendation: str = Field(description="hold, buy_more, reduce or sell")
@@ -114,6 +117,52 @@ def build_messages(holdings: Dict[str, Any], locale: str, user_context: Optional
     if user_context:
         user += f"\nUser's investment context: {user_context}\n"
     return [("system", system), ("user", user)], len(positions)
+
+
+def position_weights(holdings: Dict[str, Any]) -> Dict[str, float]:
+    """Each symbol's share of the portfolio in percent, from the holdings themselves.
+
+    Uses the same value rule as the prompt summary (options x100) and sums a symbol held in
+    several accounts.
+    """
+    values: Dict[str, float] = {}
+    total = 0.0
+    for pos in PortfolioAnalyzer(client=None)._extract_positions(holdings):
+        multiplier = 100 if pos.get("position_type") == "option" else 1
+        value = (pos.get("price") or 0) * (pos.get("units") or 0) * multiplier
+        total += value
+        symbol = (pos.get("symbol") or "").upper()
+        if symbol and pos.get("position_type") != "option":
+            values[symbol] = values.get(symbol, 0.0) + value
+    if total <= 0:
+        return {}
+    return {symbol: round(value / total * 100, 2) for symbol, value in values.items()}
+
+
+def _apply_weights(result: PortfolioAiResult, weights: Dict[str, float]) -> None:
+    """The model only writes opinions; weights come from the holdings, never from the model."""
+    for stock in result.stock_analyses:
+        stock.current_weight = weights.get((stock.symbol or "").upper())
+
+
+def _normalize_saved_weights(result: Dict[str, Any]) -> Dict[str, Any]:
+    """Older saved runs kept the model's weight, which some models wrote as a fraction (0.287).
+
+    When every weight is at most 1 and they add up to at most 100%, they are fractions.
+    """
+    stocks = result.get("stock_analyses") or []
+    weights = [s.get("current_weight") for s in stocks if s.get("current_weight") is not None]
+    if not weights or any(w > 1 for w in weights) or sum(weights) > 1.0001:
+        return result
+    return {
+        **result,
+        "stock_analyses": [
+            {**s, "current_weight": round(s["current_weight"] * 100, 2)}
+            if s.get("current_weight") is not None
+            else s
+            for s in stocks
+        ],
+    }
 
 
 async def _structured_call(llm, messages) -> PortfolioAiResult:
@@ -181,6 +230,7 @@ async def run_portfolio_analysis(
         raise
     if not result.overall_analysis.summary.strip():
         raise PortfolioAnalysisInvalid("Empty summary")
+    _apply_weights(result, position_weights(holdings))
     return {
         **result.model_dump(),
         "analyzed_at": datetime.now(timezone.utc).isoformat(),
@@ -205,7 +255,7 @@ def to_list_item(row: Dict[str, Any]) -> Dict[str, Any]:
 
 def to_detail(row: Dict[str, Any]) -> Dict[str, Any]:
     return {
-        **row["result"],
+        **_normalize_saved_weights(row["result"]),
         "id": row["id"],
         "saved": True,
         "created_at": row["created_at"],

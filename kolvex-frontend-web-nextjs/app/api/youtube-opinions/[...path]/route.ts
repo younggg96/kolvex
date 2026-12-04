@@ -44,7 +44,7 @@ async function proxyJson(
       (path.length === 4 && path[0] === "creators" && path[2] === "videos") ||
       (path.length === 3 &&
         path[0] === "creators" &&
-        ["profile", "latest-video", "review"].includes(path[2])));
+        ["profile", "latest-video", "review", "distillation"].includes(path[2])));
   const token = publicRead ? null : await getAccessToken();
   if (requireAuth && !token) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

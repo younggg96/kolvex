@@ -41,6 +41,8 @@ export const metadata: Metadata = {
   },
 };
 
+const IOS_INPUT_ZOOM_BOOT_SCRIPT = `(function(){try{var n=navigator;var ios=/iPhone|iPad|iPod/.test(n.userAgent)||(n.platform==="MacIntel"&&n.maxTouchPoints>1);if(!ios)return;var m=document.querySelector('meta[name="viewport"]');if(m)m.setAttribute("content","width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover");}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -53,6 +55,10 @@ export default function RootLayout({
           name="viewport"
           content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover"
         />
+        {/* iOS zooms the page when a field under 16px takes focus, and fields are 14px on touch
+            devices. iOS still allows pinch zoom with maximum-scale=1; Android would not, and does
+            not zoom on focus, so the limit applies to iOS and iPadOS only. Runs before first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: IOS_INPUT_ZOOM_BOOT_SCRIPT }} />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />

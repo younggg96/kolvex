@@ -10,6 +10,7 @@ import logging
 from langchain_core.tools import tool
 
 from app.core.supabase import get_supabase_service
+from app.services.portfolio.cash import cash_amount, is_cash_position
 
 logger = logging.getLogger(__name__)
 
@@ -69,10 +70,15 @@ def _fetch_portfolio(user_id: str) -> str:
 
         # 3. 汇总所有账户的持仓
         all_positions = []
+        cash_balance = 0.0
         for account in accounts_result.data or []:
             for pos in account.get("portfolio_positions", []):
                 # 跳过隐藏的持仓
                 if pos.get("is_hidden", False):
+                    continue
+                # 券商现金（CUR:USD）单独汇总，不算持仓；负数是融资欠款
+                if is_cash_position(pos):
+                    cash_balance += cash_amount(pos)
                     continue
                 all_positions.append(pos)
 
@@ -141,6 +147,7 @@ def _fetch_portfolio(user_id: str) -> str:
                 "status": "success",
                 "user_id": user_id,
                 "total_value": round(total_value, 2),
+                "cash_balance": round(cash_balance, 2),
                 "position_count": len(holdings),
                 "holdings": holdings[:20],  # 限制数量
             },

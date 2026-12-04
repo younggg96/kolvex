@@ -11,7 +11,7 @@ html {
 
 /* Phones: a denser rem scale so more of each screen fits. Every Tailwind size is rem-based, so
    text, spacing and control heights shrink together (14/16 = 87.5%). Fields below are a fixed
-   16px, and the smallest labels get pixel floors so they stay legible. */
+   14px, and the smallest labels get pixel floors so they stay legible. */
 @media (max-width: 639.98px) {
   html {
     font-size: 14px;
@@ -89,9 +89,11 @@ html {
   }
 }
 
-/* One size for entered text on phones and touch devices. iOS zooms the page when
-   a field under 16 CSS px takes focus, and browsers that ignore maximum-scale zoom
-   regardless, so 16px is the floor. It must win over field-specific size utilities. */
+/* One size for entered text on phones and touch devices, so a field's own
+   Tailwind size utility cannot make it oversized or, with the 14px phone root,
+   too small. iOS zooms focused fields below 16 CSS px; the viewport boot script
+   in app/layout.tsx sets maximum-scale=1 on iOS and iPadOS to turn that off.
+   The font override must win over field-specific size utilities. */
 @media (max-width: 767px), (any-pointer: coarse) {
   input:not(
     :where(
@@ -112,15 +114,13 @@ html {
   [contenteditable=""],
   [contenteditable="true"],
   [contenteditable="plaintext-only"] {
-    font-size: 16px !important;
+    font-size: 14px !important;
     line-height: 1.5;
   }
 
-  /* Placeholder size does not trigger iOS focus zoom, so keep hints at the
-     regular UI size instead of the 16px entry floor. */
   input::placeholder,
   textarea::placeholder {
-    font-size: 14px;
+    font-size: inherit;
   }
 
   input:not(

@@ -398,10 +398,23 @@ function normalizeOptionCost(rawAveragePrice: number, currentPremium: number) {
 }
 
 /**
- * Calculate total portfolio value
- * Options are multiplied by 100 (each contract represents 100 shares)
+ * Net portfolio value: securities plus broker cash (cash is negative when on margin)
  */
 export function calculateTotalValue(holdings: PortfolioHoldings): number {
+  return calculateSecuritiesValue(holdings) + calculateCashValue(holdings);
+}
+
+/** Broker cash across accounts (negative is margin debt); masked balances count as zero. */
+export function calculateCashValue(holdings: PortfolioHoldings): number {
+  let total = 0;
+  for (const account of holdings.accounts || []) {
+    if (typeof account.cash_balance === "number") total += account.cash_balance;
+  }
+  return total;
+}
+
+/** Market value of securities only (cash excluded); options count 100 shares a contract. */
+export function calculateSecuritiesValue(holdings: PortfolioHoldings): number {
   let total = 0;
   for (const account of holdings.accounts || []) {
     for (const position of account.portfolio_positions || []) {

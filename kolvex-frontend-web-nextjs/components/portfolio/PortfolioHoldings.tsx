@@ -4,7 +4,12 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { AlertCircle, Clock } from "lucide-react";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { EmptyState } from "@/components/common/EmptyState";
-import { calculateTotalValue, calculateTotalPnL } from "@/lib/portfolioApi";
+import {
+  calculateCashValue,
+  calculateSecuritiesValue,
+  calculateTotalValue,
+  calculateTotalPnL,
+} from "@/lib/portfolioApi";
 import { useTranslation } from "@/lib/i18n";
 import { PortfolioSkeleton } from "./PortfolioSkeleton";
 import { PortfolioStatsGrid } from "./PortfolioStatsGrid";
@@ -17,6 +22,7 @@ import { ClearManualDialog } from "./ClearManualDialog";
 import { RemoveAccountDialog } from "./RemoveAccountDialog";
 import { ManualImportDialog } from "./ManualImportDialog";
 import { PortfolioAIAnalysis } from "./PortfolioAIAnalysis";
+import { PositionManagement } from "./PositionManagement";
 import { InvestmentTransactionsTable } from "./InvestmentTransactionsTable";
 import { usePortfolioData } from "./hooks/usePortfolioData";
 import { useEquitySort, useOptionSort } from "./hooks/usePortfolioSort";
@@ -25,6 +31,8 @@ import { downloadHoldings } from "./utils/downloadHoldings";
 import type { PortfolioHoldingsProps } from "./types";
 
 export type { PortfolioHeaderActionsProps } from "./PortfolioHeaderActions";
+
+type HoldingsTab = "holdings" | "position-management" | "transactions" | "ai-insights";
 
 export default function PortfolioHoldings({
   userId,
@@ -43,9 +51,7 @@ export default function PortfolioHoldings({
   } | null>(null);
   const [removingAccount, setRemovingAccount] = useState(false);
   const [expandedAccounts, setExpandedAccounts] = useState<Set<string>>(new Set());
-  const [activeTab, setActiveTab] = useState<"holdings" | "transactions" | "ai-insights">(
-    "holdings",
-  );
+  const [activeTab, setActiveTab] = useState<HoldingsTab>("holdings");
   const [sparklineDataMap, setSparklineDataMap] = useState<Map<string, number[]>>(new Map());
 
   const {
@@ -86,6 +92,9 @@ export default function PortfolioHoldings({
   const tabOptions = useMemo(
     () => [
       { value: "holdings", label: t("portfolio.tabs.holdings") },
+      ...(isOwner
+        ? [{ value: "position-management", label: t("portfolio.tabs.positionManagement") }]
+        : []),
       ...(isOwner && hasPlaid
         ? [{ value: "transactions", label: t("portfolio.tabs.transactions") }]
         : []),
@@ -198,11 +207,18 @@ export default function PortfolioHoldings({
       ? calculateTotalPnL(holdings)
       : 0
     : (publicHoldings?.total_pnl ?? 0);
+  // P&L is measured against securities cost; broker cash has no cost basis.
+  const securitiesValue = isOwner && holdings ? calculateSecuritiesValue(holdings) : 0;
   const pnlPercent = isOwner
-    ? typeof totalValue === "number" && totalValue > 0
-      ? ((totalPnL as number) / ((totalValue as number) - (totalPnL as number))) * 100
+    ? securitiesValue - (totalPnL as number) > 0
+      ? ((totalPnL as number) / (securitiesValue - (totalPnL as number))) * 100
       : 0
     : (publicHoldings?.pnl_percent ?? 0);
+  const cashValue: number | string | undefined = isOwner
+    ? holdings?.accounts?.some((account) => typeof account.cash_balance === "number")
+      ? calculateCashValue(holdings!)
+      : undefined
+    : publicHoldings?.cash_value;
   const totalPositions = isOwner
     ? holdings?.accounts?.reduce((acc, curr) => acc + (curr.portfolio_positions?.length || 0), 0) ||
       0
@@ -282,6 +298,7 @@ export default function PortfolioHoldings({
             ? holdings?.accounts?.length || 0
             : "***"
         }
+        cashValue={cashValue}
         hiddenPositionsCount={!isOwner ? publicHoldings?.hidden_positions_count : undefined}
         hiddenAccountsCount={!isOwner ? publicHoldings?.hidden_accounts_count : undefined}
         showTotalValue={!isOwner || !holdings?.accounts?.length}
@@ -297,9 +314,7 @@ export default function PortfolioHoldings({
               semantics="tabs"
               options={tabOptions}
               value={activeTab}
-              onChange={(value) =>
-                setActiveTab(value as "holdings" | "transactions" | "ai-insights")
-              }
+              onChange={(value) => setActiveTab(value as HoldingsTab)}
             />
 
             {formatLastRefresh && (
@@ -344,6 +359,10 @@ export default function PortfolioHoldings({
                 />
               ))}
             </div>
+          )}
+
+          {activeTab === "position-management" && isOwner && (
+            <PositionManagement accounts={holdings.accounts} userId={userId} />
           )}
 
           {activeTab === "transactions" && isOwner && (
