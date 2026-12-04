@@ -11,6 +11,7 @@ from app.core.supabase import get_supabase_service
 from app.services.portfolio.cash import split_cash
 from app.services.portfolio.live_prices import QuoteProvider, mark_to_market
 from app.services.portfolio.options import normalize_option_positions, position_value
+from app.services.portfolio.privacy import merged_privacy_settings
 from supabase import Client
 
 logger = logging.getLogger(__name__)
@@ -117,24 +118,8 @@ class PortfolioService:
         public_connections = _order_connections(result.data)
         connection = public_connections[0]
 
-        # 获取隐私设置
-        default_settings = {
-            "show_total_value": True,
-            "show_total_pnl": True,
-            "show_pnl_percent": True,
-            "show_positions_count": True,
-            "show_shares": True,
-            "show_position_value": True,
-            "show_position_pnl": False,
-            "show_position_pnl_per_share": False,
-            "show_position_weight": True,
-            "show_position_cost": True,
-            "hidden_accounts": [],  # 隐藏的账户 ID 列表
-        }
-        privacy_settings = {
-            **default_settings,
-            **(connection.get("privacy_settings") or {}),
-        }
+        # 获取隐私设置（默认只公开比例）
+        privacy_settings = merged_privacy_settings(connection.get("privacy_settings"))
 
         # 获取隐藏的账户 ID 列表
         hidden_account_ids = set(privacy_settings.get("hidden_accounts", []))
@@ -396,24 +381,7 @@ class PortfolioService:
         if not connection:
             raise Exception("用户未连接 Portfolio")
 
-        # 默认设置
-        default_settings = {
-            "show_total_value": True,
-            "show_total_pnl": True,
-            "show_pnl_percent": True,
-            "show_positions_count": True,
-            "show_shares": True,
-            "show_position_value": True,
-            "show_position_pnl": False,
-            "show_position_pnl_per_share": False,
-            "show_position_weight": True,
-            "show_position_cost": True,
-            "hidden_accounts": [],
-        }
-
-        # 合并存储的设置
-        stored_settings = connection.get("privacy_settings") or {}
-        return {**default_settings, **stored_settings}
+        return merged_privacy_settings(connection.get("privacy_settings"))
 
     async def update_privacy_settings(
         self, user_id: str, settings: Dict[str, Any]

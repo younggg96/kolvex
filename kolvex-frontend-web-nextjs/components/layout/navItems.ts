@@ -17,6 +17,7 @@ import {
   BookHeart,
   ShieldCheck,
   Gauge,
+  UsersRound,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -223,6 +224,15 @@ export const MAIN_NAV_ITEMS: MainNavItem[] = [
     href: "/dashboard/portfolio",
     type: "link",
     featureId: "portfolio",
+    group: "trade",
+  },
+  {
+    icon: UsersRound,
+    titleKey: "sidebar.community",
+    shortTitleKey: "tabBar.community",
+    href: "/dashboard/community",
+    type: "link",
+    featureId: "community",
     group: "trade",
   },
   {

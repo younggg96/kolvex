@@ -72,6 +72,7 @@
 | [opinion-backtest.md](opinion-backtest.md) | 观点事后表现（卡片上的「发布后股价」）与博主观点回测脚本 |
 | [public-reading.md](public-reading.md) | 未登录公开阅读页与 SEO |
 | [content-sharing.md](content-sharing.md) | 内容分享（AI 回答 / 选段、观点、动态、期权异动、研究的分享链接与分享图） |
+| [community-holdings.md](community-holdings.md) | 持仓社区（主动加入、默认只公开比例的持仓浏览） |
 | [paper-trading/PLAN.md](paper-trading/PLAN.md) · [README.md](paper-trading/README.md) | 虚拟交易（规划 + 运行验证） |
 | [trade-os/README.md](trade-os/README.md) | Trade OS 交易决策与风控系统（Phase 0 数据基础 + 路线图） |
 | [market-risk/README.md](market-risk/README.md) · [technical-review.md](market-risk/technical-review.md) · [backtest-v1.0.md](market-risk/backtest-v1.0.md) | 市场风险监控（规划、开发记录、历史分析；实验性页面 `/dashboard/market-risk`） |

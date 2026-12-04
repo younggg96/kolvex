@@ -113,6 +113,21 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       return proxyRequest(request, `/history?period=${period}`, { method: "GET" });
     }
 
+    case "community":
+      // /api/portfolio/community -> GET /community (listed members, signed in)
+      // /api/portfolio/community/membership -> GET /community/membership
+      // /api/portfolio/community/members/:userId -> GET /community/members/:userId
+      if (path.length === 1) return proxyRequest(request, "/community", { method: "GET" });
+      if (path[1] === "membership" && path.length === 2) {
+        return proxyRequest(request, "/community/membership", { method: "GET" });
+      }
+      if (path[1] === "members" && path.length === 3) {
+        return proxyRequest(request, `/community/members/${encodeURIComponent(path[2])}`, {
+          method: "GET",
+        });
+      }
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+
     case "analysis":
       // /api/portfolio/analysis/health -> GET /analysis/health
       if (path[1] === "health") {
@@ -208,6 +223,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 /**
  * PUT handler
  * - /api/portfolio/privacy-settings -> PUT /privacy-settings
+ * - /api/portfolio/community/membership -> PUT /community/membership
  */
 export async function PUT(request: NextRequest, { params }: RouteParams) {
   const { path } = await params;
@@ -218,6 +234,12 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
         method: "PUT",
         hasBody: true,
       });
+
+    case "community":
+      if (path[1] === "membership" && path.length === 2) {
+        return proxyRequest(request, "/community/membership", { method: "PUT", hasBody: true });
+      }
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
 
     default:
       return NextResponse.json({ error: "Not found" }, { status: 404 });
