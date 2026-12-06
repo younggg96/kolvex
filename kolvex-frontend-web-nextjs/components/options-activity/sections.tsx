@@ -4,7 +4,7 @@ import { InfoTip } from "@/components/ui/info-tip";
 import { ShareButton } from "@/components/share/ShareButton";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -358,11 +358,13 @@ export function ContributionBoard({ run }: { run: ActivityRun }) {
       />
       <div className="rounded-3xl border border-foreground/10 glass-card bg-card-glass p-4 md:p-5">
         <div className="mb-2 flex justify-between text-xs">
-          <span className="text-negative">
-            ◀ {c("Put-heavy", "负贡献")} {formatPremium(negative_total, true)}
+          <span className="inline-flex items-center gap-1 text-negative">
+            <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            {c("Put-heavy", "负贡献")} {formatPremium(negative_total, true)}
           </span>
-          <span className="text-positive">
-            {c("Call-heavy", "正贡献")} {formatPremium(positive_total, true)} ▶
+          <span className="inline-flex items-center gap-1 text-positive">
+            {c("Call-heavy", "正贡献")} {formatPremium(positive_total, true)}
+            <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
           </span>
         </div>
         <ul>
