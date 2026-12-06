@@ -1,4 +1,5 @@
 import { invalidateClientCache } from "./clientCache";
+import type { PortfolioPosition } from "./supabase/database.types";
 
 /** Holdings other users chose to list in the community. Amounts are null when the owner keeps them private. */
 
@@ -27,7 +28,13 @@ export interface CommunityHolding {
   units?: number | null;
   market_value?: number | null;
   open_pnl?: number | null;
-  average_cost?: number | null;
+  /** Latest quote (or the broker price from the last sync); market data, so always shared. */
+  price?: number | null;
+  price_source?: "market" | "broker" | null;
+  price_as_of?: string | null;
+  price_session?: "regular" | "pre" | "post" | null;
+  /** Average cost per share (per underlying share for options); null unless shared. */
+  average_purchase_price?: number | null;
 }
 
 interface CommunityMemberBase {
@@ -53,7 +60,6 @@ export interface CommunityMember extends CommunityMemberBase {
 
 export interface CommunityOverview {
   members: CommunityMemberSummary[];
-  popular_symbols: { symbol: string; holders: number }[];
   members_count: number;
 }
 
@@ -159,33 +165,6 @@ export function holdingTicker(
     : holding.symbol;
 }
 
-/** "Call 250 · 2027-01-15" for options; null for stocks and funds. */
-export function optionDetail(
-  holding: Pick<
-    CommunityHolding,
-    "position_type" | "option_type" | "strike_price" | "expiration_date"
-  >,
-  zh: boolean,
-): string | null {
-  if (holding.position_type !== "option") return null;
-  const type = String(holding.option_type || "").toUpperCase();
-  const side = type.startsWith("C")
-    ? zh
-      ? "看涨"
-      : "Call"
-    : type.startsWith("P")
-      ? zh
-        ? "看跌"
-        : "Put"
-      : zh
-        ? "期权"
-        : "Option";
-  const parts = [side];
-  if (holding.strike_price != null) parts.push(`$${holding.strike_price}`);
-  if (holding.expiration_date) parts.push(String(holding.expiration_date).slice(0, 10));
-  return parts.join(" · ");
-}
-
 /** A name to show for a member who has no username or full name. */
 export function memberName(
   member: Pick<CommunityMemberBase, "display_name" | "user_id">,
@@ -194,4 +173,74 @@ export function memberName(
   if (member.display_name) return member.display_name;
   const tag = member.user_id.replace(/-/g, "").slice(0, 4).toUpperCase();
   return zh ? `Kolvex 用户 ${tag}` : `Kolvex user ${tag}`;
+}
+
+/** Table columns a member's privacy settings allow; private fields get no column at all. */
+export interface CommunityColumns {
+  chart: boolean;
+  price: boolean;
+  cost: boolean;
+  units: boolean;
+  value: boolean;
+  pnl: boolean;
+  pnl_per_share: boolean;
+  return: boolean;
+  weight: boolean;
+}
+
+export function communityColumns(
+  visible: CommunityVisibility,
+  kind: "equity" | "option",
+): CommunityColumns {
+  const option = kind === "option";
+  return {
+    chart: true,
+    price: true,
+    cost: visible.position_cost,
+    units: visible.shares,
+    value: visible.position_value,
+    // The option table works P&L out from price, cost and contracts, so it needs all three.
+    pnl: option
+      ? visible.position_pnl && visible.position_cost && visible.shares
+      : visible.position_pnl,
+    // Price minus cost: shown only when the cost is shared (it could be worked out from it).
+    pnl_per_share: option ? visible.position_cost && visible.shares : visible.position_cost,
+    return: visible.return_percent,
+    weight: visible.weight,
+  };
+}
+
+const HIDDEN = "***";
+
+/** A community holding in the shape the Portfolio tables take; private fields read "***". */
+export function communityPosition(
+  holding: CommunityHolding,
+  member: Pick<CommunityMemberBase, "visible" | "last_synced_at">,
+): PortfolioPosition {
+  const { visible } = member;
+  const or = <T>(shared: boolean, value: T | null | undefined) =>
+    (shared ? (value ?? undefined) : HIDDEN) as never;
+  return {
+    id: `${holding.symbol}-${holding.position_type}`,
+    account_id: "",
+    position_type: holding.position_type === "option" ? "option" : "equity",
+    symbol: holding.symbol,
+    security_name: holding.security_name ?? undefined,
+    underlying_symbol: holding.underlying_symbol ?? undefined,
+    option_type: (holding.option_type?.toLowerCase() as "call" | "put" | undefined) ?? undefined,
+    strike_price: holding.strike_price ?? undefined,
+    expiration_date: holding.expiration_date ?? undefined,
+    units: or(visible.shares, holding.units),
+    price: holding.price ?? (HIDDEN as never),
+    average_purchase_price: or(visible.position_cost, holding.average_purchase_price),
+    market_value: or(visible.position_value, holding.market_value),
+    open_pnl: or(visible.position_pnl, holding.open_pnl),
+    weight_percent: or(visible.weight, holding.weight_percent),
+    return_percent: holding.return_percent ?? null,
+    price_source: holding.price_source ?? null,
+    price_as_of: holding.price_as_of ?? null,
+    price_session: holding.price_session ?? null,
+    created_at: "",
+    updated_at: member.last_synced_at ?? "",
+  };
 }

@@ -112,7 +112,10 @@ export function PositionPlanAI({
   };
 
   return (
-    <section aria-labelledby="position-plan-ai" className="space-y-4 border-t border-border pt-5">
+    <section
+      aria-labelledby="position-plan-ai"
+      className="space-y-4 rounded-lg border border-border p-4"
+    >
       <h3 id="position-plan-ai" className="flex items-center gap-1.5 text-base font-semibold">
         <Sparkles className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
         {t("portfolio.positionMgmt.ai.title")}

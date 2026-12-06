@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -108,17 +107,11 @@ export function JoinCommunityDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>
             {listed ? c("Sharing settings", "分享设置") : c("Share my holdings", "分享我的持仓")}
           </DialogTitle>
-          <DialogDescription>
-            {c(
-              "Signed-in Kolvex users can see what you turn on below. Account names, numbers and hidden holdings are never shown.",
-              "登录的 Kolvex 用户可以看到下方开启的内容。账户名称、账号和你隐藏的持仓不会公开。",
-            )}
-          </DialogDescription>
         </DialogHeader>
 
         {membership && !membership.is_connected ? (

@@ -273,6 +273,8 @@ export function PositionManagement({ accounts, userId }: PositionManagementProps
         <span>{t("portfolio.positionMgmt.checkHoldings", { count: String(check.holdings) })}</span>
       </p>
 
+      {canPlan && <PositionPlanAI plan={plan} onApply={setPlan} />}
+
       {!canPlan ? (
         <p className="text-sm text-muted-foreground">{t("portfolio.positionMgmt.noNetValue")}</p>
       ) : (
@@ -499,8 +501,6 @@ export function PositionManagement({ accounts, userId }: PositionManagementProps
           )}
         </div>
       )}
-
-      {canPlan && <PositionPlanAI plan={plan} onApply={setPlan} />}
     </div>
   );
 }

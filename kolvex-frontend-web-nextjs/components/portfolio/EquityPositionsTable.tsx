@@ -19,6 +19,8 @@ import MiniSparkline from "@/components/common/MiniSparkline";
 import { equityOpenPnl, formatCurrency } from "@/lib/portfolioApi";
 import { marketStockHref } from "@/lib/stockLinks";
 import { useTranslation } from "@/lib/i18n";
+import { ReturnPercent } from "./ReturnPercent";
+import { columnShown, type PositionColumn } from "./types";
 import type { EquityPositionsTableProps, PortfolioPosition } from "./types";
 
 // Helper to check if a value is hidden
@@ -59,6 +61,7 @@ function usePriceSource() {
 
 export function EquityPositionsTable({
   positions,
+  columns,
   isOwner,
   isPublic,
   privacySettings,
@@ -70,6 +73,7 @@ export function EquityPositionsTable({
 }: EquityPositionsTableProps) {
   const { t } = useTranslation();
   const priceSource = usePriceSource();
+  const show = (column: PositionColumn) => columnShown(columns, column);
 
   if (positions.length === 0) return null;
 
@@ -77,6 +81,7 @@ export function EquityPositionsTable({
     <>
       <EquityPositionsCards
         positions={positions}
+        columns={columns}
         isOwner={isOwner}
         isPublic={isPublic}
         onToggleVisibility={onToggleVisibility}
@@ -95,73 +100,100 @@ export function EquityPositionsTable({
                 type="alpha"
                 className="w-[25%] pl-4"
               />
-              <TableHead className="w-[5rem] hidden sm:table-cell">
-                <span className="text-xs text-muted-foreground">{t("portfolio.table.chart")}</span>
-              </TableHead>
-              <SortableHeader
-                label={t("portfolio.table.price")}
-                sortKey="price"
-                currentSortKey={sortKey}
-                sortDirection={sortDir}
-                onSort={onSort}
-                align="right"
-                type="amount"
-              />
-              <SortableHeader
-                label={t("portfolio.table.cost")}
-                sortKey="cost"
-                currentSortKey={sortKey}
-                sortDirection={sortDir}
-                onSort={onSort}
-                align="right"
-                type="amount"
-              />
-              <SortableHeader
-                label={t("portfolio.table.shares")}
-                sortKey="units"
-                currentSortKey={sortKey}
-                sortDirection={sortDir}
-                onSort={onSort}
-                align="center"
-                type="numeric"
-              />
-              <SortableHeader
-                label={t("portfolio.table.value")}
-                sortKey="value"
-                currentSortKey={sortKey}
-                sortDirection={sortDir}
-                onSort={onSort}
-                align="right"
-                type="amount"
-              />
-              <SortableHeader
-                label={t("portfolio.table.totalPnl")}
-                sortKey="pnl"
-                currentSortKey={sortKey}
-                sortDirection={sortDir}
-                onSort={onSort}
-                align="right"
-                type="amount"
-              />
-              <SortableHeader
-                label={t("portfolio.table.pnlPerShare")}
-                sortKey="pnl_per_share"
-                currentSortKey={sortKey}
-                sortDirection={sortDir}
-                onSort={onSort}
-                align="right"
-                type="amount"
-              />
-              <SortableHeader
-                label={t("portfolio.table.weight")}
-                sortKey="weight"
-                currentSortKey={sortKey}
-                sortDirection={sortDir}
-                onSort={onSort}
-                align="right"
-                type="numeric"
-                className={isOwner && isPublic ? "" : "pr-4"}
-              />
+              {show("chart") && (
+                <TableHead className="w-[5rem] hidden sm:table-cell">
+                  <span className="text-xs text-muted-foreground">
+                    {t("portfolio.table.chart")}
+                  </span>
+                </TableHead>
+              )}
+              {show("price") && (
+                <SortableHeader
+                  label={t("portfolio.table.price")}
+                  sortKey="price"
+                  currentSortKey={sortKey}
+                  sortDirection={sortDir}
+                  onSort={onSort}
+                  align="right"
+                  type="amount"
+                />
+              )}
+              {show("cost") && (
+                <SortableHeader
+                  label={t("portfolio.table.cost")}
+                  sortKey="cost"
+                  currentSortKey={sortKey}
+                  sortDirection={sortDir}
+                  onSort={onSort}
+                  align="right"
+                  type="amount"
+                />
+              )}
+              {show("units") && (
+                <SortableHeader
+                  label={t("portfolio.table.shares")}
+                  sortKey="units"
+                  currentSortKey={sortKey}
+                  sortDirection={sortDir}
+                  onSort={onSort}
+                  align="center"
+                  type="numeric"
+                />
+              )}
+              {show("value") && (
+                <SortableHeader
+                  label={t("portfolio.table.value")}
+                  sortKey="value"
+                  currentSortKey={sortKey}
+                  sortDirection={sortDir}
+                  onSort={onSort}
+                  align="right"
+                  type="amount"
+                />
+              )}
+              {show("pnl") && (
+                <SortableHeader
+                  label={t("portfolio.table.totalPnl")}
+                  sortKey="pnl"
+                  currentSortKey={sortKey}
+                  sortDirection={sortDir}
+                  onSort={onSort}
+                  align="right"
+                  type="amount"
+                />
+              )}
+              {show("pnl_per_share") && (
+                <SortableHeader
+                  label={t("portfolio.table.pnlPerShare")}
+                  sortKey="pnl_per_share"
+                  currentSortKey={sortKey}
+                  sortDirection={sortDir}
+                  onSort={onSort}
+                  align="right"
+                  type="amount"
+                />
+              )}
+              {show("return") && (
+                <TableHead
+                  className={`text-right ${show("weight") || (isOwner && isPublic) ? "" : "pr-4"}`}
+                >
+                  <span className="text-xs text-muted-foreground">
+                    {t("portfolio.table.returnPercent")}
+                  </span>
+                </TableHead>
+              )}
+              {show("weight") && (
+                <SortableHeader
+                  label={t("portfolio.table.weight")}
+                  sortKey="weight"
+                  currentSortKey={sortKey}
+                  sortDirection={sortDir}
+                  onSort={onSort}
+                  align="right"
+                  type="numeric"
+                  className={isOwner && isPublic ? "" : "pr-4"}
+                />
+              )}
               {isOwner && isPublic && (
                 <TableHead className="w-[3.125rem] pr-4">
                   <span className="text-xs text-muted-foreground">
@@ -238,115 +270,138 @@ export function EquityPositionsTable({
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell className="hidden sm:table-cell">
-                    <div className="flex justify-center">
-                      {isSecretStock ? (
-                        <div className="w-20 h-5 bg-muted/50 rounded" />
-                      ) : (
-                        <MiniSparkline
-                          data={sparklineDataMap.get(pos.symbol) || []}
-                          width={80}
-                          height={20}
-                          strokeWidth={1.2}
-                        />
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {isSecretStock || isHiddenValue(pos.price) ? (
-                      <span className="text-muted-foreground">***</span>
-                    ) : (
-                      (() => {
-                        const source = priceSource(pos);
-                        return (
-                          <span title={source?.hint} className="inline-flex flex-col items-end">
-                            {formatCurrency(pos.price as number)}
-                            {source?.label && (
-                              <span className="text-[11px] font-normal text-muted-foreground">
-                                {source.label}
-                              </span>
-                            )}
-                          </span>
-                        );
-                      })()
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums text-muted-foreground">
-                    {isSecretStock || isHiddenValue(pos.average_purchase_price) ? (
-                      <span className="text-muted-foreground">***</span>
-                    ) : (
-                      formatCurrency(pos.average_purchase_price as number)
-                    )}
-                  </TableCell>
-                  <TableCell className="text-center tabular-nums">
-                    <div className="inline-flex items-center justify-center gap-1">
-                      {isShort && (
-                        <Badge variant="destructive" size="xxs" className="!text-[0.625rem]">
-                          {t("portfolio.table.short")}
-                        </Badge>
-                      )}
-                      {isSecretStock || isHiddenValue(pos.units) ? (
+                  {show("chart") && (
+                    <TableCell className="hidden sm:table-cell">
+                      <div className="flex justify-center">
+                        {isSecretStock ? (
+                          <div className="w-20 h-5 bg-muted/50 rounded" />
+                        ) : (
+                          <MiniSparkline
+                            data={sparklineDataMap.get(pos.symbol) || []}
+                            width={80}
+                            height={20}
+                            strokeWidth={1.2}
+                          />
+                        )}
+                      </div>
+                    </TableCell>
+                  )}
+                  {show("price") && (
+                    <TableCell className="text-right tabular-nums">
+                      {isSecretStock || isHiddenValue(pos.price) ? (
                         <span className="text-muted-foreground">***</span>
                       ) : (
-                        <span className="tabular-nums">{Math.abs(pos.units)}</span>
+                        (() => {
+                          const source = priceSource(pos);
+                          return (
+                            <span title={source?.hint} className="inline-flex flex-col items-end">
+                              {formatCurrency(pos.price as number)}
+                              {source?.label && (
+                                <span className="text-[11px] font-normal text-muted-foreground">
+                                  {source.label}
+                                </span>
+                              )}
+                            </span>
+                          );
+                        })()
                       )}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums font-medium">
-                    {isSecretStock || isHiddenValue(pos.market_value) ? (
-                      <span className="text-muted-foreground">***</span>
-                    ) : (
-                      formatCurrency(pos.market_value as number)
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {isSecretStock || (pos.open_pnl as unknown) === "***" ? (
-                      <span className="text-muted-foreground">***</span>
-                    ) : pnl === null ? (
-                      <span className="text-muted-foreground">—</span>
-                    ) : (
-                      <span
-                        className={`inline-flex items-center gap-0.5 tabular-nums font-medium ${
-                          profit ? "text-positive" : "text-negative"
-                        }`}
-                      >
-                        {profit ? (
-                          <ArrowUpRight className="w-3 h-3" />
-                        ) : (
-                          <ArrowDownRight className="w-3 h-3" />
+                    </TableCell>
+                  )}
+                  {show("cost") && (
+                    <TableCell className="text-right tabular-nums text-muted-foreground">
+                      {isSecretStock || isHiddenValue(pos.average_purchase_price) ? (
+                        <span className="text-muted-foreground">***</span>
+                      ) : (
+                        formatCurrency(pos.average_purchase_price as number)
+                      )}
+                    </TableCell>
+                  )}
+                  {show("units") && (
+                    <TableCell className="text-center tabular-nums">
+                      <div className="inline-flex items-center justify-center gap-1">
+                        {isShort && (
+                          <Badge variant="destructive" size="xxs" className="!text-[0.625rem]">
+                            {t("portfolio.table.short")}
+                          </Badge>
                         )}
-                        {formatCurrency(Math.abs(pnl))}
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {isSecretStock ||
-                    !showPnlPerShare ||
-                    isHiddenValue(pos.price) ||
-                    isHiddenValue(pos.average_purchase_price) ? (
-                      <span className="text-muted-foreground">***</span>
-                    ) : (
-                      <span
-                        className={`inline-flex items-center gap-0.5 tabular-nums font-medium ${
-                          pnlPerShareProfit ? "text-positive" : "text-negative"
-                        }`}
-                      >
-                        {pnlPerShareProfit ? (
-                          <ArrowUpRight className="w-3 h-3" />
+                        {isSecretStock || isHiddenValue(pos.units) ? (
+                          <span className="text-muted-foreground">***</span>
                         ) : (
-                          <ArrowDownRight className="w-3 h-3" />
+                          <span className="tabular-nums">{Math.abs(pos.units)}</span>
                         )}
-                        {formatCurrency(Math.abs(pnlPerShare))}
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell className={`text-right ${isOwner && isPublic ? "" : "pr-4"}`}>
-                    {isSecretStock || isHiddenValue(pos.weight_percent) ? (
-                      <span className="text-muted-foreground">***</span>
-                    ) : (
-                      <WeightIndicator percent={Math.abs(pos.weight_percent || 0)} />
-                    )}
-                  </TableCell>
+                      </div>
+                    </TableCell>
+                  )}
+                  {show("value") && (
+                    <TableCell className="text-right tabular-nums font-medium">
+                      {isSecretStock || isHiddenValue(pos.market_value) ? (
+                        <span className="text-muted-foreground">***</span>
+                      ) : (
+                        formatCurrency(pos.market_value as number)
+                      )}
+                    </TableCell>
+                  )}
+                  {show("pnl") && (
+                    <TableCell className="text-right">
+                      {isSecretStock || (pos.open_pnl as unknown) === "***" ? (
+                        <span className="text-muted-foreground">***</span>
+                      ) : pnl === null ? (
+                        <span className="text-muted-foreground">—</span>
+                      ) : (
+                        <span
+                          className={`inline-flex items-center gap-0.5 tabular-nums font-medium ${
+                            profit ? "text-positive" : "text-negative"
+                          }`}
+                        >
+                          {profit ? (
+                            <ArrowUpRight className="w-3 h-3" />
+                          ) : (
+                            <ArrowDownRight className="w-3 h-3" />
+                          )}
+                          {formatCurrency(Math.abs(pnl))}
+                        </span>
+                      )}
+                    </TableCell>
+                  )}
+                  {show("pnl_per_share") && (
+                    <TableCell className="text-right">
+                      {isSecretStock ||
+                      !showPnlPerShare ||
+                      isHiddenValue(pos.price) ||
+                      isHiddenValue(pos.average_purchase_price) ? (
+                        <span className="text-muted-foreground">***</span>
+                      ) : (
+                        <span
+                          className={`inline-flex items-center gap-0.5 tabular-nums font-medium ${
+                            pnlPerShareProfit ? "text-positive" : "text-negative"
+                          }`}
+                        >
+                          {pnlPerShareProfit ? (
+                            <ArrowUpRight className="w-3 h-3" />
+                          ) : (
+                            <ArrowDownRight className="w-3 h-3" />
+                          )}
+                          {formatCurrency(Math.abs(pnlPerShare))}
+                        </span>
+                      )}
+                    </TableCell>
+                  )}
+                  {show("return") && (
+                    <TableCell
+                      className={`text-right ${show("weight") || (isOwner && isPublic) ? "" : "pr-4"}`}
+                    >
+                      <ReturnPercent value={pos.return_percent} />
+                    </TableCell>
+                  )}
+                  {show("weight") && (
+                    <TableCell className={`text-right ${isOwner && isPublic ? "" : "pr-4"}`}>
+                      {isSecretStock || isHiddenValue(pos.weight_percent) ? (
+                        <span className="text-muted-foreground">***</span>
+                      ) : (
+                        <WeightIndicator percent={Math.abs(pos.weight_percent || 0)} />
+                      )}
+                    </TableCell>
+                  )}
                   {isOwner && isPublic && (
                     <TableCell className="text-center pr-4">
                       <button
@@ -383,12 +438,20 @@ export function EquityPositionsTable({
 /** Phone layout: one row per position instead of a 9-column table that scrolls sideways. */
 function EquityPositionsCards({
   positions,
+  columns,
   isOwner,
   isPublic,
   onToggleVisibility,
-}: Pick<EquityPositionsTableProps, "positions" | "isOwner" | "isPublic" | "onToggleVisibility">) {
+}: Pick<
+  EquityPositionsTableProps,
+  "positions" | "columns" | "isOwner" | "isPublic" | "onToggleVisibility"
+>) {
   const { t } = useTranslation();
   const priceSource = usePriceSource();
+  const show = (column: PositionColumn) => columnShown(columns, column);
+  // Without a value or P&L column the right side shows weight and return instead.
+  const weightOnTop = !show("value") && show("weight");
+  const returnOnRight = !show("pnl") && show("return");
 
   return (
     <ul className="divide-y divide-border sm:hidden">
@@ -436,13 +499,29 @@ function EquityPositionsCards({
                     </Badge>
                   )}
                 </div>
-                <span className="shrink-0 font-medium tabular-nums">{money(pos.market_value)}</span>
+                {show("value") ? (
+                  <span className="shrink-0 font-medium tabular-nums">
+                    {money(pos.market_value)}
+                  </span>
+                ) : weightOnTop ? (
+                  <span className="shrink-0 font-medium tabular-nums">
+                    {isHiddenValue(pos.weight_percent)
+                      ? "***"
+                      : `${Math.abs(pos.weight_percent || 0).toFixed(1)}%`}
+                  </span>
+                ) : null}
               </div>
               <div className="mt-0.5 flex items-baseline justify-between gap-3 text-xs">
                 <span className="truncate text-muted-foreground">
                   {isSecretStock ? t("portfolio.table.lockedStock") : pos.security_name}
                 </span>
-                {hiddenPnl ? (
+                {!show("pnl") ? (
+                  returnOnRight && (
+                    <span className="shrink-0">
+                      <ReturnPercent value={pos.return_percent} />
+                    </span>
+                  )
+                ) : hiddenPnl ? (
                   <span className="shrink-0 text-muted-foreground">***</span>
                 ) : pnl === null ? (
                   <span className="shrink-0 text-muted-foreground">—</span>
@@ -463,22 +542,37 @@ function EquityPositionsCards({
                 )}
               </div>
               <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs tabular-nums text-muted-foreground">
-                <span>
-                  {t("portfolio.table.shares")}{" "}
-                  {isSecretStock || isHiddenValue(pos.units) ? "***" : Math.abs(pos.units)}
-                </span>
-                <span title={priceSource(pos)?.hint}>
-                  {t("portfolio.table.price")} {money(pos.price)}
-                  {!isSecretStock && priceSource(pos)?.label && ` · ${priceSource(pos)?.label}`}
-                </span>
-                <span>
-                  {t("portfolio.table.cost")} {money(pos.average_purchase_price)}
-                </span>
-                {!isSecretStock && !isHiddenValue(pos.weight_percent) && (
+                {show("units") && (
                   <span>
-                    {t("portfolio.table.weight")} {Math.abs(pos.weight_percent || 0).toFixed(1)}%
+                    {t("portfolio.table.shares")}{" "}
+                    {isSecretStock || isHiddenValue(pos.units) ? "***" : Math.abs(pos.units)}
                   </span>
                 )}
+                {show("price") && (
+                  <span title={priceSource(pos)?.hint}>
+                    {t("portfolio.table.price")} {money(pos.price)}
+                    {!isSecretStock && priceSource(pos)?.label && ` · ${priceSource(pos)?.label}`}
+                  </span>
+                )}
+                {show("cost") && (
+                  <span>
+                    {t("portfolio.table.cost")} {money(pos.average_purchase_price)}
+                  </span>
+                )}
+                {show("return") && !returnOnRight && (
+                  <span>
+                    {t("portfolio.table.returnPercent")}{" "}
+                    <ReturnPercent value={pos.return_percent} />
+                  </span>
+                )}
+                {show("weight") &&
+                  !weightOnTop &&
+                  !isSecretStock &&
+                  !isHiddenValue(pos.weight_percent) && (
+                    <span>
+                      {t("portfolio.table.weight")} {Math.abs(pos.weight_percent || 0).toFixed(1)}%
+                    </span>
+                  )}
               </div>
             </div>
             {isOwner && isPublic && (

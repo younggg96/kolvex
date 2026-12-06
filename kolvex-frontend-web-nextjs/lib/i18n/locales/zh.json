@@ -894,6 +894,7 @@
       "value": "市值",
       "totalPnl": "总盈亏",
       "pnlPerShare": "每股盈亏",
+      "returnPercent": "收益率",
       "weight": "仓位",
       "public": "公开",
       "lockedStock": "已锁定",

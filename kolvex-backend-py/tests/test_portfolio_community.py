@@ -14,6 +14,14 @@ from app.services.portfolio.community import (
 from app.services.portfolio.privacy import DEFAULT_PRIVACY_SETTINGS
 
 
+def no_quotes(_symbol):
+    return {}
+
+
+def service_for(db, quotes=no_quotes):
+    return PortfolioCommunityService(db, quote_provider=quotes)
+
+
 class Query:
     def __init__(self, db, name):
         self.db, self.name = db, name
@@ -135,15 +143,13 @@ def run(coro):
 
 class CommunityServiceTests(unittest.TestCase):
     def test_lists_only_public_opted_in_members(self):
-        result = run(PortfolioCommunityService(seeded()).list_members("dave"))
+        result = run(service_for(seeded()).list_members("dave"))
         assert [m["user_id"] for m in result["members"]] == ["alice", "dave"]
         assert result["members"][1]["is_self"] is True
-        assert result["popular_symbols"][0] == {"symbol": "NVDA", "holders": 2}
-        symbols = {p["symbol"] for p in result["popular_symbols"]}
-        assert symbols == {"NVDA", "AAPL"}
+        assert "popular_symbols" not in result
 
     def test_hidden_positions_accounts_and_cash_are_left_out(self):
-        member = run(PortfolioCommunityService(seeded()).get_member("alice", "dave"))
+        member = run(service_for(seeded()).get_member("alice", "dave"))
         assert [h["symbol"] for h in member["holdings"]] == ["NVDA", "AAPL"]
         nvda = member["holdings"][0]
         # 2000 of 3000 gross; 200 P&L on 1800 cost.
@@ -155,25 +161,55 @@ class CommunityServiceTests(unittest.TestCase):
         assert "email" not in member
 
     def test_defaults_share_proportions_only(self):
-        member = run(PortfolioCommunityService(seeded()).get_member("alice", "dave"))
+        member = run(service_for(seeded()).get_member("alice", "dave"))
         assert member["total_value"] is None and member["total_pnl"] is None
         for holding in member["holdings"]:
             assert holding["units"] is None
             assert holding["market_value"] is None
-            assert holding["average_cost"] is None
+            assert holding["average_purchase_price"] is None
             assert holding["open_pnl"] is None
             assert "account_id" not in holding and "account_number" not in holding
         assert member["visible"]["weight"] and not member["visible"]["total_value"]
+        # The last synced price is market data, not an amount of the owner's.
+        assert member["holdings"][0]["price"] == 100
         assert DEFAULT_PRIVACY_SETTINGS["list_in_community"] is False
 
     def test_owner_can_share_amounts(self):
-        member = run(PortfolioCommunityService(seeded()).get_member("dave", "alice"))
+        member = run(service_for(seeded()).get_member("dave", "alice"))
         assert member["total_value"] == 200
         assert member["holdings"][0]["units"] == 2
         assert member["holdings"][0]["market_value"] is None
 
+    def test_shared_cost_is_weighted_by_units_across_accounts(self):
+        db = seeded()
+        db.db["portfolio_connections"][0]["privacy_settings"] = listed(show_position_cost=True)
+        positions = db.db["portfolio_positions"]
+        positions[0]["average_purchase_price"] = 80  # 10 units in a1
+        positions[1]["average_purchase_price"] = 100  # 10 units in a1m
+        member = run(service_for(db).get_member("alice", "dave"))
+        nvda = next(h for h in member["holdings"] if h["symbol"] == "NVDA")
+        assert nvda["average_purchase_price"] == 90
+        assert nvda["units"] is None
+
+    def test_prices_follow_the_latest_quote_like_the_portfolio_page(self):
+        def quotes(symbol):
+            price = {"NVDA": 150, "AAPL": 200}[symbol]
+            return {
+                "currency": "USD",
+                "quote_type": "EQUITY",
+                "current_price": price,
+                "market_time": 1764849600,
+            }
+
+        member = run(service_for(seeded(), quotes).get_member("alice", "dave"))
+        nvda = next(h for h in member["holdings"] if h["symbol"] == "NVDA")
+        # Broker P&L 200 at 100 moves by (150 - 100) x 20 units: 1200 on 1800 cost.
+        assert nvda["price"] == 150
+        assert nvda["price_source"] == "market"
+        assert nvda["return_percent"] == 66.67
+
     def test_unlisted_or_private_members_are_not_found(self):
-        service = PortfolioCommunityService(seeded())
+        service = service_for(seeded())
         assert run(service.get_member("bob", "alice")) is None
         assert run(service.get_member("carol", "alice")) is None
         assert run(service.get_member("nobody", "alice")) is None
@@ -181,13 +217,13 @@ class CommunityServiceTests(unittest.TestCase):
     def test_hidden_weights_do_not_leak_through_order(self):
         db = seeded()
         db.db["portfolio_connections"][0]["privacy_settings"] = listed(show_position_weight=False)
-        member = run(PortfolioCommunityService(db).get_member("alice", "dave"))
+        member = run(service_for(db).get_member("alice", "dave"))
         assert [h["symbol"] for h in member["holdings"]] == ["AAPL", "GME", "NVDA"]
         assert all(h["weight_percent"] is None for h in member["holdings"])
 
     def test_join_makes_public_and_leave_keeps_public_link(self):
         db = seeded()
-        service = PortfolioCommunityService(db)
+        service = service_for(db)
         joined = run(service.set_membership("bob", True, {"show_total_value": False}))
         assert joined["listed"] and joined["is_public"]
         assert run(service.get_member("bob", "alice")) is not None
@@ -198,7 +234,7 @@ class CommunityServiceTests(unittest.TestCase):
 
     def test_cannot_join_without_portfolio(self):
         with self.assertRaises(CommunityNotAvailable):
-            run(PortfolioCommunityService(seeded()).set_membership("nobody", True))
+            run(service_for(seeded()).set_membership("nobody", True))
 
 
 class CommunityRouteTests(unittest.TestCase):
@@ -206,9 +242,7 @@ class CommunityRouteTests(unittest.TestCase):
         app = FastAPI()
         app.include_router(portfolio_router, prefix="/api/v1")
         app.dependency_overrides[get_current_user_id] = lambda: "dave"
-        app.dependency_overrides[get_portfolio_community_service] = lambda: (
-            PortfolioCommunityService(db)
-        )
+        app.dependency_overrides[get_portfolio_community_service] = lambda: (service_for(db))
         return TestClient(app)
 
     def test_routes(self):
@@ -230,8 +264,6 @@ class CommunityRouteTests(unittest.TestCase):
         app.include_router(portfolio_router, prefix="/api/v1")
         db = seeded()
         app.dependency_overrides[get_supabase] = lambda: db
-        app.dependency_overrides[get_portfolio_community_service] = lambda: (
-            PortfolioCommunityService(db)
-        )
+        app.dependency_overrides[get_portfolio_community_service] = lambda: (service_for(db))
         response = TestClient(app).get("/api/v1/portfolio/community")
         assert response.status_code in (401, 403)

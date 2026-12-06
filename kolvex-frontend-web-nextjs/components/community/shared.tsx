@@ -68,10 +68,7 @@ export function CommunityDisclaimer() {
   const c = useCopy();
   return (
     <p className="mt-10 text-xs leading-5 text-muted-foreground">
-      {c(
-        "Holdings are shared by members themselves as of their last sync, and weights use the price at that sync. Not investment advice.",
-        "持仓由用户自行分享，截至各自最近一次同步，占比按同步时的价格计算。不构成投资建议。",
-      )}
+      {c("Not investment advice.", "不构成投资建议。")}
     </p>
   );
 }
