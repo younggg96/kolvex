@@ -20,6 +20,8 @@ DEFAULT_PRIVACY_SETTINGS: Dict[str, Any] = {
     "show_position_cost": False,
     "hidden_accounts": [],
     "list_in_community": False,
+    # Other members may comment on a listed portfolio unless the owner turns it off.
+    "allow_comments": True,
 }
 
 

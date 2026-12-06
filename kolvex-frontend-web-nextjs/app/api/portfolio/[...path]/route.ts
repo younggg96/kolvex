@@ -44,6 +44,7 @@ async function proxyRequest(
 
     const response = await fetch(`${BACKEND_API_URL}/api/v1/portfolio${path}`, fetchOptions);
 
+    if (response.status === 204) return new NextResponse(null, { status: 204 });
     const data = await response.json();
 
     if (!response.ok) {
@@ -125,6 +126,32 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
         return proxyRequest(request, `/community/members/${encodeURIComponent(path[2])}`, {
           method: "GET",
         });
+      }
+      // /api/portfolio/community/comments/mine?scope=&before= -> GET /community/comments/mine
+      // /api/portfolio/community/admin/comments?status=&q=&before= -> GET (admins only)
+      if (
+        (path[1] === "comments" && path[2] === "mine" && path.length === 3) ||
+        (path[1] === "admin" && path[2] === "comments" && path.length === 3)
+      ) {
+        const query = new URLSearchParams();
+        for (const key of ["scope", "status", "q", "before"]) {
+          const value = request.nextUrl.searchParams.get(key);
+          if (value) query.set(key, value);
+        }
+        const search = query.size ? `?${query.toString()}` : "";
+        return proxyRequest(request, `/community/${path[1]}/${path[2]}${search}`, {
+          method: "GET",
+        });
+      }
+      // /api/portfolio/community/members/:userId/comments?before= -> GET .../comments
+      if (path[1] === "members" && path[3] === "comments" && path.length === 4) {
+        const before = request.nextUrl.searchParams.get("before");
+        const query = before ? `?before=${encodeURIComponent(before)}` : "";
+        return proxyRequest(
+          request,
+          `/community/members/${encodeURIComponent(path[2])}/comments${query}`,
+          { method: "GET" },
+        );
       }
       return NextResponse.json({ error: "Not found" }, { status: 404 });
 
@@ -215,6 +242,29 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       }
       return NextResponse.json({ error: "Not found" }, { status: 404 });
 
+    case "community":
+      // /api/portfolio/community/admin/comments/:id/restore -> POST (admins only)
+      if (
+        path[1] === "admin" &&
+        path[2] === "comments" &&
+        path[4] === "restore" &&
+        path.length === 5
+      ) {
+        return proxyRequest(
+          request,
+          `/community/admin/comments/${encodeURIComponent(path[3])}/restore`,
+          { method: "POST" },
+        );
+      }
+      // /api/portfolio/community/members/:userId/comments -> POST .../comments
+      if (path[1] === "members" && path[3] === "comments" && path.length === 4) {
+        return proxyRequest(request, `/community/members/${encodeURIComponent(path[2])}/comments`, {
+          method: "POST",
+          hasBody: true,
+        });
+      }
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+
     default:
       return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
@@ -250,6 +300,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
  * DELETE handler
  * - /api/portfolio/manual-import -> DELETE /manual-import
  * - /api/portfolio/accounts/:id -> DELETE /accounts/:id
+ * - /api/portfolio/community/comments/:id -> DELETE /community/comments/:id
  */
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
   const { path } = await params;
@@ -261,6 +312,14 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     case "accounts":
       if (path.length === 2) {
         return proxyRequest(request, `/accounts/${encodeURIComponent(path[1])}`, {
+          method: "DELETE",
+        });
+      }
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+    case "community":
+      if (path[1] === "comments" && path.length === 3) {
+        return proxyRequest(request, `/community/comments/${encodeURIComponent(path[2])}`, {
           method: "DELETE",
         });
       }

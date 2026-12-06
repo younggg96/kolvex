@@ -19,6 +19,7 @@ import XContentManager from "@/components/admin/XContentManager";
 import XCrawlerSettingsPanel from "@/components/admin/XCrawlerSettingsPanel";
 import EmailSettingsManager from "@/components/admin/EmailSettingsManager";
 import InstitutionManager from "@/components/admin/InstitutionManager";
+import CommunityCommentsManager from "@/components/admin/CommunityCommentsManager";
 import { useUserProfileContext } from "@/components/user/UserProfileProvider";
 import { Button } from "@/components/ui/button";
 import { SettingsGroup, SettingsRow } from "@/components/ui/settings-group";
@@ -44,6 +45,7 @@ const ADMIN_GROUPS = [
       ["automations", "Scheduled jobs", "自动任务"],
       ["database", "Database", "数据库"],
       ["users", "Users", "用户"],
+      ["comments", "Community comments", "社区留言"],
     ],
   },
   {
@@ -373,6 +375,9 @@ export default function AdminPageClient({ initialTab }: { initialTab?: string })
           </TabsContent>
           <TabsContent value="options" className="mt-6">
             <OptionsActivityManager />
+          </TabsContent>
+          <TabsContent value="comments" className="mt-6">
+            <CommunityCommentsManager />
           </TabsContent>
           <TabsContent value="email" className="mt-6">
             <EmailSettingsManager />

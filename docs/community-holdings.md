@@ -2,14 +2,17 @@
 
 入口：Web 侧边栏「组合与模拟 → 社区」`/dashboard/community` · 成员详情 `/dashboard/community/[userId]` · 功能开关 `community` · App 待移植
 
-> 旧的 `/community`（2026 年前的社区 / 帖子功能）仍在 `RETIRED_PRODUCT_ROUTE_PREFIXES` 里，不恢复。持仓社区是新的、只做持仓浏览的功能。
+> 旧的 `/community`（2026 年前的社区 / 帖子功能）仍在 `RETIRED_PRODUCT_ROUTE_PREFIXES` 里，不恢复。持仓社区是新的功能，只做持仓浏览和成员页留言，不做帖子。
 
 ## 用户能做什么
 
 - **界面文案**：只保留标题、按钮、字段名和状态提示，不加说明句；页脚只有「不构成投资建议」。列表页没有分区标题，标题下面直接是成员列表；成员页的持仓表上方也不加标题。
 - **浏览**：登录用户看到所有主动加入社区的持仓。列表每行显示头像、名字（用户名 → 姓名 → 「Kolvex 用户 XXXX」）、整体收益率、前 5 大持仓（有占比时带占比）、持仓数量和最近同步日期。
 - **看详情**：点一行进入成员页，显示收益率 / 持仓数量（以及成员公开的总市值、总盈亏），下方的持仓表**直接复用投资组合页的 `EquityPositionsTable` / `OptionPositionsTable`**（同样的列、排序、走势图、手机卡片），按股票合并后展示。成员没公开的字段**整列不显示**（手机卡片里也不出现），不会显示成 `***`；社区额外多一列「收益率」。
-- **分享我的持仓**：页头「分享我的持仓」打开弹窗，分「比例」「金额」两组开关，确认后点「分享到社区」。打开金额类开关时提示「公开金额后，其他人可以推算出你的账户规模」。已加入时按钮变成「分享设置」，弹窗里可「保存」或「退出社区」。没有连接或导入持仓时，弹窗引导去投资组合页。
+- **留言**：成员页持仓表下方是「留言」区（标题旁显示条数）。登录用户可以发留言（1–500 字，⌘/Ctrl + Enter 发送），可以回复顶层留言（只有一层回复），按时间倒序，每页 20 条，「加载更多」翻页。作者、持仓主人和管理员能删除（二次确认，「删除后其他人将看不到这条留言」）；删除后还有回复的留言显示「该留言已删除。」，没有回复的直接消失。主人关掉留言后显示「留言已关闭。」，旧留言仍可看。用户写的正文不翻译。
+- **个人设置里管理留言**：「设置 → 偏好」里的「留言」组（功能开关 `community` 打开时显示）。已连接持仓的用户有「允许在我的持仓页留言」开关（和分享弹窗里的「允许留言」是同一个设置）；下面用「我收到的 / 我发的」切换，列出自己持仓页上的留言和自己在别人页面写的留言（不含已删除的），每行有发布时间、是否为回复、「查看持仓页」链接和「删除」（行内二次确认）。退出社区后仍能在这里管理自己页面上的留言。
+- **管理员管理所有留言**：管理后台「系统 → 社区留言」。按留言内容搜索，按「正常 / 已删除 / 全部」筛选，每行显示作者 → 持仓主人、时间、是否为回复；可删除，也可恢复已删除的留言。管理员能看到已删除留言的原文，普通用户永远拿不到。
+- **分享我的持仓**：页头「分享我的持仓」打开弹窗，分「比例」「金额」「留言」三组开关（「留言」组只有「允许留言」，默认开），确认后点「分享到社区」。打开金额类开关时提示「公开金额后，其他人可以推算出你的账户规模」。已加入时按钮变成「分享设置」，弹窗里可「保存」或「退出社区」。没有连接或导入持仓时，弹窗引导去投资组合页。
 
 ## 规则
 
@@ -23,21 +26,23 @@
 - 成本是各账户「平均成本 × 股数」的加权平均。
 - 统计区里未公开的收益率显示「未公开」，缺失的数据显示「—」，两者不混用。
 - 列表最多 200 人，按最近同步时间倒序；没有可见持仓的成员不列出。
+- **留言规则**：只有已列入社区的成员页能看和写留言；成员退出社区或关掉公开后留言保留但不展示（接口返回 404），重新加入后恢复。`privacy_settings.allow_comments`（默认 `true`）为 `false` 时不能发新留言（403），旧留言照常显示。回复只能挂在本页未删除的顶层留言下（否则 400）。每人每分钟最多 5 条（按库里的 `created_at` 计数，超出返回 429）。删除是软删除（`deleted_at` / `deleted_by`），已删除留言不返回正文。作者只返回用户名 / 姓名和头像，不返回邮箱。
 
 ## 实现
 
 | 层 | 位置 |
 | --- | --- |
-| Web | `app/dashboard/community/`（列表、`[userId]` 详情）、`components/community/`（`CommunityPage`、`CommunityMemberPage`、`JoinCommunityDialog`、`shared`）、`lib/portfolioCommunity.ts`（类型、接口、`communityColumns` / `communityPosition` 等纯函数）；持仓表复用 `components/portfolio/EquityPositionsTable`、`OptionPositionsTable`，它们的 `columns` 参数用来去掉列（不传时投资组合页不变）、代理 `app/api/portfolio/[...path]/route.ts` 的 `community` 分支 |
-| 后端 | `app/api/routes/portfolio/community_routes.py`：`GET /portfolio/community`、`GET /portfolio/community/members/{user_id}`、`GET/PUT /portfolio/community/membership`，全部需要登录；逻辑在 `app/services/portfolio/community.py` |
-| 数据库 | 复用 `portfolio_connections` / `portfolio_accounts` / `portfolio_positions` / `user_profiles`，后端用 service role 读取并只返回清洗后的字段；`list_in_community` 存在已有的 `privacy_settings` JSONB 里，不加新表。迁移 `kolvex-backend-py/supabase/migrations/20261205090000_portfolio_privacy_ratio_default.sql` 只改列默认值 |
+| Web | `app/dashboard/community/`（列表、`[userId]` 详情）、`components/community/`（`CommunityPage`、`CommunityMemberPage`、`JoinCommunityDialog`、`shared`）、`CommunityComments`（留言区）、`ManagedCommentList`（设置和后台共用的留言列表）、`components/settings/CommunityCommentsSettings.tsx`、`components/admin/CommunityCommentsManager.tsx`、`lib/portfolioCommunity.ts`（类型、接口、`communityColumns` / `communityPosition` / `removeComment` 等纯函数）；持仓表复用 `components/portfolio/EquityPositionsTable`、`OptionPositionsTable`，它们的 `columns` 参数用来去掉列（不传时投资组合页不变）、代理 `app/api/portfolio/[...path]/route.ts` 的 `community` 分支 |
+| 后端 | `app/api/routes/portfolio/community_routes.py`：`GET /portfolio/community`、`GET /portfolio/community/members/{user_id}`、`GET/PUT /portfolio/community/membership`；`community_comments_routes.py`：`GET/POST /portfolio/community/members/{user_id}/comments`（`GET` 支持 `?before=` 翻页）、`DELETE /portfolio/community/comments/{id}`、`GET /portfolio/community/comments/mine?scope=received|posted`（个人设置）、`GET /portfolio/community/admin/comments?status=active|deleted|all&q=`、`POST /portfolio/community/admin/comments/{id}/restore`（后两个用 `verify_admin`，非管理员 403）。全部需要登录；逻辑在 `app/services/portfolio/community.py`、`community_comments.py` |
+| 数据库 | 复用 `portfolio_connections` / `portfolio_accounts` / `portfolio_positions` / `user_profiles`，后端用 service role 读取并只返回清洗后的字段；`list_in_community`、`allow_comments` 存在已有的 `privacy_settings` JSONB 里。迁移 `20261205090000_portfolio_privacy_ratio_default.sql` 只改列默认值；留言新表 `portfolio_community_comments`（迁移 `20261206090000_portfolio_community_comments.sql`，开 RLS、不建客户端策略，只有后端 service role 读写） |
 | App | 待移植（见 `kolvex-mobile/MIGRATION.md`） |
 
 ## 验证
 
 - `python -m pytest tests/test_portfolio_community.py`（12 项：只列公开且加入的用户、隐藏账户 / 持仓 / 现金不出现、跨账户合并与占比收益率、默认只公开比例、成员主动公开金额、未加入 / 已关闭公开返回 404、关闭占比时不按大小排序、成本跨账户加权平均、按最新行情重新计价、加入与退出、未连接不能加入、路由与登录校验）。
-- `node --test scripts/portfolio-community.test.cjs`（加入表单默认值、保存值预填、期权按标的显示、无名用户标签、未公开字段不出列、持仓映射成表格行）。
-- 浏览器用本地模拟接口看过列表、详情和加入弹窗；未用真实账号走加入 / 退出写操作，未在生产数据库应用迁移。
+- `python -m pytest tests/test_portfolio_community_comments.py`（20 项：个人设置的收到 / 发出列表不含已删除、退出社区后仍能管理、管理员搜索与状态筛选并能看到已删除原文、恢复、管理路由与非管理员 403，以及一层回复与作者信息不含邮箱、删除占位、按时间翻页、未列入社区不能看写、发留言与回复、回复只能一层且在本页、字数、关闭留言、限流、三种删除权限、路由状态码、需要登录）。
+- `node --test scripts/portfolio-community.test.cjs`（留言字数、翻页去重、删除后占位规则，加入表单默认值、保存值预填、期权按标的显示、无名用户标签、未公开字段不出列、持仓映射成表格行）。
+- 浏览器用本地模拟接口看过列表、详情、加入弹窗和留言区；未用真实账号走加入 / 退出 / 留言写操作，两个迁移都未在任何数据库应用。
 
 ## 已知遗留
 

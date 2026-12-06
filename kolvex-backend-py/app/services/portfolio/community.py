@@ -195,6 +195,7 @@ def build_member_portfolio(
     stamps = [c["last_synced_at"] for c in ordered if c.get("last_synced_at")]
     return {
         "visible": visible,
+        "allow_comments": bool(settings.get("allow_comments")),
         "last_synced_at": max(stamps) if stamps else None,
         "positions_count": len(holdings) if visible["positions_count"] else None,
         "return_percent": _round(total_return) if visible["return_percent"] else None,
@@ -204,7 +205,7 @@ def build_member_portfolio(
     }
 
 
-def _profile(profile: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+def public_profile(profile: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     profile = profile or {}
     name = (profile.get("username") or "").strip() or (profile.get("full_name") or "").strip()
     return {"display_name": name or None, "avatar_url": profile.get("avatar_url") or None}
@@ -294,7 +295,7 @@ class PortfolioCommunityService:
             portfolio = build_member_portfolio(connections, own_accounts, own_positions)
             result[owner] = {
                 "user_id": owner,
-                **_profile(profile_by_id.get(owner)),
+                **public_profile(profile_by_id.get(owner)),
                 **portfolio,
             }
         return result
@@ -324,6 +325,16 @@ class PortfolioCommunityService:
             "members": summaries,
             "members_count": len(summaries),
         }
+
+    async def listed_settings(self, user_id: str) -> Optional[Dict[str, Any]]:
+        """The privacy settings of a member listed in the community, or None if not listed."""
+        connections = (await self._listed_connections(user_id)).get(user_id)
+        if not connections:
+            return None
+        ordered = sorted(
+            connections, key=lambda c: (c.get("provider") == "manual", str(c.get("id")))
+        )
+        return merged_privacy_settings(ordered[0].get("privacy_settings"))
 
     async def get_member(self, user_id: str, viewer_id: str) -> Optional[Dict[str, Any]]:
         grouped = await self._listed_connections(user_id)

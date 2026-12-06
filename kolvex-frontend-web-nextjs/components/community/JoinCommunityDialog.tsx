@@ -34,6 +34,7 @@ const LABELS: Record<CommunitySettingKey, [string, string]> = {
   show_position_value: ["Value of each holding", "每只持仓的市值"],
   show_position_pnl: ["P&L amount of each holding", "每只持仓的盈亏金额"],
   show_position_cost: ["Average cost", "持仓成本"],
+  allow_comments: ["Allow comments", "允许留言"],
 };
 
 const RATIO_KEYS: CommunitySettingKey[] = [
@@ -147,6 +148,12 @@ export function JoinCommunityDialog({
                   )}
                 </p>
               )}
+              <section>
+                <h3 className="mb-1 text-xs font-medium text-muted-foreground">
+                  {c("Comments", "留言")}
+                </h3>
+                <ul>{row("allow_comments")}</ul>
+              </section>
             </div>
             <DialogFooter className="gap-2 sm:justify-between">
               {listed ? (

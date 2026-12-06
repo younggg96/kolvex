@@ -60,6 +60,8 @@ import { Switch } from "@/components/ui/switch";
 import { SettingsGroup, SettingsRow } from "@/components/ui/settings-group";
 import { ChatMemorySettings } from "@/components/settings/ChatMemorySettings";
 import { ShareLinksSettings } from "@/components/settings/ShareLinksSettings";
+import { CommunityCommentsSettings } from "@/components/settings/CommunityCommentsSettings";
+import { isProductFeatureEnabled } from "@/lib/productFeatures";
 import { AiAssistantSettings } from "@/components/settings/AiAssistantSettings";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -1318,6 +1320,9 @@ function SettingsContent() {
                     <AiAssistantSettings className="mt-6" />
                     <ChatMemorySettings className="mt-6" />
                     <ShareLinksSettings className="mt-6" />
+                    {isProductFeatureEnabled("community") && (
+                      <CommunityCommentsSettings className="mt-6" />
+                    )}
                   </SettingsSection>
                 </TabsContent>
               </div>

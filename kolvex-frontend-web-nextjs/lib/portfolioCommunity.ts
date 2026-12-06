@@ -42,6 +42,8 @@ interface CommunityMemberBase {
   display_name: string | null;
   avatar_url: string | null;
   visible: CommunityVisibility;
+  /** Whether the owner lets other members comment on their holdings. */
+  allow_comments?: boolean;
   last_synced_at: string | null;
   positions_count: number | null;
   return_percent: number | null;
@@ -74,6 +76,7 @@ export const COMMUNITY_SETTING_KEYS = [
   "show_position_value",
   "show_position_pnl",
   "show_position_cost",
+  "allow_comments",
 ] as const;
 export type CommunitySettingKey = (typeof COMMUNITY_SETTING_KEYS)[number];
 export type CommunitySettings = Record<CommunitySettingKey, boolean>;
@@ -109,6 +112,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       status: response.status,
     });
   }
+  if (response.status === 204) return undefined as T;
   return response.json();
 }
 
@@ -137,7 +141,7 @@ export async function setCommunityMembership(
   return result;
 }
 
-/** Settings to prefill the join form: the saved ones, else proportions only. */
+/** Settings to prefill the join form: the saved ones, else proportions only (comments on). */
 export function communitySettingsFrom(saved: CommunityMembership["settings"]): CommunitySettings {
   const settings = {} as CommunitySettings;
   for (const key of COMMUNITY_SETTING_KEYS) {
@@ -147,7 +151,8 @@ export function communitySettingsFrom(saved: CommunityMembership["settings"]): C
         ? value
         : key === "show_position_weight" ||
           key === "show_pnl_percent" ||
-          key === "show_positions_count";
+          key === "show_positions_count" ||
+          key === "allow_comments";
   }
   return settings;
 }
@@ -243,4 +248,144 @@ export function communityPosition(
     created_at: "",
     updated_at: member.last_synced_at ?? "",
   };
+}
+
+export const COMMENT_MAX_LENGTH = 500;
+
+export interface CommunityCommentAuthor {
+  user_id: string;
+  display_name: string | null;
+  avatar_url: string | null;
+}
+
+export interface CommunityComment {
+  id: string;
+  parent_id: string | null;
+  author: CommunityCommentAuthor;
+  /** null once deleted; a deleted comment shows only while it still has replies. */
+  body: string | null;
+  deleted: boolean;
+  created_at: string;
+  is_mine: boolean;
+  can_delete: boolean;
+  replies: CommunityComment[];
+}
+
+export interface CommunityCommentsPage {
+  comments: CommunityComment[];
+  next_cursor: string | null;
+  total: number;
+  allow_comments: boolean;
+}
+
+const commentsPath = (ownerId: string) =>
+  `/community/members/${encodeURIComponent(ownerId)}/comments`;
+
+export function getCommunityComments(ownerId: string, before?: string, signal?: AbortSignal) {
+  const query = before ? `?before=${encodeURIComponent(before)}` : "";
+  return request<CommunityCommentsPage>(`${commentsPath(ownerId)}${query}`, { signal });
+}
+
+export function postCommunityComment(ownerId: string, body: string, parentId?: string) {
+  return request<CommunityComment>(commentsPath(ownerId), {
+    method: "POST",
+    body: JSON.stringify({ body, ...(parentId ? { parent_id: parentId } : {}) }),
+  });
+}
+
+export function deleteCommunityComment(commentId: string) {
+  return request<void>(`/community/comments/${encodeURIComponent(commentId)}`, {
+    method: "DELETE",
+  });
+}
+
+/** Append a later page, skipping comments already shown (new ones shift the pages). */
+export function mergeCommentPages(
+  shown: CommunityComment[],
+  next: CommunityComment[],
+): CommunityComment[] {
+  const seen = new Set(shown.map((comment) => comment.id));
+  return [...shown, ...next.filter((comment) => !seen.has(comment.id))];
+}
+
+/** Mark a comment deleted; a top-level one with no replies left disappears. */
+export function removeComment(comments: CommunityComment[], id: string): CommunityComment[] {
+  return comments.flatMap((comment) => {
+    if (comment.id === id) {
+      return comment.replies.length > 0
+        ? [{ ...comment, deleted: true, body: null, can_delete: false }]
+        : [];
+    }
+    const replies = comment.replies.filter((reply) => reply.id !== id);
+    if (replies.length === comment.replies.length) return [comment];
+    return comment.deleted && replies.length === 0 ? [] : [{ ...comment, replies }];
+  });
+}
+
+/** The text to send, or null when it is empty or too long. */
+export function commentText(draft: string): string | null {
+  const text = draft.trim();
+  return text && text.length <= COMMENT_MAX_LENGTH ? text : null;
+}
+
+/** A comment seen outside its page: in Settings or the admin console. */
+export interface ManagedComment {
+  id: string;
+  parent_id: string | null;
+  owner: CommunityCommentAuthor;
+  author: CommunityCommentAuthor;
+  /** Admins still get the text of a deleted comment; members never do. */
+  body: string | null;
+  deleted: boolean;
+  deleted_at: string | null;
+  created_at: string;
+  is_mine: boolean;
+  can_delete: boolean;
+  can_restore: boolean;
+}
+
+export interface ManagedCommentsPage {
+  comments: ManagedComment[];
+  next_cursor: string | null;
+}
+
+export type MyCommentsScope = "received" | "posted";
+export type AdminCommentStatus = "active" | "deleted" | "all";
+
+function withQuery(path: string, params: Record<string, string | undefined>) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) if (value) query.set(key, value);
+  const text = query.toString();
+  return text ? `${path}?${text}` : path;
+}
+
+export function getMyComments(scope: MyCommentsScope, before?: string, signal?: AbortSignal) {
+  return request<ManagedCommentsPage>(withQuery("/community/comments/mine", { scope, before }), {
+    signal,
+  });
+}
+
+export function getAdminComments(
+  options: { status: AdminCommentStatus; q?: string; before?: string },
+  signal?: AbortSignal,
+) {
+  return request<ManagedCommentsPage>(
+    withQuery("/community/admin/comments", {
+      status: options.status,
+      q: options.q?.trim() || undefined,
+      before: options.before,
+    }),
+    { signal },
+  );
+}
+
+export function restoreCommunityComment(commentId: string) {
+  return request<void>(`/community/admin/comments/${encodeURIComponent(commentId)}/restore`, {
+    method: "POST",
+  });
+}
+
+/** Link to the member page a comment sits on. */
+export function commentPageHref(comment: Pick<ManagedComment, "owner">) {
+  return `/dashboard/community/${encodeURIComponent(comment.owner.user_id)}`;
 }

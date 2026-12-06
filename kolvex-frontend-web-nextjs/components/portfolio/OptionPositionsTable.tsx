@@ -336,10 +336,12 @@ export function OptionPositionsTable({
                       ) : pos.strike_price ? (
                         <div className="flex items-center gap-1 text-[0.875rem]">
                           <Badge
-                            variant={isShort ? "destructive" : "default"}
+                            variant={isShort ? "outline" : "default"}
                             className="!text-[0.75rem] shrink-0"
                           >
-                            {isShort ? t("portfolio.table.short") : t("portfolio.table.long")}
+                            {isShort
+                              ? t("portfolio.table.optionSell")
+                              : t("portfolio.table.optionBuy")}
                           </Badge>
                           {formatCurrency(pos.strike_price, "USD", 0, 0)} {pos.option_type || "-"}
                         </div>
@@ -542,11 +544,11 @@ function OptionPositionsCards({
                   )}
                   {!isSecret && pos.strike_price ? (
                     <Badge
-                      variant={f.isShort ? "destructive" : "default"}
+                      variant={f.isShort ? "outline" : "default"}
                       size="xxs"
                       className="shrink-0 !text-[0.625rem]"
                     >
-                      {f.isShort ? t("portfolio.table.short") : t("portfolio.table.long")}
+                      {f.isShort ? t("portfolio.table.optionSell") : t("portfolio.table.optionBuy")}
                     </Badge>
                   ) : null}
                 </div>

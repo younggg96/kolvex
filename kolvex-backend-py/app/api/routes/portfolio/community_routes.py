@@ -31,6 +31,7 @@ class CommunityVisibility(BaseModel):
     show_position_value: Optional[bool] = None
     show_position_pnl: Optional[bool] = None
     show_position_cost: Optional[bool] = None
+    allow_comments: Optional[bool] = None
 
 
 class MembershipRequest(BaseModel):

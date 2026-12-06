@@ -29,6 +29,7 @@ test("join form defaults to proportions only", () => {
   assert.equal(settings.show_positions_count, true);
   for (const key of community.COMMUNITY_AMOUNT_KEYS) assert.equal(settings[key], false, key);
   assert.equal(community.sharesAmounts(settings), false);
+  assert.equal(settings.allow_comments, true);
 });
 
 test("join form keeps the owner's saved choices", () => {
@@ -120,4 +121,62 @@ test("holdings map to table rows with private fields masked", () => {
   assert.equal(row.price_source, "market");
   assert.equal(row.price_session, "post");
   assert.equal(row.is_hidden, undefined);
+});
+
+const comment = (id, replies = [], extra = {}) => ({
+  id,
+  parent_id: null,
+  author: { user_id: "u", display_name: null, avatar_url: null },
+  body: id,
+  deleted: false,
+  created_at: "2026-12-06T00:00:00Z",
+  is_mine: false,
+  can_delete: true,
+  replies,
+  ...extra,
+});
+
+test("comment drafts are trimmed and capped", () => {
+  assert.equal(community.commentText("  hi  "), "hi");
+  assert.equal(community.commentText("   "), null);
+  assert.equal(community.commentText("x".repeat(500)).length, 500);
+  assert.equal(community.commentText("x".repeat(501)), null);
+});
+
+test("later comment pages skip comments already shown", () => {
+  const merged = community.mergeCommentPages(
+    [comment("a"), comment("b")],
+    [comment("b"), comment("c")],
+  );
+  assert.equal(merged.map((item) => item.id).join(","), ["a", "b", "c"].join(","));
+});
+
+test("deleting keeps a placeholder only while replies remain", () => {
+  const list = [comment("a", [comment("r1")]), comment("b")];
+  const afterTop = community.removeComment(list, "a");
+  assert.equal(afterTop[0].deleted, true);
+  assert.equal(afterTop[0].body, null);
+  assert.equal(afterTop[0].can_delete, false);
+  assert.equal(
+    community
+      .removeComment(list, "b")
+      .map((item) => item.id)
+      .join(","),
+    ["a"].join(","),
+  );
+  // The last reply under a deleted comment takes the placeholder with it.
+  assert.equal(
+    community
+      .removeComment(afterTop, "r1")
+      .map((item) => item.id)
+      .join(","),
+    ["b"].join(","),
+  );
+});
+
+test("managed comments link to the page they sit on", () => {
+  assert.equal(
+    community.commentPageHref({ owner: { user_id: "a b" } }),
+    "/dashboard/community/a%20b",
+  );
 });

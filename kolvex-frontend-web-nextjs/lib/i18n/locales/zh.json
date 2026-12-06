@@ -906,6 +906,8 @@
       "contracts": "合约数",
       "short": "做空",
       "long": "做多",
+      "optionBuy": "买入",
+      "optionSell": "卖出",
       "preMarketPrice": "盘前",
       "postMarketPrice": "盘后",
       "brokerPrice": "券商价 · {date}",

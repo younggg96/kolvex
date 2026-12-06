@@ -24,6 +24,7 @@ import {
   holdingTicker,
   memberName,
 } from "@/lib/portfolioCommunity";
+import { CommunityComments } from "./CommunityComments";
 import { CommunityDisclaimer, MemberAvatar, ReturnValue, useSyncedLabel } from "./shared";
 
 const usd = (value: number) =>
@@ -137,6 +138,7 @@ function MemberDetail({ member }: { member: CommunityMember }) {
       </dl>
 
       <MemberHoldings member={member} />
+      <CommunityComments ownerId={member.user_id} />
     </>
   );
 }
