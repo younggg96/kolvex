@@ -5,7 +5,9 @@ Positions are merged by ticker across accounts and carry no account names,
 numbers or brokers. Hidden accounts and hidden positions are left out entirely
 (not even the ticker), and every amount follows the owner's privacy settings;
 a field the owner keeps private comes back as ``None`` with ``visible`` false.
-Weights use the broker price stored at the last sync, so no quotes are fetched.
+Stocks and ETFs are repriced with the latest quote, exactly as on the owner's
+Portfolio page (``live_prices.mark_to_market``), so weights and returns match it;
+anything that cannot be quoted keeps the broker price from the last sync.
 """
 
 import asyncio
@@ -14,13 +16,13 @@ from typing import Any, Dict, List, Optional
 
 from app.core.supabase import get_supabase_service
 from app.services.portfolio.cash import is_cash_position
+from app.services.portfolio.live_prices import QuoteProvider, mark_to_market
 from app.services.portfolio.options import normalize_option_positions, position_value
 from app.services.portfolio.privacy import merged_privacy_settings
 from supabase import Client
 
 MAX_MEMBERS = 200
 TOP_HOLDINGS = 5
-POPULAR_SYMBOLS = 10
 
 _POSITION_COLUMNS = (
     "account_id, symbol, security_name, units, price, open_pnl, average_purchase_price, "
@@ -115,10 +117,27 @@ def build_member_portfolio(
                     "_units": 0.0,
                     "_pnl": 0.0,
                     "_pnl_known": True,
+                    "_price": None,
+                    "_price_source": None,
+                    "_price_as_of": None,
+                    "_price_session": None,
+                    "_cost_sum": 0.0,
+                    "_cost_units": 0.0,
                 },
             )
             row["_value"] += position_value(position)
-            row["_units"] += _number(position.get("units")) or 0.0
+            units = _number(position.get("units")) or 0.0
+            row["_units"] += units
+            price = _number(position.get("price"))
+            if price is not None:
+                row["_price"] = price
+                row["_price_source"] = position.get("price_source")
+                row["_price_as_of"] = position.get("price_as_of")
+                row["_price_session"] = position.get("price_session")
+            average = _number(position.get("average_purchase_price"))
+            if average is not None and average > 0 and units:
+                row["_cost_sum"] += average * abs(units)
+                row["_cost_units"] += abs(units)
             pnl = _number(position.get("open_pnl"))
             if pnl is None:
                 row["_pnl_known"] = False
@@ -146,8 +165,8 @@ def build_member_portfolio(
         pnl = row["_pnl"] if row["_pnl_known"] else None
         weight = value / gross * 100 if gross > 0 else None
         units = row["_units"]
-        multiplier = 100 if row["position_type"] == "option" else 1
-        cost = (value - pnl) / (units * multiplier) if pnl is not None and units else None
+        # Average cost per share (per underlying share for options), weighted by units.
+        cost = row["_cost_sum"] / row["_cost_units"] if row["_cost_units"] else None
         holdings.append(
             {
                 "symbol": row["symbol"],
@@ -164,7 +183,12 @@ def build_member_portfolio(
                 "units": _round(units, 4) if visible["shares"] else None,
                 "market_value": _round(value) if visible["position_value"] else None,
                 "open_pnl": _round(pnl) if visible["position_pnl"] else None,
-                "average_cost": _round(cost) if visible["position_cost"] else None,
+                # The last synced market price is public information, so it is always shared.
+                "price": _round(row["_price"], 4),
+                "price_source": row["_price_source"],
+                "price_as_of": row["_price_as_of"],
+                "price_session": row["_price_session"],
+                "average_purchase_price": _round(cost, 4) if visible["position_cost"] else None,
             }
         )
 
@@ -186,15 +210,12 @@ def _profile(profile: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     return {"display_name": name or None, "avatar_url": profile.get("avatar_url") or None}
 
 
-def _holding_key(holding: Dict[str, Any]) -> str:
-    if holding["position_type"] == "option" and holding.get("underlying_symbol"):
-        return holding["underlying_symbol"]
-    return holding["symbol"]
-
-
 class PortfolioCommunityService:
-    def __init__(self, supabase: Optional[Client] = None):
+    def __init__(
+        self, supabase: Optional[Client] = None, quote_provider: Optional[QuoteProvider] = None
+    ):
         self.supabase = supabase or get_supabase_service()
+        self.quote_provider = quote_provider
 
     async def _select(self, table: str, columns: str, **filters: Any) -> List[Dict[str, Any]]:
         query = self.supabase.table(table).select(columns)
@@ -244,6 +265,26 @@ class PortfolioCommunityService:
         )
         profile_by_id = {p["id"]: p for p in profiles}
 
+        # Reprice to the latest quote the same way the Portfolio page does (one lookup per ticker).
+        synced_at = {
+            c["id"]: c.get("last_synced_at")
+            for connections in grouped.values()
+            for c in connections
+        }
+        by_account: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+        for position in positions:
+            by_account[position.get("account_id")].append(position)
+        await mark_to_market(
+            [
+                {
+                    "synced_at": synced_at.get(a.get("connection_id")),
+                    "portfolio_positions": by_account.get(a["id"], []),
+                }
+                for a in accounts
+            ],
+            self.quote_provider,
+        )
+
         result = {}
         for owner, connections in grouped.items():
             ids = {c["id"] for c in connections}
@@ -265,12 +306,6 @@ class PortfolioCommunityService:
         members.sort(key=lambda m: m.get("last_synced_at") or "", reverse=True)
         members = members[:MAX_MEMBERS]
 
-        holders: Dict[str, int] = defaultdict(int)
-        for member in members:
-            for key in {_holding_key(h) for h in member["holdings"]}:
-                holders[key] += 1
-        popular = sorted(holders.items(), key=lambda item: (-item[1], item[0]))[:POPULAR_SYMBOLS]
-
         summaries = []
         for member in members:
             holdings = member.pop("holdings")
@@ -287,7 +322,6 @@ class PortfolioCommunityService:
             summaries.append(member)
         return {
             "members": summaries,
-            "popular_symbols": [{"symbol": s, "holders": n} for s, n in popular],
             "members_count": len(summaries),
         }
 

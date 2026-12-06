@@ -92,6 +92,8 @@ export interface PortfolioPosition {
   // Calculated fields from API
   weight_percent?: number; // Portfolio weight percentage (0-100)
   market_value?: number; // Current market value
+  /** Unrealised return in percent; only the community view fills it in. */
+  return_percent?: number | null;
   /** "market": price is the latest exchange quote; "broker": the price the broker last reported. */
   price_source?: "market" | "broker" | null;
   /** When the shown price was observed (quote time, or the last broker sync). */

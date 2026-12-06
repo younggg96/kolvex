@@ -25,7 +25,14 @@ export type OptionSortKey =
   | "pnl_per_share"
   | "weight";
 
-// Import for use in this file
+/** Optional table columns. Leave a key out to keep its default: every column but `return`. */
+export type PositionColumn =
+  "chart" | "price" | "cost" | "units" | "value" | "pnl" | "pnl_per_share" | "return" | "weight";
+export type PositionColumns = Partial<Record<PositionColumn, boolean>>;
+
+export function columnShown(columns: PositionColumns | undefined, column: PositionColumn) {
+  return columns?.[column] ?? column !== "return";
+}
 
 // Props interfaces
 export interface PortfolioHoldingsProps {
@@ -48,6 +55,8 @@ export interface InitialSyncStateProps {
 
 export interface EquityPositionsTableProps {
   positions: PortfolioPosition[];
+  /** Columns to leave out entirely (e.g. fields a shared portfolio keeps private). */
+  columns?: PositionColumns;
   isOwner: boolean;
   isPublic: boolean;
   privacySettings?: PrivacySettings;
@@ -60,6 +69,8 @@ export interface EquityPositionsTableProps {
 
 export interface OptionPositionsTableProps {
   positions: PortfolioPosition[];
+  /** Columns to leave out entirely (e.g. fields a shared portfolio keeps private). */
+  columns?: PositionColumns;
   isOwner: boolean;
   isPublic: boolean;
   privacySettings?: PrivacySettings;

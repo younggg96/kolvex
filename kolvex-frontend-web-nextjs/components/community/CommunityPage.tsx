@@ -12,10 +12,8 @@ import {
   ListEmptyState,
   ListRow,
   ListRows,
-  ListToolbar,
   listRowTargetClass,
 } from "@/components/ui/list-card";
-import StockBadge from "@/components/ui/stock-badge";
 import { useCachedResource } from "@/hooks/useCachedResource";
 import { useTranslation } from "@/lib/i18n";
 import {
@@ -91,54 +89,18 @@ export default function CommunityPage() {
               />
             </ListCard>
           ) : (
-            <div className="space-y-10">
-              {overview.data.popular_symbols.length > 0 && (
-                <section aria-labelledby="community-popular">
-                  <h2 id="community-popular" className="mb-3 text-lg font-semibold">
-                    {c("Most held", "社区热门持仓")}
-                  </h2>
-                  <ul className="flex flex-wrap gap-2">
-                    {overview.data.popular_symbols.map((item) => (
-                      <li key={item.symbol} className="flex items-center gap-2">
-                        <StockBadge symbol={item.symbol} />
-                        <span className="text-xs text-muted-foreground">
-                          {c(
-                            `${item.holders} ${item.holders === 1 ? "member" : "members"}`,
-                            `${item.holders} 人持有`,
-                          )}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
+            <ListCard>
+              {overview.error != null && (
+                <p role="alert" className="px-2 pb-2 text-xs text-muted-foreground">
+                  {c("Couldn't refresh; showing earlier data.", "刷新失败，显示的是之前的数据。")}
+                </p>
               )}
-
-              <section aria-labelledby="community-members">
-                <ListToolbar className="mb-3">
-                  <h2 id="community-members" className="text-lg font-semibold">
-                    {c("Shared portfolios", "分享的持仓")}
-                  </h2>
-                  <span className="text-sm text-muted-foreground">
-                    {c(`${overview.data.members_count}`, `${overview.data.members_count} 位用户`)}
-                  </span>
-                </ListToolbar>
-                <ListCard>
-                  {overview.error != null && (
-                    <p role="alert" className="px-2 pb-2 text-xs text-muted-foreground">
-                      {c(
-                        "Couldn't refresh; showing earlier data.",
-                        "刷新失败，显示的是之前的数据。",
-                      )}
-                    </p>
-                  )}
-                  <ListRows>
-                    {overview.data.members.map((member) => (
-                      <MemberRow key={member.user_id} member={member} />
-                    ))}
-                  </ListRows>
-                </ListCard>
-              </section>
-            </div>
+              <ListRows>
+                {overview.data.members.map((member) => (
+                  <MemberRow key={member.user_id} member={member} />
+                ))}
+              </ListRows>
+            </ListCard>
           )}
 
           <CommunityDisclaimer />

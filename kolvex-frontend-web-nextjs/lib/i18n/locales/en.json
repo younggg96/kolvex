@@ -911,6 +911,7 @@
       "value": "Value",
       "totalPnl": "Total P&L",
       "pnlPerShare": "P&L/Share",
+      "returnPercent": "Return",
       "weight": "Weight",
       "public": "Public",
       "lockedStock": "Locked Stock",

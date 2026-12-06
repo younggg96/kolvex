@@ -31,6 +31,9 @@ PLAID_ENV = os.getenv("PLAID_ENV", "sandbox")
 PLAID_CLIENT_NAME = os.getenv("PLAID_CLIENT_NAME", "Kolvex")
 PLAID_REDIRECT_URI = os.getenv("PLAID_REDIRECT_URI", "")
 PLAID_WEBHOOK_URL = os.getenv("PLAID_WEBHOOK_URL", "")
+# Plaid caps /investments/transactions/get at 500 per call; 40 pages = 20k transactions.
+TRANSACTIONS_PAGE_SIZE = 500
+TRANSACTIONS_MAX_PAGES = 40
 
 
 class PlaidConfigurationError(Exception):
@@ -638,15 +641,7 @@ class PlaidService:
         end_date = date.today()
         start_date = end_date - timedelta(days=730)
         data = _without_removed(
-            await self._post(
-                "/investments/transactions/get",
-                {
-                    "access_token": access_token,
-                    "start_date": start_date.isoformat(),
-                    "end_date": end_date.isoformat(),
-                    "options": {"count": 500, "offset": 0},
-                },
-            ),
+            await self._fetch_all_investment_transactions(access_token, start_date, end_date),
             removed or set(),
         )
         securities = {
@@ -692,15 +687,63 @@ class PlaidService:
                     "updated_at": datetime.now(timezone.utc).isoformat(),
                 }
             )
-        if rows:
-            (
-                await asyncio.to_thread(
-                    self.supabase.table("plaid_investment_transactions")
-                    .upsert(rows, on_conflict="user_id,investment_transaction_id")
-                    .execute
+        for start in range(0, len(rows), TRANSACTIONS_PAGE_SIZE):
+            await asyncio.to_thread(
+                self.supabase.table("plaid_investment_transactions")
+                .upsert(
+                    rows[start : start + TRANSACTIONS_PAGE_SIZE],
+                    on_conflict="user_id,investment_transaction_id",
                 )
+                .execute
             )
         return len(rows)
+
+    async def _fetch_all_investment_transactions(
+        self, access_token: str, start_date: date, end_date: date
+    ) -> Dict[str, Any]:
+        """Page through /investments/transactions/get until every transaction is read.
+
+        Plaid returns at most 500 transactions per call; total_investment_transactions
+        says how many exist in the date range. Securities and accounts are merged
+        across pages because each page lists only the ones its transactions use.
+        """
+        transactions: List[Dict[str, Any]] = []
+        securities: Dict[str, Dict[str, Any]] = {}
+        accounts: Dict[str, Dict[str, Any]] = {}
+        offset = 0
+        for _ in range(TRANSACTIONS_MAX_PAGES):
+            page = await self._post(
+                "/investments/transactions/get",
+                {
+                    "access_token": access_token,
+                    "start_date": start_date.isoformat(),
+                    "end_date": end_date.isoformat(),
+                    "options": {"count": TRANSACTIONS_PAGE_SIZE, "offset": offset},
+                },
+            )
+            batch = page.get("investment_transactions") or []
+            transactions.extend(batch)
+            for security in page.get("securities") or []:
+                if security.get("security_id"):
+                    securities[security["security_id"]] = security
+            for account in page.get("accounts") or []:
+                if account.get("account_id"):
+                    accounts[account["account_id"]] = account
+            offset += len(batch)
+            total = page.get("total_investment_transactions")
+            if not batch or not isinstance(total, int) or offset >= total:
+                break
+        else:
+            logger.warning(
+                "Plaid investment transactions truncated after %s pages (%s read)",
+                TRANSACTIONS_MAX_PAGES,
+                offset,
+            )
+        return {
+            "investment_transactions": transactions,
+            "securities": list(securities.values()),
+            "accounts": list(accounts.values()),
+        }
 
 
 def get_plaid_service() -> PlaidService:

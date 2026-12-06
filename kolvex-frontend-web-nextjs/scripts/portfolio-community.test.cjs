@@ -53,12 +53,6 @@ test("options are listed under their underlying stock", () => {
     expiration_date: "2027-01-15",
   };
   assert.equal(community.holdingTicker(option), "AAPL");
-  assert.equal(community.optionDetail(option, true), "看涨 · $250 · 2027-01-15");
-  assert.equal(
-    community.optionDetail({ ...option, option_type: "P" }, false),
-    "Put · $250 · 2027-01-15",
-  );
-  assert.equal(community.optionDetail({ position_type: "equity" }, false), null);
   assert.equal(community.holdingTicker({ symbol: "NVDA", position_type: "equity" }), "NVDA");
 });
 
@@ -67,4 +61,63 @@ test("members without a name get a stable label, never an email", () => {
   assert.equal(community.memberName(member, true), "Kolvex 用户 AB12");
   assert.equal(community.memberName(member, false), "Kolvex user AB12");
   assert.equal(community.memberName({ ...member, display_name: "alice" }, true), "alice");
+});
+
+const PROPORTIONS_ONLY = {
+  weight: true,
+  return_percent: true,
+  positions_count: true,
+  total_value: false,
+  total_pnl: false,
+  shares: false,
+  position_value: false,
+  position_pnl: false,
+  position_cost: false,
+};
+
+test("private fields get no table column", () => {
+  const columns = community.communityColumns(PROPORTIONS_ONLY, "equity");
+  assert.deepEqual(
+    Object.keys(columns).filter((key) => columns[key]),
+    ["chart", "price", "return", "weight"],
+  );
+  const withCost = community.communityColumns(
+    { ...PROPORTIONS_ONLY, position_cost: true, position_pnl: true },
+    "option",
+  );
+  // Option P&L is worked out from contracts, so it stays hidden without them.
+  assert.equal(withCost.cost, true);
+  assert.equal(withCost.pnl, false);
+  assert.equal(withCost.pnl_per_share, false);
+});
+
+test("holdings map to table rows with private fields masked", () => {
+  const holding = {
+    symbol: "NVDA",
+    security_name: "NVIDIA",
+    position_type: "equity",
+    weight_percent: 40,
+    return_percent: 12.5,
+    price: 180,
+    price_source: "market",
+    price_as_of: "2026-12-05T21:00:00Z",
+    price_session: "post",
+    units: null,
+    market_value: null,
+    open_pnl: null,
+    average_purchase_price: null,
+  };
+  const row = community.communityPosition(holding, {
+    visible: PROPORTIONS_ONLY,
+    last_synced_at: "2026-12-04T10:00:00Z",
+  });
+  assert.equal(row.units, "***");
+  assert.equal(row.market_value, "***");
+  assert.equal(row.average_purchase_price, "***");
+  assert.equal(row.weight_percent, 40);
+  assert.equal(row.return_percent, 12.5);
+  assert.equal(row.price, 180);
+  assert.equal(row.price_source, "market");
+  assert.equal(row.price_session, "post");
+  assert.equal(row.is_hidden, undefined);
 });

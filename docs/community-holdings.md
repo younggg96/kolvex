@@ -6,8 +6,9 @@
 
 ## 用户能做什么
 
-- **浏览**：登录用户看到所有主动加入社区的持仓。列表每行显示头像、名字（用户名 → 姓名 → 「Kolvex 用户 XXXX」）、整体收益率、前 5 大持仓（有占比时带占比）、持仓数量和最近同步日期。列表上方是「社区热门持仓」：持有人数最多的 10 只股票（期权按标的计）。
-- **看详情**：点一行进入成员页，显示收益率 / 持仓数量（以及成员公开的总市值、总盈亏），下方是按股票合并后的持仓：股票标识、名称或期权合约（看涨 / 看跌 · 行权价 · 到期日）、占比、收益率，以及成员公开的股数、市值、成本、盈亏金额。
+- **界面文案**：只保留标题、按钮、字段名和状态提示，不加说明句；页脚只有「不构成投资建议」。列表页没有分区标题，标题下面直接是成员列表；成员页的持仓表上方也不加标题。
+- **浏览**：登录用户看到所有主动加入社区的持仓。列表每行显示头像、名字（用户名 → 姓名 → 「Kolvex 用户 XXXX」）、整体收益率、前 5 大持仓（有占比时带占比）、持仓数量和最近同步日期。
+- **看详情**：点一行进入成员页，显示收益率 / 持仓数量（以及成员公开的总市值、总盈亏），下方的持仓表**直接复用投资组合页的 `EquityPositionsTable` / `OptionPositionsTable`**（同样的列、排序、走势图、手机卡片），按股票合并后展示。成员没公开的字段**整列不显示**（手机卡片里也不出现），不会显示成 `***`；社区额外多一列「收益率」。
 - **分享我的持仓**：页头「分享我的持仓」打开弹窗，分「比例」「金额」两组开关，确认后点「分享到社区」。打开金额类开关时提示「公开金额后，其他人可以推算出你的账户规模」。已加入时按钮变成「分享设置」，弹窗里可「保存」或「退出社区」。没有连接或导入持仓时，弹窗引导去投资组合页。
 
 ## 规则
@@ -17,23 +18,25 @@
 - **不公开的内容**：账户名称、账号、券商、现金余额永远不返回；用户隐藏的账户和单个持仓整行不出现（连股票代码都不返回）；邮箱不返回。
 - 成员关闭占比时，持仓按代码字母排序，避免按市值排序泄露相对大小。
 - 每只持仓按「代码 + 类型」跨账户合并。占比 = 该持仓市值 ÷ 全部可见持仓市值绝对值之和（与投资组合页一致）；收益率 = 未实现盈亏 ÷（市值 − 未实现盈亏），任一账户缺盈亏数据时该只股票收益率为空，显示「—」。
-- 价格用最近一次同步时存的券商价格，社区接口不拉实时报价；页脚注明「截至各自最近一次同步」。
-- 未公开的字段显示「未公开」，缺失的数据显示「—」，两者不混用。
+- 价格与投资组合页一致：美股 / ETF 用最新行情（含盘前盘后，`live_prices.mark_to_market`，按股票去重查询），盈亏按价格变化同步调整；期权和取不到行情的持仓用同步时的券商价，标「券商价 · 日期」。所以占比、收益率和成员自己在投资组合页看到的一致。
+- 列与隐私设置的对应：价格、走势总是显示（价格是行情数据，不暴露账户规模）；成本 ← 成本；股数 / 合约数 ← 股数；市值 ← 单只市值；总盈亏 ← 单只盈亏；每股盈亏 ← 成本（价格公开时每股盈亏可反推成本，所以跟成本一起开关）；收益率 ← 收益率；仓位 ← 占比。期权的总盈亏和每股盈亏由价格、成本、合约数算出，所以还要求成本和股数都公开。规则在 `lib/portfolioCommunity.ts` 的 `communityColumns`。
+- 成本是各账户「平均成本 × 股数」的加权平均。
+- 统计区里未公开的收益率显示「未公开」，缺失的数据显示「—」，两者不混用。
 - 列表最多 200 人，按最近同步时间倒序；没有可见持仓的成员不列出。
 
 ## 实现
 
 | 层 | 位置 |
 | --- | --- |
-| Web | `app/dashboard/community/`（列表、`[userId]` 详情）、`components/community/`（`CommunityPage`、`CommunityMemberPage`、`JoinCommunityDialog`、`shared`）、`lib/portfolioCommunity.ts`（类型、接口、纯函数）、代理 `app/api/portfolio/[...path]/route.ts` 的 `community` 分支 |
+| Web | `app/dashboard/community/`（列表、`[userId]` 详情）、`components/community/`（`CommunityPage`、`CommunityMemberPage`、`JoinCommunityDialog`、`shared`）、`lib/portfolioCommunity.ts`（类型、接口、`communityColumns` / `communityPosition` 等纯函数）；持仓表复用 `components/portfolio/EquityPositionsTable`、`OptionPositionsTable`，它们的 `columns` 参数用来去掉列（不传时投资组合页不变）、代理 `app/api/portfolio/[...path]/route.ts` 的 `community` 分支 |
 | 后端 | `app/api/routes/portfolio/community_routes.py`：`GET /portfolio/community`、`GET /portfolio/community/members/{user_id}`、`GET/PUT /portfolio/community/membership`，全部需要登录；逻辑在 `app/services/portfolio/community.py` |
 | 数据库 | 复用 `portfolio_connections` / `portfolio_accounts` / `portfolio_positions` / `user_profiles`，后端用 service role 读取并只返回清洗后的字段；`list_in_community` 存在已有的 `privacy_settings` JSONB 里，不加新表。迁移 `kolvex-backend-py/supabase/migrations/20261205090000_portfolio_privacy_ratio_default.sql` 只改列默认值 |
 | App | 待移植（见 `kolvex-mobile/MIGRATION.md`） |
 
 ## 验证
 
-- `python -m pytest tests/test_portfolio_community.py`（10 项：只列公开且加入的用户、隐藏账户 / 持仓 / 现金不出现、跨账户合并与占比收益率、默认只公开比例、成员主动公开金额、未加入 / 已关闭公开返回 404、关闭占比时不按大小排序、加入与退出、未连接不能加入、路由与登录校验）。
-- `node --test scripts/portfolio-community.test.cjs`（加入表单默认值、保存值预填、期权显示、无名用户标签）。
+- `python -m pytest tests/test_portfolio_community.py`（12 项：只列公开且加入的用户、隐藏账户 / 持仓 / 现金不出现、跨账户合并与占比收益率、默认只公开比例、成员主动公开金额、未加入 / 已关闭公开返回 404、关闭占比时不按大小排序、成本跨账户加权平均、按最新行情重新计价、加入与退出、未连接不能加入、路由与登录校验）。
+- `node --test scripts/portfolio-community.test.cjs`（加入表单默认值、保存值预填、期权按标的显示、无名用户标签、未公开字段不出列、持仓映射成表格行）。
 - 浏览器用本地模拟接口看过列表、详情和加入弹窗；未用真实账号走加入 / 退出写操作，未在生产数据库应用迁移。
 
 ## 已知遗留

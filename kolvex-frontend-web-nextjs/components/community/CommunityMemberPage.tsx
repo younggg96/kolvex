@@ -1,30 +1,28 @@
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, Loader2 } from "lucide-react";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { useCopy } from "@/components/decision/shared";
 import { Button } from "@/components/ui/button";
 import { ContentLoading } from "@/components/ui/content-loading";
-import {
-  ListCard,
-  ListColumnHeader,
-  ListEmptyState,
-  ListRow,
-  ListRows,
-} from "@/components/ui/list-card";
-import StockBadge from "@/components/ui/stock-badge";
+import { ListCard, ListEmptyState } from "@/components/ui/list-card";
+import { EquityPositionsTable } from "@/components/portfolio/EquityPositionsTable";
+import { OptionPositionsTable } from "@/components/portfolio/OptionPositionsTable";
+import { useEquitySort, useOptionSort } from "@/components/portfolio/hooks/usePortfolioSort";
+import { useStockDataCache } from "@/components/portfolio/hooks/useStockDataCache";
 import { useCachedResource } from "@/hooks/useCachedResource";
 import { useTranslation } from "@/lib/i18n";
-import { signedPercent, withSign } from "@/lib/format";
+import { withSign } from "@/lib/format";
 import {
   COMMUNITY_CACHE_PREFIX,
-  type CommunityHolding,
   type CommunityMember,
+  communityColumns,
+  communityPosition,
   getCommunityMember,
   holdingTicker,
   memberName,
-  optionDetail,
 } from "@/lib/portfolioCommunity";
 import { CommunityDisclaimer, MemberAvatar, ReturnValue, useSyncedLabel } from "./shared";
 
@@ -41,7 +39,7 @@ export default function CommunityMemberPage({ userId }: { userId: string }) {
   return (
     <DashboardLayout title={c("Community", "社区")}>
       <div className="min-h-0 flex-1 overflow-y-auto bg-background dark:bg-transparent">
-        <div className="mx-auto max-w-5xl px-[16px] pb-10 pt-4 md:px-8 md:py-8">
+        <div className="mx-auto w-full min-w-0 px-[16px] pb-10 pt-4 md:px-8 md:py-8">
           <Link
             href="/dashboard/community"
             className="mb-4 inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
@@ -138,84 +136,78 @@ function MemberDetail({ member }: { member: CommunityMember }) {
         ))}
       </dl>
 
-      <h2 className="mb-3 text-lg font-semibold">{c("Holdings", "持仓")}</h2>
-      <ListCard>
-        {member.holdings.length === 0 ? (
-          <ListEmptyState title={c("No holdings shared.", "没有公开的持仓。")} />
-        ) : (
-          <>
-            <ListColumnHeader className="py-2 pl-2">
-              <span className="flex-1">{c("Holding", "持仓")}</span>
-              {visible.weight && <span className="w-20 text-right">{c("Weight", "占比")}</span>}
-              <span className="w-20 text-right">{c("Return", "收益率")}</span>
-            </ListColumnHeader>
-            <ListRows>
-              {member.holdings.map((holding) => (
-                <HoldingRow
-                  key={`${holding.symbol}-${holding.position_type}`}
-                  holding={holding}
-                  member={member}
-                />
-              ))}
-            </ListRows>
-          </>
-        )}
-      </ListCard>
+      <MemberHoldings member={member} />
     </>
   );
 }
 
-function HoldingRow({ holding, member }: { holding: CommunityHolding; member: CommunityMember }) {
+const noop = () => {};
+
+/** The member's holdings in the Portfolio page's tables, minus the columns they keep private. */
+function MemberHoldings({ member }: { member: CommunityMember }) {
   const c = useCopy();
-  const { locale } = useTranslation();
-  const { visible } = member;
-  const option = optionDetail(holding, locale === "zh");
-  const extras: string[] = [];
-  if (visible.shares && holding.units != null) {
-    extras.push(
-      holding.position_type === "option"
-        ? c(`${holding.units} contracts`, `${holding.units} 张`)
-        : c(`${holding.units} shares`, `${holding.units} 股`),
+  const { fetchSparklines } = useStockDataCache();
+  const [sparklines, setSparklines] = useState<Map<string, number[]>>(new Map());
+  const equitySort = useEquitySort();
+  const optionSort = useOptionSort();
+
+  const { equities, options } = useMemo(() => {
+    const positions = member.holdings.map((holding) => communityPosition(holding, member));
+    return {
+      equities: positions.filter((pos) => pos.position_type !== "option"),
+      options: positions.filter((pos) => pos.position_type === "option"),
+    };
+  }, [member]);
+
+  const symbolsKey = useMemo(
+    () => Array.from(new Set(member.holdings.map((holding) => holdingTicker(holding)))).join(","),
+    [member.holdings],
+  );
+  useEffect(() => {
+    if (!symbolsKey) return;
+    let cancelled = false;
+    fetchSparklines(symbolsKey.split(","), false).then((data) => {
+      if (!cancelled) setSparklines(data);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [symbolsKey, fetchSparklines]);
+
+  if (member.holdings.length === 0) {
+    return (
+      <ListCard>
+        <ListEmptyState title={c("No holdings shared.", "没有公开的持仓。")} />
+      </ListCard>
     );
-  }
-  if (visible.position_value && holding.market_value != null) {
-    extras.push(c(`Value ${usd(holding.market_value)}`, `市值 ${usd(holding.market_value)}`));
-  }
-  if (visible.position_cost && holding.average_cost != null) {
-    extras.push(c(`Avg cost ${usd(holding.average_cost)}`, `成本 ${usd(holding.average_cost)}`));
-  }
-  if (visible.position_pnl && holding.open_pnl != null) {
-    const pnl = withSign(holding.open_pnl, usd);
-    extras.push(c(`P&L ${pnl}`, `盈亏 ${pnl}`));
   }
 
   return (
-    <ListRow className="min-h-16 py-2 pl-2 max-md:pl-0">
-      <StockBadge symbol={holdingTicker(holding)} className="shrink-0" />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm text-foreground">
-          {option ?? holding.security_name ?? holdingTicker(holding)}
-        </p>
-        {extras.length > 0 && (
-          <p className="figure truncate text-xs text-muted-foreground">{extras.join(" · ")}</p>
-        )}
-      </div>
-      {visible.weight && (
-        <div className="w-20 text-right">
-          <span className="sr-only">{c("Weight", "占比")}</span>
-          <span className="figure text-sm font-semibold tabular-nums">
-            {holding.weight_percent == null ? "—" : `${holding.weight_percent.toFixed(1)}%`}
-          </span>
-        </div>
+    <ListCard className="overflow-hidden !p-0 sm:!p-0">
+      <EquityPositionsTable
+        positions={equitySort.sortPositions(equities)}
+        columns={communityColumns(member.visible, "equity")}
+        isOwner={false}
+        isPublic
+        sortKey={equitySort.sortKey}
+        sortDir={equitySort.sortDir}
+        onSort={equitySort.handleSort}
+        sparklineDataMap={sparklines}
+        onToggleVisibility={noop}
+      />
+      {options.length > 0 && (
+        <OptionPositionsTable
+          positions={optionSort.sortPositions(options)}
+          columns={communityColumns(member.visible, "option")}
+          isOwner={false}
+          isPublic
+          sortKey={optionSort.sortKey}
+          sortDir={optionSort.sortDir}
+          onSort={optionSort.handleSort}
+          sparklineDataMap={sparklines}
+          onToggleVisibility={noop}
+        />
       )}
-      <div className="w-20 text-right text-sm">
-        <span className="sr-only">{c("Return", "收益率")}</span>
-        {visible.return_percent ? (
-          <ReturnValue value={holding.return_percent} shared />
-        ) : (
-          <span className="text-muted-foreground">{signedPercent(null)}</span>
-        )}
-      </div>
-    </ListRow>
+    </ListCard>
   );
 }
