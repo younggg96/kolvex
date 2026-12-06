@@ -59,6 +59,36 @@ def test_batch_reports_missing_fields_and_duplicate_ids():
     ]
 
 
+WARREN = "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6a/Elizabeth_Warren.jpg/440px-Elizabeth_Warren.jpg"
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        (
+            {"avatar_url": WARREN, "image_url": WARREN, "image_alt": "听证会现场"},
+            "第 1 条 image_url：配图与头像是同一张图，人物肖像请只填 avatar_url",
+        ),
+        (
+            {
+                "avatar_url": WARREN,
+                "image_url": "https://upload.wikimedia.org/wikipedia/commons/6/6a/Elizabeth_Warren.jpg",
+                "image_alt": "听证会现场",
+            },
+            "第 1 条 image_url：配图与头像是同一张图，人物肖像请只填 avatar_url",
+        ),
+        (
+            {"image_url": "https://example.com/a.jpg", "image_alt": "参议员沃伦官方肖像"},
+            "第 1 条 image_alt：配图须为事件照片，人物肖像请填 avatar_url",
+        ),
+    ],
+)
+def test_portrait_is_not_an_event_image(changes, message):
+    items, errors = validate({**ENTRY, **changes})
+    assert not items
+    assert errors == [message]
+
+
 def test_json_syntax_reports_position():
     _, errors = validate_import(b'{\n"items": [ }', chinese=True)
     assert "第 2 行，第 12 列" in errors[0]
@@ -184,6 +214,23 @@ def test_admin_portrait_rejects_non_https():
     )
     assert response.status_code == 422
     assert "HTTPS" in response.json()["detail"]
+
+
+def test_import_rejects_admin_portrait_as_image():
+    db = _Query([{"person_key": "donald trump", "avatar_url": PORTRAIT}])
+    client = _admin_client(db)
+    item = {**ENTRY, "image_url": PORTRAIT, "image_alt": "白宫讲话"}
+    for path in ("/person-updates/validate", "/person-updates"):
+        response = client.post(path, json={"items": [item]}, headers={"Accept-Language": "zh"})
+        assert response.status_code == 422
+        assert (
+            response.json()["detail"]
+            == "第 1 条 image_url：配图与后台设置的人物头像是同一张图，请删除配图"
+        )
+    assert not any(call[0] == "upsert" for call in db.calls)
+
+    photo = {**item, "image_url": "https://example.com/rally.jpg"}
+    assert client.post("/person-updates", json={"items": [photo]}).status_code == 200
 
 
 class _Timeline:

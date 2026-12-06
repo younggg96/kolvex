@@ -194,8 +194,8 @@ export default function PersonUpdatesImporter({
         <p role="status" className="m-0 whitespace-pre-wrap break-words text-sm">
           {result ||
             c(
-              "Use avatar_url for a portrait and image_url with image_alt for an event photo. Use HTTPS image links.",
-              "头像填写 avatar_url，事件配图填写 image_url 和 image_alt。图片链接使用 HTTPS。",
+              "Put portraits in avatar_url only. image_url with image_alt is for event photos. Use HTTPS image links.",
+              "人物肖像只填 avatar_url，image_url 和 image_alt 只放事件照片。图片链接使用 HTTPS。",
             )}
         </p>
         {preview.length > 0 && <PersonUpdateTimeline items={preview} />}

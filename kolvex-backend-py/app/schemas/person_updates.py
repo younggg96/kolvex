@@ -50,6 +50,19 @@ def _https_url(value: str) -> str:
     return value
 
 
+WIKIMEDIA_FILE = re.compile(r"/(?:thumb/)?[0-9a-f]/[0-9a-f]{2}/([^/?#]+)", re.IGNORECASE)
+PORTRAIT_WORDS = re.compile(r"肖像|头像|证件照|portrait|headshot|avatar", re.IGNORECASE)
+
+
+def image_identity(url: str) -> str:
+    """Same picture, whatever the size: Wikimedia thumbs and originals share a file name."""
+    if "upload.wikimedia.org" in url.lower():
+        match = WIKIMEDIA_FILE.search(url)
+        if match:
+            return match.group(1).lower()
+    return re.split(r"[?#]", url, maxsplit=1)[0].rstrip("/").lower()
+
+
 def person_key(person: str) -> str:
     """Same key as the web's personKey: case/spacing-insensitive, middle initials dropped."""
     return re.sub(r" [a-z]\.?(?= )", "", " ".join(person.split()).lower())
@@ -104,6 +117,16 @@ class PersonUpdate(BaseModel):
     def validate_url(cls, value: str | None) -> str | None:
         return None if value is None else _https_url(value)
 
+    @field_validator("image_url")
+    @classmethod
+    def validate_image_not_avatar(cls, value: str | None, info) -> str | None:
+        avatar = info.data.get("avatar_url")
+        if value is not None and avatar and image_identity(value) == image_identity(avatar):
+            raise PydanticCustomError(
+                "image_is_avatar", "image_url is the same picture as avatar_url"
+            )
+        return value
+
     @field_validator("image_alt")
     @classmethod
     def validate_image_pair(cls, value, info):
@@ -111,6 +134,10 @@ class PersonUpdate(BaseModel):
             raise PydanticCustomError("missing", "Field required")
         if value is not None and "image_url" in info.data and info.data["image_url"] is None:
             raise PydanticCustomError("image_alt_without_url", "Provide image_url for image_alt")
+        if value is not None and PORTRAIT_WORDS.search(value):
+            raise PydanticCustomError(
+                "image_is_portrait", "An image is an event photo; put portraits in avatar_url"
+            )
         return value
 
 
@@ -198,6 +225,8 @@ def _format_error(error: dict, chinese: bool) -> str:
         "zoned_time": "须为有效的 ISO 8601 时间，并带 Z 或 ±HH:MM 时区",
         "https_url": "须为不含账号密码的绝对 HTTPS URL",
         "image_alt_without_url": "填写图片描述时须同时提供 image_url",
+        "image_is_avatar": "配图与头像是同一张图，人物肖像请只填 avatar_url",
+        "image_is_portrait": "配图须为事件照片，人物肖像请填 avatar_url",
         "extra_forbidden": "未知字段",
         "invalid_text": "含有无法保存的字符",
     }
