@@ -274,7 +274,7 @@ function MoveList({ title, rows, empty }: { title: string; rows: Holding[]; empt
               <span className="figure w-14 shrink-0 text-right text-muted-foreground">
                 {row.activity === "new" || row.activity === "exited"
                   ? `$${f.number(row.value ?? 0)}`
-                  : f.percent(row.change_percent)}
+                  : f.change(row.change_percent)}
               </span>
             </li>
           ))}

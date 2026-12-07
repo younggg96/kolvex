@@ -301,12 +301,12 @@ export function StockFundamentals({ symbol }: { symbol: string }) {
       title: "增长",
       note: "三年指标为年复合增长率；预估对应下一财年",
       rows: [
-        ["营收同比增长", f.percent(v?.revenue_growth)],
-        ["营收三年复合增长", f.percent(m?.revenue_cagr_3y)],
-        ["季度净利润同比增长", f.percent(v?.quarterly_earnings_growth)],
-        ["盈利同比增长", f.percent(v?.earnings_growth)],
-        ["稀释 EPS 三年复合增长", f.percent(m?.eps_cagr_3y)],
-        ["下一财年 EPS 增长预估", f.percent(m?.forecast_earnings_growth)],
+        ["营收同比增长", f.change(v?.revenue_growth)],
+        ["营收三年复合增长", f.change(m?.revenue_cagr_3y)],
+        ["季度净利润同比增长", f.change(v?.quarterly_earnings_growth)],
+        ["盈利同比增长", f.change(v?.earnings_growth)],
+        ["稀释 EPS 三年复合增长", f.change(m?.eps_cagr_3y)],
+        ["下一财年 EPS 增长预估", f.change(m?.forecast_earnings_growth)],
       ],
     },
     {
@@ -323,9 +323,9 @@ export function StockFundamentals({ symbol }: { symbol: string }) {
       note: "年回报不含股息；回撤使用含股息调整的近五年内历史",
       rows: [
         ["Beta（数据源五年月度）", f.number(m?.beta_5y, false)],
-        ["最大回撤（近五年内）", f.percent(m?.max_drawdown_5y)],
-        ["年初至今价格回报", f.percent(m?.ytd_return)],
-        ["标普 500 年初至今价格回报", f.percent(m?.benchmark_ytd_return)],
+        ["最大回撤（近五年内）", f.change(m?.max_drawdown_5y)],
+        ["年初至今价格回报", f.change(m?.ytd_return)],
+        ["标普 500 年初至今价格回报", f.change(m?.benchmark_ytd_return)],
         [
           "相对标普 500（百分点）",
           finite(m?.ytd_vs_sp500) ? f.number(m.ytd_vs_sp500 * 100, false) : "—",
@@ -386,7 +386,7 @@ export function StockFundamentals({ symbol }: { symbol: string }) {
                 >
                   <Copy size={14}>{item.label} </Copy>
                   <Copy size={14} bold localize={false}>
-                    {f.percent(value)}
+                    {f.change(value)}
                   </Copy>
                 </View>
               </View>

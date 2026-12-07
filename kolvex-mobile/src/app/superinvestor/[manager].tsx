@@ -425,7 +425,7 @@ function MoveList({
               <Copy size={12} muted localize={false}>
                 {row.activity === "new" || row.activity === "exited"
                   ? `$${f.number(row.value ?? 0)}`
-                  : f.percent(row.change_percent)}
+                  : f.change(row.change_percent)}
               </Copy>
             </View>
           </View>

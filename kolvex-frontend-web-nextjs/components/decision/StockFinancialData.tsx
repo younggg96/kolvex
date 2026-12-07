@@ -1,12 +1,15 @@
 "use client";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/lib/i18n";
+import { withSign } from "@/lib/format";
 import { finite } from "@/lib/stockFundamentals";
 import { useCopy } from "./shared";
 
 export function useFinancialFormat() {
   const { locale } = useTranslation();
   const intl = locale === "zh" ? "zh-CN" : "en-US";
+  const percent = (magnitude: number) =>
+    new Intl.NumberFormat(intl, { style: "percent", maximumFractionDigits: 2 }).format(magnitude);
   return {
     number: (value: unknown, compact = true) =>
       finite(value)
@@ -15,13 +18,11 @@ export function useFinancialFormat() {
             maximumFractionDigits: 2,
           }).format(value)
         : "—",
+    // A level (margin, yield, weight): the typographic minus when negative, no "+".
     percent: (value: unknown) =>
-      finite(value)
-        ? new Intl.NumberFormat(intl, {
-            style: "percent",
-            maximumFractionDigits: 2,
-          }).format(value)
-        : "—",
+      finite(value) ? withSign(value, percent, { digits: 4, plus: false }) : "—",
+    // A change (growth, return, drawdown): "+" or "−", as every other change in the product.
+    change: (value: unknown) => (finite(value) ? withSign(value, percent, { digits: 4 }) : "—"),
     date: (value: string) =>
       Number.isFinite(Date.parse(value))
         ? new Date(value).toLocaleDateString(intl, {
@@ -51,9 +52,7 @@ export function FinancialState({
   if (loading)
     return (
       <div role="status">
-        <span className="sr-only">
-          {c("Loading financial data", "正在加载财务数据")}
-        </span>
+        <span className="sr-only">{c("Loading financial data", "正在加载财务数据")}</span>
         <div aria-hidden="true">{skeleton}</div>
       </div>
     );
@@ -65,10 +64,7 @@ export function FinancialState({
       >
         <p className="text-sm text-muted-foreground">
           {error
-            ? c(
-                "Financial data could not be loaded. Try again.",
-                "财务数据加载失败，请重试。",
-              )
+            ? c("Financial data could not be loaded. Try again.", "财务数据加载失败，请重试。")
             : c(
                 "The source has no data for this stock and period.",
                 "数据源暂未提供该股票在此周期的数据。",

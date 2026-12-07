@@ -1,5 +1,6 @@
 // Same output as the Web's useFinancialFormat. Hermes' Intl differs by platform for
 // compact notation and time zones, so the wording is computed instead of delegated.
+import { withSign } from "./format";
 import { finite } from "./stockResearch";
 export type FormatLocale = "zh" | "en";
 const steps = {
@@ -41,6 +42,8 @@ export function compactNumber(value: number, locale: FormatLocale): string {
 }
 const months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 export function financialFormat(locale: FormatLocale) {
+  const percent = (magnitude: number) =>
+    `${grouped(round2(magnitude * 100), locale)}%`;
   return {
     number: (value: unknown, compact = true) =>
       finite(value)
@@ -48,8 +51,14 @@ export function financialFormat(locale: FormatLocale) {
           ? compactNumber(value, locale)
           : grouped(value, locale)
         : "—",
+    // A level (margin, yield, weight): the typographic minus when negative, no "+".
     percent: (value: unknown) =>
-      finite(value) ? `${grouped(round2(value * 100), locale)}%` : "—",
+      finite(value)
+        ? withSign(value, percent, { digits: 4, plus: false })
+        : "—",
+    // A change (growth, return, drawdown): "+" or "−", as every other change in the product.
+    change: (value: unknown) =>
+      finite(value) ? withSign(value, percent, { digits: 4 }) : "—",
     date: (value: string) => {
       const parsed = new Date(value);
       if (!Number.isFinite(parsed.getTime())) return "—";
