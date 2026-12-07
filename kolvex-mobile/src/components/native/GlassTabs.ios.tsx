@@ -2,7 +2,10 @@
 // The track is clear glass, which refracts what scrolls beneath it; the selected tab is
 // an interactive glass drop that flows to the next tab (glassEffectId) when it changes.
 // The system segmented Picker is not used: its track is an opaque grey fill, not glass.
-import { useId } from "react";
+// Motion follows the Web's SegmentedControl: the drop rides the Web pill's lead spring
+// (lib/motion/stretchPill.ts), and an icon tab bounces once when it becomes selected, as
+// the Web dock's icons pop. Reduce Motion critically damps the spring and skips the bounce.
+import { useEffect, useId } from "react";
 import { useWindowDimensions } from "react-native";
 import * as Haptics from "expo-haptics";
 import {
@@ -14,6 +17,7 @@ import {
   Namespace,
   ScrollView,
   Text,
+  useNativeState,
 } from "@expo/ui/swift-ui";
 import {
   Animation,
@@ -31,14 +35,73 @@ import {
   opacity,
   padding,
   shapes,
+  symbolEffect,
 } from "@expo/ui/swift-ui/modifiers";
 import { useText } from "../../lib/i18n";
 import { useTheme } from "../../lib/theme";
+import { useReduceMotion } from "../../lib/useReduceMotion";
 import { phone } from "../UI";
 import type { GlassTabsProps } from "./GlassTabs";
 
 export type { GlassTabsProps } from "./GlassTabs";
 export const glassTabsAvailable = true;
+
+/**
+ * The Web pill's lead edge, [stiffness, damping] at mass 1 (stretchPill.ts PILL_LEAD).
+ * SwiftUI moves the glass drop as one shape, so the Web's softer trailing edge, which
+ * stretches the pill, has no counterpart here; the lead spring sets the speed and settle.
+ */
+const PILL_SPRING = { stiffness: 620, damping: 40 } as const;
+/** Wait before an icon bounces (see TabIcon). */
+const BOUNCE_DELAY_MS = 100;
+
+/**
+ * An icon tab. It owns the trigger for its own bounce, so only the icon that has just
+ * become selected moves.
+ */
+function TabIcon({
+  name,
+  size,
+  active,
+  reduceMotion,
+  modifiers,
+}: {
+  name: string;
+  size: number;
+  active: boolean;
+  reduceMotion: boolean;
+  modifiers: Parameters<typeof Image>[0]["modifiers"];
+}) {
+  const bounce = useNativeState(0);
+  useEffect(() => {
+    if (!active || reduceMotion) return;
+    // Fired a moment later: a trigger sent in the same update that swaps in the filled
+    // symbol is dropped on the native side, so nothing moves. The delay also lets the
+    // glass drop settle first, the order the Web dock plays them in.
+    const timer = setTimeout(
+      () => bounce.set(bounce.get() + 1),
+      BOUNCE_DELAY_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [active, reduceMotion, bounce]);
+  return (
+    <Image
+      systemName={name as never}
+      size={size}
+      modifiers={[
+        ...(modifiers ?? []),
+        symbolEffect(
+          { effect: "bounce", scope: "wholeSymbol" },
+          {
+            value: bounce,
+            // ~0.4s, near the Web's 380ms nav-icon-pop; the system bounce runs ~0.6s.
+            options: { repeat: "nonRepeating", speed: 1.5 },
+          },
+        ),
+      ]}
+    />
+  );
+}
 
 export default function GlassTabs({
   values,
@@ -52,6 +115,7 @@ export default function GlassTabs({
   allowEmpty = false,
 }: GlassTabsProps) {
   const t = useTheme();
+  const reduceMotion = useReduceMotion();
   const screen = useWindowDimensions();
   // The page has 16pt gutters on each side.
   const limit = maxWidth ?? screen.width - 32;
@@ -105,10 +169,12 @@ export default function GlassTabs({
       }),
     ];
     return icon ? (
-      <Image
+      <TabIcon
         key={key}
-        systemName={icon as never}
+        name={icon}
         size={size === "sm" ? 13 : size === "lg" ? 19 : 15}
+        active={active}
+        reduceMotion={reduceMotion}
         modifiers={modifiers}
       />
     ) : (
@@ -129,7 +195,16 @@ export default function GlassTabs({
       spacing={4}
       modifiers={[
         padding({ all: 3 }),
-        animation(Animation.snappy({ duration: 0.32 }), selected),
+        animation(
+          Animation.interpolatingSpring({
+            stiffness: PILL_SPRING.stiffness,
+            // Critical damping (2√k) under Reduce Motion, as the Web pill: no overshoot.
+            damping: reduceMotion
+              ? 2 * Math.sqrt(PILL_SPRING.stiffness)
+              : PILL_SPRING.damping,
+          }),
+          selected,
+        ),
       ]}
     >
       <HStack spacing={2}>{items}</HStack>
