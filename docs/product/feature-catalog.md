@@ -23,7 +23,7 @@ App 列：✅ 已移植 · ◐ 部分移植（差异见 MIGRATION.md）· — �
 | 功能 | Web 入口 | App 入口 | 后端（`app/api/routes/`） | 文档 | App |
 | --- | --- | --- | --- | --- | --- |
 | 行情总览、指数 / 板块 / 跨资产（股票、ETF 分时图含可用的盘前、盘后及已授权的 BOATS 夜盘（实时历史请求被拒时尝试延迟 15 分钟的 K 线），1 天小走势图只画当前交易日并淡化扩展时段，指数卡片在非计算时段显示跟踪 ETF 的扩展时段走势，指数 ETF 单独显示，Yahoo K 线限流后暂停请求 60 秒） | `/dashboard` | `(tabs)/index`、`/markets` | `market_data.py` | [decision-workspace.md](../decision-workspace.md) | ✅ |
-| CNN 恐慌与贪婪指数（本机脚本在 Aside 浏览器里每小时自动同步，管理员 CSV 导入用于补数） | `/dashboard`、`/dashboard/admin?tab=fear-greed` | 待跟进 | `fear_greed.py` | [fear-greed.md](../fear-greed.md) | ◐ |
+| CNN 恐慌与贪婪指数（本机脚本在 Aside 浏览器里每小时自动同步，管理员 CSV 导入用于补数） | `/dashboard`、`/dashboard/admin?tab=fear-greed` | `(tabs)/index` 市场概览 | `fear_greed.py` | [fear-greed.md](../fear-greed.md) | ◐（只读卡片已移植，走势图不可拖动查看；管理后台仅 Web） |
 | 股票观察（今日异动 / 放量活跃 / 博主热议 / 常看美股 / 自选股 / 我的持仓；Web 首页右侧栏为恐慌与贪婪、市场风险指标、KOL 指标（X / 小红书 当日情绪切换）、博主新动态，原右侧「自选股」卡已并入股票观察「自选股」tab；Web 报价原位刷新，超出当前行数的候选每 60 秒检查，手动应用新排名；页头可打开搜索页和榜单筛选弹窗） | `/dashboard` | 首页 | `market_data.py`（`/market/discovery`） | [stock-discovery.md](../stock-discovery.md) | ◐（手动应用排名、「自选股」tab、右侧市场风险 / KOL 指标卡待同步） |
 | 宏观指标（Web 含 CME FedWatch「利率走势」：下次会议概率 + 未来各次会议利率路径折线图与概率表，后端每 15 分钟自动采集） | `/dashboard?tab=macro` | `/macro` | `economic_indicators.py`（含 `/market/fedwatch`）、`market_observations.py` | `kolvex-backend-py/docs/macro-data.md` | ◐（FedWatch 面板待移植） |
 | Polymarket 科技股预测事件（公司 Logo、股票筛选、隐含概率和 24 小时成交量；后台每 15 分钟自动采集） | `/dashboard?tab=macro` | — | `polymarket_tech.py`（`/market/polymarket-tech`） | [采集范围与概率口径](../polymarket-tech.md) | —（待移植） |

@@ -39,7 +39,7 @@ CNN 拒绝普通 HTTP 客户端，所以由本机 Aside 浏览器（`aside repl`
 - `GET /api/v1/market/fear-greed` 返回最近 90 条记录，按日期升序排列。空表返回空数组，读取失败返回 503。
 - `GET /api/v1/admin/fear-greed/status`（管理员）返回 `worker_configured` 和最新一天的 `date`、`score`、`updated_at`、`source`（`worker` / `admin`）。
 - `POST /api/v1/admin/fear-greed` 接收 CSV，`?validate=true` 只校验不写入。正式导入由后端校验管理员权限，按日期在一个批次中写入，记录导入人和时间。
-- 生产 Supabase 已应用 `20261120085843_fear_greed_observations.sql`。不需要新迁移。App 的只读展示已记入迁移清单。
+- 生产 Supabase 已应用 `20261120085843_fear_greed_observations.sql`。不需要新迁移。App 在「行情 → 市场概览」股票观察下方显示同一张只读卡片（`kolvex-mobile/src/components/FearGreedCard.tsx`），近一个月走势为静态折线。
 
 ## AI 聊天
 

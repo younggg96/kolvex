@@ -11,6 +11,7 @@ import {
   type RangeKey,
 } from "../../components/MarketCards";
 import { CompanyLogo } from "../../components/CompanyLogo";
+import { FearGreedCard } from "../../components/FearGreedCard";
 import { ArrowLink, MarketWatchlist } from "../../components/MarketWatchlist";
 import { OpinionStrength } from "../../components/OpinionStrength";
 import { StockWatch } from "../../components/StockWatch";
@@ -128,6 +129,7 @@ function Overview({ revision }: { revision: number }) {
         )}
       </View>
       <StockWatch revision={revision} range={range} />
+      <FearGreedCard revision={revision} />
       <MarketWatchlist revision={revision} />
       <CreatorUpdates revision={revision} />
     </>
