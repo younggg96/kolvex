@@ -5,6 +5,7 @@ import { apiRequest } from "../lib/http";
 import type { Opinion } from "../lib/models";
 import { useTheme } from "../lib/theme";
 import { useResource } from "../lib/useResource";
+import type { OutcomeProps } from "../lib/useStockOutcomes";
 import { OpinionCard } from "./OpinionCard";
 import { CardsSkeleton } from "./Skeletons";
 import { Button, Copy, Failure, LoadingStatus, Section } from "./UI";
@@ -76,9 +77,12 @@ type StockOpinion = Opinion & {
 export function OtherCreatorOpinions({
   ticker,
   currentCreator,
+  outcomes,
 }: {
   ticker: string;
   currentCreator: string;
+  /** The page's `useStockOutcomes(ticker)`, so both lists share one request. */
+  outcomes?: (opinionId: string) => OutcomeProps;
 }) {
   const [visible, setVisible] = useState(3);
   const resource = useResource(`stock-opinions-all:${ticker}`, (signal) =>
@@ -125,7 +129,12 @@ export function OtherCreatorOpinions({
       ) : (
         <>
           {opinions.slice(0, visible).map((opinion) => (
-            <OpinionCard key={opinion.id} item={opinion} creatorTicker />
+            <OpinionCard
+              key={opinion.id}
+              item={opinion}
+              creatorTicker
+              {...outcomes?.(opinion.id)}
+            />
           ))}
           {visible < opinions.length && (
             <Button onPress={() => setVisible((v) => v + 3)}>
