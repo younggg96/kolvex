@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { ArticleSkeleton } from "../../components/Skeletons";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useAuth } from "../../state/Auth";
 import { useResource } from "../../lib/useResource";
 import { useMutation } from "../../lib/useMutation";
@@ -9,14 +9,18 @@ import type { TradingAnalysis } from "../../lib/contentTypes";
 import { Page, Copy, Button } from "../../components/UI";
 import { AuthGate, ResourceState } from "../../components/Content";
 import { ReportBody } from "../../components/ReportBody";
+import { BackHeader } from "../../components/BackHeader";
 import { ResearchProgress } from "../../components/ResearchProgress";
 import { ConfirmAction } from "../../components/ConfirmAction";
 import { MutationStatus } from "../../components/MutationStatus";
 export default function Task() {
   return (
-    <AuthGate skeleton={<ArticleSkeleton />} title="研究任务">
-      <Reader />
-    </AuthGate>
+    <>
+      <Stack.Screen options={{ headerShown: false }} />
+      <AuthGate skeleton={<ArticleSkeleton />} title="研究任务">
+        <Reader />
+      </AuthGate>
+    </>
   );
 }
 function Reader() {
@@ -42,6 +46,7 @@ function Reader() {
       subtitle={`${r.data?.trade_date || ""} · ${r.data?.status || "加载中"}`}
       onRefresh={r.refresh}
       refreshing={r.loading}
+      floatingHeader={<BackHeader />}
     >
       <ResourceState
         skeleton={<ArticleSkeleton />}

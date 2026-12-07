@@ -9,7 +9,6 @@ import { useTranslated } from "../lib/useTranslated";
 import { Button, Copy, Failure, Glass, Section } from "./UI";
 import { TextBody } from "./Content";
 import { Direction } from "./Decision";
-import { TranslateToggle } from "./Translate";
 function TranslatableSection({
   title,
   text,
@@ -20,11 +19,34 @@ function TranslatableSection({
   symbols: string[];
 }) {
   const state = useTranslated(text);
+  // The toggle sits beside the title, not after the text: a long section's button was
+  // off-screen, so the section read as untranslatable.
   return (
     <Glass style={{ padding: 20, gap: 16 }}>
-      <Section title={title} />
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+        }}
+      >
+        <View style={{ flexShrink: 1 }}>
+          <Section title={title} />
+        </View>
+        {state.available && (
+          <Button
+            size="sm"
+            disabled={state.busy}
+            selected={state.show}
+            onPress={() => void state.toggle()}
+          >
+            {state.busy ? "正在翻译…" : state.show ? "显示原文" : "翻译"}
+          </Button>
+        )}
+      </View>
+      {state.failed && <Failure message="翻译失败，请重试。" />}
       <TextBody text={state.shown} symbols={symbols} />
-      <TranslateToggle state={state} />
     </Glass>
   );
 }

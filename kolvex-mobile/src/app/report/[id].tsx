@@ -1,9 +1,10 @@
-import { useLocalSearchParams } from "expo-router";
+import { Stack, useLocalSearchParams } from "expo-router";
 import { ArticleSkeleton } from "../../components/Skeletons";
 import { useAuth } from "../../state/Auth";
 import { report } from "../../lib/contentApi";
 import { useResource } from "../../lib/useResource";
 import { Page } from "../../components/UI";
+import { BackHeader } from "../../components/BackHeader";
 import { ResourceState } from "../../components/Content";
 import { ReportBody } from "../../components/ReportBody";
 export default function Report() {
@@ -18,7 +19,9 @@ export default function Report() {
       subtitle={r.data?.trade_date}
       onRefresh={r.refresh}
       refreshing={r.loading}
+      floatingHeader={<BackHeader />}
     >
+      <Stack.Screen options={{ headerShown: false }} />
       <ResourceState
         skeleton={<ArticleSkeleton />}
         resource={r}
