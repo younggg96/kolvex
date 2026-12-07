@@ -87,6 +87,12 @@ function parseDay(value: string | undefined): Date | null {
  * Intervals are chosen so the window reads as a line rather than a couple of dots: intraday
  * for 1D/1W (yfinance keeps 5m only for 60 days and 15m for 60 days), daily up to 1Y, weekly
  * for 5Y, monthly for everything.
+ *
+ * Calendar ranges load one period more than they show. yfinance measures `3mo` back from
+ * today, while the graph's window (`windowStartFor`) is measured back from the last bar, as
+ * on the advanced chart. Over a weekend or holiday yfinance's first bar is later than the
+ * window start, so the compact and advanced charts showed different changes for the same
+ * range. With the longer load, the window start alone picks the first bar on both.
  */
 export function historyParamsFor(
   range: PriceRange,
@@ -97,19 +103,19 @@ export function historyParamsFor(
     case "1D":
       return { period: "1d", interval: "5m" };
     case "1W":
-      return { period: "5d", interval: "15m" };
+      return { period: "1mo", interval: "15m" };
     case "1M":
-      return { period: "1mo", interval: "1d" };
-    case "3M":
       return { period: "3mo", interval: "1d" };
-    case "6M":
+    case "3M":
       return { period: "6mo", interval: "1d" };
+    case "6M":
+      return { period: "1y", interval: "1d" };
     case "YTD":
       return { period: "ytd", interval: "1d" };
     case "1Y":
-      return { period: "1y", interval: "1d" };
+      return { period: "2y", interval: "1d" };
     case "5Y":
-      return { period: "5y", interval: "1wk" };
+      return { period: "10y", interval: "1wk" };
     case "ALL":
       return { period: "max", interval: "1mo" };
     case "CUSTOM": {
