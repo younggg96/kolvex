@@ -1,5 +1,5 @@
 import { latestQuote, withChartQuote } from "../lib/chartQuote";
-import { isIntraday } from "../lib/chartTimeframes";
+import { isIntraday, rangeStart } from "../lib/chartTimeframes";
 import { useMarketPolling } from "../lib/useMarketPolling";
 // The Web's stock-page price card (StockWorkspace "价格走势" + PriceGraph) at phone size:
 // the range's change, an "Advanced" link to the technical chart, the line
@@ -25,15 +25,18 @@ import { ChartSkeleton } from "./Skeletons";
 import { Copy, Failure, Glass, phone } from "./UI";
 import { signedPercent } from "../lib/format";
 
+// Calendar ranges load one period more than they show, then cut at `rangeStart` (measured
+// back from the last bar, as on the technical chart). yfinance measures `3mo` back from today,
+// so over a weekend its first bar was later and the two charts showed different changes.
 const RANGES = [
   { key: "1D", zh: "1日", en: "1D", period: "1d", interval: "5m" },
-  { key: "1W", zh: "1周", en: "1W", period: "5d", interval: "15m" },
-  { key: "1M", zh: "1月", en: "1M", period: "1mo", interval: "1h" },
-  { key: "3M", zh: "3月", en: "3M", period: "3mo", interval: "1d" },
-  { key: "6M", zh: "6月", en: "6M", period: "6mo", interval: "1d" },
+  { key: "1W", zh: "1周", en: "1W", period: "1mo", interval: "15m" },
+  { key: "1M", zh: "1月", en: "1M", period: "3mo", interval: "1h" },
+  { key: "3M", zh: "3月", en: "3M", period: "6mo", interval: "1d" },
+  { key: "6M", zh: "6月", en: "6M", period: "1y", interval: "1d" },
   { key: "YTD", zh: "今年", en: "YTD", period: "ytd", interval: "1d" },
-  { key: "1Y", zh: "1年", en: "1Y", period: "1y", interval: "1d" },
-  { key: "5Y", zh: "5年", en: "5Y", period: "5y", interval: "1wk" },
+  { key: "1Y", zh: "1年", en: "1Y", period: "2y", interval: "1d" },
+  { key: "5Y", zh: "5年", en: "5Y", period: "10y", interval: "1wk" },
 ] as const;
 
 const W = 320;
@@ -139,7 +142,16 @@ export function StockPriceCard({
       ),
   );
   useMarketPolling(bars.refresh, 60_000, intraday);
-  const history = bars.data ?? [];
+  const loaded = bars.data ?? [];
+  // 1D keeps the whole session the backend returns (extended hours included).
+  const from =
+    range === "1D" || !loaded.length
+      ? null
+      : rangeStart(range, Date.parse(loaded[loaded.length - 1].date));
+  const history =
+    from === null
+      ? loaded
+      : loaded.filter((bar) => Date.parse(bar.date) >= from);
   const points = intraday ? withChartQuote(history, latest) : history;
   const first = points[0]?.close;
   const last = points.at(-1)?.close;

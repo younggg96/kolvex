@@ -51,6 +51,7 @@ import { InfoTip } from "@/components/ui/info-tip";
 import { cn } from "@/lib/utils";
 import { formatChangePercent, formatPrice, type PriceBar, type StockQuote } from "@/lib/stockApi";
 import { latestChartQuote, sessionLabel } from "@/lib/chart/quote";
+import { windowStartFor } from "@/lib/chart/range";
 import {
   GRAPH_AXIS_WIDTH,
   GRAPH_MIN_BARS,
@@ -304,36 +305,12 @@ export function defaultGraphView({
   return viewForRange({ count, times, kind: "range", rangeStart, minBars });
 }
 
-/** Window start (ms) for a range key, measured back from the last bar; `null` = every loaded bar. */
+/**
+ * Window start (ms) for a range key, measured back from the last bar; `null` = every loaded bar.
+ * The advanced chart's rule, so both charts open a range on the same first bar.
+ */
 export function rangeWindowStart(range: PriceRangeKey, lastBarTime: number): number | null {
-  const last = new Date(lastBarTime);
-  const back = (months: number, days = 0, years = 0) => {
-    const date = new Date(last);
-    if (years) date.setFullYear(date.getFullYear() - years);
-    if (months) date.setMonth(date.getMonth() - months);
-    if (days) date.setDate(date.getDate() - days);
-    return date.getTime();
-  };
-  switch (range) {
-    case "1D":
-      return new Date(last.getFullYear(), last.getMonth(), last.getDate()).getTime();
-    case "1W":
-      return back(0, 7);
-    case "1M":
-      return back(1);
-    case "3M":
-      return back(3);
-    case "6M":
-      return back(6);
-    case "YTD":
-      return new Date(last.getFullYear(), 0, 1).getTime();
-    case "1Y":
-      return back(0, 0, 1);
-    case "5Y":
-      return back(0, 0, 5);
-    default:
-      return null;
-  }
+  return windowStartFor(range, lastBarTime);
 }
 
 /* ------------------------------------------------------------------ helpers */
