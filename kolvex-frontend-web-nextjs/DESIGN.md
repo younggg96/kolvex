@@ -698,7 +698,8 @@ chart itself is the result.
 ## Chart controls and result reading
 
 The K-line chart surface (`ChartView`, embedded and fullscreen) uses the opaque
-theme background token in light and dark modes. Recharts line, area, bar and
+theme background token in light and dark modes. The main K-line plot indicates
+keyboard focus with the shared focus background. Recharts line, area, bar and
 donut charts have no background of their own: they sit directly on the card or
 page surface around them. Sparklines in rows and market cards are transparent
 too, so the enclosing surface shows through on hover and keyboard focus.
