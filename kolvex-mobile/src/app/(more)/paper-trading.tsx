@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { AuthGate, Filters } from "../../../components/Content";
-import { PaperReviews } from "../../../components/PaperReviews";
+import { AuthGate, Filters } from "../../components/Content";
+import { PaperReviews } from "../../components/PaperReviews";
 import {
   EquityChart,
   ExitsSheet,
@@ -13,8 +13,8 @@ import {
   usePaperAccount,
   usePnlColor,
   type TicketDraft,
-} from "../../../components/PaperTrading";
-import { CardsSkeleton } from "../../../components/Skeletons";
+} from "../../components/PaperTrading";
+import { CardsSkeleton } from "../../components/Skeletons";
 import {
   Button,
   Copy,
@@ -24,14 +24,14 @@ import {
   LoadingStatus,
   Page,
   Section,
-} from "../../../components/UI";
+} from "../../components/UI";
 import {
   money,
   PAPER_SYMBOL,
   signedMoney,
   type Position,
-} from "../../../lib/paperTrading";
-import { signedPercent } from "../../../lib/format";
+} from "../../lib/paperTrading";
+import { signedPercent } from "../../lib/format";
 
 const skeleton = (
   <>

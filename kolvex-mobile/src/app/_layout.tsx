@@ -121,6 +121,7 @@ function AppContent() {
               }}
             />
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="(more)" options={{ headerShown: false }} />
             <Stack.Screen
               name="stock/[symbol]"
               options={{ title: text("股票详情") }}

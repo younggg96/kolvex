@@ -2,10 +2,10 @@ import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useMemo, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
-import { CompanyLogo } from "../../../components/CompanyLogo";
-import { Direction } from "../../../components/Decision";
-import { Filters, ResourceState } from "../../../components/Content";
-import { OptionGroup, OptionSheet } from "../../../components/OptionSheet";
+import { CompanyLogo } from "../../components/CompanyLogo";
+import { Direction } from "../../components/Decision";
+import { Filters, ResourceState } from "../../components/Content";
+import { OptionGroup, OptionSheet } from "../../components/OptionSheet";
 import {
   Button,
   Copy,
@@ -13,22 +13,22 @@ import {
   Page,
   Skeleton,
   phone,
-} from "../../../components/UI";
-import { reports } from "../../../lib/contentApi";
-import type { TradingAnalysis } from "../../../lib/contentTypes";
-import { apiRequest } from "../../../lib/http";
-import { useText } from "../../../lib/i18n";
-import { money } from "../../../lib/paperTrading";
+} from "../../components/UI";
+import { reports } from "../../lib/contentApi";
+import type { TradingAnalysis } from "../../lib/contentTypes";
+import { apiRequest } from "../../lib/http";
+import { useText } from "../../lib/i18n";
+import { money } from "../../lib/paperTrading";
 import {
   groupResearchByStock,
   loadResearchCatalog,
   STOCKS_PER_PAGE,
-} from "../../../lib/researchGroups";
-import type { AiTechnicalAnalysis } from "../../../lib/technicalTypes";
-import { useTheme } from "../../../lib/theme";
-import { useResource } from "../../../lib/useResource";
-import { useAuth } from "../../../state/Auth";
-import { usePreferences } from "../../../state/Preferences";
+} from "../../lib/researchGroups";
+import type { AiTechnicalAnalysis } from "../../lib/technicalTypes";
+import { useTheme } from "../../lib/theme";
+import { useResource } from "../../lib/useResource";
+import { useAuth } from "../../state/Auth";
+import { usePreferences } from "../../state/Preferences";
 
 type AnalysisItem = Pick<AiTechnicalAnalysis, "signals"> & {
   id: string;

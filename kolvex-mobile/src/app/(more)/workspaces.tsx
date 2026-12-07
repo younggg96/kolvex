@@ -2,7 +2,7 @@ import { router, useFocusEffect } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
-import { AuthGate, Field } from "../../../components/Content";
+import { AuthGate, Field } from "../../components/Content";
 import {
   Button,
   Copy,
@@ -11,18 +11,18 @@ import {
   Page,
   Skeleton,
   phone,
-} from "../../../components/UI";
-import { workspaceErrorText } from "../../../components/Workspace";
-import { useText } from "../../../lib/i18n";
+} from "../../components/UI";
+import { workspaceErrorText } from "../../components/Workspace";
+import { useText } from "../../lib/i18n";
 import {
   createWorkspace,
   listWorkspaces,
   parseTickers,
   workspaceErrorCode,
-} from "../../../lib/researchWorkspaceApi";
-import { useTheme } from "../../../lib/theme";
-import { useResource } from "../../../lib/useResource";
-import { useAuth } from "../../../state/Auth";
+} from "../../lib/researchWorkspaceApi";
+import { useTheme } from "../../lib/theme";
+import { useResource } from "../../lib/useResource";
+import { useAuth } from "../../state/Auth";
 
 const row = {
   flexDirection: "row",

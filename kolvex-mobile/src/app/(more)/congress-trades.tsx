@@ -2,22 +2,22 @@ import { useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { SymbolView } from "expo-symbols";
 import { router, useLocalSearchParams } from "expo-router";
-import { AuthGate, Field, Pager } from "../../../components/Content";
-import { Note, SecState, useFormat } from "../../../components/SecResearch";
-import { CardsSkeleton } from "../../../components/Skeletons";
-import { CompanyLogo } from "../../../components/CompanyLogo";
-import { OptionGroup, OptionSheet } from "../../../components/OptionSheet";
-import { Copy, Glass, Page, phone, styles } from "../../../components/UI";
+import { AuthGate, Field, Pager } from "../../components/Content";
+import { Note, SecState, useFormat } from "../../components/SecResearch";
+import { CardsSkeleton } from "../../components/Skeletons";
+import { CompanyLogo } from "../../components/CompanyLogo";
+import { OptionGroup, OptionSheet } from "../../components/OptionSheet";
+import { Copy, Glass, Page, phone, styles } from "../../components/UI";
 import {
   CONGRESS_TICKER,
   congressTrades,
   type CongressTrade,
-} from "../../../lib/congressApi";
-import { useText } from "../../../lib/i18n";
-import { safeExternal } from "../../../lib/links";
-import { useTheme } from "../../../lib/theme";
-import { useResource } from "../../../lib/useResource";
-import { useAuth } from "../../../state/Auth";
+} from "../../lib/congressApi";
+import { useText } from "../../lib/i18n";
+import { safeExternal } from "../../lib/links";
+import { useTheme } from "../../lib/theme";
+import { useResource } from "../../lib/useResource";
+import { useAuth } from "../../state/Auth";
 
 const skeleton = (
   <CardsSkeleton

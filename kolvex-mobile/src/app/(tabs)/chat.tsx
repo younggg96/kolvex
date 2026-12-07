@@ -1,33 +1,27 @@
 // The Web's new-chat page (/dashboard/chat, ChatWelcome variant="dock"): a round history
 // button, three suggested questions as quiet rows, and the composer docked above the dock.
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
-import {
-  AccessibilityInfo,
-  Animated,
-  BackHandler,
-  Keyboard,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-  useWindowDimensions,
-} from "react-native";
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import ChatGlassButton from "../../components/native/ChatGlassButton";
+import { useContext, useEffect, useRef, useState } from "react";
+import { Keyboard, Platform, Pressable, ScrollView, View } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChatComposer } from "../../components/ChatComposer";
-import { ChatHistoryDrawer } from "../../components/ChatHistoryDrawer";
+import { AppDrawerContext } from "../../components/AppDrawer";
 import { AuthGate } from "../../components/Content";
 import { CardsSkeleton } from "../../components/Skeletons";
-import { Backdrop, Copy, Failure, phone } from "../../components/UI";
+import {
+  Backdrop,
+  Copy,
+  Failure,
+  GlassIconButton,
+  TabBarSpace,
+  phone,
+} from "../../components/UI";
 import { DEFAULT_CHAT_SKILLS, type ChatSkill } from "../../lib/chatSkills";
 import { createConversation } from "../../lib/contentApi";
 import { useText } from "../../lib/i18n";
 import { isSymbol } from "../../lib/models";
 import { useTheme } from "../../lib/theme";
-import { TabBarVisibility } from "../../state/TabBarVisibility";
 import { useAuth } from "../../state/Auth";
 
 const SUGGESTIONS = [
@@ -37,11 +31,6 @@ const SUGGESTIONS = [
 ];
 /** Height of the custom Dock on Android and web. */
 const DOCK = 54;
-/**
- * The sliding chat's corner while the drawer is open. On iPhone it follows the display's
- * own corner, as ChatGPT's does, so the page reads as the screen sliding aside.
- */
-const PANEL_RADIUS = Platform.OS === "ios" ? 55 : 28;
 
 export default function NewChat() {
   const { fresh } = useLocalSearchParams<{ fresh?: string }>();
@@ -76,66 +65,12 @@ function Welcome() {
   const [model, setModel] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [history, setHistory] = useState(openHistory === "1");
-  const [historyMounted, setHistoryMounted] = useState(history);
-  const setTabBarHidden = useContext(TabBarVisibility);
-  const { width } = useWindowDimensions();
-  const drawerWidth = Math.min(width * 0.8, 360);
-  const [progress] = useState(
-    () => new Animated.Value(openHistory === "1" ? 1 : 0),
-  );
-  const [reduceMotion, setReduceMotion] = useState(false);
-
+  // The history lives in the app drawer, below the menu (see the tabs layout).
+  const openDrawer = useContext(AppDrawerContext);
+  const tabBarSpace = useContext(TabBarSpace);
   useEffect(() => {
-    let active = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
-      if (active) setReduceMotion(enabled);
-    });
-    const subscription = AccessibilityInfo.addEventListener(
-      "reduceMotionChanged",
-      setReduceMotion,
-    );
-    return () => {
-      active = false;
-      subscription.remove();
-    };
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      setTabBarHidden(history);
-      if (!history) return;
-      const subscription = BackHandler.addEventListener(
-        "hardwareBackPress",
-        () => {
-          setHistory(false);
-          return true;
-        },
-      );
-      return () => {
-        subscription.remove();
-        setTabBarHidden(false);
-      };
-    }, [history, setTabBarHidden]),
-  );
-
-  useEffect(() => {
-    const toValue = history ? 1 : 0;
-    const useNativeDriver = Platform.OS !== "web";
-    const animation = reduceMotion
-      ? Animated.timing(progress, { toValue, duration: 0, useNativeDriver })
-      : Animated.spring(progress, {
-          toValue,
-          stiffness: 145,
-          damping: 20,
-          mass: 1,
-          useNativeDriver,
-        });
-    animation.start(({ finished }) => {
-      if (finished && !history) setHistoryMounted(false);
-    });
-    return () => animation.stop();
-  }, [history, progress, reduceMotion]);
+    if (openHistory === "1") openDrawer?.();
+  }, [openHistory, openDrawer]);
 
   const [keyboard, setKeyboard] = useState(0);
   const action = useRef<AbortController | null>(null);
@@ -188,171 +123,113 @@ function Welcome() {
     }
   }
 
-  // The iOS tab screen's safe area already includes the native tab bar.
+  // iOS: just above the floating glass tab bar; Android and web: above the Dock.
   const dockTop =
-    Platform.OS === "ios" ? insets.bottom : Math.max(16, insets.bottom) + DOCK;
-  const bottom = Math.max(keyboard, dockTop) + 14;
-  const newConversation = () => {
-    Keyboard.dismiss();
-    setQuery("");
-    setModel("");
-    setError(undefined);
-    setHistory(false);
-  };
+    Platform.OS === "ios"
+      ? insets.bottom + tabBarSpace
+      : Math.max(16, insets.bottom) + DOCK;
+  const bottom =
+    Math.max(keyboard, dockTop) + (Platform.OS === "ios" ? phone(10) : 14);
   return (
-    <View
-      style={{ flex: 1, overflow: "hidden", backgroundColor: t.background }}
-    >
-      {/* Mounted only while open or animating, so none of its native glass can show
-          through the chat once the drawer has closed. */}
-      {historyMounted && (
-        <ChatHistoryDrawer
-          width={drawerWidth}
-          visible={history}
-          progress={progress}
-          user={user}
-          onClose={() => setHistory(false)}
-          onNew={newConversation}
-        />
-      )}
-      <Animated.View
+    <View style={{ flex: 1, backgroundColor: t.background }}>
+      <Backdrop />
+      <View
         style={{
-          flex: 1,
-          overflow: "hidden",
-          borderRadius: historyMounted ? PANEL_RADIUS : 0,
-          borderCurve: "continuous",
-          backgroundColor: t.background,
-          transform: [
-            {
-              translateX: progress.interpolate({
-                inputRange: [0, 1],
-                outputRange: [0, drawerWidth],
-              }),
-            },
-          ],
+          paddingTop: insets.top + 2,
+          paddingHorizontal: 16,
+          minHeight: insets.top + 2 + 48,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
         }}
       >
-        <View
-          style={{ flex: 1 }}
-          pointerEvents={history ? "none" : "auto"}
-          accessibilityElementsHidden={history}
-          importantForAccessibility={history ? "no-hide-descendants" : "auto"}
-        >
-          <Backdrop />
-          <View
-            style={{
-              paddingTop: insets.top + 2,
-              paddingHorizontal: 16,
-              minHeight: insets.top + 2 + 48,
+        {/* The same round ≡ button as the other tabs: it opens the drawer, whose
+            chat history sits below the menu. */}
+        <GlassIconButton
+          icon={{ ios: "line.3.horizontal", android: "menu", web: "menu" }}
+          label="打开导航菜单"
+          onPress={() => {
+            Keyboard.dismiss();
+            openDrawer?.();
+          }}
+        />
+      </View>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          paddingHorizontal: phone(16),
+          paddingTop: phone(24),
+          paddingBottom: bottom + 140,
+        }}
+      >
+        {SUGGESTIONS.map((suggestion) => (
+          <Pressable
+            key={suggestion}
+            accessibilityRole="button"
+            disabled={busy}
+            onPress={() => void start(text(suggestion))}
+            style={({ pressed }) => ({
               flexDirection: "row",
               alignItems: "center",
-              justifyContent: "space-between",
-            }}
+              gap: phone(12),
+              minHeight: 44,
+              paddingHorizontal: phone(12),
+              paddingVertical: phone(10),
+              borderRadius: phone(12),
+              backgroundColor: pressed ? t.wash : "transparent",
+              opacity: busy ? 0.5 : 1,
+            })}
           >
-            <ChatGlassButton
-              icon="history"
-              label={text("历史对话")}
-              onPress={() => {
-                Keyboard.dismiss();
-                setHistoryMounted(true);
-                setHistory(true);
+            <SymbolView
+              name={{
+                ios: "message",
+                android: "chat_bubble",
+                web: "chat_bubble",
               }}
+              size={15}
+              tintColor={t.secondary}
             />
-          </View>
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{
-              paddingHorizontal: phone(16),
-              paddingTop: phone(24),
-              paddingBottom: bottom + 140,
-            }}
-          >
-            {SUGGESTIONS.map((suggestion) => (
-              <Pressable
-                key={suggestion}
-                accessibilityRole="button"
-                disabled={busy}
-                onPress={() => void start(text(suggestion))}
-                style={({ pressed }) => ({
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: phone(12),
-                  minHeight: 44,
-                  paddingHorizontal: phone(12),
-                  paddingVertical: phone(10),
-                  borderRadius: phone(12),
-                  backgroundColor: pressed ? t.wash : "transparent",
-                  opacity: busy ? 0.5 : 1,
-                })}
-              >
-                <SymbolView
-                  name={{
-                    ios: "message",
-                    android: "chat_bubble",
-                    web: "chat_bubble",
-                  }}
-                  size={15}
-                  tintColor={t.secondary}
-                />
-                <View style={{ flex: 1 }}>
-                  <Copy size={17}>{suggestion}</Copy>
-                </View>
-                <SymbolView
-                  name={{
-                    ios: "arrow.up.right",
-                    android: "north_east",
-                    web: "north_east",
-                  }}
-                  size={14}
-                  tintColor={t.secondary}
-                />
-              </Pressable>
-            ))}
-            {!!error && <Failure message={error} />}
-          </ScrollView>
-          <View
-            style={{
-              position: "absolute",
-              left: phone(16),
-              right: phone(16),
-              bottom,
-            }}
-          >
-            <ChatComposer
-              value={query}
-              onChange={setQuery}
-              onSend={() => void start(query)}
-              busy={busy}
-              skills={skills}
-              onSkills={setSkills}
-              model={model}
-              onModel={(next) => {
-                setModel(next);
-                setError((previous) =>
-                  previous === "请先选择模型。" ? undefined : previous,
-                );
+            <View style={{ flex: 1 }}>
+              <Copy size={17}>{suggestion}</Copy>
+            </View>
+            <SymbolView
+              name={{
+                ios: "arrow.up.right",
+                android: "north_east",
+                web: "north_east",
               }}
-              user={user}
+              size={14}
+              tintColor={t.secondary}
             />
-          </View>
-        </View>
-        {historyMounted && (
-          <Animated.View
-            pointerEvents={history ? "auto" : "none"}
-            style={[StyleSheet.absoluteFill, { opacity: progress }]}
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={text("关闭")}
-              onPress={() => setHistory(false)}
-              style={[
-                StyleSheet.absoluteFill,
-                { backgroundColor: t.washStrong },
-              ]}
-            />
-          </Animated.View>
-        )}
-      </Animated.View>
+          </Pressable>
+        ))}
+        {!!error && <Failure message={error} />}
+      </ScrollView>
+      <View
+        style={{
+          position: "absolute",
+          left: phone(16),
+          right: phone(16),
+          bottom,
+        }}
+      >
+        <ChatComposer
+          value={query}
+          onChange={setQuery}
+          onSend={() => void start(query)}
+          busy={busy}
+          skills={skills}
+          onSkills={setSkills}
+          model={model}
+          onModel={(next) => {
+            setModel(next);
+            setError((previous) =>
+              previous === "请先选择模型。" ? undefined : previous,
+            );
+          }}
+          user={user}
+        />
+      </View>
     </View>
   );
 }

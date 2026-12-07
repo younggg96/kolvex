@@ -1,5 +1,6 @@
 // The Web's KOL opinions: one source switcher (YouTube, Reddit, X) over each source's page.
 import { useState } from "react";
+import { MenuHeader } from "../../components/AppDrawer";
 import { Filters } from "../../components/Content";
 import { RedditHeat } from "../../components/RedditHeat";
 import { Page } from "../../components/UI";
@@ -15,15 +16,20 @@ export default function Opinions() {
       hideTitle
       onRefresh={() => setRevision((v) => v + 1)}
       floatingHeader={
-        <Filters
-          values={[
-            ["youtube", "YouTube"],
-            ["reddit", "Reddit"],
-            ["x", "X"],
-          ]}
-          value={source}
-          onChange={setSource}
-        />
+        <MenuHeader>
+          {(width) => (
+            <Filters
+              values={[
+                ["youtube", "YouTube"],
+                ["reddit", "Reddit"],
+                ["x", "X"],
+              ]}
+              value={source}
+              onChange={setSource}
+              maxWidth={width}
+            />
+          )}
+        </MenuHeader>
       }
     >
       {source === "youtube" ? (

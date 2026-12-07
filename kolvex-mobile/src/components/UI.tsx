@@ -151,9 +151,12 @@ export function Glass({
   material = false,
   clear = false,
   glassVariant = "clear",
+  interactive = false,
 }: PropsWithChildren<{
   style?: StyleProp<ViewStyle>;
   material?: boolean;
+  /** A tappable card: the glass answers a touch with the system's own press response. */
+  interactive?: boolean;
   /** Clear glass over artwork, darkened like the Web's bg-card-glass so text stays legible. */
   clear?: boolean;
   /** Only with `material`: which Liquid Glass the API draws the surface from. */
@@ -178,6 +181,7 @@ export function Glass({
     return (
       <GlassView
         glassEffectStyle={clear ? "clear" : "regular"}
+        isInteractive={interactive}
         tintColor={clear && t.dark ? "rgba(0,0,0,0.35)" : undefined}
         colorScheme={t.dark ? "dark" : "light"}
         style={shell}
@@ -218,6 +222,36 @@ export function GlassIconButton({
 }) {
   const t = useTheme();
   const text = useText();
+  const glass = useLiquidGlass();
+  const round = {
+    width: phone(40),
+    height: phone(40),
+    borderRadius: phone(20),
+    alignItems: "center",
+    justifyContent: "center",
+  } as const;
+  const symbol = (
+    <SymbolView
+      name={icon}
+      size={phone(16)}
+      weight="semibold"
+      tintColor={glass && selected ? t.onThumb : (tint ?? t.text)}
+    />
+  );
+  const dot = badge && (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        top: 2,
+        right: 2,
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+        backgroundColor: t.accent,
+      }}
+    />
+  );
   return (
     <Pressable
       accessibilityRole="button"
@@ -226,39 +260,26 @@ export function GlassIconButton({
       disabled={disabled}
       onPress={onPress}
       hitSlop={4}
+      // A press only dims the button: no system glass swell, which grows past its
+      // neighbours in this tight header row.
       style={({ pressed }) => ({
         opacity: disabled ? 0.5 : pressed ? 0.65 : 1,
       })}
     >
-      <Glass
-        style={{
-          width: phone(40),
-          height: phone(40),
-          borderRadius: phone(20),
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <SymbolView
-          name={icon}
-          size={phone(16)}
-          weight="semibold"
-          tintColor={tint ?? t.text}
-        />
-      </Glass>
-      {badge && (
-        <View
-          style={{
-            position: "absolute",
-            top: 2,
-            right: 2,
-            width: 8,
-            height: 8,
-            borderRadius: 4,
-            backgroundColor: t.accent,
-          }}
-        />
+      {glass ? (
+        // Liquid Glass without `isInteractive`; selected (notes open, saved) is the Web thumb.
+        <GlassView
+          glassEffectStyle="regular"
+          tintColor={selected ? t.thumb : undefined}
+          colorScheme={t.dark ? "dark" : "light"}
+          style={round}
+        >
+          {symbol}
+        </GlassView>
+      ) : (
+        <Glass style={round}>{symbol}</Glass>
       )}
+      {dot}
     </Pressable>
   );
 }
@@ -447,11 +468,36 @@ const Embedded = createContext(false);
 export function EmbeddedPage({ children }: PropsWithChildren) {
   return <Embedded.Provider value>{children}</Embedded.Provider>;
 }
+/** True inside an EmbeddedPage, where the host's tabs own navigation. */
+export function useEmbedded() {
+  return useContext(Embedded);
+}
+/**
+ * Drawn above a page's own pinned header. The menu's pages are pushed over the tabs, and
+ * their stack hands every one the glass Back this way instead of each page adding it.
+ */
+const PageLead = createContext<React.ReactNode>(null);
+/** Room the iOS tab pages leave at the bottom for the floating glass tab bar. */
+export const TabBarSpace = createContext(0);
+export const PageLeadProvider = PageLead.Provider;
+export function usePageLead() {
+  return useContext(PageLead);
+}
+function withLead(lead: React.ReactNode, header: React.ReactNode) {
+  if (!lead) return header;
+  if (!header) return lead;
+  return (
+    <View style={{ gap: phone(8) }}>
+      {lead}
+      {header}
+    </View>
+  );
+}
 /**
  * A page's pinned header (the page's tabs, or Back) over the system's scroll-edge fade:
  * content dims as it passes under the status bar and the header, so the glass reads clearly.
  */
-function PinnedHeader({
+export function PinnedHeader({
   height,
   onHeight,
   children,
@@ -545,6 +591,8 @@ export function Page({
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const nearEnd = useRef(true);
   const embedded = useContext(Embedded);
+  floatingHeader = withLead(useContext(PageLead), floatingHeader);
+  const tabBarSpace = useContext(TabBarSpace);
   // The header's own height, so the content can start just below it.
   const [headerHeight, setHeaderHeight] = useState(0);
   // The spinner follows `refreshing` only after the user pulls. Background loads (cached
@@ -602,7 +650,9 @@ export function Page({
             // iOS already insets the content by the home-indicator area
             // (contentInsetAdjustmentBehavior), so only the floating tab bar is added here.
             paddingBottom:
-              Platform.OS === "ios" ? phone(24) : insets.bottom + phone(88),
+              Platform.OS === "ios"
+                ? phone(24) + tabBarSpace
+                : insets.bottom + phone(88),
             gap: phone(24),
           }}
           refreshControl={
@@ -1008,6 +1058,7 @@ export function ListPage<T>({
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const embedded = useContext(Embedded);
+  floatingHeader = withLead(useContext(PageLead), floatingHeader);
   const [headerHeight, setHeaderHeight] = useState(0);
   if (embedded)
     return (

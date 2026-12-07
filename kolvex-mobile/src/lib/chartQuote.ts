@@ -28,7 +28,7 @@ const sessionLabels = {
   overnight: "夜盘 · 较收盘",
 } as const;
 
-const shortSessionLabels = {
+export const shortSessionLabels = {
   pre: "盘前",
   post: "盘后",
   overnight: "夜盘",

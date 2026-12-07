@@ -123,6 +123,26 @@ for (const [file, names] of [
       "lastMonth",
     ],
   ],
+  [
+    "stockTrends.ts",
+    [
+      "REGULAR_OPEN",
+      "REGULAR_CLOSE",
+      "NIGHT_OPEN",
+      "EXTENDED_OPEN",
+      "SESSIONS",
+      "newYorkMinutes",
+      "intervalLength",
+      "trendSession",
+      "newYorkIso",
+      "trendPoints",
+      "tradingDay",
+      "currentTradingDay",
+      "trendSegments",
+      "augmentTrendWithQuote",
+      "trendPath",
+    ],
+  ],
 ] as const) {
   test(`${file} formatting matches the Web`, () => {
     const find = (url: URL) => {

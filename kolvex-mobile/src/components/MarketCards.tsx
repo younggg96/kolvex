@@ -1,15 +1,23 @@
 import {
   latestQuote,
   quoteSessionLabel,
+  shortSessionLabels,
   withChartQuote,
 } from "../lib/chartQuote";
+import {
+  augmentTrendWithQuote,
+  currentTradingDay,
+  trendPoints,
+  trendSegments,
+  type TrendPoint,
+} from "../lib/stockTrends";
 import { useMarketPolling } from "../lib/useMarketPolling";
 // The Web's Market overview pieces (components/decision/Market.tsx) at phone size:
 // the horizontally scrolling index cards with a sparkline, and the creator-update rows.
 import { Pressable, ScrollView, View } from "react-native";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import Svg, { Polyline } from "react-native-svg";
+import Svg, { Line, Polyline } from "react-native-svg";
 import { quote } from "../lib/api";
 import { apiRequest } from "../lib/http";
 import type { MarketInstrument } from "../lib/marketBenchmarks";
@@ -129,6 +137,103 @@ export function Sparkline({
   );
 }
 
+/**
+ * The Web's StockTrend line: one polyline per session run, extended-hours runs at half
+ * opacity, and in 1D a dotted line at the previous regular close (the first point).
+ */
+export function TrendLine({
+  points,
+  color,
+  baseline = false,
+  height = phone(28),
+}: {
+  points: TrendPoint[];
+  color: string;
+  baseline?: boolean;
+  height?: number;
+}) {
+  const t = useTheme();
+  const segments = trendSegments(points);
+  if (!segments.length) return <View style={{ height }} />;
+  // The dotted rule is drawn in device points so its dashes keep their size.
+  const baselineY = baseline
+    ? (Number(segments[0].points.split(" ")[0].split(",")[1]) / 40) * height
+    : null;
+  return (
+    <View style={{ height }}>
+      {baselineY != null && (
+        <Svg
+          width="100%"
+          height={height}
+          style={{ position: "absolute", left: 0, top: 0 }}
+        >
+          <Line
+            x1="0"
+            x2="100%"
+            y1={baselineY}
+            y2={baselineY}
+            stroke={t.secondary}
+            strokeOpacity={0.45}
+            strokeWidth={1}
+            strokeDasharray="1 3"
+          />
+        </Svg>
+      )}
+      <Svg
+        width="100%"
+        height={height}
+        viewBox="0 0 100 40"
+        preserveAspectRatio="none"
+      >
+        {segments.map((segment, index) => (
+          <Polyline
+            key={index}
+            points={segment.points}
+            fill="none"
+            stroke={color}
+            strokeOpacity={segment.session === "regular" ? 1 : 0.5}
+            strokeWidth={1.5}
+            vectorEffect="non-scaling-stroke"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        ))}
+      </Svg>
+    </View>
+  );
+}
+
+/** A trend's colour from its own first and last points, as the Web's StockTrend picks it. */
+function trendColor(
+  points: TrendPoint[],
+  t: ReturnType<typeof useTheme>,
+): string {
+  const change =
+    points.length > 1 ? points[points.length - 1].value - points[0].value : 0;
+  return change > 0 ? t.accent : change < 0 ? t.negative : t.secondary;
+}
+
+const PROXY_SESSION_EN = {
+  pre: "pre-market",
+  post: "after-hours",
+  overnight: "overnight",
+} as const;
+
+/** The tracking ETF's current trading day, for an index card's extended-hours line. */
+const loadProxyDay = (symbol: string, signal: AbortSignal) =>
+  apiRequest<{ data: Bar[] }>(
+    `/market/history/${encodeURIComponent(symbol)}?period=1d&interval=5m&prepost=true`,
+    { signal, timeout: 20_000 },
+  ).then((data) =>
+    trendPoints(
+      data.data.filter(
+        (bar): bar is { date: string; close: number } =>
+          bar.close !== null && Number.isFinite(bar.close),
+      ),
+      "5m",
+    ),
+  );
+
 /** One index card: name and date, symbol, level, change over the range, sparkline. */
 export function InstrumentCard({
   instrument,
@@ -152,6 +257,49 @@ export function InstrumentCard({
   );
   useMarketPolling(series.refresh, 60_000, range === "1D" || range === "1W");
   useMarketPolling(q.refresh, 15_000, !fred && !instrument.daily);
+  // Cash indices have no extended-hours prints: the Web shows the tracking ETF's day instead.
+  const proxySymbol = range === "1D" ? instrument.extendedProxy : undefined;
+  const proxyQuote = useResource(
+    `card-proxy-quote:${proxySymbol ?? "-"}:${revision}`,
+    (s) => (proxySymbol ? quote(proxySymbol, s) : Promise.resolve(null)),
+  );
+  const proxySeries = useResource(
+    `card-proxy-day:${proxySymbol ?? "-"}:${revision}`,
+    (s) => (proxySymbol ? loadProxyDay(proxySymbol, s) : Promise.resolve(null)),
+    25_000,
+  );
+  useMarketPolling(proxySeries.refresh, 60_000, !!proxySymbol);
+  useMarketPolling(proxyQuote.refresh, 15_000, !!proxySymbol);
+  const proxyLive = proxySymbol
+    ? latestQuote(proxyQuote.data ?? undefined)
+    : null;
+  const proxyDay = proxySeries.data
+    ? currentTradingDay(augmentTrendWithQuote(proxySeries.data, proxyLive))
+    : null;
+  const indexLast = series.data?.at(-1)?.date;
+  const proxyLast = proxyDay?.at(-1);
+  // Only once the ETF trades after the index's last calculated value, outside regular hours.
+  const proxyActive = Boolean(
+    proxyDay &&
+    proxyDay.length > 1 &&
+    proxyLast?.session &&
+    proxyLast.session !== "regular" &&
+    indexLast &&
+    Date.parse(proxyLast.date) > Date.parse(indexLast),
+  );
+  const proxySession =
+    proxyActive && proxyLast?.session && proxyLast.session !== "regular"
+      ? proxyLast.session
+      : null;
+  const proxyPercent =
+    proxyActive && proxyDay
+      ? proxyLive &&
+        proxyLive.session !== "regular" &&
+        proxyLive.changePercent != null
+        ? proxyLive.changePercent
+        : ((proxyDay.at(-1)!.value - proxyDay[0].value) / proxyDay[0].value) *
+          100
+      : null;
   const extended =
     range === "1D" && !instrument.daily
       ? latestQuote(q.data ?? undefined)
@@ -214,7 +362,10 @@ export function InstrumentCard({
       style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
     >
       {/* Fill the row's height, so a card without a session line matches its neighbours. */}
-      <Glass style={{ flex: 1, width: phone(180), padding: 12, gap: 1 }}>
+      <Glass
+        interactive
+        style={{ flex: 1, width: phone(180), padding: 12, gap: 1 }}
+      >
         <View
           style={{
             flexDirection: "row",
@@ -276,10 +427,43 @@ export function InstrumentCard({
             </Copy>
           </View>
         )}
+        {proxySession && proxyPercent != null && (
+          <View
+            style={{ flexDirection: "row", gap: 4 }}
+            accessibilityLabel={
+              locale === "en"
+                ? `${name} is calculated 09:30–16:00 ET; the line is the ${proxySymbol} ETF's ${PROXY_SESSION_EN[proxySession]} trades, versus its last close: ${signedPercent(proxyPercent)}`
+                : `${name}只在美东 09:30–16:00 计算；走势为 ${proxySymbol} ETF 的${shortSessionLabels[proxySession]}成交，较其上一收盘：${signedPercent(proxyPercent)}`
+            }
+          >
+            <Copy size={11} muted lines={1} localize={false}>
+              {`${proxySymbol} ETF ·`}
+            </Copy>
+            <Copy size={11} muted>
+              {shortSessionLabels[proxySession]}
+            </Copy>
+            <Copy
+              size={11}
+              bold
+              localize={false}
+              color={proxyPercent >= 0 ? t.accent : t.negative}
+            >
+              {signedPercent(proxyPercent)}
+            </Copy>
+          </View>
+        )}
         {/* Pinned to the bottom, so sparklines line up across a row. */}
         <View style={{ marginTop: "auto", paddingTop: 8 }}>
           {series.loading && !series.data ? (
             <Skeleton height={phone(40)} />
+          ) : proxyActive && proxyDay ? (
+            // ETF prices are not index points: the line is a reference, not the headline.
+            <TrendLine
+              points={proxyDay}
+              color={(proxyPercent ?? 0) >= 0 ? t.accent : t.negative}
+              baseline
+              height={phone(40)}
+            />
           ) : (
             <Sparkline values={values} color={color} />
           )}
@@ -615,21 +799,22 @@ export function ViewToggle({
   );
 }
 
-/** The Web's StockTrend: a stock's line over the market range, coloured by its move. */
+/**
+ * The Web's StockTrend: a stock's line over the market range. 1D shows only the current US
+ * trading day from the previous regular close (dotted), extended sessions dimmed, and the
+ * colour follows the line itself.
+ */
 export function MiniTrend({
   symbol,
   range,
   revision,
   height = phone(28),
-  positive,
   latest = null,
 }: {
   symbol: string;
   range: RangeKey;
   revision: number;
   height?: number;
-  /** The row's own move, which wins over the line's first and last points. */
-  positive?: boolean;
   latest?: ReturnType<typeof latestQuote>;
 }) {
   const t = useTheme();
@@ -638,19 +823,28 @@ export function MiniTrend({
     (s) => loadSeries({ symbol, en: symbol, zh: symbol }, range, s),
     25_000,
   );
-  const intraday = range === "1D" || range === "1W";
+  const spec = MARKET_RANGES.find((item) => item.key === range)!;
+  const intraday = /^\d+[mh]$/.test(spec.interval);
+  const oneDay = intraday && spec.period === "1d";
   useMarketPolling(series.refresh, 60_000, intraday);
-  const values = withChartQuote(
-    series.data ?? [],
-    intraday ? latest : null,
-  ).map((p) => p.close);
   if (series.loading && !series.data) return <Skeleton height={height} />;
-  const up = positive ?? (values.at(-1) ?? 0) >= (values[0] ?? 0);
+  const points = trendPoints(series.data ?? [], spec.interval);
+  const live = intraday ? augmentTrendWithQuote(points, latest) : points;
+  const line = oneDay ? currentTradingDay(live) : live;
+  if (line.length < 2)
+    return (
+      <View style={{ height, alignItems: "center", justifyContent: "center" }}>
+        <Copy size={12} muted localize={false}>
+          —
+        </Copy>
+      </View>
+    );
   return (
-    <Sparkline
-      values={values}
+    <TrendLine
+      points={line}
+      color={trendColor(line, t)}
+      baseline={oneDay}
       height={height}
-      color={values.length < 2 ? t.secondary : up ? t.accent : t.negative}
     />
   );
 }

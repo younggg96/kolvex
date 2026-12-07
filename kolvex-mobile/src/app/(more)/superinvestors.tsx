@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
-import { AuthGate, Filters } from "../../../components/Content";
-import FeaturedInvestors from "../../../components/FeaturedInvestors";
-import { Note, useFormat } from "../../../components/SecResearch";
-import { CardsSkeleton } from "../../../components/Skeletons";
+import { AuthGate, Filters } from "../../components/Content";
+import FeaturedInvestors from "../../components/FeaturedInvestors";
+import { Note, useFormat } from "../../components/SecResearch";
+import { CardsSkeleton } from "../../components/Skeletons";
 import {
   ActivityBadge,
   AllocationBar,
@@ -15,7 +15,7 @@ import {
   sumWeights,
   useInvestorByline,
   useQuarterLabel,
-} from "../../../components/Superinvestors";
+} from "../../components/Superinvestors";
 import {
   Button,
   Copy,
@@ -26,19 +26,19 @@ import {
   Page,
   Section,
   styles,
-} from "../../../components/UI";
+} from "../../components/UI";
 import {
   reportingQuarter,
   type InstitutionManager,
   type InstitutionSummary,
-} from "../../../lib/freeResearch";
+} from "../../lib/freeResearch";
 import {
   forgetInstitutions,
   institutionSummary,
   managers,
-} from "../../../lib/freeResearchApi";
-import { useTheme } from "../../../lib/theme";
-import { useResource } from "../../../lib/useResource";
+} from "../../lib/freeResearchApi";
+import { useTheme } from "../../lib/theme";
+import { useResource } from "../../lib/useResource";
 
 type Entry = {
   manager: InstitutionManager;

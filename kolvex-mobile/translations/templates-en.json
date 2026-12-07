@@ -200,8 +200,5 @@
   "{0} 个交易日": "{0} sessions",
   "同期 {0} {1}": "vs {0} {1}",
   "从视频发布后的第一个开盘价起算，到第 5 和第 20 个交易日收盘为止；还没满的，显示到最近一个收盘日为止的变化。使用复权价，并列出同期 {0} 的涨跌。不含交易成本。这只是事后的价格变化，不代表观点对错，也不预示未来走势。": "Measured from the first market open after the video to the close of the 5th and 20th trading session; until then, to the most recent close. Prices are adjusted, shown next to {0} over the same dates. Trading costs are not included. This is only what the price did afterward; it does not say the view was right or wrong, or predict what comes next.",
-  "{0} 个出处": "{0} sources",
-  "基于 {0} 条观点中的 {1} 条": "Based on {1} of {0} opinions",
-  "基于 {0} 条观点": "Based on {0} opinions",
-  "之后新增 {0} 条观点未纳入": "{0} newer opinions not included"
+  "{0}只在美东 09:30–16:00 计算；走势为 {1} ETF 的{2}成交，较其上一收盘：{3}": "{0} is calculated 09:30–16:00 ET; the line is the {1} ETF's {2} trades, versus its last close: {3}"
 }

@@ -8,9 +8,9 @@ import {
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { StockBadge } from "../../../../components/StockBadge";
-import { AuthGate, Field, TextBody } from "../../../../components/Content";
-import { CardsSkeleton } from "../../../../components/Skeletons";
+import { StockBadge } from "../../../components/StockBadge";
+import { AuthGate, Field, TextBody } from "../../../components/Content";
+import { CardsSkeleton } from "../../../components/Skeletons";
 import {
   Button,
   Copy,
@@ -20,7 +20,7 @@ import {
   Page,
   phone,
   styles,
-} from "../../../../components/UI";
+} from "../../../components/UI";
 import {
   AGENT_ICONS,
   AGENT_NAMES,
@@ -30,8 +30,8 @@ import {
   TOOL_NAMES,
   formatRunTime,
   workspaceErrorText,
-} from "../../../../components/Workspace";
-import { createConversation } from "../../../../lib/contentApi";
+} from "../../../components/Workspace";
+import { createConversation } from "../../../lib/contentApi";
 import {
   DEFAULT_RESEARCH_AGENTS,
   RESEARCH_AGENTS,
@@ -47,12 +47,12 @@ import {
   type ResearchAgent,
   type ResearchRun,
   type WorkspaceDetail,
-} from "../../../../lib/researchWorkspaceApi";
-import { useText } from "../../../../lib/i18n";
-import { useTheme } from "../../../../lib/theme";
-import { useResource } from "../../../../lib/useResource";
-import { useAuth } from "../../../../state/Auth";
-import { usePreferences } from "../../../../state/Preferences";
+} from "../../../lib/researchWorkspaceApi";
+import { useText } from "../../../lib/i18n";
+import { useTheme } from "../../../lib/theme";
+import { useResource } from "../../../lib/useResource";
+import { useAuth } from "../../../state/Auth";
+import { usePreferences } from "../../../state/Preferences";
 
 const POLL_MS = 3000;
 const skeleton = (

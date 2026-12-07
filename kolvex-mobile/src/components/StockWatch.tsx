@@ -11,8 +11,10 @@ import {
   currentMarketDiscovery,
   fetchMarketDiscovery,
 } from "../lib/marketDiscovery";
-import { SymbolView } from "expo-symbols";
 import { quote } from "../lib/api";
+import { holdings } from "../lib/contentApi";
+import { money } from "../lib/paperTrading";
+import { portfolioEnabled } from "../lib/productFeatures";
 import {
   BUZZ_SOURCES,
   buzzSymbols,
@@ -22,7 +24,10 @@ import {
 } from "../lib/creatorBuzz";
 import { useTheme } from "../lib/theme";
 import { useResource } from "../lib/useResource";
+import { useAuth } from "../state/Auth";
 import { usePreferences } from "../state/Preferences";
+import { useWatchlist } from "../state/Watchlist";
+import { Filters } from "./Content";
 import { CompanyLogo } from "./CompanyLogo";
 import { OptionGroup, OptionSheet } from "./OptionSheet";
 import { MiniTrend, type RangeKey } from "./MarketCards";
@@ -33,13 +38,23 @@ import {
   Empty,
   Failure,
   Glass,
+  GlassIconButton,
   LoadingStatus,
   phone,
   styles,
 } from "./UI";
 import { signedPercent } from "../lib/format";
 
-type Scope = "movers" | "active" | "creators" | "core";
+type Scope =
+  "movers" | "active" | "creators" | "core" | "watchlist" | "holdings";
+type Personal = "watchlist" | "holdings";
+// The Web's stockSorts for the watchlist and holdings scopes: by the live quote, or list order.
+const PERSONAL_SORTS: [string, string][] = [
+  ["move", "报价波动"],
+  ["gainers", "报价涨幅优先"],
+  ["losers", "报价跌幅优先"],
+  ["default", "名单顺序"],
+];
 const PAGE = 10;
 const SORTS: Record<Scope, [string, string][]> = {
   movers: [
@@ -58,6 +73,8 @@ const SORTS: Record<Scope, [string, string][]> = {
     ["latest", "最新观点"],
   ],
   core: [["default", "名单顺序"]],
+  watchlist: PERSONAL_SORTS,
+  holdings: PERSONAL_SORTS,
 };
 const DESCRIPTIONS: Record<Scope, string> = {
   movers: "Yahoo 涨跌榜候选 · 按快照涨跌排序",
@@ -65,67 +82,28 @@ const DESCRIPTIONS: Record<Scope, string> = {
   creators:
     "YouTube 观点（7天）+ Reddit 提及（24小时）+ X 帖子（7天）· 按各来源名次综合排序",
   core: "精选观察名单 · 名单内排序",
+  watchlist: "你保存的自选股，最新添加在前",
+  holdings: "已连接的股票持仓",
 };
 const EMPTY: Record<Scope, string> = {
   movers: "来源榜单中暂时没有符合条件的异动股票。",
   active: "本交易日活跃候选中，暂无成交量达到全天日均1.5倍的股票，可稍后刷新。",
   creators: "近 7 天暂时没有博主观点更新。",
   core: "这个列表暂时没有股票。",
+  watchlist: "还没有自选股，点任意股票旁的星标即可添加。",
+  holdings: "这个列表暂时没有股票。",
 };
 
-const SCOPES: [Scope, string][] = [
-  ["movers", "今日异动"],
-  ["active", "放量活跃"],
-  ["creators", "博主热议"],
-  ["core", "常看美股"],
-];
-
-function RoundIcon({
-  icon,
-  label,
-  onPress,
-  dot = false,
-}: {
-  icon: { ios: string; android: string; web: string };
-  label: string;
-  onPress: () => void;
-  dot?: boolean;
-}) {
-  const t = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      hitSlop={4}
-      style={({ pressed }) => ({
-        width: phone(40),
-        height: phone(40),
-        borderRadius: 999,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: pressed ? t.wash : "transparent",
-      })}
-    >
-      <SymbolView name={icon as never} size={15} tintColor={t.secondary} />
-      {dot && (
-        <View
-          style={{
-            position: "absolute",
-            top: 2,
-            right: 2,
-            width: 9,
-            height: 9,
-            borderRadius: 5,
-            borderWidth: 2,
-            borderColor: t.background,
-            backgroundColor: t.text,
-          }}
-        />
-      )}
-    </Pressable>
-  );
-}
+const SCOPES = (
+  [
+    ["movers", "今日异动"],
+    ["active", "放量活跃"],
+    ["creators", "博主热议"],
+    ["core", "常看美股"],
+    ["watchlist", "自选股"],
+    ["holdings", "我的持仓"],
+  ] as [Scope, string][]
+).filter(([key]) => key !== "holdings" || portfolioEnabled);
 
 export function StockWatch({
   revision,
@@ -150,11 +128,9 @@ export function StockWatch({
     setSource("all");
     setRows(PAGE);
   };
+  // The list itself is chosen in the tab track; the badge marks only sheet changes.
   const filtered =
-    scope !== "movers" ||
-    sort !== SORTS[scope][0][0] ||
-    sector !== "all" ||
-    source !== "all";
+    sort !== SORTS[scope][0][0] || sector !== "all" || source !== "all";
   const description =
     scope === "creators" && sort === "latest"
       ? "按原文发布时间 · 包含历史观点"
@@ -171,24 +147,30 @@ export function StockWatch({
         <Copy size={20} bold>
           股票观察
         </Copy>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
-          <RoundIcon
-            icon={{ ios: "info.circle", android: "info", web: "info" }}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <GlassIconButton
+            icon="info.circle"
             label="名单说明"
+            selected={showNotes}
+            tint={t.secondary}
             onPress={() => setShowNotes((v) => !v)}
           />
-          <RoundIcon
-            icon={{
-              ios: "slider.horizontal.3",
-              android: "tune",
-              web: "tune",
-            }}
+          <GlassIconButton
+            icon="magnifyingglass"
+            label="打开搜索页"
+            tint={t.secondary}
+            onPress={() => router.navigate("/search")}
+          />
+          <GlassIconButton
+            icon="slider.horizontal.3"
             label="筛选股票"
-            dot={filtered}
+            badge={filtered}
             onPress={() => setFiltering(true)}
           />
         </View>
       </View>
+      {/* The Web's 股票列表 segmented control: one Liquid Glass track that scrolls sideways. */}
+      <Filters values={SCOPES} value={scope} onChange={changeScope} />
       {showNotes && (
         <View
           style={{
@@ -213,7 +195,17 @@ export function StockWatch({
           )}
         </View>
       )}
-      {scope === "creators" ? (
+      {scope === "watchlist" || scope === "holdings" ? (
+        <PersonalList
+          key={scope}
+          scope={scope}
+          sort={sort}
+          rows={rows}
+          range={range}
+          revision={revision}
+          more={() => setRows((v) => v + PAGE)}
+        />
+      ) : scope === "creators" ? (
         <BuzzList
           source={source}
           sort={sort === "latest" && source !== "reddit" ? "latest" : "heat"}
@@ -244,14 +236,8 @@ export function StockWatch({
         title="筛选股票"
         visible={filtering}
         onClose={() => setFiltering(false)}
-        onReset={filtered ? () => changeScope("movers") : undefined}
+        onReset={filtered ? () => changeScope(scope) : undefined}
       >
-        <OptionGroup
-          label="名单"
-          options={SCOPES}
-          value={scope}
-          onChange={changeScope}
-        />
         {scope === "core" && (
           <OptionGroup
             label="行业"
@@ -344,7 +330,6 @@ function WatchRow({
   first: boolean;
 }) {
   const t = useTheme();
-  const { locale } = usePreferences();
   const q = useResource(`watch-quote:${symbol}:${revision}`, (signal) =>
     quote(symbol, signal),
   );
@@ -352,7 +337,6 @@ function WatchRow({
   const latest = latestQuote(q.data);
   const value = latest?.price ?? price ?? null;
   const move = latest?.changePercent ?? changePercent ?? null;
-  const region = locale === "en" ? "en-US" : "zh-CN";
   return (
     <Pressable
       accessibilityRole="button"
@@ -401,33 +385,178 @@ function WatchRow({
           range={range}
           revision={revision}
           latest={latest}
-          positive={range === "1D" && move != null ? move >= 0 : undefined}
         />
       </View>
-      <View style={{ width: phone(80), alignItems: "flex-end", gap: 1 }}>
-        <Copy size={14} bold localize={false}>
-          {value == null
-            ? "—"
-            : new Intl.NumberFormat(region, {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              }).format(value)}
+      <View style={{ width: phone(100), alignItems: "flex-end", gap: 1 }}>
+        <Copy size={16} localize={false}>
+          {money(value)}
         </Copy>
-        <Copy
-          size={11}
-          bold
-          localize={false}
-          color={move == null ? t.secondary : move < 0 ? t.negative : t.accent}
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            justifyContent: "flex-end",
+            alignItems: "center",
+            gap: 4,
+          }}
         >
-          {move == null ? "—" : signedPercent(move)}
-        </Copy>
-        {latest && latest.session !== "regular" && (
-          <Copy size={10} muted>
-            {quoteSessionLabel(latest)}
+          <Copy
+            size={12}
+            bold
+            localize={false}
+            color={
+              move == null ? t.secondary : move < 0 ? t.negative : t.accent
+            }
+          >
+            {move == null ? "—" : signedPercent(move)}
           </Copy>
-        )}
+          {/* The Web's session tag: a small neutral badge beside the extended-hours move. */}
+          {latest && latest.session !== "regular" && (
+            <View
+              style={{
+                paddingHorizontal: 4,
+                paddingVertical: 1,
+                borderRadius: 4,
+                backgroundColor: t.tint,
+              }}
+            >
+              <Copy size={10} color={t.secondaryOnTint}>
+                {quoteSessionLabel(latest)}
+              </Copy>
+            </View>
+          )}
+        </View>
       </View>
     </Pressable>
+  );
+}
+
+/** The Web's 自选股 / 我的持仓 scopes: the account's own symbols, sorted by the live quote. */
+function PersonalList({
+  scope,
+  sort,
+  rows,
+  range,
+  revision,
+  more,
+}: {
+  scope: Personal;
+  sort: string;
+  rows: number;
+  range: RangeKey;
+  revision: number;
+  more: () => void;
+}) {
+  const saved = useWatchlist();
+  const user = useAuth().session?.user.id;
+  const held = useResource(
+    `watch-holdings:${scope === "holdings" ? (user ?? "-") : "-"}:${revision}`,
+    async (signal) => {
+      if (scope !== "holdings" || !user) return [];
+      const data = await holdings(user, signal);
+      // Options are contracts, not stocks to observe; the Web lists equity tickers only.
+      return [
+        ...new Set(
+          data.accounts
+            .flatMap((account) => account.portfolio_positions ?? [])
+            .filter((position) => position.position_type !== "option")
+            .map((position) => position.symbol.trim().toUpperCase()),
+        ),
+      ];
+    },
+    20_000,
+  );
+  // Newest saves first, the same order as the Watchlist page.
+  const symbols =
+    scope === "watchlist" ? [...saved.symbols].reverse() : (held.data ?? []);
+  const byQuote = sort !== "default";
+  const quotes = useResource(
+    `watch-personal-quotes:${scope}:${symbols.join(",")}:${byQuote}:${revision}`,
+    async (signal) => {
+      if (!byQuote || !symbols.length) return new Map<string, number>();
+      const settled = await Promise.allSettled(
+        symbols.map((symbol) => quote(symbol, signal)),
+      );
+      const moves = new Map<string, number>();
+      settled.forEach((result, index) => {
+        if (result.status !== "fulfilled") return;
+        const move = latestQuote(result.value)?.changePercent;
+        if (move != null) moves.set(symbols[index], move);
+      });
+      return moves;
+    },
+    20_000,
+  );
+  const moves = quotes.data;
+  // Stocks without a quote keep their list position after the ranked ones.
+  const ranked =
+    !byQuote || !moves
+      ? symbols
+      : [...symbols].sort((a, b) => {
+          const x = moves.get(a);
+          const y = moves.get(b);
+          if (x == null || y == null)
+            return x == null ? (y == null ? 0 : 1) : -1;
+          return sort === "gainers"
+            ? y - x
+            : sort === "losers"
+              ? x - y
+              : Math.abs(y) - Math.abs(x);
+        });
+  const loading =
+    scope === "watchlist"
+      ? !saved.ready && !saved.error
+      : held.loading && !held.data;
+  if (loading)
+    return (
+      <ListCard>
+        <LoadingStatus label="正在加载股票">
+          <CardsSkeleton
+            count={3}
+            lines={[
+              { size: 16, width: "30%" },
+              { size: 12, width: "60%" },
+            ]}
+          />
+        </LoadingStatus>
+      </ListCard>
+    );
+  if (scope === "holdings" && held.error && !held.data)
+    return <Failure message="持仓暂时无法加载。" retry={held.refresh} />;
+  if (scope === "watchlist" && saved.error && !saved.symbols.length)
+    return <Failure message="自选股暂时无法加载。" retry={saved.refresh} />;
+  if (!ranked.length)
+    return (
+      <View style={{ gap: 8 }}>
+        <Empty title="暂无内容" message={EMPTY[scope]} />
+        <View style={{ flexDirection: "row", justifyContent: "center" }}>
+          <Button
+            onPress={() =>
+              router.push(scope === "watchlist" ? "/watchlist" : "/portfolio")
+            }
+          >
+            {scope === "watchlist" ? "打开自选股" : "连接账户"}
+          </Button>
+        </View>
+      </View>
+    );
+  return (
+    <View style={{ gap: 8 }}>
+      <ListCard>
+        {ranked.slice(0, rows).map((symbol, index) => (
+          <WatchRow
+            key={symbol}
+            symbol={symbol}
+            range={range}
+            revision={revision}
+            first={index === 0}
+          />
+        ))}
+      </ListCard>
+      {ranked.length > rows && (
+        <LoadMore remaining={ranked.length - rows} onPress={more} />
+      )}
+    </View>
   );
 }
 

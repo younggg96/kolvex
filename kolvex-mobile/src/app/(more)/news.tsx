@@ -19,14 +19,15 @@ import {
   LoadingStatus,
   Skeleton,
   phone,
-} from "../../../components/UI";
-import { news } from "../../../lib/contentApi";
-import type { NewsFeed, NewsItem } from "../../../lib/contentTypes";
-import { useText } from "../../../lib/i18n";
-import { safeExternal } from "../../../lib/links";
-import { useTheme } from "../../../lib/theme";
-import { useNewsTranslations } from "../../../lib/useNewsTranslations";
-import { usePreferences } from "../../../state/Preferences";
+  usePageLead,
+} from "../../components/UI";
+import { news } from "../../lib/contentApi";
+import type { NewsFeed, NewsItem } from "../../lib/contentTypes";
+import { useText } from "../../lib/i18n";
+import { safeExternal } from "../../lib/links";
+import { useTheme } from "../../lib/theme";
+import { useNewsTranslations } from "../../lib/useNewsTranslations";
+import { usePreferences } from "../../state/Preferences";
 
 const PAGE_SIZE = 40;
 const FEED_LIMIT = 300;
@@ -143,6 +144,8 @@ export default function News() {
   const { locale } = usePreferences();
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  // The glass Back: the menu's pages are pushed over the tabs.
+  const lead = usePageLead();
   const text = useText();
   const region = locale === "zh" ? "zh-CN" : "en-US";
   const clock = new Intl.DateTimeFormat(region, {
@@ -239,6 +242,7 @@ export default function News() {
             position: "relative",
           }}
         >
+          {lead}
           <View style={[styles.toolbar, { borderColor: t.border }]}>
             <View style={[styles.toolbarText, byline]}>
               {feed.loading && !feed.meta ? (

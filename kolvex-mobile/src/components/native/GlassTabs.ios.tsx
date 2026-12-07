@@ -1,5 +1,7 @@
-// The Web's segmented tab bar drawn in SwiftUI: a Liquid Glass track, and a glass pill
-// on the selected tab that morphs to the next tab with a native spring when it changes.
+// The Web's segmented tabs drawn in iOS 26 Liquid Glass with SwiftUI's own glass API.
+// The track is clear glass, which refracts what scrolls beneath it; the selected tab is
+// an interactive glass drop that flows to the next tab (glassEffectId) when it changes.
+// The system segmented Picker is not used: its track is an opaque grey fill, not glass.
 import { useId } from "react";
 import { useWindowDimensions } from "react-native";
 import * as Haptics from "expo-haptics";
@@ -47,6 +49,7 @@ export default function GlassTabs({
   disabled = false,
   maxWidth,
   icons,
+  allowEmpty = false,
 }: GlassTabsProps) {
   const t = useTheme();
   const screen = useWindowDimensions();
@@ -54,17 +57,16 @@ export default function GlassTabs({
   const limit = maxWidth ?? screen.width - 32;
   const text = useText();
   const namespace = useId();
-  const selected = Math.max(
-    0,
-    values.findIndex(([key]) => key === value),
-  );
-  const height = phone(size === "sm" ? 32 : 40);
+  const found = values.findIndex(([key]) => key === value);
+  const selected = allowEmpty ? found : Math.max(0, found);
+  const height = phone(size === "sm" ? 32 : size === "lg" ? 48 : 40);
   const items = values.map(([key, label], index) => {
     const active = index === selected;
     const icon = icons?.[key];
     const modifiers = [
       font({ size: size === "sm" ? 13 : 14, weight: "semibold" }),
-      foregroundStyle(active ? t.onThumb : t.text),
+      // Text sits on glass, so it keeps the page's own colours; the drop marks the choice.
+      foregroundStyle(active ? t.text : t.secondary),
       // Icon tabs are round; text tabs take their label's width.
       ...(icon
         ? []
@@ -76,14 +78,15 @@ export default function GlassTabs({
               ? { minHeight: height, maxWidth: 10_000 }
               : { minHeight: height },
           ),
-      // The selected pill is one glass shape that moves between tabs.
+      // The selected tab is one interactive glass drop that moves between tabs.
       ...(active
         ? [
             glassEffect({
               glass: {
                 variant: "regular",
                 interactive: true,
-                tint: "#FFFFFFF2",
+                // A faint lift so the drop reads against the clear track.
+                tint: t.dark ? "#FFFFFF24" : "#FFFFFF8C",
               },
               shape: "capsule",
             }),
@@ -105,7 +108,7 @@ export default function GlassTabs({
       <Image
         key={key}
         systemName={icon as never}
-        size={size === "sm" ? 13 : 15}
+        size={size === "sm" ? 13 : size === "lg" ? 19 : 15}
         modifiers={modifiers}
       />
     ) : (
@@ -114,8 +117,11 @@ export default function GlassTabs({
       </Text>
     );
   });
+  // Clear glass: the see-through Liquid Glass that refracts the content beneath it.
+  // The bottom tab bar (`lg`) floats over any content, so it uses the denser regular
+  // glass the system tab bar has, to keep its icons readable.
   const trackGlass = glassEffect({
-    glass: { variant: "regular" },
+    glass: { variant: size === "lg" ? "regular" : "clear" },
     shape: "capsule",
   });
   const row = (

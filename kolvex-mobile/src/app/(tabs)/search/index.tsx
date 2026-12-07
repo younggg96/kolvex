@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ResultRowsSkeleton, TextLine } from "../../../components/Skeletons";
 import type { ComponentRef, ReactNode } from "react";
-import type { SearchBarCommands } from "react-native-screens";
 import {
   Linking,
   Platform,
@@ -10,11 +9,18 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { router, Stack, useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
+import { GlassView } from "expo-glass-effect";
 import { SymbolView } from "expo-symbols";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CompanyLogo } from "../../../components/CompanyLogo";
-import { Backdrop, Copy, LoadingStatus, phone } from "../../../components/UI";
+import {
+  Backdrop,
+  Copy,
+  LoadingStatus,
+  PinnedHeader,
+  phone,
+} from "../../../components/UI";
 import { Filters } from "../../../components/Content";
 import {
   Pill,
@@ -286,6 +292,7 @@ export default function Search() {
   const [submitFailed, setSubmitFailed] = useState(false);
   const [recentHeight, setRecentHeight] = useState(RECENT_FALLBACK_HEIGHT);
   const [filterHeight, setFilterHeight] = useState(phone(48));
+  const [headerHeight, setHeaderHeight] = useState(phone(44));
   const [research, setResearch] = useState<{
     ticker: string;
     items: TradingAnalysis[];
@@ -829,12 +836,64 @@ export default function Search() {
       href: stockHref(top.ticker),
     });
     changeValue("");
-    nativeField.current?.clearText();
     openStock(top);
   }
-  const nativeSearch = Platform.OS === "ios";
-  const nativeField = useRef<SearchBarCommands>(null);
+  // iOS pins a glass field at the top, clear of the glass tab bar; Android and web keep
+  // the field in the Dock.
+  const pinnedSearch = Platform.OS === "ios";
   const field = useRef<ComponentRef<typeof TextInput>>(null);
+  const fieldContents = (
+    <>
+      <SymbolView
+        name={{ ios: "magnifyingglass", android: "search", web: "search" }}
+        size={18}
+        tintColor={t.text}
+      />
+      <TextInput
+        ref={field}
+        value={value}
+        onChangeText={changeValue}
+        onSubmitEditing={submit}
+        accessibilityLabel={text("搜索股票和创作者")}
+        placeholder={text("搜索股票、公司、创作者")}
+        placeholderTextColor={t.secondaryOnTint}
+        autoCapitalize="none"
+        autoCorrect={false}
+        spellCheck={false}
+        returnKeyType="search"
+        maxLength={40}
+        style={{
+          flex: 1,
+          height: "100%",
+          paddingHorizontal: 12,
+          fontSize: phone(16),
+          color: t.text,
+        }}
+      />
+      {!!value && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={text("清空搜索")}
+          onPress={() => {
+            changeValue("");
+            field.current?.focus();
+          }}
+          style={{
+            width: 44,
+            height: 44,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <SymbolView
+            name={{ ios: "xmark", android: "close", web: "close" }}
+            size={14}
+            tintColor={t.secondary}
+          />
+        </Pressable>
+      )}
+    </>
+  );
   const { hold, release } = useDockSearch("search", {
     field: (
       <View
@@ -850,54 +909,7 @@ export default function Search() {
           paddingLeft: 14,
         }}
       >
-        <SymbolView
-          name={{ ios: "magnifyingglass", android: "search", web: "search" }}
-          size={18}
-          tintColor={t.text}
-        />
-        <TextInput
-          ref={field}
-          value={value}
-          onChangeText={changeValue}
-          onSubmitEditing={submit}
-          accessibilityLabel={text("搜索股票和创作者")}
-          placeholder={text("搜索股票、公司、创作者")}
-          placeholderTextColor={t.secondaryOnTint}
-          autoCapitalize="none"
-          autoCorrect={false}
-          spellCheck={false}
-          returnKeyType="search"
-          maxLength={40}
-          style={{
-            flex: 1,
-            height: "100%",
-            paddingHorizontal: 12,
-            fontSize: phone(16),
-            color: t.text,
-          }}
-        />
-        {!!value && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={text("清空搜索")}
-            onPress={() => {
-              changeValue("");
-              field.current?.focus();
-            }}
-            style={{
-              width: 44,
-              height: 44,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <SymbolView
-              name={{ ios: "xmark", android: "close", web: "close" }}
-              size={14}
-              tintColor={t.secondary}
-            />
-          </Pressable>
-        )}
+        {fieldContents}
       </View>
     ),
     recent: (
@@ -910,54 +922,44 @@ export default function Search() {
   });
 
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  // The pinned header grows when the filter tabs appear (or shrinks when they go):
+  // start the results from the top, so the first heading isn't left under the header.
+  const searching = !!query;
+  useEffect(() => {
+    if (!pinnedSearch) return;
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [pinnedSearch, searching, headerHeight]);
   useFocusEffect(
     useCallback(() => {
-      if (nativeSearch) return;
+      if (pinnedSearch) return;
       hold();
       return release;
-    }, [hold, nativeSearch, release]),
+    }, [hold, pinnedSearch, release]),
   );
 
   return (
     // The backdrop runs edge to edge, behind the status bar, as on every other screen.
     <View style={{ flex: 1, backgroundColor: t.background }}>
-      {nativeSearch && (
-        <Stack.SearchBar
-          ref={nativeField}
-          placement="automatic"
-          placeholder={text("搜索股票、公司、创作者")}
-          autoCapitalize="none"
-          hideWhenScrolling={false}
-          obscureBackground={false}
-          onChangeText={(event) => {
-            const next = event.nativeEvent.text;
-            const limited = next.slice(0, 40);
-            if (limited !== next) nativeField.current?.setText(limited);
-            changeValue(limited);
-          }}
-          onCancelButtonPress={() => changeValue("")}
-          onSearchButtonPress={submit}
-        />
-      )}
       <Backdrop />
       <TabScrollMarker>
         <ScrollView
           ref={scroll}
           style={{ flex: 1 }}
-          // The search field lives in the tab bar, but Stack.SearchBar still shows an
-          // empty navigation bar; automatic insets would leave its height as a blank
-          // band, so iOS pads past the status bar itself, as every other tab does.
-          contentInsetAdjustmentBehavior={nativeSearch ? "never" : "automatic"}
+          // The page leaves room for the status bar itself, so the top offset stays 0
+          // when the results shrink and the pinned header grows.
+          contentInsetAdjustmentBehavior={pinnedSearch ? "never" : "automatic"}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
           contentContainerStyle={{
             paddingHorizontal: 16,
             // With a query, results start below the pinned filter tabs.
-            paddingTop:
-              (Platform.OS === "web" ? 16 : insets.top + 16) +
-              (query ? phone(8) + filterHeight : 0),
-            paddingBottom: nativeSearch
+            // Content starts below the pinned field and, with a query, its filter tabs.
+            paddingTop: pinnedSearch
+              ? insets.top + phone(8) + headerHeight + phone(20)
+              : (Platform.OS === "web" ? 16 : insets.top + 16) +
+                (query ? phone(8) + filterHeight : 0),
+            paddingBottom: pinnedSearch
               ? insets.bottom + 100
               : insets.bottom + 100 + (history.length ? recentHeight : 0),
             flexGrow: 1,
@@ -975,7 +977,33 @@ export default function Search() {
           {lists}
         </ScrollView>
       </TabScrollMarker>
-      {query ? (
+      {pinnedSearch ? (
+        <PinnedHeader height={headerHeight} onHeight={setHeaderHeight}>
+          <View style={{ gap: phone(8) }}>
+            <GlassView
+              glassEffectStyle="regular"
+              colorScheme={t.dark ? "dark" : "light"}
+              style={{
+                height: phone(44),
+                borderRadius: phone(22),
+                flexDirection: "row",
+                alignItems: "center",
+                paddingLeft: 14,
+              }}
+            >
+              {fieldContents}
+            </GlassView>
+            {query ? (
+              <Filters
+                values={FILTERS}
+                value={filter}
+                onChange={(key) => setFilter(key as Filter)}
+              />
+            ) : null}
+          </View>
+        </PinnedHeader>
+      ) : null}
+      {query && !pinnedSearch ? (
         // Pinned like every page's header tabs; results scroll underneath.
         <View
           pointerEvents="box-none"

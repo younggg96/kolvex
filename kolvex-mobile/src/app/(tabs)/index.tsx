@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
+import { MenuHeader } from "../../components/AppDrawer";
 import { Filters } from "../../components/Content";
 import {
   ComparisonTable,
@@ -48,7 +49,18 @@ export default function Markets() {
       title="行情"
       hideTitle
       onRefresh={() => setRevision((v) => v + 1)}
-      floatingHeader={<Filters values={TABS} value={tab} onChange={setTab} />}
+      floatingHeader={
+        <MenuHeader>
+          {(width) => (
+            <Filters
+              values={TABS}
+              value={tab}
+              onChange={setTab}
+              maxWidth={width}
+            />
+          )}
+        </MenuHeader>
+      }
     >
       {tab === "overview" ? (
         <Overview revision={revision} />

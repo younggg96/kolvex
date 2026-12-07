@@ -1,23 +1,14 @@
-// Chat history grouped by day, with a confirmed delete action.
+// Chat history grouped by day, with a confirmed delete action. The app drawer
+// (`AppDrawer`) shows it below the menu when opened from the chat page.
 import { useRef, useState } from "react";
-import {
-  Alert,
-  Animated,
-  Pressable,
-  Platform,
-  SectionList,
-  View,
-} from "react-native";
-import { router } from "expo-router";
+import { Alert, Pressable, Platform, SectionList, View } from "react-native";
 import { SymbolView } from "expo-symbols";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { conversations, deleteConversation } from "../lib/contentApi";
 import type { Conversation } from "../lib/contentTypes";
 import { useText } from "../lib/i18n";
 import { useTheme } from "../lib/theme";
 import { peekResource, useResource } from "../lib/useResource";
 import { usePreferences } from "../state/Preferences";
-import ChatGlassButton from "./native/ChatGlassButton";
 import { Copy, Failure, LoadingStatus, phone, Skeleton } from "./UI";
 
 function relativeTime(value: string, locale: string) {
@@ -206,15 +197,18 @@ function HistorySkeleton({
   );
 }
 
-function List({
+export function ChatHistoryList({
   user,
   topPadding,
   bottomPadding,
+  header,
   onOpen,
 }: {
   user: string;
   topPadding: number;
   bottomPadding: number;
+  /** Scrolls above the history (the drawer's menu). */
+  header?: React.ReactElement;
   onOpen: (id: string) => void;
 }) {
   const key = `history:${user}`;
@@ -261,6 +255,7 @@ function List({
         paddingBottom: bottomPadding,
       }}
       keyExtractor={(item) => item.id}
+      ListHeaderComponent={header}
       onEndReachedThreshold={0.45}
       onEndReached={() => {
         if (
@@ -316,99 +311,5 @@ function List({
         ) : undefined
       }
     />
-  );
-}
-
-/** Height of the drawer's title row, below the status bar. */
-const HEADER = 52;
-
-/**
- * ChatGPT's drawer: the list runs the full height of the screen and scrolls under a
- * plain title bar, with the new-chat button floating over the bottom of the list.
- */
-export function ChatHistoryDrawer({
-  width,
-  visible,
-  progress,
-  onClose,
-  onNew,
-  user,
-}: {
-  width: number;
-  visible: boolean;
-  /** 0 closed → 1 open; the drawer fades out as the chat slides back over it. */
-  progress: Animated.Value;
-  onClose: () => void;
-  onNew: () => void;
-  user: string;
-}) {
-  const t = useTheme();
-  const text = useText();
-  const insets = useSafeAreaInsets();
-  const top = insets.top + HEADER;
-  return (
-    <Animated.View
-      accessibilityElementsHidden={!visible}
-      onAccessibilityEscape={onClose}
-      importantForAccessibility={visible ? "auto" : "no-hide-descendants"}
-      pointerEvents={visible ? "auto" : "none"}
-      style={{
-        position: "absolute",
-        top: 0,
-        bottom: 0,
-        left: 0,
-        width,
-        backgroundColor: t.background,
-        opacity: progress.interpolate({
-          inputRange: [0, 0.25, 1],
-          outputRange: [0, 1, 1],
-          extrapolate: "clamp",
-        }),
-      }}
-    >
-      <List
-        user={user}
-        topPadding={top + 4}
-        bottomPadding={Math.max(16, insets.bottom) + 72}
-        onOpen={(id) => {
-          onClose();
-          router.push(`/chat/${encodeURIComponent(id)}`);
-        }}
-      />
-      <View
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          height: top,
-          paddingTop: insets.top,
-          justifyContent: "center",
-          paddingHorizontal: 22,
-          backgroundColor: t.background,
-        }}
-      >
-        <Copy size={22} bold>
-          历史对话
-        </Copy>
-      </View>
-      {/* Gone the moment the drawer starts closing, so it never rides over the chat. */}
-      {visible && (
-        <View
-          style={{
-            position: "absolute",
-            left: 20,
-            bottom: Math.max(16, insets.bottom),
-          }}
-        >
-          <ChatGlassButton
-            icon="new"
-            label={text("新建对话")}
-            showLabel
-            onPress={onNew}
-          />
-        </View>
-      )}
-    </Animated.View>
   );
 }

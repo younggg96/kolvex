@@ -1,20 +1,17 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, View } from "react-native";
-import { BriefArticle } from "../../../../components/BriefArticle";
-import { AuthGate, ResourceState } from "../../../../components/Content";
-import {
-  ArticleSkeleton,
-  ChartSkeleton,
-} from "../../../../components/Skeletons";
-import { Button, Copy, Page, phone } from "../../../../components/UI";
-import { isBriefDate } from "../../../../lib/briefDates";
-import { brief } from "../../../../lib/contentApi";
-import { isBriefType } from "../../../../lib/contentTypes";
-import { useText } from "../../../../lib/i18n";
-import { useTheme } from "../../../../lib/theme";
-import { useResource } from "../../../../lib/useResource";
-import { useAuth } from "../../../../state/Auth";
+import { BriefArticle } from "../../../components/BriefArticle";
+import { AuthGate, ResourceState } from "../../../components/Content";
+import { ArticleSkeleton, ChartSkeleton } from "../../../components/Skeletons";
+import { Button, Copy, Page, phone } from "../../../components/UI";
+import { isBriefDate } from "../../../lib/briefDates";
+import { brief } from "../../../lib/contentApi";
+import { isBriefType } from "../../../lib/contentTypes";
+import { useText } from "../../../lib/i18n";
+import { useTheme } from "../../../lib/theme";
+import { useResource } from "../../../lib/useResource";
+import { useAuth } from "../../../state/Auth";
 
 const skeleton = (
   <>

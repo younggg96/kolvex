@@ -1,5 +1,5 @@
-import { latestQuote, quoteSessionLabel } from "../../../lib/chartQuote";
-import { useMarketPolling } from "../../../lib/useMarketPolling";
+import { latestQuote, quoteSessionLabel } from "../../lib/chartQuote";
+import { useMarketPolling } from "../../lib/useMarketPolling";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { useRef, useState, type ComponentRef } from "react";
@@ -10,10 +10,10 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { CompanyLogo } from "../../../components/CompanyLogo";
-import { OptionGroup, OptionSheet } from "../../../components/OptionSheet";
-import { MiniTrend } from "../../../components/MarketCards";
-import { QuoteRowsSkeleton } from "../../../components/Skeletons";
+import { CompanyLogo } from "../../components/CompanyLogo";
+import { OptionGroup, OptionSheet } from "../../components/OptionSheet";
+import { MiniTrend } from "../../components/MarketCards";
+import { QuoteRowsSkeleton } from "../../components/Skeletons";
 import {
   Button,
   Copy,
@@ -24,16 +24,16 @@ import {
   PendingValue,
   Skeleton,
   phone,
-} from "../../../components/UI";
-import { quote } from "../../../lib/api";
-import { useText } from "../../../lib/i18n";
-import { CORE_STOCKS } from "../../../lib/marketDiscovery";
-import type { Quote } from "../../../lib/models";
-import { money } from "../../../lib/paperTrading";
-import { useTheme } from "../../../lib/theme";
-import { useResource } from "../../../lib/useResource";
-import { useWatchlist } from "../../../state/Watchlist";
-import { signedPercent } from "../../../lib/format";
+} from "../../components/UI";
+import { quote } from "../../lib/api";
+import { useText } from "../../lib/i18n";
+import { CORE_STOCKS } from "../../lib/marketDiscovery";
+import type { Quote } from "../../lib/models";
+import { money } from "../../lib/paperTrading";
+import { useTheme } from "../../lib/theme";
+import { useResource } from "../../lib/useResource";
+import { useWatchlist } from "../../state/Watchlist";
+import { signedPercent } from "../../lib/format";
 
 const PAGE_SIZE = 20;
 const SORTS = [

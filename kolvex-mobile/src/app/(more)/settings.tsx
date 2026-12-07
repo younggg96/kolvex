@@ -4,8 +4,8 @@ import { useState, type ReactNode } from "react";
 import { Image, Linking, Pressable, TextInput, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { AuthGate, Filters } from "../../../components/Content";
-import { FormSkeleton } from "../../../components/Skeletons";
+import { AuthGate, Filters } from "../../components/Content";
+import { FormSkeleton } from "../../components/Skeletons";
 import {
   Button,
   Copy,
@@ -14,15 +14,15 @@ import {
   Page,
   Skeleton,
   phone,
-} from "../../../components/UI";
-import { profile } from "../../../lib/contentApi";
-import { apiRequest } from "../../../lib/http";
-import { useText } from "../../../lib/i18n";
-import { safeExternal } from "../../../lib/links";
-import { useTheme } from "../../../lib/theme";
-import { useResource } from "../../../lib/useResource";
-import { useAuth } from "../../../state/Auth";
-import { usePreferences, type Appearance } from "../../../state/Preferences";
+} from "../../components/UI";
+import { profile } from "../../lib/contentApi";
+import { apiRequest } from "../../lib/http";
+import { useText } from "../../lib/i18n";
+import { safeExternal } from "../../lib/links";
+import { useTheme } from "../../lib/theme";
+import { useResource } from "../../lib/useResource";
+import { useAuth } from "../../state/Auth";
+import { usePreferences, type Appearance } from "../../state/Preferences";
 
 const TABS = [
   ["account", "账户"],
