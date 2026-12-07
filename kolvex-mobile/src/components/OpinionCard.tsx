@@ -3,6 +3,8 @@ import { Glass, Copy, Button } from "./UI";
 import { SourceLink } from "./Content";
 import { useTheme } from "../lib/theme";
 import type { Opinion } from "../lib/models";
+import type { OutcomeProps } from "../lib/useStockOutcomes";
+import { OpinionOutcomeLine } from "./OpinionOutcome";
 const names = {
   bullish: "看多",
   bearish: "看空",
@@ -13,7 +15,10 @@ export function OpinionCard({
   item,
   creatorLink = true,
   creatorTicker = false,
-}: {
+  outcome,
+  outcomeHorizons = [],
+  outcomeBenchmark = "",
+}: OutcomeProps & {
   item: Opinion;
   creatorLink?: boolean;
   /** Open the creator filtered to this card's stock, with other creators' views below. */
@@ -58,6 +63,11 @@ export function OpinionCard({
           提到的风险：{item.risks.join("；")}
         </Copy>
       )}
+      <OpinionOutcomeLine
+        outcome={outcome}
+        horizons={outcomeHorizons}
+        benchmark={outcomeBenchmark}
+      />
       {creatorLink && item.channel_id && (
         <Button
           onPress={() =>

@@ -81,6 +81,7 @@ for (const file of [
   "marketComparison.ts",
   "freeResearch.ts",
   "opinionDates.ts",
+  "opinionOutcome.ts",
   "optionsActivity.ts",
   "paperTradingReviews.ts",
   "stockPaperTrading.ts",

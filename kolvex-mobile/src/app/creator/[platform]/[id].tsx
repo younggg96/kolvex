@@ -18,6 +18,7 @@ import {
   OtherCreatorOpinions,
 } from "../../../components/CreatorExtras";
 import { Pager, ResourceState, SourceLink } from "../../../components/Content";
+import { useStockOutcomes } from "../../../lib/useStockOutcomes";
 import { OpinionCard } from "../../../components/OpinionCard";
 import { CreatorShare } from "../../../components/CreatorShare";
 import { BackHeader } from "../../../components/BackHeader";
@@ -50,6 +51,8 @@ function YouTube({ id, ticker }: { id: string; ticker: string }) {
       `&channel_id=${encodeURIComponent(id)}${ticker ? `&ticker=${encodeURIComponent(ticker)}` : ""}&offset=${(page - 1) * 20}`,
     ),
   );
+  // One request for the page: the history cards and 其他博主的看法 share it.
+  const outcomes = useStockOutcomes(ticker);
   const c = profile.data;
   return (
     <Page
@@ -131,7 +134,12 @@ function YouTube({ id, ticker }: { id: string; ticker: string }) {
         message="暂无观点"
       />
       {history.data?.latest.map((o) => (
-        <OpinionCard key={o.id} item={o} creatorLink={false} />
+        <OpinionCard
+          key={o.id}
+          item={o}
+          creatorLink={false}
+          {...outcomes(o.id)}
+        />
       ))}
       <Pager
         page={page}
@@ -139,7 +147,13 @@ function YouTube({ id, ticker }: { id: string; ticker: string }) {
         loading={history.loading}
         onChange={setPage}
       />
-      {!!ticker && <OtherCreatorOpinions ticker={ticker} currentCreator={id} />}
+      {!!ticker && (
+        <OtherCreatorOpinions
+          ticker={ticker}
+          currentCreator={id}
+          outcomes={outcomes}
+        />
+      )}
     </Page>
   );
 }
