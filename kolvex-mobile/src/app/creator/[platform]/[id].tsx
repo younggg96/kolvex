@@ -19,6 +19,7 @@ import {
 } from "../../../components/CreatorExtras";
 import { Pager, ResourceState, SourceLink } from "../../../components/Content";
 import { useStockOutcomes } from "../../../lib/useStockOutcomes";
+import { CreatorDistillationCard } from "../../../components/CreatorDistillationCard";
 import { OpinionCard } from "../../../components/OpinionCard";
 import { CreatorShare } from "../../../components/CreatorShare";
 import { BackHeader } from "../../../components/BackHeader";
@@ -44,6 +45,8 @@ export default function CreatorDetail() {
 }
 function YouTube({ id, ticker }: { id: string; ticker: string }) {
   const [page, setPage] = useState(1);
+  // Pull to refresh also reloads the creator profile card, which owns its request.
+  const [revision, setRevision] = useState(0);
   const profile = useResource(`creator:${id}`, (s) => creatorProfile(id, s));
   const history = useResource(`creator-history:${id}:${ticker}:${page}`, (s) =>
     catalogue(
@@ -62,6 +65,7 @@ function YouTube({ id, ticker }: { id: string; ticker: string }) {
       onRefresh={() => {
         profile.refresh();
         history.refresh();
+        setRevision((value) => value + 1);
       }}
       refreshing={profile.loading || history.loading}
     >
@@ -103,6 +107,10 @@ function YouTube({ id, ticker }: { id: string; ticker: string }) {
           <CoverageNote channelId={id} titles />
           <CreatorShare creator={c} />
         </Glass>
+      )}
+      {/* The Web shows the profile on the creator overview, not on a creator × stock page. */}
+      {!ticker && (
+        <CreatorDistillationCard channelId={id} revision={revision} />
       )}
       {!!ticker && (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>

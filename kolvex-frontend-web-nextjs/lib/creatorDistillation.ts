@@ -123,3 +123,16 @@ export function claimSources(claim: DistillClaim, evidence: Record<string, Disti
     .filter((item) => evidence[item.id])
     .sort((a, b) => (b.opinion_date || "").localeCompare(a.opinion_date || ""));
 }
+
+/**
+ * The shift a "changed views" claim explains. A creator can flip on one stock more than
+ * once, so match the two opinions the claim cites; fall back to the ticker only when that
+ * stock has a single shift, and otherwise show no direction rather than the wrong one.
+ */
+export function claimShift(claim: DistillClaim, shifts: DistillShift[]) {
+  const cited = new Set(claim.evidence);
+  const exact = shifts.find((shift) => cited.has(shift.from_id) && cited.has(shift.to_id));
+  if (exact) return exact;
+  const sameTicker = shifts.filter((shift) => shift.ticker === claim.ticker);
+  return sameTicker.length === 1 ? sameTicker[0] : undefined;
+}
