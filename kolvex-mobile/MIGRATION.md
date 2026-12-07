@@ -96,6 +96,7 @@ Overnight quote badges on both Web and native show clean session labels (「夜�
 ## Known remaining work
 
 - **CNN Fear & Greed Index.** Add the read-only Markets card using `GET /market/fear-greed`, including the score, optional CNN rating, observation date and empty/error states. See [the feature contract](../docs/fear-greed.md).
+- **Web follow-up: stock research errors and date.** Since 2026-12-06 the App's `PersonalResearch` names the backend's `ai_not_configured` / `ai_key_rejected` / `research_unavailable` codes, shows history load failures, and sends `trade_date` as the US Eastern date (`src/lib/marketDate.ts`). The Web's `components/decision/useStockResearch.ts` still shows one generic error and sends the browser's local date.
 
 Added 2026-11-17: every institution detail page shows the 13F simulated return vs SPY (`/institutions/{manager}/performance`). Ported: `PortfolioCurve` from `src/components/FeaturedInvestors.tsx` on `superinvestor/[manager]`.
 
