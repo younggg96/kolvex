@@ -46,8 +46,7 @@ export default function StockFundamentalOverview({
   const v = overview?.financials;
   const q = overview?.quote;
   const currency = q?.currency || m?.currency || "USD";
-  const financialCurrency =
-    v?.financial_currency || m?.financial_currency || currency;
+  const financialCurrency = v?.financial_currency || m?.financial_currency || currency;
   const date = (value?: string | null) => (value ? f.date(value) : "—");
   const annual = c("Latest fiscal year", "最新财年");
   const consensus = {
@@ -64,19 +63,10 @@ export default function StockFundamentalOverview({
       title: c("Basic", "基本信息"),
       note: c("Market values and analyst estimates", "行情数据与分析师预估"),
       rows: [
-        [
-          c("Market cap", "总市值"),
-          f.number(q?.market_cap ?? quote?.marketCap),
-        ],
+        [c("Market cap", "总市值"), f.number(q?.market_cap ?? quote?.marketCap)],
         [c("Enterprise value", "企业价值"), f.number(v?.enterprise_value)],
-        [
-          c("Shares outstanding", "流通在外股数"),
-          f.number(m?.shares_outstanding),
-        ],
-        [
-          c("Insider ownership", "内部人士持股比例"),
-          f.percent(m?.insider_ownership),
-        ],
+        [c("Shares outstanding", "流通在外股数"), f.number(m?.shares_outstanding)],
+        [c("Insider ownership", "内部人士持股比例"), f.percent(m?.insider_ownership)],
         [c("Short float", "流通股做空比例"), f.percent(m?.short_float)],
         [
           c("Analyst mean target", "分析师平均目标价"),
@@ -88,15 +78,10 @@ export default function StockFundamentalOverview({
           c("Analyst consensus", "分析师共识"),
           consensus[m?.analyst_consensus as keyof typeof consensus] || "—",
         ],
-        [
-          c("Analyst coverage", "覆盖分析师人数"),
-          f.number(m?.analyst_count, false),
-        ],
+        [c("Analyst coverage", "覆盖分析师人数"), f.number(m?.analyst_count, false)],
         [
           c("Source earnings date", "数据源财报日期"),
-          finite(m?.earnings_date)
-            ? f.date(new Date(m.earnings_date * 1000).toISOString())
-            : "—",
+          finite(m?.earnings_date) ? f.date(new Date(m.earnings_date * 1000).toISOString()) : "—",
         ],
         [c("Employees", "员工人数"), f.number(overview?.company.employees)],
         [
@@ -115,18 +100,12 @@ export default function StockFundamentalOverview({
       rows: [
         [c("Revenue", "营业收入"), f.number(v?.total_revenue)],
         [c("Gross profit", "毛利润"), f.number(v?.gross_profits)],
-        [
-          c("Operating income (FY)", "营业利润（财年）"),
-          f.number(m?.operating_income),
-        ],
+        [c("Operating income (FY)", "营业利润（财年）"), f.number(m?.operating_income)],
         [c("Net income", "净利润"), f.number(v?.net_income)],
         [c("EBITDA", "息税折旧摊销前利润"), f.number(v?.ebitda)],
         [c("Trailing EPS", "滚动每股收益"), f.number(v?.eps_trailing, false)],
         [c("Forward EPS", "预期每股收益"), f.number(v?.eps_forward, false)],
-        [
-          c("Operating cash flow", "经营现金流"),
-          f.number(v?.operating_cash_flow),
-        ],
+        [c("Operating cash flow", "经营现金流"), f.number(v?.operating_cash_flow)],
         [c("Free cash flow", "自由现金流"), f.number(v?.free_cash_flow)],
         [c("CapEx (FY)", "资本支出（财年）"), f.number(m?.capital_expenditure)],
       ],
@@ -143,10 +122,7 @@ export default function StockFundamentalOverview({
         [c("Total debt", "总债务"), f.number(v?.total_debt)],
         [c("Long term debt", "长期债务"), f.number(m?.long_term_debt)],
         [c("Total liabilities", "总负债"), f.number(m?.total_liabilities)],
-        [
-          c("Shareholders’ equity", "股东权益"),
-          f.number(m?.shareholder_equity),
-        ],
+        [c("Shareholders’ equity", "股东权益"), f.number(m?.shareholder_equity)],
         [
           c("Debt / equity", "债务权益比"),
           f.percent(finite(v?.debt_to_equity) ? v.debt_to_equity / 100 : null),
@@ -166,18 +142,9 @@ export default function StockFundamentalOverview({
         [c("Forward P/E", "预期市盈率"), f.number(v?.forward_pe, false)],
         [c("Price / sales", "市销率"), f.number(v?.price_to_sales, false)],
         [c("Price / book", "市净率"), f.number(v?.price_to_book, false)],
-        [
-          c("Price / FCF", "市值 / 自由现金流"),
-          f.number(m?.price_to_fcf, false),
-        ],
-        [
-          c("EV / EBITDA", "企业价值 / EBITDA"),
-          f.number(v?.ev_to_ebitda, false),
-        ],
-        [
-          c("EV / revenue", "企业价值 / 营收"),
-          f.number(v?.ev_to_revenue, false),
-        ],
+        [c("Price / FCF", "市值 / 自由现金流"), f.number(m?.price_to_fcf, false)],
+        [c("EV / EBITDA", "企业价值 / EBITDA"), f.number(v?.ev_to_ebitda, false)],
+        [c("EV / revenue", "企业价值 / 营收"), f.number(v?.ev_to_revenue, false)],
         [
           c("Cash / debt", "现金 / 债务"),
           f.number(overviewRatio(v?.total_cash, v?.total_debt), false),
@@ -194,42 +161,21 @@ export default function StockFundamentalOverview({
         [c("Gross margin", "毛利率"), f.percent(v?.gross_margins)],
         [c("Operating margin", "营业利润率"), f.percent(v?.operating_margins)],
         [c("EBITDA margin", "EBITDA 利润率"), f.percent(v?.ebitda_margins)],
-        [
-          c("Pretax margin (FY)", "税前利润率（财年）"),
-          f.percent(m?.pretax_margin),
-        ],
+        [c("Pretax margin (FY)", "税前利润率（财年）"), f.percent(m?.pretax_margin)],
         [c("Net margin", "净利率"), f.percent(v?.profit_margins)],
-        [
-          c("FCF margin (FY)", "自由现金流率（财年）"),
-          f.percent(m?.fcf_margin_annual),
-        ],
+        [c("FCF margin (FY)", "自由现金流率（财年）"), f.percent(m?.fcf_margin_annual)],
       ],
     },
     {
       title: c("Returns", "资本回报"),
       note: `${annual}：${date(m?.income_period)} · ${c("ROA/ROE follow source", "ROA/ROE 以数据源为准")}`,
       rows: [
+        [c("Return on equity (ROE)", "净资产收益率（ROE）"), f.percent(v?.return_on_equity)],
+        [c("Return on assets (ROA)", "总资产收益率（ROA）"), f.percent(v?.return_on_assets)],
+        [c("Capital employed return (FY)", "资本使用回报率（财年）"), f.percent(m?.roce_annual)],
+        [c("Invested capital return (FY)", "投入资本回报率（财年）"), f.percent(m?.roic_annual)],
         [
-          c("Return on equity (ROE)", "净资产收益率（ROE）"),
-          f.percent(v?.return_on_equity),
-        ],
-        [
-          c("Return on assets (ROA)", "总资产收益率（ROA）"),
-          f.percent(v?.return_on_assets),
-        ],
-        [
-          c("Capital employed return (FY)", "资本使用回报率（财年）"),
-          f.percent(m?.roce_annual),
-        ],
-        [
-          c("Invested capital return (FY)", "投入资本回报率（财年）"),
-          f.percent(m?.roic_annual),
-        ],
-        [
-          c(
-            "Cash conversion (CFO / income, FY)",
-            "现金转化率（经营现金流 / 净利润，财年）",
-          ),
+          c("Cash conversion (CFO / income, FY)", "现金转化率（经营现金流 / 净利润，财年）"),
           f.number(m?.cash_conversion_annual, false),
         ],
       ],
@@ -241,29 +187,17 @@ export default function StockFundamentalOverview({
         "三年指标为年复合增长率；预估对应下一财年",
       ),
       rows: [
-        [
-          c("Revenue growth (YoY)", "营收同比增长"),
-          f.percent(v?.revenue_growth),
-        ],
-        [
-          c("Revenue CAGR (3Y)", "营收三年复合增长"),
-          f.percent(m?.revenue_cagr_3y),
-        ],
+        [c("Revenue growth (YoY)", "营收同比增长"), f.change(v?.revenue_growth)],
+        [c("Revenue CAGR (3Y)", "营收三年复合增长"), f.change(m?.revenue_cagr_3y)],
         [
           c("Quarterly earnings (YoY)", "季度净利润同比增长"),
-          f.percent(v?.quarterly_earnings_growth),
+          f.change(v?.quarterly_earnings_growth),
         ],
-        [
-          c("Earnings growth (YoY)", "盈利同比增长"),
-          f.percent(v?.earnings_growth),
-        ],
-        [
-          c("Diluted EPS CAGR (3Y)", "稀释 EPS 三年复合增长"),
-          f.percent(m?.eps_cagr_3y),
-        ],
+        [c("Earnings growth (YoY)", "盈利同比增长"), f.change(v?.earnings_growth)],
+        [c("Diluted EPS CAGR (3Y)", "稀释 EPS 三年复合增长"), f.change(m?.eps_cagr_3y)],
         [
           c("EPS growth estimate (next FY)", "下一财年 EPS 增长预估"),
-          f.percent(m?.forecast_earnings_growth),
+          f.change(m?.forecast_earnings_growth),
         ],
       ],
     },
@@ -276,10 +210,7 @@ export default function StockFundamentalOverview({
       rows: [
         [c("Dividend yield", "股息率"), f.percent(m?.dividend_yield)],
         [c("Payout ratio", "股息支付率"), f.percent(m?.payout_ratio)],
-        [
-          c("Net buyback yield (FY)", "净回购收益率（财年）"),
-          f.percent(m?.buyback_yield_annual),
-        ],
+        [c("Net buyback yield (FY)", "净回购收益率（财年）"), f.percent(m?.buyback_yield_annual)],
       ],
     },
     {
@@ -289,18 +220,12 @@ export default function StockFundamentalOverview({
         "年回报不含股息；回撤使用含股息调整的近五年内历史",
       ),
       rows: [
-        [
-          c("Beta (5Y monthly, source)", "Beta（数据源五年月度）"),
-          f.number(m?.beta_5y, false),
-        ],
-        [
-          c("Max drawdown (within 5Y)", "最大回撤（近五年内）"),
-          f.percent(m?.max_drawdown_5y),
-        ],
-        [c("YTD price return", "年初至今价格回报"), f.percent(m?.ytd_return)],
+        [c("Beta (5Y monthly, source)", "Beta（数据源五年月度）"), f.number(m?.beta_5y, false)],
+        [c("Max drawdown (within 5Y)", "最大回撤（近五年内）"), f.change(m?.max_drawdown_5y)],
+        [c("YTD price return", "年初至今价格回报"), f.change(m?.ytd_return)],
         [
           c("S&P 500 YTD price return", "标普 500 年初至今价格回报"),
-          f.percent(m?.benchmark_ytd_return),
+          f.change(m?.benchmark_ytd_return),
         ],
         [
           c("YTD vs S&P 500 (pp)", "相对标普 500（百分点）"),
@@ -310,9 +235,7 @@ export default function StockFundamentalOverview({
     },
   ];
   const targetUpside =
-    m?.target_currency === currency
-      ? overviewRatio(m?.target_mean_price, m?.current_price)
-      : null;
+    m?.target_currency === currency ? overviewRatio(m?.target_mean_price, m?.current_price) : null;
   const peRatio = overviewRatio(v?.forward_pe, v?.pe_ratio);
   const indicators = [
     {
@@ -326,10 +249,7 @@ export default function StockFundamentalOverview({
       directional: true,
     },
     {
-      label: c(
-        "Analyst mean target vs source price",
-        "分析师平均目标价相对数据源股价",
-      ),
+      label: c("Analyst mean target vs source price", "分析师平均目标价相对数据源股价"),
       value: targetUpside === null ? null : targetUpside - 1,
       directional: false,
     },
@@ -346,16 +266,18 @@ export default function StockFundamentalOverview({
   ].filter((item) => finite(item.value));
   const partial = Boolean(extra.error || m?.unavailable_sources.length);
   if (loading && !overview)
-    return <FinancialState loading error={false} empty={false} retry={retry} skeleton={<FundamentalsSkeleton />} />;
-  return (
-    <div className="space-y-4">
+    return (
       <FinancialState
-        skeleton={null}
-        loading={false}
-        error={error}
+        loading
+        error={false}
         empty={false}
         retry={retry}
+        skeleton={<FundamentalsSkeleton />}
       />
+    );
+  return (
+    <div className="space-y-4">
+      <FinancialState skeleton={null} loading={false} error={error} empty={false} retry={retry} />
       <AiFundamentalAnalysis symbol={symbol} />
       <section className="rounded-3xl border border-foreground/10 glass-card bg-card-glass p-4 sm:p-6">
         <h2 className="text-sm font-medium text-muted-foreground">
@@ -377,9 +299,7 @@ export default function StockFundamentalOverview({
               )}
               <span>
                 {item.label}{" "}
-                <strong className="figure font-semibold">
-                  {f.percent(item.value)}
-                </strong>
+                <strong className="figure font-semibold">{f.change(item.value)}</strong>
               </span>
             </p>
           ))}
@@ -387,10 +307,7 @@ export default function StockFundamentalOverview({
             <p className="text-sm">
               {m.ytd_vs_sp500 >= 0
                 ? c("Outperforming S&P 500 YTD by", "年初至今跑赢标普 500")
-                : c(
-                    "Underperforming S&P 500 YTD by",
-                    "年初至今跑输标普 500",
-                  )}{" "}
+                : c("Underperforming S&P 500 YTD by", "年初至今跑输标普 500")}{" "}
               <strong
                 className={`figure font-semibold ${m.ytd_vs_sp500 >= 0 ? "text-positive" : "text-negative"}`}
               >
@@ -403,14 +320,25 @@ export default function StockFundamentalOverview({
         {m?.analyzed_at && (
           <p className="mt-4 text-xs text-muted-foreground">
             {c("Metrics fetched at", "指标获取时间")}{" "}
-            <time dateTime={m.analyzed_at}>
-              {m.analyzed_at.slice(0, 16).replace("T", " ")} UTC
-            </time>
+            <time dateTime={m.analyzed_at}>{m.analyzed_at.slice(0, 16).replace("T", " ")} UTC</time>
           </p>
         )}
         {extra.loading && (
-          <ContentLoading label={c("Loading additional metrics…", "正在加载补充指标…")} className="mt-4 min-h-0">
-            <div className="grid gap-4 sm:grid-cols-2">{[0, 1, 2, 3].map((i) => <div key={i} className="flex items-start gap-3"><Skeleton className="mt-1 h-4 w-4 shrink-0 rounded" /><div className="flex flex-1 flex-col gap-2"><Skeleton className="h-4 w-2/3 rounded-md" /><Skeleton className="h-3 w-1/2 rounded-md" /></div></div>)}</div>
+          <ContentLoading
+            label={c("Loading additional metrics…", "正在加载补充指标…")}
+            className="mt-4 min-h-0"
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="flex items-start gap-3">
+                  <Skeleton className="mt-1 h-4 w-4 shrink-0 rounded" />
+                  <div className="flex flex-1 flex-col gap-2">
+                    <Skeleton className="h-4 w-2/3 rounded-md" />
+                    <Skeleton className="h-3 w-1/2 rounded-md" />
+                  </div>
+                </div>
+              ))}
+            </div>
           </ContentLoading>
         )}
         {partial && (
@@ -424,22 +352,14 @@ export default function StockFundamentalOverview({
                 "部分补充数据源暂不可用，下方保留已获取的数据。",
               )}
             </span>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={extra.refreshing}
-              onClick={extra.refresh}
-            >
+            <Button size="sm" variant="outline" disabled={extra.refreshing} onClick={extra.refresh}>
               {c("Retry", "重试")}
             </Button>
           </div>
         )}
         {!extra.loading && !indicators.length && !finite(m?.ytd_vs_sp500) && (
           <p className="mt-4 text-sm text-muted-foreground">
-            {c(
-              "No key indicators are available from the source.",
-              "数据源暂无可用的关键指标。",
-            )}
+            {c("No key indicators are available from the source.", "数据源暂无可用的关键指标。")}
           </p>
         )}
       </section>
@@ -455,14 +375,9 @@ export default function StockFundamentalOverview({
             </h2>
             <dl className="divide-y divide-border">
               {group.rows.map(([label, value]) => (
-                <div
-                  key={label}
-                  className="flex items-baseline justify-between gap-4 py-3 text-sm"
-                >
+                <div key={label} className="flex items-baseline justify-between gap-4 py-3 text-sm">
                   <dt className="min-w-0 text-muted-foreground">{label}</dt>
-                  <dd className="figure shrink-0 text-right font-medium">
-                    {value}
-                  </dd>
+                  <dd className="figure shrink-0 text-right font-medium">{value}</dd>
                 </div>
               ))}
             </dl>
@@ -519,9 +434,7 @@ export function StockCompanyProfile({
   }
   return (
     <div className="space-y-6">
-      <h2 className="text-xl font-semibold">
-        {c("Company profile", "公司资料")}
-      </h2>
+      <h2 className="text-xl font-semibold">{c("Company profile", "公司资料")}</h2>
       <FinancialState
         skeleton={<ProfileSkeleton />}
         loading={loading}
@@ -557,10 +470,7 @@ export function StockCompanyProfile({
               className="inline-block text-sm underline underline-offset-4 focus-visible:outline-none "
             >
               {c("Company website", "公司官网")}{" "}
-              <ExternalLink
-                aria-hidden="true"
-                className="ml-1 inline h-3 w-3"
-              />
+              <ExternalLink aria-hidden="true" className="ml-1 inline h-3 w-3" />
             </a>
           )}
         </>

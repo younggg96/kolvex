@@ -48,6 +48,12 @@ test("percent, date and missing values match the Web format", () => {
   const f = financialFormat("en");
   assert.equal(f.percent(0.12345), "12.35%");
   assert.equal(f.percent(null), "—");
+  // Levels carry only the typographic minus; changes carry "+" or "−".
+  assert.equal(f.percent(-0.028), "−2.8%");
+  assert.equal(f.change(0.117), "+11.7%");
+  assert.equal(f.change(-0.028), "−2.8%");
+  assert.equal(f.change(0.00001), "0%");
+  assert.equal(f.change(null), "—");
   assert.equal(f.number(undefined), "—");
   for (const [locale, intl] of [
     ["en", "en-US"],
