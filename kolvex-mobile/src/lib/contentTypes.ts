@@ -165,7 +165,27 @@ export interface TradingAnalysis {
   created_at: string;
   completed_at?: string | null;
   author?: AnalysisAuthor | null;
+  /** Stored translations of the report, keyed by language ("zh"); research runs in English. */
+  translations?: Record<string, ResearchTranslation> | null;
 }
+
+/** Same shape as the translatable parts of a record; any field may be missing. */
+export interface ResearchTranslation {
+  full_signal?: string;
+  investment_plan?: string;
+  trader_plan?: string;
+  market_report?: string;
+  fundamentals_report?: string;
+  news_report?: string;
+  sentiment_report?: string;
+  investment_debate?: Partial<InvestmentDebate>;
+  risk_debate?: Partial<RiskDebate>;
+  translated_at?: string;
+}
+
+export type ResearchTranslationStatus =
+  | { status: "completed"; translation: ResearchTranslation }
+  | { status: "translating" | "missing" };
 
 export interface InvestmentDebate {
   bull_history: string;

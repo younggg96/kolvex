@@ -8,6 +8,7 @@ import type {
   NewsFeed,
   NewsItem,
   Profile,
+  ResearchTranslationStatus,
   TradingAnalysis,
   TradingAnalysisListResponse,
   XFeed,
@@ -38,6 +39,25 @@ export const report = (id: string, user: string, signal: AbortSignal) =>
     authenticated: true,
     expectedUser: user,
   });
+/** Ask the server to translate a completed report with the reader's model; saved for everyone. */
+export const requestResearchTranslation = (
+  id: string,
+  language: string,
+  user: string,
+) =>
+  apiRequest<ResearchTranslationStatus>(
+    `/trading-analysis/${encoded(id)}/translations/${encoded(language)}`,
+    { method: "POST", authenticated: true, expectedUser: user },
+  );
+export const getResearchTranslation = (
+  id: string,
+  language: string,
+  user: string,
+) =>
+  apiRequest<ResearchTranslationStatus>(
+    `/trading-analysis/${encoded(id)}/translations/${encoded(language)}`,
+    { authenticated: true, expectedUser: user },
+  );
 export async function briefs(
   signal: AbortSignal,
   user: string,
