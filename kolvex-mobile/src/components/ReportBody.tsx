@@ -1,15 +1,21 @@
 import { useState } from "react";
-import { Pressable, Share, View } from "react-native";
+import { ActivityIndicator, Pressable, Share, View } from "react-native";
+import { router } from "expo-router";
 import { useTheme } from "../lib/theme";
 import type { TradingAnalysis } from "../lib/contentTypes";
 import { exportText } from "../lib/exportFile";
 import { buildFullReport } from "../lib/fullReport";
 import { useText } from "../lib/i18n";
-import { useTranslated } from "../lib/useTranslated";
+import {
+  useResearchTranslation,
+  type ResearchTranslationControl,
+} from "../lib/useResearchTranslation";
+import { useAuth } from "../state/Auth";
+import { usePreferences } from "../state/Preferences";
 import { Button, Copy, Failure, Glass, Section } from "./UI";
 import { TextBody } from "./Content";
 import { Direction } from "./Decision";
-function TranslatableSection({
+function ReportSection({
   title,
   text,
   symbols,
@@ -18,36 +24,78 @@ function TranslatableSection({
   text: string;
   symbols: string[];
 }) {
-  const state = useTranslated(text);
-  // The toggle sits beside the title, not after the text: a long section's button was
-  // off-screen, so the section read as untranslatable.
   return (
     <Glass style={{ padding: 20, gap: 16 }}>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 12,
-        }}
-      >
-        <View style={{ flexShrink: 1 }}>
-          <Section title={title} />
-        </View>
-        {state.available && (
-          <Button
-            size="sm"
-            disabled={state.busy}
-            selected={state.show}
-            onPress={() => void state.toggle()}
-          >
-            {state.busy ? "正在翻译…" : state.show ? "显示原文" : "翻译"}
-          </Button>
-        )}
-      </View>
-      {state.failed && <Failure message="翻译失败，请重试。" />}
-      <TextBody text={state.shown} symbols={symbols} />
+      <Section title={title} />
+      <TextBody text={text} symbols={symbols} />
     </Glass>
+  );
+}
+/**
+ * The Web's ResearchTranslationNotice: one language bar above the report. Switch between the
+ * stored translation and the English original, or ask for a translation (the reader's model,
+ * then saved for everyone).
+ */
+function TranslationNotice({
+  control,
+}: {
+  control: ResearchTranslationControl;
+}) {
+  const t = useTheme();
+  const { state, showOriginal, setShowOriginal, translate, error } = control;
+  if (state === "original") return null;
+  const notConfigured = state === "error" && error === "ai_not_configured";
+  const message =
+    state === "translated"
+      ? showOriginal
+        ? "正在显示英文原文。"
+        : "已显示中文翻译，研究原文为英文。"
+      : state === "translating"
+        ? "正在翻译成中文，完成后会自动显示，通常需要一两分钟。"
+        : state === "error"
+          ? notConfigured
+            ? "翻译需要先在设置中添加所选模型的 API Key。"
+            : "翻译没有完成，请重试。"
+          : "这份报告只有英文原文。翻译会使用你在设置中选择的模型，完成后所有人都能看到中文版本。";
+  return (
+    <View
+      accessibilityRole={state === "error" ? "alert" : undefined}
+      accessibilityLiveRegion={state === "translating" ? "polite" : undefined}
+      style={{
+        gap: 10,
+        padding: 12,
+        borderRadius: 16,
+        backgroundColor: t.wash,
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        {state === "translating" && (
+          <ActivityIndicator size="small" color={t.secondary} />
+        )}
+        <View style={{ flex: 1 }}>
+          <Copy size={12} color={state === "error" ? t.negative : t.secondary}>
+            {message}
+          </Copy>
+        </View>
+      </View>
+      {state === "translated" ? (
+        <Button size="sm" onPress={() => setShowOriginal(!showOriginal)}>
+          {showOriginal ? "查看中文翻译" : "查看英文原文"}
+        </Button>
+      ) : state === "missing" ? (
+        <Button size="sm" onPress={() => void translate()}>
+          翻译成中文
+        </Button>
+      ) : notConfigured ? (
+        <Button size="sm" onPress={() => router.push("/settings?tab=api-keys")}>
+          前往设置
+        </Button>
+      ) : state === "error" ? (
+        <Button size="sm" onPress={() => void translate()}>
+          重试
+        </Button>
+      ) : null}
+    </View>
   );
 }
 /**
@@ -245,7 +293,12 @@ function ReportActions({ item }: { item: TradingAnalysis }) {
     </View>
   );
 }
-export function ReportBody({ item }: { item: TradingAnalysis }) {
+export function ReportBody({ item: source }: { item: TradingAnalysis }) {
+  const { locale } = usePreferences();
+  const user = useAuth().session?.user.id ?? "";
+  const translation = useResearchTranslation(source, locale, user);
+  // Sections, debates and the exported report all read the shown language.
+  const item = translation.analysis ?? source;
   // `final_decision` is a rating code (BUY / SELL / HOLD), shown as a fixed label rather
   // than a translatable section.
   const sections: [keyof TradingAnalysis, string][] = [
@@ -259,6 +312,7 @@ export function ReportBody({ item }: { item: TradingAnalysis }) {
   ];
   return (
     <>
+      <TranslationNotice control={translation} />
       <ReportActions item={item} />
       {!!item.final_decision && (
         <Glass style={{ padding: 20, gap: 16 }}>
@@ -268,7 +322,7 @@ export function ReportBody({ item }: { item: TradingAnalysis }) {
       )}
       {sections.map(([key, title]) =>
         typeof item[key] === "string" && item[key] ? (
-          <TranslatableSection
+          <ReportSection
             key={key}
             title={title}
             text={item[key] as string}
