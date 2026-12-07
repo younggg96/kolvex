@@ -109,6 +109,18 @@ test("native indicator formulas retain the Web financial calculations", () => {
 for (const [file, names] of [
   ["economicIndicators.ts", ["indicatorPeriod", "indicatorValue"]],
   ["marketEvents.ts", ["eventTime", "EVENT_CATEGORIES"]],
+  [
+    "fearGreed.ts",
+    [
+      "FEAR_GREED_RATINGS",
+      "FEAR_GREED_BANDS",
+      "bandFor",
+      "toDate",
+      "isoDate",
+      "monthBefore",
+      "lastMonth",
+    ],
+  ],
 ] as const) {
   test(`${file} formatting matches the Web`, () => {
     const find = (url: URL) => {

@@ -1897,5 +1897,17 @@
   "Polymarket": "Polymarket",
   "一致预期": "Analyst consensus",
   "相关问题": "Related questions",
-  "无法打开链接": "Could not open the link"
+  "无法打开链接": "Could not open the link",
+  "0 恐慌": "0 Fear",
+  "贪婪 100": "Greed 100",
+  "正在加载恐慌与贪婪指数": "Loading the Fear & Greed Index",
+  "查看原始指数": "View original index",
+  "暂时无法刷新，正在显示上次读取的数据。": "Could not refresh. Showing the saved observation.",
+  "暂时无法加载指数。": "Could not load the index.",
+  "恐慌与贪婪指数近一个月走势": "Fear & Greed score, past month",
+  "尚未导入指数数据。": "No observations have been imported yet.",
+  "极度恐慌": "Extreme fear",
+  "恐慌": "Fear",
+  "贪婪": "Greed",
+  "极度贪婪": "Extreme greed"
 }
