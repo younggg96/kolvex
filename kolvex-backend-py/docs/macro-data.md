@@ -52,8 +52,8 @@ Sources:
 The panel at `/dashboard?tab=macro` reads **CME FedWatch**, replacing the
 Polymarket embed. `GET /api/v1/market/fedwatch` requires authentication; the
 Next.js `/api/market/fedwatch` proxy forwards the session and uses private/no-store
-responses. The shared backend endpoint is available to App, but its panel is
-not yet ported (see `kolvex-mobile/MIGRATION.md`).
+responses. The App shows the same panel on `/macro`
+(`kolvex-mobile/src/components/FedWatchPanel.tsx`; see `kolvex-mobile/MIGRATION.md`).
 
 `app/services/fedwatch.py` reads the public anonymous QuikStrike view embedded by
 [CME's official page](https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html).

@@ -16,6 +16,8 @@ import {
   SourceLink,
 } from "../components/Content";
 import { BackHeader } from "../components/BackHeader";
+import { FedWatchPanel } from "../components/FedWatchPanel";
+import { PolymarketTechMarkets } from "../components/PolymarketTechMarkets";
 
 const FREQUENCY = { daily: "日度", monthly: "月度", quarterly: "季度" };
 const COMPARISON = {
@@ -266,6 +268,9 @@ function MacroContent() {
         value={years}
         onChange={setYears}
       />
+      {/* The Web's macro tab order: rate outlook, prediction markets, then indicators. */}
+      <FedWatchPanel user={user} />
+      <PolymarketTechMarkets user={user} />
       <ResourceState
         resource={r}
         skeleton={skeleton}

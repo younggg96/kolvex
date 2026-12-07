@@ -18,6 +18,8 @@ export const palette = {
     chartUp: "#16A34A",
     chartDown: "#E5484D",
     warning: "#855700",
+    // Web --compare-1: identity lines and heat cells (FedWatch), not a direction hue.
+    compare: "#2A78D6",
     // Glass tokens from the Web's globals.css (--glass-rim, --card-glass, bg-foreground/x).
     rim: "rgba(15,23,42,0.1)",
     card: "#FFFFFF",
@@ -44,6 +46,7 @@ export const palette = {
     chartUp: "#00C807",
     chartDown: "#FF5100",
     warning: "#FFB020",
+    compare: "#3987E5",
     rim: "rgba(255,255,255,0.13)",
     card: "rgba(0,0,0,0.4)",
     wash: "rgba(255,255,255,0.08)",

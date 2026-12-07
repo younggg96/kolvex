@@ -111,6 +111,7 @@ test("native indicator formulas retain the Web financial calculations", () => {
 for (const [file, names] of [
   ["economicIndicators.ts", ["indicatorPeriod", "indicatorValue"]],
   ["marketEvents.ts", ["eventTime", "EVENT_CATEGORIES"]],
+  ["fedwatch.ts", ["mostLikely", "meetingGrid"]],
   [
     "fearGreed.ts",
     [
