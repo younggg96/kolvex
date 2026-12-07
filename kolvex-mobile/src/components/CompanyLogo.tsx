@@ -5,9 +5,16 @@ import { useTheme } from "../lib/theme";
 import { Copy } from "./UI";
 
 const FMP_IMAGE_BASE_URL = "https://financialmodelingprep.com/image-stock";
-/** FMP file name for a symbol, or null for indexes, futures and FX. */
+/**
+ * FMP serves an all-white image for these, invisible on the white circle. The Web finds such
+ * images by reading their pixels on a canvas (`isBlankLogo`) and shows the initials; React
+ * Native cannot read image pixels, so known blank logos are listed instead.
+ */
+const BLANK_LOGOS = new Set(["LI"]);
+/** FMP file name for a symbol, or null for indexes, futures, FX and blank logos. */
 function fmpLogoKey(symbol: string): string | null {
-  if (!symbol || /[\^=/\s]/.test(symbol)) return null;
+  if (!symbol || /[\^=/\s]/.test(symbol) || BLANK_LOGOS.has(symbol))
+    return null;
   const crypto = symbol.match(/^([A-Z0-9]+)-USD$/);
   if (crypto) return `${crypto[1]}USD`;
   return symbol.replace(/\./g, "-");
