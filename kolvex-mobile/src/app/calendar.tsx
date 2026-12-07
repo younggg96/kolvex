@@ -19,6 +19,7 @@ import { usePreferences } from "../state/Preferences";
 import { useTheme } from "../lib/theme";
 import { safeExternal } from "../lib/links";
 import { useText } from "../lib/i18n";
+import { BackHeader } from "../components/BackHeader";
 
 type CalendarData = {
   events: MarketEvent[];
@@ -80,7 +81,12 @@ function Events() {
         ? data.today
         : (weekEvents.map((event) => event.event_date).sort()[0] ?? days[0]);
   return (
-    <Page title="市场日历" onRefresh={r.refresh} refreshing={r.loading}>
+    <Page
+      floatingHeader={<BackHeader />}
+      title="市场日历"
+      onRefresh={r.refresh}
+      refreshing={r.loading}
+    >
       <ResourceState resource={r} skeleton={skeleton} />
       {data && (
         <>

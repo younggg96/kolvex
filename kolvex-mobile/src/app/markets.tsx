@@ -20,6 +20,7 @@ import { ListPage, Glass, Copy, Button, Search } from "../components/UI";
 import { Filters, ResourceState, SourceLink } from "../components/Content";
 import { Chart } from "../components/Chart";
 import { withSign } from "../lib/format";
+import { BackHeader } from "../components/BackHeader";
 type MarketRow = {
   instrument: MarketInstrument;
   history: MarketObservation[];
@@ -96,6 +97,7 @@ export default function MarketBoard() {
     );
   return (
     <ListPage
+      floatingHeader={<BackHeader />}
       title="市场全景"
       subtitle="指数、板块、风格与跨资产的收盘数据对比。"
       items={rows}

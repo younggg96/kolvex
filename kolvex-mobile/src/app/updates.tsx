@@ -11,10 +11,12 @@ import { Page, Copy, Glass, Button, Section } from "../components/UI";
 import { Filters, ResourceState, AuthGate } from "../components/Content";
 import { portfolioEnabled } from "../lib/productFeatures";
 import { OpinionCard } from "../components/OpinionCard";
+import { BackHeader } from "../components/BackHeader";
 export default function Updates() {
   const [scope, setScope] = useState("all");
   return (
     <Page
+      floatingHeader={<BackHeader />}
       title="观点动态"
       subtitle="比较相邻有观点日期的变化，首次观点单独标记。"
     >

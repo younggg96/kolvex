@@ -30,6 +30,10 @@ function AppContent() {
       >
         <Stack
           screenOptions={{
+            // Pushed pages draw the stock page's pinned glass Back (`BackHeader`) instead of
+            // the native bar: one back style, and the dark backdrop runs to the top with no
+            // seam. Chat and the signed-out auth pages keep the native bar below.
+            headerShown: false,
             headerTintColor: t.text,
             headerStyle: { backgroundColor: t.background },
             headerUserInterfaceStyle: t.dark ? "dark" : "light",
@@ -109,6 +113,7 @@ function AppContent() {
               name="chat/[id]"
               options={{
                 title: "Ask Kolvex",
+                headerShown: true,
                 ...(Platform.OS === "ios" && {
                   headerTransparent: true,
                   headerStyle: { backgroundColor: "transparent" },
@@ -123,11 +128,11 @@ function AppContent() {
           </Stack.Protected>
           <Stack.Screen
             name="auth/callback"
-            options={{ title: text("账户验证") }}
+            options={{ title: text("账户验证"), headerShown: true }}
           />
           <Stack.Screen
             name="auth/recovery"
-            options={{ title: text("账户恢复") }}
+            options={{ title: text("账户恢复"), headerShown: true }}
           />
         </Stack>
       </View>

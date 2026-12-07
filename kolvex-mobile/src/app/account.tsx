@@ -16,11 +16,12 @@ import {
   LoadingStatus,
 } from "../components/UI";
 import { Field } from "../components/Content";
+import { BackHeader } from "../components/BackHeader";
 export default function Account() {
   const auth = useAuth();
   if (!auth.ready)
     return (
-      <Page title="账户">
+      <Page floatingHeader={<BackHeader />} title="账户">
         <LoadingStatus>
           <CardsSkeleton
             count={1}
@@ -89,7 +90,7 @@ function SignedIn() {
     }
   }
   return (
-    <Page title="账户" subtitle={user.email}>
+    <Page floatingHeader={<BackHeader />} title="账户" subtitle={user.email}>
       <Glass style={{ padding: 20, gap: 8 }}>
         <Copy size={20} bold localize={false}>
           {resource.data?.full_name || "Kolvex 用户"}

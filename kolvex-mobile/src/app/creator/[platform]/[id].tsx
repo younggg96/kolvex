@@ -20,6 +20,7 @@ import {
 import { Pager, ResourceState, SourceLink } from "../../../components/Content";
 import { OpinionCard } from "../../../components/OpinionCard";
 import { CreatorShare } from "../../../components/CreatorShare";
+import { BackHeader } from "../../../components/BackHeader";
 export default function CreatorDetail() {
   const p = useLocalSearchParams<{
     id: string;
@@ -35,7 +36,7 @@ export default function CreatorDetail() {
   ) : p.platform === "x" ? (
     <XProfile id={p.id} />
   ) : (
-    <Page title="创作者">
+    <Page floatingHeader={<BackHeader />} title="创作者">
       <Copy>未知来源</Copy>
     </Page>
   );
@@ -52,6 +53,7 @@ function YouTube({ id, ticker }: { id: string; ticker: string }) {
   const c = profile.data;
   return (
     <Page
+      floatingHeader={<BackHeader />}
       title={c?.channel_title || "创作者资料"}
       titleLocalize={!c?.channel_title}
       onRefresh={() => {
@@ -147,7 +149,11 @@ function XProfile({ id }: { id: string }) {
   const profiles = useResource("x-profiles", xCreators);
   const c = profiles.data?.creators.find((x) => x.username === id);
   return (
-    <Page title={c?.display_name || `@${id}`} titleLocalize={!c?.display_name}>
+    <Page
+      floatingHeader={<BackHeader />}
+      title={c?.display_name || `@${id}`}
+      titleLocalize={!c?.display_name}
+    >
       <Copy size={14} localize={!c?.bio}>
         {c?.bio || "原文来自 X，观点保留来源。"}
       </Copy>

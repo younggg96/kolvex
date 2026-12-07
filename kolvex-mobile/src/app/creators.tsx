@@ -13,6 +13,7 @@ import {
   SourceLink,
 } from "../components/Content";
 import { OpinionCard } from "../components/OpinionCard";
+import { BackHeader } from "../components/BackHeader";
 export default function Creators() {
   const params = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState(
@@ -21,7 +22,11 @@ export default function Creators() {
       : "youtube",
   );
   return (
-    <Page title="创作者与视频" subtitle="完整资料、来源和观点历史。">
+    <Page
+      floatingHeader={<BackHeader />}
+      title="创作者与视频"
+      subtitle="完整资料、来源和观点历史。"
+    >
       <Filters
         values={[
           ["youtube", "YouTube"],
