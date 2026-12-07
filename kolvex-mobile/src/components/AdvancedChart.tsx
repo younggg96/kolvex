@@ -48,6 +48,10 @@ const TOP_PAD = 28;
 const FONT_SIZE = 11;
 const LINE_HEIGHT = 13;
 const TAG_HEIGHT = 16;
+/** The last-price tag is taller than a drawing's tag; placement reserves its drawn size. */
+const LAST_TAG_HEIGHT = 20;
+/** Space kept between axis tags, so neighbouring prices never touch or overlap. */
+const TAG_GAP = 2;
 const SNAP_PX = 12;
 const HIT_PX = 14;
 /** Below this plot width the Web treats the chart as a phone: fewer layers, shorter labels. */
@@ -205,8 +209,8 @@ function placeLabels(
   const tagBoxes: { y1: number; y2: number }[] = [];
   if (lastY !== undefined)
     tagBoxes.push({
-      y1: lastY - TAG_HEIGHT / 2 - 1,
-      y2: lastY + TAG_HEIGHT / 2 + 1,
+      y1: lastY - LAST_TAG_HEIGHT / 2 - TAG_GAP,
+      y2: lastY + LAST_TAG_HEIGHT / 2 + TAG_GAP,
     });
   const placedTags: AxisRequest[] = [];
   const tagged = new Set<string>();
@@ -214,7 +218,7 @@ function placeLabels(
     const box = { y1: tag.y - TAG_HEIGHT / 2, y2: tag.y + TAG_HEIGHT / 2 };
     if (box.y1 < -2 || box.y2 > height + 2) continue;
     if (tagBoxes.some((o) => box.y1 < o.y2 && o.y1 < box.y2)) continue;
-    tagBoxes.push(box);
+    tagBoxes.push({ y1: box.y1 - TAG_GAP, y2: box.y2 + TAG_GAP });
     placedTags.push(tag);
     tagged.add(tag.key);
   }
@@ -1526,9 +1530,9 @@ export function AdvancedChart({
             <G>
               <Rect
                 x={plotW + 1}
-                y={yOf(last.close) - 10}
+                y={yOf(last.close) - LAST_TAG_HEIGHT / 2}
                 width={AXIS - 2}
-                height={20}
+                height={LAST_TAG_HEIGHT}
                 rx={6}
                 fill={lastUp ? t.chartUp : t.chartDown}
               />
