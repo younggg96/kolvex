@@ -12,6 +12,7 @@ import { InfoTip } from "@/components/ui/info-tip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCachedResource } from "@/hooks/useCachedResource";
 import {
+  claimShift,
   claimSources,
   distillState,
   horizonShares,
@@ -166,7 +167,6 @@ function ProfileBody({ data }: { data: DistilledProfile }) {
   const { locale } = useTranslation();
   const sentiment = useSentimentLabel();
   const { profile, stats, evidence } = data;
-  const shiftFacts = new Map(stats.shifts.map((shift) => [shift.ticker, shift]));
   const traits = [
     profile.style && { key: "style", title: c("Style", "风格"), claim: profile.style },
     profile.horizon && {
@@ -256,7 +256,7 @@ function ProfileBody({ data }: { data: DistilledProfile }) {
       {profile.shifts.length > 0 && (
         <Group title={c("Changed views", "观点转向")}>
           {profile.shifts.map((claim, index) => {
-            const fact = claim.ticker ? shiftFacts.get(claim.ticker) : undefined;
+            const fact = claimShift(claim, stats.shifts);
             return (
               <Claim
                 key={index}

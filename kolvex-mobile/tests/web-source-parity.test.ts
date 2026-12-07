@@ -80,6 +80,7 @@ for (const file of [
   "marketObservations.ts",
   "marketComparison.ts",
   "freeResearch.ts",
+  "creatorDistillation.ts",
   "opinionDates.ts",
   "opinionOutcome.ts",
   "optionsActivity.ts",
