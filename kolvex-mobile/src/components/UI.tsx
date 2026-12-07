@@ -447,6 +447,60 @@ const Embedded = createContext(false);
 export function EmbeddedPage({ children }: PropsWithChildren) {
   return <Embedded.Provider value>{children}</Embedded.Provider>;
 }
+/**
+ * A page's pinned header (the page's tabs, or Back) over the system's scroll-edge fade:
+ * content dims as it passes under the status bar and the header, so the glass reads clearly.
+ */
+function PinnedHeader({
+  height,
+  onHeight,
+  children,
+}: PropsWithChildren<{ height: number; onHeight: (height: number) => void }>) {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const top = insets.top + phone(8);
+  const fadeHeight = top + height + phone(16);
+  return (
+    <>
+      <Svg
+        pointerEvents="none"
+        width="100%"
+        height={fadeHeight}
+        style={{ position: "absolute", top: 0, left: 0, right: 0 }}
+      >
+        <Defs>
+          <LinearGradient id="page-edge" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={t.background} stopOpacity={1} />
+            {/* Solid behind the status bar, so nothing shows under the clock and icons. */}
+            <Stop
+              offset={Math.min(insets.top / fadeHeight, 0.6)}
+              stopColor={t.background}
+              stopOpacity={1}
+            />
+            <Stop offset="0.6" stopColor={t.background} stopOpacity={0.6} />
+            <Stop offset="1" stopColor={t.background} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#page-edge)" />
+      </Svg>
+      <View
+        pointerEvents="box-none"
+        onLayout={(event) =>
+          onHeight(Math.round(event.nativeEvent.layout.height))
+        }
+        style={{
+          position: "absolute",
+          top,
+          left: phone(16),
+          right: phone(16),
+          zIndex: 10,
+        }}
+      >
+        {children}
+      </View>
+    </>
+  );
+}
 export function Page({
   title,
   subtitle,
@@ -493,8 +547,6 @@ export function Page({
   const embedded = useContext(Embedded);
   // The header's own height, so the content can start just below it.
   const [headerHeight, setHeaderHeight] = useState(0);
-  const headerTop = insets.top + phone(8);
-  const fadeHeight = headerTop + headerHeight + phone(16);
   // The spinner follows `refreshing` only after the user pulls. Background loads (cached
   // revalidation, quote polling, returning to the foreground) also set `refreshing`, and on
   // iOS a programmatic refresh moves the scroll offset, leaving the page off its top.
@@ -636,46 +688,9 @@ export function Page({
         </ScrollView>
       </TabScrollMarker>
       {floatingHeader ? (
-        // The system's scroll-edge fade: content dims as it passes under the status
-        // bar and the pinned tabs, so the glass bar always reads clearly.
-        <Svg
-          pointerEvents="none"
-          width="100%"
-          height={fadeHeight}
-          style={{ position: "absolute", top: 0, left: 0, right: 0 }}
-        >
-          <Defs>
-            <LinearGradient id="page-edge" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={t.background} stopOpacity={1} />
-              {/* Solid behind the status bar, so nothing shows under the clock and icons. */}
-              <Stop
-                offset={Math.min(insets.top / fadeHeight, 0.6)}
-                stopColor={t.background}
-                stopOpacity={1}
-              />
-              <Stop offset="0.6" stopColor={t.background} stopOpacity={0.6} />
-              <Stop offset="1" stopColor={t.background} stopOpacity={0} />
-            </LinearGradient>
-          </Defs>
-          <Rect width="100%" height="100%" fill="url(#page-edge)" />
-        </Svg>
-      ) : null}
-      {floatingHeader ? (
-        <View
-          pointerEvents="box-none"
-          onLayout={(event) =>
-            setHeaderHeight(Math.round(event.nativeEvent.layout.height))
-          }
-          style={{
-            position: "absolute",
-            top: headerTop,
-            left: phone(16),
-            right: phone(16),
-            zIndex: 10,
-          }}
-        >
+        <PinnedHeader height={headerHeight} onHeight={setHeaderHeight}>
           {floatingHeader}
-        </View>
+        </PinnedHeader>
       ) : null}
     </View>
   );
@@ -975,9 +990,12 @@ export function ListPage<T>({
   empty,
   onRefresh,
   refreshing = false,
+  floatingHeader,
 }: {
   title: string;
   subtitle?: string;
+  /** Pinned over the top of the list, as on Page (for example Back on a pushed page). */
+  floatingHeader?: React.ReactNode;
   items: readonly T[];
   keyFor: (item: T) => string;
   renderItem: (item: T) => React.ReactElement;
@@ -990,6 +1008,7 @@ export function ListPage<T>({
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const embedded = useContext(Embedded);
+  const [headerHeight, setHeaderHeight] = useState(0);
   if (embedded)
     return (
       <View style={{ gap: phone(16) }}>
@@ -1015,7 +1034,8 @@ export function ListPage<T>({
         contentContainerStyle={{
           paddingHorizontal: phone(16),
           paddingTop:
-            Platform.OS === "android" ? insets.top + phone(16) : phone(16),
+            (Platform.OS === "android" ? insets.top : 0) +
+            (floatingHeader ? phone(8) + headerHeight + phone(20) : phone(16)),
           paddingBottom: insets.bottom + 100,
         }}
         ItemSeparatorComponent={() => <View style={{ height: 16 }} />}
@@ -1053,6 +1073,11 @@ export function ListPage<T>({
         }
         ListEmptyComponent={empty}
       />
+      {floatingHeader ? (
+        <PinnedHeader height={headerHeight} onHeight={setHeaderHeight}>
+          {floatingHeader}
+        </PinnedHeader>
+      ) : null}
     </View>
   );
 }

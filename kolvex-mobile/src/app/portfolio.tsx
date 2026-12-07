@@ -7,6 +7,7 @@ import { useResource } from "../lib/useResource";
 import { isSymbol, number } from "../lib/models";
 import { AuthGate, ResourceState } from "../components/Content";
 import { Button, Copy, Empty, Glass, Page, Section } from "../components/UI";
+import { BackHeader } from "../components/BackHeader";
 export default function Portfolio() {
   // Disabled in the Web feature manifest, whose middleware redirects to Markets.
   if (!portfolioEnabled) return <Redirect href="/" />;
@@ -48,6 +49,7 @@ function Positions() {
   const data = resource.data;
   return (
     <Page
+      floatingHeader={<BackHeader />}
       title="投资组合"
       subtitle="查看已连接账户的持仓快照。"
       onRefresh={resource.refresh}

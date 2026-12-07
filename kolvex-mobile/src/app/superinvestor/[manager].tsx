@@ -43,6 +43,7 @@ import {
 import { useTheme } from "../../lib/theme";
 import { useResource } from "../../lib/useResource";
 import { withSign } from "../../lib/format";
+import { BackHeader } from "../../components/BackHeader";
 
 type Holding = Institution["holdings"][number];
 type Filter = "all" | Exclude<HoldingActivity, "unknown">;
@@ -126,7 +127,7 @@ function Detail() {
   };
   if (unknown)
     return (
-      <Page title="超级投资者">
+      <Page floatingHeader={<BackHeader />} title="超级投资者">
         <Empty title="未收录该投资者" message="该投资者不在精选名单中。" />
         <Button onPress={() => router.replace("/superinvestors")}>
           返回全部投资者
@@ -135,6 +136,7 @@ function Detail() {
     );
   return (
     <Page
+      floatingHeader={<BackHeader />}
       title={identity?.name ?? data?.name ?? "超级投资者"}
       titleLocalize={!(identity?.name ?? data?.name)}
       subtitle={byline ?? undefined}

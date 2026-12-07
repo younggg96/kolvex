@@ -15,6 +15,7 @@ import {
   ResourceState,
   SourceLink,
 } from "../components/Content";
+import { BackHeader } from "../components/BackHeader";
 
 const FREQUENCY = { daily: "日度", monthly: "月度", quarterly: "季度" };
 const COMPARISON = {
@@ -249,7 +250,12 @@ function MacroContent() {
   const r = useResource(`macro:${user}`, (s) => indicators(user, s));
   const data = r.data;
   return (
-    <Page title="宏观指标" onRefresh={r.refresh} refreshing={r.loading}>
+    <Page
+      floatingHeader={<BackHeader />}
+      title="宏观指标"
+      onRefresh={r.refresh}
+      refreshing={r.loading}
+    >
       <Filters
         stretch
         values={[
