@@ -161,6 +161,7 @@ export function InstrumentCard({
   );
   const session =
     extended && extended.session !== "regular" ? extended.session : null;
+  const regularPercent = q.data?.change_percent ?? null;
   const first = values[0];
   const last = values.at(-1);
   // Yields change in basis points; prices and levels show the move and its percent.
@@ -253,8 +254,27 @@ export function InstrumentCard({
         )}
         {(session || rangeLabel) && (
           <Copy size={12} muted lines={1}>
-            {session && extended ? quoteSessionLabel(extended) : rangeLabel}
+            {session && extended
+              ? quoteSessionLabel(extended, true)
+              : rangeLabel}
           </Copy>
+        )}
+        {/* The Web keeps the regular close in a hover tooltip; a phone has no hover, so the
+            close shows on its own line and the extended move is not read as the day's. */}
+        {session && regularPercent != null && (
+          <View style={{ flexDirection: "row", gap: 4 }}>
+            <Copy size={12} muted>
+              收盘
+            </Copy>
+            <Copy
+              size={12}
+              lines={1}
+              localize={false}
+              color={regularPercent >= 0 ? t.accent : t.negative}
+            >
+              {signedPercent(regularPercent)}
+            </Copy>
+          </View>
         )}
         {/* Pinned to the bottom, so sparklines line up across a row. */}
         <View style={{ marginTop: "auto", paddingTop: 8 }}>
