@@ -115,9 +115,14 @@ export function YouTubeOverview({ revision }: { revision: number }) {
             values={[
               ["stocks", "按股票"],
               ["creators", "按博主"],
+              ["review", "回看"],
             ]}
             value={view}
-            onChange={setView}
+            onChange={(next) => {
+              // 回看 is its own page, as on the Web (/dashboard/youtube-opinions/review).
+              if (next === "review") router.push("/opinion-review");
+              else setView(next);
+            }}
           />
         </View>
         <Glass style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
