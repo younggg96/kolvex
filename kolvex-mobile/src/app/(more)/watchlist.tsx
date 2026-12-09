@@ -32,7 +32,9 @@ import type { Quote } from "../../lib/models";
 import { money } from "../../lib/paperTrading";
 import { useTheme } from "../../lib/theme";
 import { useResource } from "../../lib/useResource";
+import { useAuth } from "../../state/Auth";
 import { useWatchlist } from "../../state/Watchlist";
+import { FollowedStockActivity } from "../../components/FollowedStockActivity";
 import { signedPercent } from "../../lib/format";
 
 const PAGE_SIZE = 20;
@@ -148,6 +150,7 @@ export default function Watchlist() {
   const text = useText();
   const { width } = useWindowDimensions();
   const list = useWatchlist();
+  const user = useAuth().session?.user.id;
   const { q: query = "", sort: sortParam } = useLocalSearchParams<{
     q?: string;
     sort?: string;
@@ -276,6 +279,15 @@ export default function Watchlist() {
       }}
     >
       <View style={{ gap: phone(24), marginHorizontal: 2 }}>
+        {/* The Web shows 我的关注动态 above the list once the watchlist has loaded. */}
+        {list.ready && !list.error && user ? (
+          <FollowedStockActivity
+            key={user}
+            user={user}
+            watchlist={list.symbols}
+            revision={revision}
+          />
+        ) : null}
         {!!list.error && <Failure message={list.error} retry={list.refresh} />}
         {!list.ready && !list.error && (
           <Glass style={{ padding: 12, gap: 12 }}>
