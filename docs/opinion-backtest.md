@@ -65,7 +65,7 @@
 - 排序：至少 10 条已结算观点才显示百分比和名次；按实际命中率降序，同率先看已结算样本数，再按博主名排序。样本不足的博主列于有名次的博主之后，仍可点开查看。
 - 点进博主会把周期带到「单个博主」（`?view=creators&creator=<id>&horizon=5|20`），每行显示原观点方向、当期的实际股价涨跌、方向结果，以及原视频入口。可筛选命中、反向和持平，也可切回「发布后至今」按股票查看。
 - 接口沿用 `GET /api/v1/youtube-opinions/review/creators`，在博主列表附加每个周期的 `directional` 计数及 `min_ranking_sample`，使用版本 6 快照中的已结算观点，无需额外行情请求。排行反映所收录观点在固定周期的历史表现。
-- Web 已实现。App 2026-12-09 起有回看页（`kolvex-mobile/src/app/opinion-review.tsx`，从 YouTube 区「回看」进入，`lib/opinionReview.ts` 与 Web 逐字一致），三个视图都有（博主排行、单个博主在 `components/ReviewCreators.tsx`）；博主主页卡片待移植。后端与 Web 的 `test_opinion_review.py` 和 `opinion-review.test.cjs` 覆盖样本门槛、涨跌方向和切换周期。
+- Web 已实现。App 2026-12-09 起有回看页（`kolvex-mobile/src/app/opinion-review.tsx`，从 YouTube 区「回看」进入，`lib/opinionReview.ts` 与 Web 逐字一致），三个视图都有（博主排行、单个博主在 `components/ReviewCreators.tsx`），博主主页卡片在 `components/CreatorReviewCard.tsx`。卡片标题用的 `bullishTitle` / `bearishTitle` 曾在 Web 改写文案时被删掉、卡片显示原始 key，2026-12-09 补回，并由 Web `scripts/review-copy-keys.test.cjs` 检查评测组件用到的 key 两种语言都存在。后端与 Web 的 `test_opinion_review.py` 和 `opinion-review.test.cjs` 覆盖样本门槛、涨跌方向和切换周期。
 
 ## 界面：博主主页的个人卡片（第二期）
 
