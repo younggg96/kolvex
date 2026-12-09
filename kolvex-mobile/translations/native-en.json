@@ -2007,5 +2007,19 @@
   "这一天没有情绪日报。": "No digest for this date.",
   "查看最新一天": "Show the latest day",
   "暂时无法加载这一天的内容。": "Could not load this day.",
-  "暂时无法刷新，正在显示上次读取的内容。": "Could not refresh. Showing saved days."
+  "暂时无法刷新，正在显示上次读取的内容。": "Could not refresh. Showing saved days.",
+  "全部人物": "All people",
+  "人物": "Person",
+  "美联储官员": "Fed officials",
+  "发布时间与时区": "Publication time zones",
+  "中等影响": "Medium impact",
+  "主题与原文": "Topics and source",
+  "正在加载动态": "Loading updates",
+  "暂时无法加载动态。": "The timeline could not be loaded.",
+  "暂无动态。": "No updates yet.",
+  "全部主题": "All topics",
+  "没有符合筛选条件的动态。": "No updates match these filters.",
+  "筛选动态": "Filter updates",
+  "北京时间": "Beijing time",
+  "弗拉基米尔·普京": "Vladimir Putin"
 }

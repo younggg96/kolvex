@@ -238,5 +238,8 @@
   "输入 {0}（缓存 {1}）· 输出 {2} token": "Input {0} ({1} cached) · output {2} tokens",
   "本次回答：输入 {0} token（其中缓存命中 {1}），输出 {2} token": "This answer: {0} input tokens ({1} cache hits), {2} output tokens",
   "至少 输入 {0} · 输出 {1} token": "At least input {0} · output {1} tokens",
-  "输入 {0} · 输出 {1} token": "Input {0} · output {1} tokens"
+  "输入 {0} · 输出 {1} token": "Input {0} · output {1} tokens",
+  "昨日至今 {0} 条新动态": "{0} new updates since yesterday",
+  "{0} 条动态": "{0} updates",
+  "移除主题 {0}": "Remove topic {0}"
 }

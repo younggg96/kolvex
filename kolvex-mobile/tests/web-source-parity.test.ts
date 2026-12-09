@@ -143,6 +143,24 @@ for (const [file, names] of [
   ],
   ["xSentiment.ts", ["toSource", "toDayView"]],
   [
+    "personUpdates.ts",
+    [
+      "PERSON_UPDATE_ZONES",
+      "personUpdateTime",
+      "FED_OFFICIALS",
+      "personKey",
+      "PERSON_AVATARS",
+      "FED_SEAL_AVATAR",
+      "personAvatar",
+      "isFedOfficial",
+      "startOfYesterday",
+      "personUpdatePeople",
+      "FED_GROUP",
+      "personUpdateRail",
+      "matchesPersonFilter",
+    ],
+  ],
+  [
     "stockTrends.ts",
     [
       "REGULAR_OPEN",

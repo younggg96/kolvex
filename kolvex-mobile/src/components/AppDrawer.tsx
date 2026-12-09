@@ -48,6 +48,11 @@ const ITEMS: Item[] = [
     },
   },
   {
+    href: "/person-updates",
+    label: "动态",
+    icon: { ios: "person", android: "person", web: "person" },
+  },
+  {
     href: "/workspaces",
     label: "工作区",
     icon: { ios: "folder", android: "folder", web: "folder" },
