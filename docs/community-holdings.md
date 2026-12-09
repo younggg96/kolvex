@@ -1,6 +1,6 @@
 # 持仓社区
 
-入口：Web 侧边栏「组合与模拟 → 社区」`/dashboard/community` · 成员详情 `/dashboard/community/[userId]` · 功能开关 `community` · App 待移植
+入口：Web 侧边栏「组合与模拟 → 社区」`/dashboard/community` · 成员详情 `/dashboard/community/[userId]` · 功能开关 `community` · App `/community`（2026-12-09）
 
 > 旧的 `/community`（2026 年前的社区 / 帖子功能）仍在 `RETIRED_PRODUCT_ROUTE_PREFIXES` 里，不恢复。持仓社区是新的功能，只做持仓浏览和成员页留言，不做帖子。
 
@@ -35,7 +35,7 @@
 | Web | `app/dashboard/community/`（列表、`[userId]` 详情）、`components/community/`（`CommunityPage`、`CommunityMemberPage`、`JoinCommunityDialog`、`shared`）、`CommunityComments`（留言区）、`ManagedCommentList`（设置和后台共用的留言列表）、`components/settings/CommunityCommentsSettings.tsx`、`components/admin/CommunityCommentsManager.tsx`、`lib/portfolioCommunity.ts`（类型、接口、`communityColumns` / `communityPosition` / `removeComment` 等纯函数）；持仓表复用 `components/portfolio/EquityPositionsTable`、`OptionPositionsTable`，它们的 `columns` 参数用来去掉列（不传时投资组合页不变）、代理 `app/api/portfolio/[...path]/route.ts` 的 `community` 分支 |
 | 后端 | `app/api/routes/portfolio/community_routes.py`：`GET /portfolio/community`、`GET /portfolio/community/members/{user_id}`、`GET/PUT /portfolio/community/membership`；`community_comments_routes.py`：`GET/POST /portfolio/community/members/{user_id}/comments`（`GET` 支持 `?before=` 翻页）、`DELETE /portfolio/community/comments/{id}`、`GET /portfolio/community/comments/mine?scope=received|posted`（个人设置）、`GET /portfolio/community/admin/comments?status=active|deleted|all&q=`、`POST /portfolio/community/admin/comments/{id}/restore`（后两个用 `verify_admin`，非管理员 403）。全部需要登录；逻辑在 `app/services/portfolio/community.py`、`community_comments.py` |
 | 数据库 | 复用 `portfolio_connections` / `portfolio_accounts` / `portfolio_positions` / `user_profiles`，后端用 service role 读取并只返回清洗后的字段；`list_in_community`、`allow_comments` 存在已有的 `privacy_settings` JSONB 里。迁移 `20261205090000_portfolio_privacy_ratio_default.sql` 只改列默认值；留言新表 `portfolio_community_comments`（迁移 `20261206090000_portfolio_community_comments.sql`，开 RLS、不建客户端策略，只有后端 service role 读写） |
-| App | 待移植（见 `kolvex-mobile/MIGRATION.md`） |
+| App | `kolvex-mobile/src/app/community.tsx`、`community-member/[userId].tsx`、`components/CommunityComments.tsx`、`JoinCommunitySheet.tsx`、`lib/portfolioCommunity.ts`（纯函数与 Web 逐字一致）。App 没有投资组合持仓表，成员页每只持仓一行，只显示 `communityColumns` 允许的字段；设置里的留言管理、后台留言管理只在 Web。见 `kolvex-mobile/MIGRATION.md` 第 26 项 |
 
 ## 验证
 

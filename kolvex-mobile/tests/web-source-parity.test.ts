@@ -189,6 +189,22 @@ for (const [file, names] of [
     ],
   ],
   [
+    "portfolioCommunity.ts",
+    [
+      "COMMUNITY_SETTING_KEYS",
+      "COMMUNITY_AMOUNT_KEYS",
+      "communitySettingsFrom",
+      "sharesAmounts",
+      "holdingTicker",
+      "memberName",
+      "communityColumns",
+      "COMMENT_MAX_LENGTH",
+      "mergeCommentPages",
+      "removeComment",
+      "commentText",
+    ],
+  ],
+  [
     "stockTrends.ts",
     [
       "REGULAR_OPEN",

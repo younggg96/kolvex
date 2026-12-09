@@ -101,6 +101,11 @@ const ITEMS: Item[] = [
           label: "投资组合",
           icon: { ios: "briefcase", android: "work", web: "work" },
         } as Item,
+        {
+          href: "/community",
+          label: "社区",
+          icon: { ios: "person.3", android: "groups", web: "groups" },
+        } as Item,
       ]
     : []),
   {

@@ -96,6 +96,14 @@ function AppContent() {
               options={{ title: text("观点发布后的股价") }}
             />
             <Stack.Screen
+              name="community"
+              options={{ title: text("持仓社区") }}
+            />
+            <Stack.Screen
+              name="community-member/[userId]"
+              options={{ title: text("社区") }}
+            />
+            <Stack.Screen
               name="+not-found"
               options={{ title: text("页面未找到") }}
             />
