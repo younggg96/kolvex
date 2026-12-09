@@ -2,7 +2,7 @@
 
 > **状态：一期已在 Web 和后端实现，尚未上线；本机自动采集已在日常 Chrome 里实测采集（2026-11-27），2026-12-02 改到 Aside 浏览器后再次实测采集，尚未跑过 DeepSeek 归纳和写库。** 上线前需要在生产库应用迁移 `20261121040000_xhs_daily_sentiment.sql`，再部署后端和 Web，由管理员导入第一天的数据。
 >
-> 入口：Web `/dashboard/xhs-sentiment`（博主观点下的「小红书」，英文界面显示 RedNote）· 管理 `/dashboard/admin?tab=xhs` · 功能开关 `youtubeOpinions` · App 待移植
+> 入口：Web `/dashboard/xhs-sentiment`（博主观点下的「小红书」，英文界面显示 RedNote）· 管理 `/dashboard/admin?tab=xhs` · 功能开关 `youtubeOpinions` · App `(tabs)/opinions`（2026-12-09）
 
 ## 1. 定位
 
@@ -252,7 +252,7 @@ v1 最大的变化是：从「帖子列表 + 汇总」改成「汇总 + 话题�
 | Web | 页面 `app/dashboard/xhs-sentiment/page.tsx` → `components/xhs/XhsSentimentPage.tsx`；单日内容 `components/xhs/XhsDayView.tsx`（阅读页和后台预览共用）；数据与计算 `lib/xhsSentiment.ts`；代理 `app/api/xhs-sentiment/route.ts`、`app/api/xhs-sentiment/[date]/route.ts`、`app/api/admin/xhs-sentiment/route.ts`；后台 `components/admin/XhsSentimentImporter.tsx`；导航 `components/layout/navItems.ts` 的 `OPINION_SOURCES`；测试 `scripts/xhs-sentiment.test.cjs` |
 | 入库公共函数 | `app/services/xhs_sentiment_store.py`（`upsert_days`），管理员导入和自动采集共用 |
 | 自动采集 | `side-projects/xhs-daily/`，见 7.1 |
-| App | 未实现，已登记在 `kolvex-mobile/MIGRATION.md` |
+| App | 2026-12-09 已移植（只读）：`kolvex-mobile/src/components/SentimentDigest.tsx`，两个平台共用；趋势图点选某天在图下显示读数（Web 为悬停提示）；见 `kolvex-mobile/MIGRATION.md` 第 13、20 项 |
 
 接口（统一前缀 `/api/v1`）：
 

@@ -1,6 +1,6 @@
 // The Web's X opinions page (components/x/XContentExplorer + XCreatorSummaries) at phone
 // size: creators with their AI briefs, then the original posts as one list card.
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Image, Linking, Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -110,7 +110,14 @@ function OpenLink({ url, label }: { url: string; label: string }) {
   );
 }
 
-export function XOverview({ revision }: { revision: number }) {
+export function XOverview({
+  revision,
+  tabs,
+}: {
+  revision: number;
+  /** The posts / daily sentiment switch, under the heading as on the Web. */
+  tabs?: ReactNode;
+}) {
   const [author, setAuthor] = useState("");
   return (
     <>
@@ -119,6 +126,7 @@ export function XOverview({ revision }: { revision: number }) {
           X 博主观点
         </Copy>
       </View>
+      {tabs}
       <Creators revision={revision} author={author} onAuthor={setAuthor} />
       <Posts key={author} revision={revision} author={author} />
     </>

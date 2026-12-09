@@ -125,6 +125,23 @@ for (const [file, names] of [
     ],
   ],
   [
+    "xhsSentiment.ts",
+    [
+      "XHS_STANCES",
+      "stanceLabel",
+      "countsTotal",
+      "stanceShares",
+      "dominantStance",
+      "negativeCount",
+      "neighbours",
+      "isIsoDate",
+      "canOpenXhsSource",
+      "marketWindow",
+      "dailyChanges",
+    ],
+  ],
+  ["xSentiment.ts", ["toSource", "toDayView"]],
+  [
     "stockTrends.ts",
     [
       "REGULAR_OPEN",
