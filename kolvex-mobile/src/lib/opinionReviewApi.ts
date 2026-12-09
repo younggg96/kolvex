@@ -4,7 +4,12 @@
 // languages stay the Web's own wording.
 import { ApiError, apiRequest } from "./http";
 import { translate, type UILocale } from "./translation";
-import type { OpinionReview, ReviewBinOpinions } from "./opinionReview";
+import type {
+  CreatorOpinions,
+  OpinionReview,
+  ReviewBinOpinions,
+  ReviewCreators,
+} from "./opinionReview";
 
 const REVIEW_TEXT: Record<string, string> = {
   tab: "回看",
@@ -197,5 +202,39 @@ export function readReviewBin(query: string, signal: AbortSignal) {
     {
       signal,
     },
+  );
+}
+
+/** Every creator with opinions, with 5 / 20 session directional counts for the ranking. */
+export async function readReviewCreators(
+  signal: AbortSignal,
+): Promise<ReviewCreators | { building: true }> {
+  try {
+    return await apiRequest<ReviewCreators>(
+      "/youtube-opinions/review/creators",
+      {
+        signal,
+        timeout: 60_000,
+      },
+    );
+  } catch (error) {
+    if (
+      error instanceof ApiError &&
+      error.status === 503 &&
+      error.detail === "building"
+    )
+      return { building: true };
+    throw error;
+  }
+}
+
+/** One creator's opinions with the move since each and the 5 / 20 session moves. */
+export function readReviewCreatorOpinions(
+  channelId: string,
+  signal: AbortSignal,
+) {
+  return apiRequest<CreatorOpinions>(
+    `/youtube-opinions/review/creators/${encodeURIComponent(channelId)}`,
+    { signal, timeout: 60_000 },
   );
 }
