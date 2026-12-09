@@ -1,5 +1,6 @@
 import type { ProgressEvent } from "./contentTypes";
-import { apiResponse } from "./http";
+import { freeQuotaError } from "./freeAllowance";
+import { ApiError, apiResponse } from "./http";
 export async function consumeEvents(
   response: Response,
   onEvent: (event: ProgressEvent) => void,
@@ -18,7 +19,10 @@ export async function consumeEvents(
     if (!data || data === "[DONE]") return;
     const event = JSON.parse(data) as ProgressEvent;
     if (event.type === "error")
-      throw new Error("AI 回复中断。请刷新对话确认已保存的内容。");
+      throw (
+        freeQuotaError(event.code) ??
+        new Error("AI 回复中断。请刷新对话确认已保存的内容。")
+      );
     if (event.type === "done") completed = true;
     onEvent(event);
   }
@@ -69,6 +73,12 @@ export async function sendChat(
       stream: true,
       timeout: 180000,
     },
-  );
+  ).catch((error: unknown) => {
+    // A turn the weekly free allowance refuses before it starts (429 / 503 with a code).
+    throw (
+      (error instanceof ApiError ? freeQuotaError(error.detail) : undefined) ??
+      error
+    );
+  });
   await consumeEvents(response, onEvent);
 }

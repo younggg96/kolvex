@@ -1,6 +1,6 @@
 // The shared model picker: a native bottom sheet that sizes to its content,
 // with the current model, a scrolling list of models and a Done button.
-// Pair it with useModelProviders to know which models have an API key.
+// Pair it with useModelProviders to know which models have an API key or are free this week.
 import {
   ActivityIndicator,
   Platform,
@@ -13,30 +13,60 @@ import { BottomSheet, RNHostView } from "@expo/ui";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { MODEL_CONFIGS } from "../lib/aiModels";
+import type { AvailableProviders, FreeAllowance } from "../lib/freeAllowance";
+import { formatTokens } from "../lib/tokenUsage";
 import { apiRequest } from "../lib/http";
 import { useResource } from "../lib/useResource";
 import { useTheme } from "../lib/theme";
+import { usePreferences } from "../state/Preferences";
 import { Copy, Failure, phone, useLiquidGlass } from "./UI";
 
-export function useModelProviders(user?: string) {
-  return useResource(`providers:${user ?? ""}`, (signal) =>
+/** `revision` re-reads availability, e.g. after a turn hits the weekly free allowance. */
+export function useModelProviders(user?: string, revision = 0) {
+  return useResource(`providers:${user ?? ""}:${revision}`, (signal) =>
     user
-      ? apiRequest<{ available_providers: string[] }>(
-          "/user-api-keys/available-providers",
-          { signal, authenticated: true, expectedUser: user },
-        )
-      : Promise.resolve({ available_providers: [] as string[] }),
+      ? apiRequest<AvailableProviders>("/user-api-keys/available-providers", {
+          signal,
+          authenticated: true,
+          expectedUser: user,
+        })
+      : Promise.resolve<AvailableProviders>({ available_providers: [] }),
+  );
+}
+
+/** The Web's menu header: this week's share used and token counts. */
+function AllowanceSummary({ allowance }: { allowance: FreeAllowance }) {
+  const { locale } = usePreferences();
+  const intl = locale === "en" ? "en-US" : "zh-CN";
+  const tokens = allowance.tokens;
+  return (
+    <View style={{ paddingHorizontal: 10, paddingTop: 4, paddingBottom: 6 }}>
+      <Copy size={11} muted>
+        {allowance.exhausted
+          ? "本周免费额度已用完，每周一重置"
+          : `本周免费额度已用 ${allowance.used_percent}%，每周一重置`}
+      </Copy>
+      {tokens ? (
+        <Copy size={11} muted>
+          {`输入 ${formatTokens(tokens.input_tokens, intl)}（缓存 ${formatTokens(tokens.cached_input_tokens, intl)}）· 输出 ${formatTokens(tokens.output_tokens, intl)} token`}
+        </Copy>
+      ) : null}
+    </View>
   );
 }
 
 function ModelMenu({
   value,
   available,
+  isFree,
+  allowance,
   onChange,
   onOpenKeys,
 }: {
   value: string;
   available: (id: string) => boolean;
+  isFree: (id: string) => boolean;
+  allowance: FreeAllowance | null;
   onChange: (id: string) => void;
   onOpenKeys: () => void;
 }) {
@@ -44,6 +74,7 @@ function ModelMenu({
   const any = MODEL_CONFIGS.some((m) => available(m.id));
   return (
     <>
+      {allowance ? <AllowanceSummary allowance={allowance} /> : null}
       {!any && (
         <Pressable
           accessibilityRole="link"
@@ -102,7 +133,21 @@ function ModelMenu({
                 {model.name}
               </Copy>
             </View>
-            {model.isPro && ok && (
+            {isFree(model.id) ? (
+              <View
+                style={{
+                  paddingHorizontal: 6,
+                  paddingVertical: 1,
+                  borderRadius: 999,
+                  backgroundColor: `${t.accent}1A`,
+                }}
+              >
+                <Copy size={11} bold color={t.accent}>
+                  免费
+                </Copy>
+              </View>
+            ) : null}
+            {model.isPro && ok && !isFree(model.id) && (
               <View
                 style={{
                   paddingHorizontal: 6,
@@ -126,6 +171,8 @@ function ModelMenu({
 export function ModelSheet({
   draft,
   available,
+  isFree,
+  allowance,
   loading,
   error,
   onRetry,
@@ -135,6 +182,8 @@ export function ModelSheet({
 }: {
   draft: string | null;
   available: (id: string) => boolean;
+  isFree: (id: string) => boolean;
+  allowance: FreeAllowance | null;
   loading: boolean;
   error?: string;
   onRetry: () => void;
@@ -208,6 +257,8 @@ export function ModelSheet({
                 <ModelMenu
                   value={draft ?? ""}
                   available={available}
+                  isFree={isFree}
+                  allowance={allowance}
                   onChange={onChange}
                   onOpenKeys={() => {
                     onClose();
