@@ -52,17 +52,24 @@ Vercel 会自动检测 Next.js 项目并部署。
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase 匿名密钥    |
 | `NEXT_PUBLIC_BACKEND_API_URL`   | Railway 后端 API URL |
 
-#### Vercel 配置文件（可选）
+#### Vercel 配置文件
 
-如果需要自定义配置，可以在 `kolvex-frontend-web-nextjs/vercel.json` 中添加：
+`kolvex-frontend-web-nextjs/vercel.json` 里只有 `ignoreCommand`：
 
 ```json
 {
-  "framework": "nextjs",
-  "buildCommand": "npm run build",
-  "outputDirectory": ".next"
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- ."
 }
 ```
+
+命令在 Root Directory 里执行。最新一个提交没有改动 `kolvex-frontend-web-nextjs/` 时退出码为 0，Vercel 跳过这次构建（部署显示 Ignored，线上保持上一版）；有改动或拿不到 `HEAD^` 时照常构建。
+
+为什么需要：公开页面（`/stocks`、`/research`、`sitemap.xml`、`llms.txt` 等）是 ISR，构建时会请求线上后端（见 [public-reading.md](../docs/public-reading.md#rendering-cost)）。每次 push 到 main，Railway 也会重新部署后端；后端切换实例的那几十秒里，构建请求失败，`npm run build` 退出 1。2026-12-10 只改 App 的 #77、#81 就因此部署失败。跳过与 Web 无关的提交后，这种重叠只会在改了 Web 的提交里发生。
+
+注意：
+- 只看最新一个提交。main 用 squash merge，一个 PR 就是一个提交，所以够用；PR 预览如果最后一个提交没改 Web，也会跳过预览。
+- Web 构建不读取本目录以外的文件。以后如果 Web 要引用仓库其他目录的文件，需要把那个目录也加进 `git diff` 的路径里。
+- Vercel 项目设置里的 Ignored Build Step 会被这个文件覆盖。
 
 ---
 
