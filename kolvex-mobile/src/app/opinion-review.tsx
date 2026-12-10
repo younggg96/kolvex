@@ -2,15 +2,19 @@
 // after every creator's bullish and bearish calls versus SPY, per holding period. Same order as
 // the Web: holding period, the bullish and bearish cards (excess return, stock vs market, beat
 // share, excess-return histogram whose bars open their opinions), the SPY backdrop, the
-// confidence / strength breakdown, then the sample footer. The 博主排行 and 单个博主 views are
-// not ported yet (MIGRATION item 8). Differences: cards stack, ⓘ notes expand in place.
+// confidence / strength breakdown, then the sample footer. The 博主排行 and 单个博主 views live
+// in components/ReviewCreators.tsx; ?view=, ?creator= and ?horizon= open them as the Web's
+// query string does. Differences: cards stack, ⓘ notes expand in place.
 import { useEffect, useState, type ReactNode } from "react";
-import { Linking, Pressable, View, type LayoutChangeEvent } from "react-native";
-import { router } from "expo-router";
-import { SymbolView } from "expo-symbols";
+import { Pressable, View, type LayoutChangeEvent } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
 import Svg, { G, Polyline, Rect } from "react-native-svg";
 import { BackHeader } from "../components/BackHeader";
 import { CompanyLogo } from "../components/CompanyLogo";
+import {
+  CreatorOpinionsReview,
+  CreatorRanking,
+} from "../components/ReviewCreators";
 import { Filters } from "../components/Content";
 import {
   Button,
@@ -22,7 +26,6 @@ import {
   Skeleton,
   phone,
 } from "../components/UI";
-import { safeExternal } from "../lib/links";
 import { formatOpinionDate } from "../lib/opinionDates";
 import { outcomeTone, signedPercent } from "../lib/opinionOutcome";
 import {
@@ -34,106 +37,32 @@ import {
   callDirection,
   histogramHeights,
   horizonLabel,
-  reviewFigure,
   segmentLabel,
   zeroPosition,
   type OpinionReview,
   type ReviewHistogramBin,
   type ReviewSegment,
+  readRankingHorizon,
+  readReviewRoute,
   type ReviewSentiment,
+  type RankingHorizon,
   type ReviewStats,
+  type ReviewView,
 } from "../lib/opinionReview";
-import {
-  readOpinionReview,
-  readReviewBin,
-  reviewT,
-} from "../lib/opinionReviewApi";
+import { readOpinionReview, readReviewBin } from "../lib/opinionReviewApi";
 import { useTheme } from "../lib/theme";
+import {
+  Chip,
+  Figure,
+  Info,
+  SentimentBadge,
+  Text,
+  Tile,
+  VideoLink,
+  useReview,
+} from "../components/ReviewParts";
 import { useResource } from "../lib/useResource";
-import { usePreferences } from "../state/Preferences";
 
-function useReview() {
-  const { locale } = usePreferences();
-  return {
-    t: reviewT(locale),
-    locale,
-    intl: locale === "en" ? "en-US" : "zh-CN",
-  };
-}
-
-function useToneColor() {
-  const t = useTheme();
-  return (tone: "positive" | "negative" | "flat") =>
-    tone === "positive" ? t.accent : tone === "negative" ? t.negative : t.text;
-}
-
-/** Plain text from the Web's strings, already in the reader's language. */
-function Text({
-  children,
-  size = 14,
-  muted,
-  bold,
-  color,
-}: {
-  children: string;
-  size?: number;
-  muted?: boolean;
-  bold?: boolean;
-  color?: string;
-}) {
-  return (
-    <Copy size={size} muted={muted} bold={bold} color={color} localize={false}>
-      {children}
-    </Copy>
-  );
-}
-
-/** The Web's InfoTip: an ⓘ that opens its note in place. */
-function Info({ label, children }: { label: string; children: string }) {
-  const t = useTheme();
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ expanded: open }}
-        hitSlop={12}
-        onPress={() => setOpen((value) => !value)}
-      >
-        <SymbolView
-          name={{ ios: "info.circle", android: "info", web: "info" }}
-          size={13}
-          tintColor={t.secondary}
-        />
-      </Pressable>
-      {open ? (
-        <View
-          style={{
-            width: "100%",
-            padding: 10,
-            borderRadius: 10,
-            backgroundColor: t.tint,
-          }}
-        >
-          <Text size={12}>{children}</Text>
-        </View>
-      ) : null}
-    </>
-  );
-}
-
-function Figure({ value, size = 14 }: { value: number; size?: number }) {
-  const color = useToneColor();
-  const figure = reviewFigure(value);
-  return (
-    <Text size={size} bold color={color(figure.tone)}>
-      {figure.text}
-    </Text>
-  );
-}
-
-/** The Web's MoveRow: a move drawn from a centre line, left down and right up. */
 function MoveRow({
   label,
   value,
@@ -307,77 +236,6 @@ function Histogram({
   );
 }
 
-function SentimentBadge({ sentiment }: { sentiment: ReviewSentiment }) {
-  const t = useTheme();
-  const { t: rt } = useReview();
-  const color = sentiment === "bullish" ? t.accent : t.negative;
-  return (
-    <View
-      style={{
-        paddingHorizontal: 6,
-        paddingVertical: 1,
-        borderRadius: 4,
-        backgroundColor: `${color}1A`,
-      }}
-    >
-      <Text size={11} bold color={color}>
-        {rt(`youtubeOpinions.review.${sentiment}`)}
-      </Text>
-    </View>
-  );
-}
-
-function Chip({ children }: { children: string }) {
-  const t = useTheme();
-  return (
-    <View
-      style={{
-        paddingHorizontal: 6,
-        paddingVertical: 1,
-        borderRadius: 4,
-        backgroundColor: t.tint,
-      }}
-    >
-      <Text size={11} bold>
-        {children}
-      </Text>
-    </View>
-  );
-}
-
-/** The Web's Tile: a labelled figure; the sign or word states direction, colour only helps. */
-function Tile({
-  label,
-  value,
-  tone = "flat",
-}: {
-  label: string;
-  value: string;
-  tone?: "positive" | "negative" | "flat";
-}) {
-  const t = useTheme();
-  const color = useToneColor();
-  return (
-    <View
-      style={{
-        flex: 1,
-        minWidth: 0,
-        paddingHorizontal: 10,
-        paddingVertical: 8,
-        borderRadius: 8,
-        backgroundColor: t.tint,
-      }}
-    >
-      <Copy size={11} muted lines={1} localize={false}>
-        {label}
-      </Copy>
-      <Text size={14} bold color={color(tone)}>
-        {value}
-      </Text>
-    </View>
-  );
-}
-
 const LIST_STEP = 10;
 
 /** The opinions behind one bar, each with its stock, the market and the gap. Newest first. */
@@ -449,7 +307,6 @@ function BinOpinions({
       ) : (
         <>
           {data.opinions.slice(0, shown).map((item, index) => {
-            const video = item.video_url ? safeExternal(item.video_url) : null;
             const direction =
               item.ticker === data.benchmark
                 ? callDirection(item.sentiment, item.return_pct)
@@ -507,29 +364,9 @@ function BinOpinions({
                   <Text size={12} muted>
                     {formatOpinionDate(item.published_at, intl)}
                   </Text>
-                  {video ? (
-                    <Pressable
-                      accessibilityRole="link"
-                      accessibilityLabel={rt(
-                        "youtubeOpinions.review.watchVideo",
-                      )}
-                      hitSlop={10}
-                      onPress={() =>
-                        void Linking.openURL(video).catch(() => {})
-                      }
-                      style={{ marginLeft: "auto" }}
-                    >
-                      <SymbolView
-                        name={{
-                          ios: "play.circle",
-                          android: "play_circle",
-                          web: "play_circle",
-                        }}
-                        size={18}
-                        tintColor={t.secondary}
-                      />
-                    </Pressable>
-                  ) : null}
+                  <View style={{ marginLeft: "auto" }}>
+                    <VideoLink url={item.video_url} />
+                  </View>
                 </View>
                 {direction ? (
                   <View style={{ flexDirection: "row", gap: 8 }}>
@@ -963,6 +800,37 @@ function ReviewSkeleton({ label }: { label: string }) {
 
 export default function OpinionReviewScreen() {
   const { t: rt, intl } = useReview();
+  const params = useLocalSearchParams<{
+    view?: string;
+    creator?: string;
+    horizon?: string;
+  }>();
+  const query = new URLSearchParams(
+    Object.entries(params).filter(
+      (entry): entry is [string, string] => typeof entry[1] === "string",
+    ),
+  ).toString();
+  // The Web's readReviewRoute / readRankingHorizon, read once from the link.
+  const [route] = useState(() => readReviewRoute(query));
+  const [initialHorizon] = useState(() => readRankingHorizon(query));
+  const [view, setView] = useState<ReviewView>(route.view);
+  const [creator, setCreator] = useState<string | null>(route.creator);
+  const [rankingHorizon, setRankingHorizon] = useState<RankingHorizon>(
+    initialHorizon ?? "20",
+  );
+  const [creatorHorizon, setCreatorHorizon] = useState<RankingHorizon | null>(
+    route.view === "creators" ? initialHorizon : null,
+  );
+  const showView = (
+    next: ReviewView,
+    channelId: string | null = creator,
+    horizon = next === "ranking" ? rankingHorizon : creatorHorizon,
+  ) => {
+    setView(next);
+    setCreator(channelId);
+    if (next === "ranking" && horizon) setRankingHorizon(horizon);
+    if (next === "creators") setCreatorHorizon(horizon);
+  };
   const [days, setDays] = useState("20");
   const [sentiment, setSentiment] = useState<ReviewSentiment>("bullish");
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -1139,25 +1007,54 @@ export default function OpinionReviewScreen() {
       onRefresh={resource.refresh}
       refreshing={resource.loading && !!review}
     >
-      <View
-        style={{
-          flexDirection: "row",
-          flexWrap: "wrap",
-          alignItems: "center",
-          gap: 4,
-        }}
-      >
-        <Text size={12} muted>
-          {rt("youtubeOpinions.review.howLabel")}
-        </Text>
-        <Info label={rt("youtubeOpinions.review.howLabel")}>
-          {rt("youtubeOpinions.review.how", {
-            benchmark: review?.benchmark ?? "SPY",
-            min: String(review?.min_group ?? 30),
-          })}
-        </Info>
-      </View>
-      {body}
+      {view === "all" ? (
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: 4,
+          }}
+        >
+          <Text size={12} muted>
+            {rt("youtubeOpinions.review.howLabel")}
+          </Text>
+          <Info label={rt("youtubeOpinions.review.howLabel")}>
+            {rt("youtubeOpinions.review.how", {
+              benchmark: review?.benchmark ?? "SPY",
+              min: String(review?.min_group ?? 30),
+            })}
+          </Info>
+        </View>
+      ) : null}
+      <Filters
+        size="sm"
+        value={view}
+        onChange={(next) => showView(next as ReviewView)}
+        values={[
+          ["all", rt("youtubeOpinions.review.viewAll")],
+          ["ranking", rt("youtubeOpinions.review.viewRanking")],
+          ["creators", rt("youtubeOpinions.review.viewCreator")],
+        ]}
+      />
+      {view === "ranking" ? (
+        <CreatorRanking
+          horizon={rankingHorizon}
+          onHorizon={(value) => showView("ranking", creator, value)}
+          onCreator={(channelId) =>
+            showView("creators", channelId, rankingHorizon)
+          }
+        />
+      ) : view === "creators" ? (
+        <CreatorOpinionsReview
+          channelId={creator}
+          onChannel={(channelId) => showView("creators", channelId)}
+          horizon={creatorHorizon}
+          onHorizon={(value) => showView("creators", creator, value)}
+        />
+      ) : (
+        body
+      )}
     </Page>
   );
 }
