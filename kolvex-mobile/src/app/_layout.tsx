@@ -92,6 +92,10 @@ function AppContent() {
             />
             <Stack.Screen name="macro" options={{ title: text("宏观指标") }} />
             <Stack.Screen
+              name="opinion-review"
+              options={{ title: text("观点发布后的股价") }}
+            />
+            <Stack.Screen
               name="+not-found"
               options={{ title: text("页面未找到") }}
             />
