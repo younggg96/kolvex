@@ -56,6 +56,8 @@ Web 自选股页按股票汇总美东近 7 日的 YouTube 观点和从今天起 
 
 观点使用 `GET /api/v1/youtube-opinions/activity?date_from=…&date_to=…`，查询最多 35 个自然日的观点，方便用较早的同一位博主、同一只股票的明确看多／看空观点判断转向。日程来自已登录的 `GET /api/v1/market/events`。自选与持仓的交集在客户端计算，公开观点接口无需提供账户、自选股或持仓列表。来源失败时可重试，另一来源的数据仍可阅读。
 
+App 2026-12-09 起在自选股页顶部显示同样的区块（`kolvex-mobile/src/components/FollowedStockActivity.tsx`），直接请求 FastAPI 的同两个接口，匹配同样在本地完成；范围记在页面状态里，不写进链接。
+
 ## Legacy migration
 
 Read `kolvex:watchlist`, falling back to `kolvex:reddit-watchlist` only when the

@@ -2021,5 +2021,17 @@
   "没有符合筛选条件的动态。": "No updates match these filters.",
   "筛选动态": "Filter updates",
   "北京时间": "Beijing time",
-  "弗拉基米尔·普京": "Vladimir Putin"
+  "弗拉基米尔·普京": "Vladimir Putin",
+  "未评估": "Not assessed",
+  "有观点转向": "Direction changed",
+  "此前出处": "Earlier source",
+  "我的关注动态": "Followed stock activity",
+  "正在加载关注动态": "Loading followed stock activity",
+  "持仓暂不可用。": "Holdings unavailable.",
+  "博主观点暂不可用。": "Creator opinions unavailable.",
+  "财报日历暂不可用。": "Earnings calendar unavailable.",
+  "这段时间暂无已收录的观点或财报日程。": "No covered opinions or earnings dates in this window.",
+  "暂无可跟踪的股票持仓。": "No stock holdings to follow.",
+  "添加自选股后，这里会显示相关动态。": "Add a stock to see its activity here.",
+  "查看更多股票": "Show more stocks"
 }

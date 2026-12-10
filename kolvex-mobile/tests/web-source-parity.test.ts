@@ -160,6 +160,7 @@ for (const [file, names] of [
       "matchesPersonFilter",
     ],
   ],
+  ["opinionActivity.ts", ["recentOpinionUpdates", "opinionVideoUrl"]],
   [
     "stockTrends.ts",
     [
