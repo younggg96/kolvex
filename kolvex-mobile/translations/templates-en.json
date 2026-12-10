@@ -216,5 +216,22 @@
   "覆盖股票：{0}": "Coverage: {0}",
   "部分数据源失败：{0}。保留的旧条目已标注过期。": "Some sources failed: {0}. Retained rows are labelled stale.",
   "当前快照没有 {0} 的进行中事件。": "No active events for {0} in the current snapshot.",
-  "Polymarket · 采集时间：{0}": "Polymarket · Collected: {0}"
+  "Polymarket · 采集时间：{0}": "Polymarket · Collected: {0}",
+  "恐慌 + 看空 {0}%": "Fear + Bearish {0}%",
+  "看多 {0}%": "Bullish {0}%",
+  "共 {0} 条": "{0} posts",
+  "Kolvex 跟踪的 {0} 个 X 账号当天发布的 {1} 条股票相关推文，按正文判断情绪，不代表 X 全站。": "{1} stock-related posts that day from {0} tracked X accounts, classified by post text. Not all of X.",
+  "在「{0}」下找到 {1} 条帖子，按标题判断情绪，不代表小红书全部内容。": "{1} posts found by searching {0}, classified by title. Not all of Xiaohongshu.",
+  "在「{0}」下找到 {1} 条帖子，按正文判断情绪，不代表小红书全部内容。": "{1} posts found by searching {0}, classified by post text. Not all of Xiaohongshu.",
+  "评论：抽样 {0} 条热评。": "Comments: {0} top comments sampled.",
+  "恐慌 + 看空 {0}% · 共 {1} 条": "Fear + bearish {0}% · {1} posts",
+  "近 {0} 小时": "Last {0}h",
+  "（{0} 条）": "({0})",
+  "{0} 条回复": "{0} replies",
+  "{0} 条评论": "{0} comments",
+  "{0} 赞": "{0} likes",
+  "{0} 帖": "{0} posts",
+  "{0} 评论": "{0} comments",
+  "采集于 {0}": "Collected {0}",
+  "传言（{0} 条）": "Rumours ({0})"
 }

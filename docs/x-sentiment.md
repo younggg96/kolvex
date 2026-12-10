@@ -2,7 +2,7 @@
 
 > **状态：Web 和后端已实现（2026-11-28），尚未上线。** 上线前需要在生产库应用迁移 `20261128090000_x_daily_sentiment.sql`，部署后端和 Web，并在本机重新执行 `./side-projects/x-posts/run.sh install`，让 X 采集运行目录拿到新代码。
 >
-> 入口：Web `/dashboard/x-opinions/sentiment`（X 博主观点页顶部「推文 / 每日情绪」切换）· 功能开关 `youtubeOpinions` · App 待移植
+> 入口：Web `/dashboard/x-opinions/sentiment`（X 博主观点页顶部「推文 / 每日情绪」切换）· 功能开关 `youtubeOpinions` · App `(tabs)/opinions`（2026-12-09）
 
 ## 1. 定位
 
@@ -77,7 +77,7 @@
 | 后端 | 生成 `app/services/x_daily_sentiment.py`；校验 `app/schemas/x_sentiment.py`（复用小红书的五档、文本长度等定义）；路由 `app/api/routes/x_sentiment.py`；测试 `tests/test_x_sentiment.py` |
 | 本机 | `side-projects/x-posts/sync.py` 的 `post_process` 新增 `daily_sentiment` 一步，`backfill_sentiment` 补历史日期；`workflow.py` 新增 `sentiment` 命令，安装时把上述后端文件和 `pydantic` 一起复制到运行目录 |
 | Web | 页面 `app/dashboard/x-opinions/sentiment/page.tsx` → `components/x/XSentimentPage.tsx`，复用 `components/xhs/XhsSentimentPage.tsx` 和 `XhsDayView.tsx`（`platform="x"`）；切换 `components/x/XViewTabs.tsx`（推文页也显示）；数据与适配 `lib/xSentiment.ts`（`toDayView` 把 X 的一天转成共用的视图结构）；代理 `app/api/x-sentiment/route.ts`、`app/api/x-sentiment/[date]/route.ts`；测试 `scripts/xhs-sentiment.test.cjs` |
-| App | 未实现，已登记在 `kolvex-mobile/MIGRATION.md` |
+| App | 2026-12-09 已移植（只读）：`kolvex-mobile/src/components/SentimentDigest.tsx`，两个平台共用；趋势图点选某天在图下显示读数（Web 为悬停提示）；见 `kolvex-mobile/MIGRATION.md` 第 13、20 项 |
 
 接口（前缀 `/api/v1`，公开）：
 
