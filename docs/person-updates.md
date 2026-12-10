@@ -45,7 +45,7 @@
 - `GET /api/v1/person-updates` 公开读取，两处时间线打开时按需请求。
 - `POST /api/v1/admin/person-updates/validate`、`POST /api/v1/admin/person-updates`（批量或单条 upsert）、`DELETE /api/v1/admin/person-updates/{id}` 与 `PUT /api/v1/admin/person-updates/avatars`（`{person, avatar_url}`，`avatar_url` 为 `null` 时移除）通过 Next.js 代理转发，并沿用 FastAPI 的 `verify_admin`。删除不存在的 ID 返回 404。
 - 数据库迁移 `20261118123410_person_updates.sql` 创建唯一内容表 `public.person_updates`。迁移 `20261118192108_person_updates_avatar.sql` 在同一张表新增可空头像列。迁移 `20261119090000_person_updates_delete.sql` 给 `service_role` 增加删除权限。迁移 `20261123160000_person_avatars.sql` 新建 `public.person_avatars`（按英文名小写、合并空格、去掉中间名缩写作为 `person_key`），并预置特朗普的维基百科头像。公开时间线为每条动态附上 `profile_avatar_url`；该表读取失败时时间线照常返回，只是不带后台头像。两张表都启用 RLS，只有后台 `service_role` 具备读写所需权限。
-- 当前为 Web 功能，App 可通过浏览器访问公开页。
+- App 2026-12-09 起在菜单「动态」（`kolvex-mobile/src/app/(more)/person-updates.tsx`）只读显示：头像栏、筛选、时间线与时区展开；时间线每次显示 30 条（「显示更多」），暂无分享按钮。`src/lib/personUpdates.ts` 与 Web 逐字一致（parity 测试检查），站内固定头像打包在 `kolvex-mobile/assets/person-updates/`，Web 新增固定头像时两边都要加。后台编辑仍只在 Web。
 
 ## AI 聊天
 
