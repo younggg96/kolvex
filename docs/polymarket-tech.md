@@ -58,7 +58,7 @@ Redis 不可用时退为进程内缓存／锁。整轮50秒超时，单请求10�
 | 后端 | `app/services/polymarket_tech.py`、`app/api/routes/polymarket_tech.py`、`main.py` |
 | 接口 | 已注册且需登录的 `GET /api/v1/market/polymarket-tech`，private/no-store |
 | Web | `components/decision/PolymarketTechMarkets.tsx`、`lib/polymarketTech.ts`、`app/api/market/polymarket-tech/route.ts` |
-| App | 待移植，见 `kolvex-mobile/MIGRATION.md`；直接读取共享后端 |
+| App | `kolvex-mobile/src/components/PolymarketTechMarkets.tsx`、`src/lib/polymarketTech.ts`；`/macro` 页，直接读取共享后端 |
 | 数据库 | 不涉及迁移或生产写入，仅 Redis／进程内快照 |
 
 ## 验证
@@ -66,7 +66,7 @@ Redis 不可用时退为进程内缓存／锁。整轮50秒超时，单请求10�
 - 采集器本地只读访问官方 API 成功，得到真实事件与价格。
 - 后端：`venv/bin/python -m pytest tests/test_polymarket_tech.py tests/test_fedwatch.py tests/test_economic_indicators.py`。
 - Web：lint、TypeScript、`scripts/polymarket-tech.test.cjs` 及宏观指标/FedWatch相关测试。
-- 未验证：部署后的 worker 长期运行、真实账号登录后的端到端链路；App 尚未实现。
+- 未验证：部署后的 worker 长期运行、真实账号登录后的端到端链路；App 已在模拟器里用真实数据看过列表（未点开股票筛选和来源详情）。
 
 浏览器验证使用已采集的官方快照和临时隔离路由，已移除临时路由：
 桌面和390px宽度、浅色/深色、zh/en、无横向溢出、10→20条加载更多、

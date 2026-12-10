@@ -25,6 +25,7 @@ const roles: Record<Mode, Record<string, string>> = {
     chartUp: "chart-up",
     chartDown: "chart-down",
     warning: "warning",
+    compare: "compare-1",
   },
   dark: {
     background: "background",
@@ -40,6 +41,7 @@ const roles: Record<Mode, Record<string, string>> = {
     chartUp: "chart-up",
     chartDown: "chart-down",
     warning: "warning",
+    compare: "compare-1",
   },
 };
 function block(selector: string) {

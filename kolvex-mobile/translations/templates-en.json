@@ -204,5 +204,17 @@
   "{0} 个出处": "{0} sources",
   "基于 {0} 条观点中的 {1} 条": "Based on {1} of {0} opinions",
   "基于 {0} 条观点": "Based on {0} opinions",
-  "之后新增 {0} 条观点未纳入": "{0} newer opinions not included"
+  "之后新增 {0} 条观点未纳入": "{0} newer opinions not included",
+  "预期利率 {0}": "Expected rate {0}",
+  "最可能 {0} · {1}%": "Most likely {0} · {1}%",
+  "议息决议：{0}": "Decision: {0}",
+  "降息 25 基点：{0} · 降息 50+ 基点：{1}": "25 bp cut: {0} · 50+ bp cut: {1}",
+  "来源时间：{0} CT": "Source time: {0} CT",
+  "24小时成交量 USD {0}": "24h volume USD {0}",
+  "截止 {0}": "Ends {0}",
+  "来源记录更新：{0}": "Provider record updated: {0}",
+  "覆盖股票：{0}": "Coverage: {0}",
+  "部分数据源失败：{0}。保留的旧条目已标注过期。": "Some sources failed: {0}. Retained rows are labelled stale.",
+  "当前快照没有 {0} 的进行中事件。": "No active events for {0} in the current snapshot.",
+  "Polymarket · 采集时间：{0}": "Polymarket · Collected: {0}"
 }
