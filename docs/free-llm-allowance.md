@@ -78,6 +78,15 @@ group by user_id, week_start
 order by week_start desc, yuan desc;
 ```
 
+## App
+
+Since 2026-12-09 the chat model sheet (`kolvex-mobile/src/components/ModelSheet.tsx`)
+matches the Web: the free model is enabled with the 免费 badge, the sheet shows the
+share used and this week's tokens, the composer picks the first usable model and
+shows the exhausted notice with a link to Settings → API keys, quota errors are
+shown by `code`, and each saved answer shows its token count. See
+`kolvex-mobile/MIGRATION.md` item 14.
+
 ## Known limits
 
 - The check runs before each model call, so a turn already in progress can

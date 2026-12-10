@@ -26,6 +26,8 @@ import { demoMode } from "../../lib/config";
 import { isSymbol } from "../../lib/models";
 import { useResource } from "../../lib/useResource";
 import { parseSkills } from "../../lib/chatSkills";
+import { FreeQuotaError } from "../../lib/freeAllowance";
+import { formatTokens, type TokenUsage } from "../../lib/tokenUsage";
 import { sendChat } from "../../lib/stream";
 import type { Conversation, WebSource } from "../../lib/contentTypes";
 import { AuthGate, ResourceState, TextBody } from "../../components/Content";
@@ -86,6 +88,7 @@ function Room() {
     typeof params.model === "string" ? params.model : "",
   );
   const [attach, setAttach] = useState(true);
+  const [providersRevision, setProvidersRevision] = useState(0);
   const [sources] = useState(
     typeof params.sources === "string" && params.sources
       ? params.sources.split(",")
@@ -227,14 +230,19 @@ function Room() {
         setInput("");
         setStatus("回复已完成");
       }
-    } catch {
+    } catch (failure) {
       if (alive.current) {
         setUncertain(true);
-        setError(
-          controller.signal.aborted
-            ? "回复已停止。消息可能已保存，请读取最新记录后继续。"
-            : "回复未完成。消息可能已保存，请读取最新记录后继续。",
-        );
+        // The weekly free allowance: say so, and re-read which models are still usable.
+        if (failure instanceof FreeQuotaError) {
+          setProvidersRevision((value) => value + 1);
+          setError(failure.message);
+        } else
+          setError(
+            controller.signal.aborted
+              ? "回复已停止。消息可能已保存，请读取最新记录后继续。"
+              : "回复未完成。消息可能已保存，请读取最新记录后继续。",
+          );
       }
     } finally {
       clearTimeout(deadline);
@@ -374,7 +382,11 @@ function Room() {
                 time={timeOf(message.created_at)}
               />
             ) : (
-              <Answer key={message.id} time={timeOf(message.created_at)}>
+              <Answer
+                key={message.id}
+                time={timeOf(message.created_at)}
+                tokens={message.token_usage}
+              >
                 <TextBody
                   text={message.content}
                   symbols={knownSymbols}
@@ -468,6 +480,7 @@ function Room() {
             onSkills={setSkills}
             model={model}
             onModel={setModel}
+            providersRevision={providersRevision}
             user={user}
             note={
               attach && market.data ? (
@@ -630,24 +643,58 @@ function UserBubble({ text, time }: { text: string; time: string }) {
   );
 }
 /** Kolvex's answer: plain prose on the page, under a "Kolvex · time" line. */
+/** The Web's ReplyTokens: this answer's input and output tokens, never money. */
+function ReplyTokens({ usage }: { usage: TokenUsage }) {
+  const text = useText();
+  const { locale } = usePreferences();
+  const intl = locale === "en" ? "en-US" : "zh-CN";
+  const input = formatTokens(usage.input_tokens, intl);
+  const output = formatTokens(usage.output_tokens, intl);
+  const cached = formatTokens(usage.cached_input_tokens, intl);
+  return (
+    <View
+      accessible
+      accessibilityLabel={text(
+        `本次回答：输入 ${input} token（其中缓存命中 ${cached}），输出 ${output} token`,
+      )}
+    >
+      <Copy size={12} muted>
+        {usage.incomplete
+          ? `至少 输入 ${input} · 输出 ${output} token`
+          : `输入 ${input} · 输出 ${output} token`}
+      </Copy>
+    </View>
+  );
+}
+
 function Answer({
   time,
   live = false,
+  tokens,
   children,
 }: {
   time: string;
   live?: boolean;
+  tokens?: TokenUsage | null;
   children?: React.ReactNode;
 }) {
   return (
     <View style={{ gap: 8 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          flexWrap: "wrap",
+          columnGap: 8,
+        }}
+      >
         <Copy size={12} bold localize={false}>
           Kolvex
         </Copy>
         <Copy size={12} muted localize={live}>
           {time}
         </Copy>
+        {tokens && !live ? <ReplyTokens usage={tokens} /> : null}
       </View>
       {children}
     </View>

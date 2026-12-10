@@ -233,5 +233,10 @@
   "{0} 帖": "{0} posts",
   "{0} 评论": "{0} comments",
   "采集于 {0}": "Collected {0}",
-  "传言（{0} 条）": "Rumours ({0})"
+  "传言（{0} 条）": "Rumours ({0})",
+  "本周免费额度已用 {0}%，每周一重置": "{0}% of this week's free allowance used, resets Monday",
+  "输入 {0}（缓存 {1}）· 输出 {2} token": "Input {0} ({1} cached) · output {2} tokens",
+  "本次回答：输入 {0} token（其中缓存命中 {1}），输出 {2} token": "This answer: {0} input tokens ({1} cache hits), {2} output tokens",
+  "至少 输入 {0} · 输出 {1} token": "At least input {0} · output {1} tokens",
+  "输入 {0} · 输出 {1} token": "Input {0} · output {1} tokens"
 }

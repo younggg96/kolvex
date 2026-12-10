@@ -1,3 +1,4 @@
+import type { TokenUsage } from "./tokenUsage";
 export interface BriefImage {
   url: string;
   caption: string;
@@ -269,6 +270,8 @@ export type Message = {
   follow_ups?: string[] | null;
   /** Linked pages this turn's tools returned (backend app/agent/web_sources.py). */
   web_sources?: WebSource[] | null;
+  /** The server's token count for this answer (docs/free-llm-allowance.md); assistant only. */
+  token_usage?: TokenUsage | null;
 };
 export type WebSource = {
   url: string;
@@ -291,6 +294,8 @@ export interface AnalysisProgressEvent {
 }
 export type ProgressEvent = {
   type: string;
+  /** "error": a machine-readable reason, e.g. "free_quota_exceeded". */
+  code?: string;
   content?: string;
   tool?: string;
   stage?: string;

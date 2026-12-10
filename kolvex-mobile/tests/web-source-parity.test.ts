@@ -124,6 +124,7 @@ for (const [file, names] of [
       "lastMonth",
     ],
   ],
+  ["tokenUsage.ts", ["formatTokens"]],
   [
     "xhsSentiment.ts",
     [
