@@ -68,6 +68,8 @@ const REVIEW_TEXT: Record<string, string> = {
   horizonMonth: "20 日",
   bullishCard: "看多观点 · {count} 条",
   bearishCard: "看空观点 · {count} 条",
+  bullishTitle: "看多观点之后 {days} 个交易日",
+  bearishTitle: "看空观点之后 {days} 个交易日",
   stockAverage: "个股平均收益",
   marketAverage: "{benchmark} 同期收益",
   beatLine: "跑赢 {benchmark} 占比 {share}%（{beat}/{n}）",

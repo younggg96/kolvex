@@ -20,6 +20,7 @@ import {
 import { Pager, ResourceState, SourceLink } from "../../../components/Content";
 import { useStockOutcomes } from "../../../lib/useStockOutcomes";
 import { CreatorDistillationCard } from "../../../components/CreatorDistillationCard";
+import { CreatorReviewCard } from "../../../components/CreatorReviewCard";
 import { OpinionCard } from "../../../components/OpinionCard";
 import { CreatorShare } from "../../../components/CreatorShare";
 import { BackHeader } from "../../../components/BackHeader";
@@ -112,6 +113,8 @@ function YouTube({ id, ticker }: { id: string; ticker: string }) {
       {!ticker && (
         <CreatorDistillationCard channelId={id} revision={revision} />
       )}
+      {/* The Web's sidebar card, on the creator overview only. */}
+      {!ticker && <CreatorReviewCard channelId={id} revision={revision} />}
       {!!ticker && (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           <Chip selected onPress={() => {}}>

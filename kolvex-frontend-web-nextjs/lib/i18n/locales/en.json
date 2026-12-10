@@ -1715,6 +1715,8 @@
       "horizonMonth": "20D",
       "bullishCard": "Bullish · {count}",
       "bearishCard": "Bearish · {count}",
+      "bullishTitle": "{days} sessions after bullish opinions",
+      "bearishTitle": "{days} sessions after bearish opinions",
       "stockAverage": "Average stock return",
       "marketAverage": "{benchmark}, same period",
       "beatLine": "Beat {benchmark}: {share}% ({beat}/{n})",
