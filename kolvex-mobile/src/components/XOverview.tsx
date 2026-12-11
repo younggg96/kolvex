@@ -24,6 +24,7 @@ import {
   styles,
 } from "./UI";
 import { XPostAnalysisNote } from "./XPostAnalysisNote";
+import { ShareButton } from "./ContentShare";
 
 type Creator = {
   username: string;
@@ -475,7 +476,18 @@ function Posts({ revision, author }: { revision: number; author: string }) {
                       </Copy>
                     </View>
                   </View>
-                  <OpenLink url={post.url} label="查看原帖" />
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 4,
+                    }}
+                  >
+                    <OpenLink url={post.url} label="查看原帖" />
+                    <ShareButton
+                      target={{ kind: "x_post", sourceId: post.id }}
+                    />
+                  </View>
                 </View>
                 <TranslatableText text={post.text} size={15} />
                 {post.quoted_texts?.map((text, i) => (

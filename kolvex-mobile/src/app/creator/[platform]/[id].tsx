@@ -10,6 +10,7 @@ import {
 import { useResource } from "../../../lib/useResource";
 import { XInsights } from "../../../components/XInsights";
 import { XPostAnalysisNote } from "../../../components/XPostAnalysisNote";
+import { ShareButton } from "../../../components/ContentShare";
 import { isSymbol, number } from "../../../lib/models";
 import { View } from "react-native";
 import { Page, Glass, Copy, Button, Chip } from "../../../components/UI";
@@ -202,9 +203,18 @@ function XProfile({ id }: { id: string }) {
       />
       {r.data?.posts.map((p) => (
         <Glass key={p.id} style={{ padding: 16, gap: 12 }}>
-          <Copy muted size={12}>
-            {p.published_at}
-          </Copy>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <Copy muted size={12}>
+              {p.published_at}
+            </Copy>
+            <ShareButton target={{ kind: "x_post", sourceId: p.id }} />
+          </View>
           <Copy size={15} selectable>
             {p.text}
           </Copy>

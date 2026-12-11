@@ -1,6 +1,6 @@
 # 内容分享
 
-入口：Web 各内容卡片上的「分享」按钮 · 公开页 `/share/[id]` · 设置 → 偏好设置 →「我的分享」 · App 待移植 · 功能开关：跟随所在功能（无单独开关）
+入口：Web 各内容卡片上的「分享」按钮 · 公开页 `/share/[id]` · 设置 → 偏好设置 →「我的分享」 · App：博主观点、X 动态、人物动态（其余待移植） · 功能开关：跟随所在功能（无单独开关）
 
 ## 用户能做什么
 
@@ -33,11 +33,17 @@
 | 层 | 位置 |
 | --- | --- |
 | Web | `components/share/`（`ShareButton`、`ShareDialog`、`SelectionShare`、`SharedCard`、`SharedPage`）、`components/settings/ShareLinksSettings.tsx`、`lib/contentShare.ts`（类型、链接、文案）、`lib/contentShareApi.ts`、`app/api/shares/`（代理）、`app/share/[id]/`（公开页 + 分享图）；接入点：`chat/ChatBubble.tsx`、`youtube/OpinionCard.tsx`、`x/XContentExplorer.tsx`、`person-updates/PersonUpdateTimeline.tsx`、`options-activity/sections.tsx`、`trading-analysis/report-actions.tsx`、`briefs/BriefLibrary.tsx`、`briefs/BriefReader.tsx` |
-| App | 待移植（见 `kolvex-mobile/MIGRATION.md`） |
+| App | `src/components/ContentShare.tsx`（`ShareButton` + 底部 sheet）、`src/lib/contentShare.ts`（Web 同名文件原样复制，`tests/web-source-parity.test.ts` 守住一致）、`src/lib/contentShareApi.ts`（直接调 FastAPI `/shares`）、`src/lib/shareTheme.ts`；接入点：`OpinionCard`、`StockOpinions`、`XOverview`、`creator/[platform]/[id]`、`(more)/person-updates`。AI 回答、期权异动、AI 研究、日报和「我的分享」待移植，见 `kolvex-mobile/MIGRATION.md` |
 | 后端 | `app/api/routes/content_shares.py`（`POST/GET /shares`、`GET/DELETE /shares/{id}`）、`app/services/content_shares.py`（各类型快照构建、选段核对、限流、撤销） |
 | 数据库 | `supabase/migrations/20261120090000_content_shares.sql`；日报类型需迁移 `20261129090000_content_shares_brief.sql`（只放宽 `kind` 检查约束）：`content_shares` 表，开启 RLS 且不给 anon / authenticated 任何权限，只有后端 service role 读写 |
 
 博主整页分享使用 `/share/creators/[channelId]`，链接随最新已收录视频更新。单支视频分享复用 `CreatorShare`，通过只读接口 `GET /api/v1/youtube-opinions/creators/{channel_id}/videos/{video_id}` 获取完整观点。图片和文案在浏览器内生成，无需创建公开快照。
+
+## App 与 Web 的差别
+
+- 复制用 `expo-clipboard`（原生模块，加入后需要重新构建 dev client）；「更多应用」用 RN `Share`。
+- 「图片」下载 Web 的 `/share/{id}~{明暗}-green/image` 后交给 `expo-sharing`；系统分享面板自带「存储图像」，所以没有单独的「保存图片」按钮。App 没有配色选择，链接固定带默认配色 `green`，明暗跟随 App。
+- 点分享图标直接创建链接（与 Web 的公开内容一致）。聊天选段分享做不到：RN 的 `Text` 拿不到用户选中的范围。
 
 ## 验证
 
