@@ -43,5 +43,8 @@ export const revokeShare = (user: string, id: string) =>
     method: "DELETE",
   });
 
-export const listShares = (user: string) =>
-  apiRequest<{ items: ShareListItem[] }>("/shares", signedIn(user));
+export const listShares = (user: string, signal?: AbortSignal) =>
+  apiRequest<{ items: ShareListItem[] }>("/shares", {
+    ...signedIn(user),
+    signal,
+  });
