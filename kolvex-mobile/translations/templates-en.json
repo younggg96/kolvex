@@ -246,5 +246,7 @@
   "{0} · 券商价": "{0} · broker price",
   "{0} 只持仓 · {1}": "{0} holdings · {1}",
   "同步于 {0}": "Synced {0}",
-  "Kolvex 用户 {0}": "Kolvex user {0}"
+  "Kolvex 用户 {0}": "Kolvex user {0}",
+  "问：{0}": "Q: {0}",
+  "AI 摘要：{0}": "AI summary: {0}"
 }

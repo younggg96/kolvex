@@ -10,6 +10,7 @@ import { useTheme } from "../lib/theme";
 import { useResource } from "../lib/useResource";
 import { usePreferences } from "../state/Preferences";
 import { OpinionStrength } from "./OpinionStrength";
+import { ShareButton } from "./ContentShare";
 import { Button, Copy, Failure, Glass, Skeleton, phone } from "./UI";
 
 type StockOpinion = {
@@ -496,9 +497,16 @@ export function StockOpinions({ symbol }: { symbol: string }) {
               </Pressable>
             </View>
             <View style={{ alignItems: "flex-end", gap: 8 }}>
-              <Copy size={12} muted localize={false}>
-                {date(selected.opinion_date)}
-              </Copy>
+              <View
+                style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
+              >
+                <Copy size={12} muted localize={false}>
+                  {date(selected.opinion_date)}
+                </Copy>
+                <ShareButton
+                  target={{ kind: "opinion", sourceId: selected.id }}
+                />
+              </View>
               {sideOf(selected) === "neutral" ? (
                 <Copy size={14} bold muted>
                   {selected.sentiment === "mixed" ? "分歧" : "中性"}

@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import { router } from "expo-router";
 import { Glass, Copy, Button } from "./UI";
 import { SourceLink } from "./Content";
@@ -5,6 +6,7 @@ import { useTheme } from "../lib/theme";
 import type { Opinion } from "../lib/models";
 import type { OutcomeProps } from "../lib/useStockOutcomes";
 import { OpinionOutcomeLine } from "./OpinionOutcome";
+import { ShareButton } from "./ContentShare";
 const names = {
   bullish: "看多",
   bearish: "看空",
@@ -27,9 +29,17 @@ export function OpinionCard({
   const t = useTheme();
   return (
     <Glass style={{ padding: 12, gap: 12 }}>
-      <Copy bold size={15} localize={false}>
-        {item.ticker} · {item.channel_title || item.channel_id || "来源未提供"}
-      </Copy>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Copy bold size={15} localize={false}>
+            {item.ticker} ·{" "}
+            {item.channel_title || item.channel_id || "来源未提供"}
+          </Copy>
+        </View>
+        {!!item.id && (
+          <ShareButton target={{ kind: "opinion", sourceId: item.id }} />
+        )}
+      </View>
       <Copy size={12} muted>
         {item.opinion_date}
       </Copy>

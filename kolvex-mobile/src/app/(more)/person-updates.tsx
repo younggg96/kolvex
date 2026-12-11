@@ -26,6 +26,7 @@ import {
   phone,
 } from "../../components/UI";
 import { OptionGroup, OptionSheet } from "../../components/OptionSheet";
+import { ShareButton } from "../../components/ContentShare";
 import { StockBadge } from "../../components/StockBadge";
 import { useText } from "../../lib/i18n";
 import { safeExternal } from "../../lib/links";
@@ -397,6 +398,9 @@ function UpdateRow({ item, last }: { item: PersonUpdate; last: boolean }) {
           >
             {IMPACT[item.impact]}
           </Copy>
+        </View>
+        <View style={{ marginTop: 2 }}>
+          <ShareButton target={{ kind: "person_update", sourceId: item.id }} />
         </View>
       </View>
       <View style={{ gap: 4 }}>
