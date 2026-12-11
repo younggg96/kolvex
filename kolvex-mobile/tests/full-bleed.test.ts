@@ -25,6 +25,8 @@ const fullBleed = [
   /<Backdrop\s*\/>/,
   /<Redirect[\s>]/,
   /absoluteFill[\s\S]{0,200}require\("\.\.\/\.\.\/assets\/auth-backdrop\.jpg"\)/,
+  // Sign-in names the still once (`BACKDROP`) for its phone and wide-window layouts.
+  /absoluteFill[\s\S]{0,400}source=\{BACKDROP\}/,
 ];
 test("every screen paints the backdrop edge to edge, behind the status bar", () => {
   assert.ok(routes.length > 20, `walked only ${routes.length} screens`);

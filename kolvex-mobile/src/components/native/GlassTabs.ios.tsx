@@ -2,11 +2,7 @@
 // The track is clear glass, which refracts what scrolls beneath it; the selected tab is
 // an interactive glass drop that flows to the next tab (glassEffectId) when it changes.
 // The system segmented Picker is not used: its track is an opaque grey fill, not glass.
-// Motion follows the Web's SegmentedControl: the drop rides the Web pill's lead spring
-// (lib/motion/stretchPill.ts), and an icon tab bounces once when it becomes selected, as
-// the Web dock's icons pop. Reduce Motion critically damps the spring and skips the bounce.
 import { useEffect, useId } from "react";
-import { useWindowDimensions } from "react-native";
 import * as Haptics from "expo-haptics";
 import {
   GlassEffectContainer,
@@ -42,6 +38,7 @@ import { useTheme } from "../../lib/theme";
 import { useReduceMotion } from "../../lib/useReduceMotion";
 import { phone } from "../UI";
 import type { GlassTabsProps } from "./GlassTabs";
+import { useContentDimensions } from "../../lib/layout";
 
 export type { GlassTabsProps } from "./GlassTabs";
 export const glassTabsAvailable = true;
@@ -116,7 +113,7 @@ export default function GlassTabs({
 }: GlassTabsProps) {
   const t = useTheme();
   const reduceMotion = useReduceMotion();
-  const screen = useWindowDimensions();
+  const screen = useContentDimensions();
   // The page has 16pt gutters on each side.
   const limit = maxWidth ?? screen.width - 32;
   const text = useText();

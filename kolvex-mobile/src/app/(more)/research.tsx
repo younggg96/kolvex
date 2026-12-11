@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useMemo, useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { CompanyLogo } from "../../components/CompanyLogo";
 import { Direction } from "../../components/Decision";
 import { Filters, ResourceState } from "../../components/Content";
@@ -29,6 +29,7 @@ import { useTheme } from "../../lib/theme";
 import { useResource } from "../../lib/useResource";
 import { useAuth } from "../../state/Auth";
 import { usePreferences } from "../../state/Preferences";
+import { useContentDimensions, useDesktop } from "../../lib/layout";
 
 type AnalysisItem = Pick<AiTechnicalAnalysis, "signals"> & {
   id: string;
@@ -70,7 +71,8 @@ export default function Research() {
   const user = useAuth().session!.user.id;
   const t = useTheme();
   const text = useText();
-  const { width } = useWindowDimensions();
+  const { width } = useContentDimensions();
+  const desktop = useDesktop();
   const { page: pageParam } = useLocalSearchParams<{ page?: string }>();
   const numericPage = Number(pageParam);
   const requestedPage =
@@ -134,72 +136,92 @@ export default function Research() {
     router.setParams({ page: value > 1 ? String(value) : "" });
   }
 
+  const tabBar = (
+    <View style={[styles.row, { gap: phone(8) }]}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Filters
+          maxWidth={
+            desktop
+              ? undefined
+              : Math.max(100, width - 32 - (showSortButton ? phone(44) : 0))
+          }
+          values={values}
+          value={tab}
+          onChange={(next) => {
+            if (next !== "all" && next !== "technical" && next !== "planned")
+              return;
+            setTab(next);
+            goPage(1);
+          }}
+        />
+      </View>
+      {showSortButton && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={text(
+            `排序 · ${text(sorts.find(([key]) => key === sort)?.[1] ?? "最新")}`,
+          )}
+          hitSlop={6}
+          onPress={() => setShowSort(true)}
+        >
+          <Glass
+            style={[
+              styles.center,
+              {
+                borderRadius: 999,
+                width: phone(36),
+                height: phone(36),
+              },
+            ]}
+          >
+            <SymbolView
+              name={{
+                ios: "slider.horizontal.3",
+                android: "tune",
+                web: "tune",
+              }}
+              size={phone(16)}
+              tintColor={t.text}
+            />
+          </Glass>
+        </Pressable>
+      )}
+    </View>
+  );
+
   return (
     <Page
       title="AI 研究"
-      hideTitle
+      // Desktop: the Web's page title, then the tabs inside the list card.
+      hideTitle={!desktop}
       scrollKey={`${tab}:${page}`}
-      floatingHeader={
-        <View style={[styles.row, { gap: phone(8) }]}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Filters
-              maxWidth={Math.max(
-                100,
-                width - 32 - (showSortButton ? phone(44) : 0),
-              )}
-              values={values}
-              value={tab}
-              onChange={(next) => {
-                if (
-                  next !== "all" &&
-                  next !== "technical" &&
-                  next !== "planned"
-                )
-                  return;
-                setTab(next);
-                goPage(1);
-              }}
-            />
-          </View>
-          {showSortButton && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={text(
-                `排序 · ${text(sorts.find(([key]) => key === sort)?.[1] ?? "最新")}`,
-              )}
-              hitSlop={6}
-              onPress={() => setShowSort(true)}
-            >
-              <Glass
-                style={[
-                  styles.center,
-                  {
-                    borderRadius: 999,
-                    width: phone(36),
-                    height: phone(36),
-                  },
-                ]}
-              >
-                <SymbolView
-                  name={{
-                    ios: "slider.horizontal.3",
-                    android: "tune",
-                    web: "tune",
-                  }}
-                  size={phone(16)}
-                  tintColor={t.text}
-                />
-              </Glass>
-            </Pressable>
-          )}
-        </View>
-      }
+      floatingHeader={desktop ? undefined : tabBar}
       onRefresh={current.refresh}
       refreshing={current.loading && !!current.data}
     >
       <View style={{ marginHorizontal: 2, gap }}>
         <View>
-          <Glass clear style={{ padding: 12 }}>
+          {desktop && (
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "baseline",
+                gap: 8,
+                marginBottom: 12,
+              }}
+            >
+              <Copy size={17} bold>
+                股票研究
+              </Copy>
+              {tab === "all" && total > 0 && (
+                <Copy size={14} muted>
+                  {`${total} 只股票 · ${catalog.data?.length ?? 0} 个任务`}
+                </Copy>
+              )}
+            </View>
+          )}
+          <Glass clear style={{ padding: desktop ? 16 : 12 }}>
+            {desktop && <View style={{ paddingBottom: 12 }}>{tabBar}</View>}
             {(current.loading || total > 0) && (
               <View
                 style={[

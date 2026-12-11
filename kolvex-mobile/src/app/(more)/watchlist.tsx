@@ -3,13 +3,7 @@ import { useMarketPolling } from "../../lib/useMarketPolling";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { useRef, useState, type ComponentRef } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { CompanyLogo } from "../../components/CompanyLogo";
 import { OptionGroup, OptionSheet } from "../../components/OptionSheet";
 import { MiniTrend } from "../../components/MarketCards";
@@ -36,6 +30,14 @@ import { useAuth } from "../../state/Auth";
 import { useWatchlist } from "../../state/Watchlist";
 import { FollowedStockActivity } from "../../components/FollowedStockActivity";
 import { signedPercent } from "../../lib/format";
+import { useContentDimensions, useDesktop } from "../../lib/layout";
+import { SearchPill } from "../../components/SearchPill";
+import {
+  groupBySector,
+  sectorLabel,
+  useStockSectors,
+} from "../../lib/stockSectors";
+import { usePreferences } from "../../state/Preferences";
 
 const PAGE_SIZE = 20;
 const SORTS = [
@@ -48,7 +50,8 @@ const companyNames = new Map<string, string>(
   CORE_STOCKS.map(({ symbol, name }) => [symbol, name]),
 );
 const columns = {
-  trend: { width: 60, alignItems: "center" },
+  // Stretch, not center: the sparkline takes the column width.
+  trend: { width: 60 },
   price: { width: 80, alignItems: "flex-end" },
 } as const;
 const iconSize = phone(16);
@@ -148,7 +151,9 @@ function IconButton({
 export default function Watchlist() {
   const t = useTheme();
   const text = useText();
-  const { width } = useWindowDimensions();
+  const { width } = useContentDimensions();
+  const desktop = useDesktop();
+  const { locale } = usePreferences();
   const list = useWatchlist();
   const user = useAuth().session?.user.id;
   const { q: query = "", sort: sortParam } = useLocalSearchParams<{
@@ -200,6 +205,16 @@ export default function Watchlist() {
       if (b == null || !Number.isFinite(b)) return -1;
       return sort[0] === "gainers" ? b - a : a - b;
     });
+  // The Web groups the sorted rows by sector; "Load more" counts rows across groups.
+  const { sectors } = useStockSectors(list.symbols, list.ready);
+  const groups = groupBySector(filtered.slice(0, rows), sectors);
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const col = desktop
+    ? {
+        trend: { width: 100 },
+        price: { width: 100, alignItems: "flex-end" as const },
+      }
+    : columns;
   const unavailable =
     !quotes.loading &&
     list.symbols.some((symbol) => quotes.data?.[symbol]?.current_price == null);
@@ -241,36 +256,40 @@ export default function Watchlist() {
   return (
     <Page
       title="自选股"
+      // Desktop: like the Web, the list card carries search and sort, with no page title.
+      hideTitle={desktop}
       badge={list.ready && hasSymbols ? `${list.symbols.length}` : undefined}
       actions={
-        <>
-          {hasSymbols && (
+        desktop ? undefined : (
+          <>
+            {hasSymbols && (
+              <IconButton
+                label={`排序 · ${text(sort[1])}`}
+                icon={{
+                  ios: "arrow.up.arrow.down",
+                  android: "swap_vert",
+                  web: "swap_vert",
+                }}
+                size={phone(40)}
+                glass
+                marked={sort[0] !== "added"}
+                onPress={() => setSortOpen(true)}
+              />
+            )}
             <IconButton
-              label={`排序 · ${text(sort[1])}`}
+              label="刷新自选股行情"
               icon={{
-                ios: "arrow.up.arrow.down",
-                android: "swap_vert",
-                web: "swap_vert",
+                ios: "arrow.clockwise",
+                android: "refresh",
+                web: "refresh",
               }}
               size={phone(40)}
               glass
-              marked={sort[0] !== "added"}
-              onPress={() => setSortOpen(true)}
+              disabled={!list.ready || quotes.loading || !hasSymbols}
+              onPress={refresh}
             />
-          )}
-          <IconButton
-            label="刷新自选股行情"
-            icon={{
-              ios: "arrow.clockwise",
-              android: "refresh",
-              web: "refresh",
-            }}
-            size={phone(40)}
-            glass
-            disabled={!list.ready || quotes.loading || !hasSymbols}
-            onPress={refresh}
-          />
-        </>
+          </>
+        )
       }
       refreshing={list.pending}
       onRefresh={() => {
@@ -314,7 +333,111 @@ export default function Watchlist() {
         )}
         {hasSymbols && (
           <View style={{ gap: phone(12) }}>
-            <Glass clear style={{ paddingHorizontal: 12, paddingVertical: 4 }}>
+            <Glass
+              clear
+              style={
+                desktop
+                  ? { padding: 16 }
+                  : { paddingHorizontal: 12, paddingVertical: 4 }
+              }
+            >
+              {desktop && (
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "flex-end",
+                    gap: 12,
+                  }}
+                >
+                  <View style={{ flex: 1, gap: 8 }}>
+                    <Copy size={12} muted>
+                      搜索自选股
+                    </Copy>
+                    <SearchPill
+                      width="100%"
+                      value={query}
+                      onChange={(value) => {
+                        router.setParams({ q: value });
+                        setPagination({
+                          query: value,
+                          sort: sort[0],
+                          count: PAGE_SIZE,
+                        });
+                      }}
+                      placeholder="股票代码或公司名称"
+                    />
+                  </View>
+                  <View style={{ width: 192, gap: 8 }}>
+                    <Copy size={12} muted>
+                      排序
+                    </Copy>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`${text("排序")} · ${text(sort[1])}`}
+                      onPress={() => setSortOpen(true)}
+                      style={({ pressed }) => ({
+                        height: 44,
+                        borderRadius: 22,
+                        borderWidth: 1,
+                        borderColor: t.rim,
+                        backgroundColor: t.field,
+                        paddingHorizontal: 14,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        opacity: pressed ? 0.7 : 1,
+                      })}
+                    >
+                      <Copy size={14}>{sort[1]}</Copy>
+                      <SymbolView
+                        name={{
+                          ios: "chevron.down",
+                          android: "expand_more",
+                          web: "expand_more",
+                        }}
+                        size={12}
+                        tintColor={t.secondary}
+                      />
+                    </Pressable>
+                  </View>
+                </View>
+              )}
+              {desktop && (
+                <View
+                  style={[
+                    styles.row,
+                    {
+                      marginTop: 12,
+                      paddingVertical: 12,
+                      paddingHorizontal: 8,
+                      gap: 16,
+                      borderBottomWidth: StyleSheet.hairlineWidth,
+                      borderColor: t.border,
+                    },
+                  ]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Copy size={12} muted>
+                      股票
+                    </Copy>
+                  </View>
+                  <View style={[col.trend, { alignItems: "center" }]}>
+                    <Copy size={12} muted>
+                      走势 · 1天
+                    </Copy>
+                  </View>
+                  <View style={col.price}>
+                    <Copy size={12} muted>
+                      价格 / 今日
+                    </Copy>
+                  </View>
+                  <View style={{ width: 44, alignItems: "center" }}>
+                    <Copy size={12} muted>
+                      自选
+                    </Copy>
+                  </View>
+                </View>
+              )}
               {unavailable && (
                 <View style={{ marginTop: phone(12), gap: phone(8) }}>
                   <Copy size={14} muted>
@@ -323,106 +446,188 @@ export default function Watchlist() {
                   <Button onPress={refresh}>重试报价</Button>
                 </View>
               )}
-              {filtered.slice(0, rows).map((symbol, index) => {
-                const current = quotes.data?.[symbol];
-                const latest = latestQuote(current);
-                const move = latest?.changePercent;
-                const hasMove = move != null && Number.isFinite(move);
-                const name = current?.name || companyNames.get(symbol);
+              {groups.map(([sector, symbols]) => {
+                const label = sectorLabel(sector);
+                const closed = !!collapsed[sector];
                 return (
-                  <View
-                    key={symbol}
-                    style={[
-                      styles.row,
-                      {
-                        gap: phone(4),
-                        borderTopWidth: index ? StyleSheet.hairlineWidth : 0,
-                        borderColor: t.border,
-                      },
-                    ]}
-                  >
-                    <Pressable
-                      accessibilityRole="link"
-                      onPress={() =>
-                        router.push({
-                          pathname: "/stock/[symbol]",
-                          params: { symbol, from: "watchlist" },
-                        })
-                      }
-                      style={({ pressed }) => [
-                        styles.columns,
-                        {
-                          paddingVertical: phone(12),
-                          borderRadius: phone(16),
-                          backgroundColor: pressed ? t.wash : undefined,
-                        },
-                      ]}
-                    >
-                      <View
-                        style={[
-                          styles.row,
-                          { flex: 1, minWidth: 0, gap: phone(8) },
-                        ]}
+                  <View key={sector} style={{ marginTop: desktop ? 8 : 0 }}>
+                    {sector !== "pending" && (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded: !closed }}
+                        onPress={() =>
+                          setCollapsed((value) => ({
+                            ...value,
+                            [sector]: !closed,
+                          }))
+                        }
+                        style={{
+                          minHeight: 40,
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 8,
+                          paddingHorizontal: desktop ? 8 : 0,
+                        }}
                       >
-                        <CompanyLogo symbol={symbol} size={phone(32)} />
-                        <View style={{ flex: 1, gap: phone(1) }}>
-                          <Copy bold lines={1} localize={false}>
-                            {symbol}
-                          </Copy>
-                          <Copy size={12} muted lines={1} localize={!name}>
-                            {name || "查看个股详情"}
-                          </Copy>
-                        </View>
-                      </View>
-                      {showTrend && (
-                        <View style={columns.trend}>
-                          <MiniTrend
-                            symbol={symbol}
-                            range="1D"
-                            latest={latest}
-                            revision={revision}
-                          />
-                        </View>
-                      )}
-                      <View style={[columns.price, { gap: phone(1) }]}>
-                        {quotes.loading && !current ? (
-                          <PendingValue height={phone(40)} />
-                        ) : (
-                          <>
-                            <Copy localize={false}>{money(latest?.price)}</Copy>
-                            <Copy
-                              size={12}
-                              bold
-                              localize={false}
-                              color={
-                                !hasMove || move === 0
-                                  ? t.secondary
-                                  : move > 0
-                                    ? t.accent
-                                    : t.negative
+                        <SymbolView
+                          name={{
+                            ios: closed ? "chevron.right" : "chevron.down",
+                            android: closed ? "chevron_right" : "expand_more",
+                            web: closed ? "chevron_right" : "expand_more",
+                          }}
+                          size={11}
+                          tintColor={t.secondary}
+                        />
+                        <Copy size={12} muted localize={false}>
+                          {locale === "zh" ? label.zh : label.en}
+                        </Copy>
+                      </Pressable>
+                    )}
+                    {!closed &&
+                      symbols.map((symbol, index) => {
+                        const current = quotes.data?.[symbol];
+                        const latest = latestQuote(current);
+                        const move = latest?.changePercent;
+                        const hasMove = move != null && Number.isFinite(move);
+                        const name = current?.name || companyNames.get(symbol);
+                        return (
+                          <View
+                            key={symbol}
+                            style={[
+                              styles.row,
+                              {
+                                gap: phone(4),
+                                borderTopWidth: index
+                                  ? StyleSheet.hairlineWidth
+                                  : 0,
+                                borderColor: t.border,
+                              },
+                            ]}
+                          >
+                            <Pressable
+                              accessibilityRole="link"
+                              onPress={() =>
+                                router.push({
+                                  pathname: "/stock/[symbol]",
+                                  params: { symbol, from: "watchlist" },
+                                })
                               }
+                              style={({ pressed }) => [
+                                styles.columns,
+                                desktop && {
+                                  gap: 16,
+                                  paddingHorizontal: 8,
+                                  minHeight: 72,
+                                },
+                                {
+                                  paddingVertical: phone(12),
+                                  borderRadius: phone(16),
+                                  backgroundColor: pressed ? t.wash : undefined,
+                                },
+                              ]}
                             >
-                              {hasMove ? signedPercent(move) : "—"}
-                            </Copy>
-                            {latest && latest.session !== "regular" && (
-                              <Copy size={10} muted>
-                                {quoteSessionLabel(latest)}
-                              </Copy>
-                            )}
-                          </>
-                        )}
-                      </View>
-                    </Pressable>
-                    <IconButton
-                      label={`将 ${symbol} 移出自选股`}
-                      icon={{ ios: "star.fill", android: "star", web: "star" }}
-                      disabled={!canEdit}
-                      onPress={() => {
-                        void list.remove(symbol).then((removed) => {
-                          if (removed) input.current?.focus();
-                        });
-                      }}
-                    />
+                              <View
+                                style={[
+                                  styles.row,
+                                  { flex: 1, minWidth: 0, gap: phone(8) },
+                                ]}
+                              >
+                                <CompanyLogo symbol={symbol} size={phone(32)} />
+                                <View style={{ flex: 1, gap: phone(1) }}>
+                                  <Copy bold lines={1} localize={false}>
+                                    {symbol}
+                                  </Copy>
+                                  <Copy
+                                    size={12}
+                                    muted
+                                    lines={1}
+                                    localize={!name}
+                                  >
+                                    {name || "查看个股详情"}
+                                  </Copy>
+                                </View>
+                              </View>
+                              {(showTrend || desktop) && (
+                                <View style={col.trend}>
+                                  <MiniTrend
+                                    symbol={symbol}
+                                    range="1D"
+                                    latest={latest}
+                                    revision={revision}
+                                  />
+                                </View>
+                              )}
+                              <View style={[col.price, { gap: phone(1) }]}>
+                                {quotes.loading && !current ? (
+                                  <PendingValue height={phone(40)} />
+                                ) : (
+                                  <>
+                                    <Copy localize={false}>
+                                      {money(latest?.price)}
+                                    </Copy>
+                                    {/* Desktop: the session is a small chip beside the move, as on the Web. */}
+                                    <View
+                                      style={
+                                        desktop && {
+                                          flexDirection: "row",
+                                          alignItems: "center",
+                                          gap: 4,
+                                        }
+                                      }
+                                    >
+                                      <Copy
+                                        size={12}
+                                        bold
+                                        localize={false}
+                                        color={
+                                          !hasMove || move === 0
+                                            ? t.secondary
+                                            : move > 0
+                                              ? t.accent
+                                              : t.negative
+                                        }
+                                      >
+                                        {hasMove ? signedPercent(move) : "—"}
+                                      </Copy>
+                                      {latest &&
+                                        latest.session !== "regular" && (
+                                          <View
+                                            style={
+                                              desktop && {
+                                                borderRadius: 4,
+                                                paddingHorizontal: 4,
+                                                paddingVertical: 1,
+                                                backgroundColor: t.wash,
+                                              }
+                                            }
+                                          >
+                                            <Copy size={10} muted>
+                                              {quoteSessionLabel(latest)}
+                                            </Copy>
+                                          </View>
+                                        )}
+                                    </View>
+                                  </>
+                                )}
+                              </View>
+                            </Pressable>
+                            <IconButton
+                              label={`将 ${symbol} 移出自选股`}
+                              icon={{
+                                ios: "star.fill",
+                                android: "star",
+                                web: "star",
+                              }}
+                              disabled={!canEdit}
+                              onPress={() => {
+                                void list.remove(symbol).then((removed) => {
+                                  if (removed) input.current?.focus();
+                                });
+                              }}
+                            />
+                          </View>
+                        );
+                      })}
                   </View>
                 );
               })}

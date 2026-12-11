@@ -43,6 +43,7 @@ import {
   phone,
   styles,
 } from "../../components/UI";
+import { canPullToRefresh } from "../../lib/layout";
 
 // Copy applies the app's 0.875 scale, yielding roughly 17pt type on device.
 const MESSAGE_SIZE = 19.5;
@@ -345,13 +346,15 @@ function Room() {
           scroll.current?.scrollToEnd({ animated: false })
         }
         refreshControl={
-          <RefreshControl
-            refreshing={recovering}
-            onRefresh={() => {
-              if (!busy) void recover();
-            }}
-            tintColor={t.accent}
-          />
+          canPullToRefresh ? (
+            <RefreshControl
+              refreshing={recovering}
+              onRefresh={() => {
+                if (!busy) void recover();
+              }}
+              tintColor={t.accent}
+            />
+          ) : undefined
         }
         contentContainerStyle={{
           paddingLeft: Math.max(14, insets.left),

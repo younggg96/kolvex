@@ -1,6 +1,6 @@
 # 持仓社区
 
-入口：Web 侧边栏「组合与模拟 → 社区」`/dashboard/community` · 成员详情 `/dashboard/community/[userId]` · 功能开关 `community` · App `/community`（2026-12-09）
+入口：Web 侧边栏「组合与模拟 → 社区」`/dashboard/community` · 成员详情 `/dashboard/community/[userId]` · 功能开关 `community` · App 手机菜单或桌面侧栏「社区」`/community`
 
 > 旧的 `/community`（2026 年前的社区 / 帖子功能）仍在 `RETIRED_PRODUCT_ROUTE_PREFIXES` 里，不恢复。持仓社区是新的功能，只做持仓浏览和成员页留言，不做帖子。
 

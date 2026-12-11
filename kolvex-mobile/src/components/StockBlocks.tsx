@@ -3,13 +3,14 @@
 // behind one icon button on the same row and open the shared OptionSheet; collection
 // lists drop the card surface and divide rows with hairlines.
 import { useState, type ReactNode } from "react";
-import { Pressable, View, useWindowDimensions } from "react-native";
+import { Pressable, View } from "react-native";
 import { SymbolView } from "expo-symbols";
 import { useText } from "../lib/i18n";
 import { useTheme } from "../lib/theme";
 import { Filters } from "./Content";
 import { OptionGroup, OptionSheet } from "./OptionSheet";
 import { Copy, Glass, phone, styles } from "./UI";
+import { useContentDimensions } from "../lib/layout";
 
 /** Body, label and meta sizes in the app's Web-px scale (Copy scales them for phones). */
 export const type = {
@@ -44,7 +45,7 @@ export function ViewControls({
   onReset?: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const { width } = useWindowDimensions();
+  const { width } = useContentDimensions();
   return (
     <View style={[styles.row, { gap: phone(8) }]}>
       <View style={{ flex: 1, minWidth: 0 }}>

@@ -13,6 +13,7 @@ import {
 } from "../../components/MarketCards";
 import { CompanyLogo } from "../../components/CompanyLogo";
 import { FearGreedCard } from "../../components/FearGreedCard";
+import { MarketRiskCard } from "../../components/MarketRiskCard";
 import { ArrowLink, MarketWatchlist } from "../../components/MarketWatchlist";
 import { OpinionStrength } from "../../components/OpinionStrength";
 import { StockWatch } from "../../components/StockWatch";
@@ -29,6 +30,8 @@ import { catalogue } from "../../lib/featureApi";
 import { BENCHMARKS, MARKET_GROUPS } from "../../lib/marketBenchmarks";
 import { MARKET_RANGES } from "../../lib/marketObservations";
 import { useTheme } from "../../lib/theme";
+import { useDesktop } from "../../lib/layout";
+import { DesktopColumns } from "../../components/DesktopColumns";
 import { useResource } from "../../lib/useResource";
 import { usePreferences } from "../../state/Preferences";
 import Calendar from "../calendar";
@@ -42,6 +45,7 @@ const TABS = [
 ] as const;
 
 export default function Markets() {
+  const desktop = useDesktop();
   const [tab, setTab] = useState("overview");
   const [revision, setRevision] = useState(0);
   return (
@@ -50,18 +54,26 @@ export default function Markets() {
       hideTitle
       onRefresh={() => setRevision((v) => v + 1)}
       floatingHeader={
-        <MenuHeader>
-          {(width) => (
-            <Filters
-              values={TABS}
-              value={tab}
-              onChange={setTab}
-              maxWidth={width}
-            />
-          )}
-        </MenuHeader>
+        desktop ? undefined : (
+          <MenuHeader>
+            {(width) => (
+              <Filters
+                values={TABS}
+                value={tab}
+                onChange={setTab}
+                maxWidth={width}
+              />
+            )}
+          </MenuHeader>
+        )
       }
     >
+      {/* Wide windows: the Web's tab pills at the top of the page, not floating. */}
+      {desktop && (
+        <View style={{ alignSelf: "flex-start" }}>
+          <Filters values={TABS} value={tab} onChange={setTab} />
+        </View>
+      )}
       {tab === "overview" ? (
         <Overview revision={revision} />
       ) : (
@@ -92,13 +104,16 @@ function RangeControls({
   setView: (view: "card" | "list") => void;
 }) {
   const { locale } = usePreferences();
+  const desktop = useDesktop();
+  // Phones fit three ranges and scroll; wide windows show all seven like the Web.
+  const width = desktop ? undefined : phone(156);
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
       {view === "card" ? (
-        <View style={{ maxWidth: phone(156), flexShrink: 1 }}>
+        <View style={{ maxWidth: width, flexShrink: 1 }}>
           <Filters
             size="sm"
-            maxWidth={phone(156)}
+            maxWidth={width}
             values={MARKET_RANGES.map(
               (item) =>
                 [item.key, locale === "en" ? item.en : item.zh] as const,
@@ -114,6 +129,7 @@ function RangeControls({
 }
 
 function Overview({ revision }: { revision: number }) {
+  const desktop = useDesktop();
   const [range, setRange] = useState<RangeKey>("1D");
   const [view, setView] = useState<"card" | "list">("card");
   return (
@@ -140,10 +156,31 @@ function Overview({ revision }: { revision: number }) {
           <ComparisonTable instruments={BENCHMARKS} revision={revision} />
         )}
       </View>
-      <StockWatch revision={revision} range={range} />
-      <FearGreedCard revision={revision} />
-      <MarketWatchlist revision={revision} />
-      <CreatorUpdates revision={revision} />
+      {desktop ? (
+        // The Web's grid: the stock lists beside a rail of fear & greed and creator updates.
+        <DesktopColumns
+          main={
+            <>
+              <StockWatch revision={revision} range={range} />
+              <MarketWatchlist revision={revision} />
+            </>
+          }
+          rail={
+            <>
+              <FearGreedCard revision={revision} />
+              <MarketRiskCard revision={revision} />
+              <CreatorUpdates revision={revision} />
+            </>
+          }
+        />
+      ) : (
+        <>
+          <StockWatch revision={revision} range={range} />
+          <FearGreedCard revision={revision} />
+          <MarketWatchlist revision={revision} />
+          <CreatorUpdates revision={revision} />
+        </>
+      )}
     </>
   );
 }

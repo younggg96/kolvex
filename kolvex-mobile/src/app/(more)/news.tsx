@@ -21,9 +21,11 @@ import {
   phone,
   usePageLead,
 } from "../../components/UI";
+import { SearchPill } from "../../components/SearchPill";
 import { news } from "../../lib/contentApi";
 import type { NewsFeed, NewsItem } from "../../lib/contentTypes";
 import { useText } from "../../lib/i18n";
+import { useDesktop } from "../../lib/layout";
 import { safeExternal } from "../../lib/links";
 import { useTheme } from "../../lib/theme";
 import { useNewsTranslations } from "../../lib/useNewsTranslations";
@@ -163,11 +165,25 @@ export default function News() {
   const feed = useNewsFeed();
   const list = useRef<FlatList<NewsItem>>(null);
   const [atEnd, setAtEnd] = useState(false);
-  const visible = feed.items.slice(0, limit);
+  const desktop = useDesktop();
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase().replace(/^\$/, "");
+  // While searching, translate every loaded headline so Chinese keywords can match too.
   const translations = useNewsTranslations(
-    visible.filter((item) => !item.title_zh).map((item) => item.title),
+    (needle ? feed.items : feed.items.slice(0, limit))
+      .filter((item) => !item.title_zh)
+      .map((item) => item.title),
     locale,
   );
+  const matches = needle
+    ? feed.items.filter((item) =>
+        [item.title, item.title_zh ?? "", translations.title(item.title) ?? ""]
+          .join("\n")
+          .toLowerCase()
+          .includes(needle),
+      )
+    : feed.items;
+  const visible = matches.slice(0, limit);
   const refreshError = feed.error || !!feed.meta?.stale;
   const currentTime = feed.meta?.fetched_at
     ? new Date(feed.meta.fetched_at)
@@ -191,7 +207,13 @@ export default function News() {
         : item.title;
     const url = safeExternal(item.link);
     return (
-      <View style={[styles.row, { borderColor: t.border }]}>
+      <View
+        style={[
+          styles.row,
+          { borderColor: t.border },
+          desktop && { paddingHorizontal: 8 },
+        ]}
+      >
         {(index === 0 || date !== previousDate) && (
           <Copy size={12} muted localize={false}>
             {date}
@@ -238,219 +260,349 @@ export default function News() {
         <View
           style={{
             flex: 1,
-            paddingHorizontal: phone(16),
+            paddingHorizontal: desktop ? 32 : phone(16),
+            paddingVertical: desktop ? 24 : 0,
             position: "relative",
           }}
         >
           {lead}
-          <View style={[styles.toolbar, { borderColor: t.border }]}>
-            <View style={[styles.toolbarText, byline]}>
-              {feed.loading && !feed.meta ? (
-                <Skeleton height={phone(12)} width={phone(100)} />
-              ) : (
-                <Copy size={12} muted>{`${feed.items.length} 条快讯`}</Copy>
-              )}
-              <Copy size={12} muted>
-                更新于 {updated}
-              </Copy>
-            </View>
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: phone(8),
-              }}
-            >
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={text(feed.paused ? "继续" : "暂停")}
-                accessibilityState={{ selected: feed.paused }}
-                hitSlop={6}
-                onPress={feed.togglePause}
-                style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
-              >
-                <Glass
-                  style={[
-                    styles.center,
-                    {
-                      width: controlSize,
-                      height: controlSize,
-                      borderRadius: 999,
-                    },
-                  ]}
-                >
-                  <SymbolView
-                    name={
-                      feed.paused
-                        ? {
-                            ios: "play.fill",
-                            android: "play_arrow",
-                            web: "play_arrow",
-                          }
-                        : { ios: "pause.fill", android: "pause", web: "pause" }
-                    }
-                    size={phone(14)}
-                    tintColor={t.text}
-                  />
-                </Glass>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={text("刷新新闻")}
-                accessibilityState={{ disabled: feed.loading }}
-                disabled={feed.loading}
-                hitSlop={6}
-                onPress={() => void feed.refresh()}
-                style={({ pressed }) => [
-                  styles.center,
-                  {
-                    width: controlSize,
-                    height: controlSize,
-                    opacity: feed.loading ? 0.4 : pressed ? 0.6 : 1,
-                  },
-                ]}
-              >
-                <SymbolView
-                  name={{
-                    ios: "arrow.clockwise",
-                    android: "refresh",
-                    web: "refresh",
+          {/* Desktop: the Web's list card holds the toolbar and the feed. */}
+          <Shell desktop={desktop}>
+            {desktop ? (
+              <View style={[styles.deskToolbar, { borderColor: t.border }]}>
+                <SearchPill
+                  compact
+                  width={384}
+                  autoCapitalize="none"
+                  value={query}
+                  onChange={(value) => {
+                    setQuery(value);
+                    setLimit(PAGE_SIZE);
                   }}
-                  size={phone(16)}
-                  tintColor={t.secondary}
+                  placeholder="搜索快讯关键词或股票代码"
                 />
-              </Pressable>
-            </View>
-          </View>
-          {refreshError && (
-            <View
-              style={[styles.status, { borderColor: t.border }]}
-              accessibilityLiveRegion="polite"
-            >
-              <Copy size={14}>更新失败，正在显示最近可用的快讯。</Copy>
-            </View>
-          )}
-          {translations.failed > 0 && translations.pending === 0 && (
-            <View
-              style={[styles.status, { borderColor: t.border }]}
-              accessibilityLiveRegion="polite"
-            >
-              <View style={{ flex: 1 }}>
+                <View style={styles.deskActions}>
+                  {feed.loading && !feed.meta ? (
+                    <Skeleton height={12} width={112} />
+                  ) : (
+                    <Copy size={12} muted>
+                      {`${feed.items.length} 条快讯 · ${updated}`}
+                    </Copy>
+                  )}
+                  <Copy size={12} muted>
+                    {translations.pending > 0
+                      ? "正在切换为中文…"
+                      : refreshError
+                        ? "更新异常"
+                        : feed.paused
+                          ? "已暂停"
+                          : "自动更新 · 60秒"}
+                  </Copy>
+                  <Button
+                    size="sm"
+                    onPress={feed.togglePause}
+                    icon={
+                      <SymbolView
+                        name={
+                          feed.paused
+                            ? {
+                                ios: "play.fill",
+                                android: "play_arrow",
+                                web: "play_arrow",
+                              }
+                            : {
+                                ios: "pause.fill",
+                                android: "pause",
+                                web: "pause",
+                              }
+                        }
+                        size={13}
+                        tintColor={t.text}
+                      />
+                    }
+                  >
+                    {feed.paused ? "继续" : "暂停"}
+                  </Button>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={text("刷新新闻")}
+                    accessibilityState={{ disabled: feed.loading }}
+                    disabled={feed.loading}
+                    onPress={() => void feed.refresh()}
+                    style={({ pressed }) => [
+                      styles.center,
+                      {
+                        width: 36,
+                        height: 36,
+                        opacity: feed.loading ? 0.4 : pressed ? 0.6 : 1,
+                      },
+                    ]}
+                  >
+                    <SymbolView
+                      name={{
+                        ios: "arrow.clockwise",
+                        android: "refresh",
+                        web: "refresh",
+                      }}
+                      size={16}
+                      tintColor={t.secondary}
+                    />
+                  </Pressable>
+                </View>
+              </View>
+            ) : (
+              <View style={[styles.toolbar, { borderColor: t.border }]}>
+                <View style={[styles.toolbarText, byline]}>
+                  {feed.loading && !feed.meta ? (
+                    <Skeleton height={phone(12)} width={phone(100)} />
+                  ) : (
+                    <Copy size={12} muted>{`${feed.items.length} 条快讯`}</Copy>
+                  )}
+                  <Copy size={12} muted>
+                    更新于 {updated}
+                  </Copy>
+                </View>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: phone(8),
+                  }}
+                >
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={text(feed.paused ? "继续" : "暂停")}
+                    accessibilityState={{ selected: feed.paused }}
+                    hitSlop={6}
+                    onPress={feed.togglePause}
+                    style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+                  >
+                    <Glass
+                      style={[
+                        styles.center,
+                        {
+                          width: controlSize,
+                          height: controlSize,
+                          borderRadius: 999,
+                        },
+                      ]}
+                    >
+                      <SymbolView
+                        name={
+                          feed.paused
+                            ? {
+                                ios: "play.fill",
+                                android: "play_arrow",
+                                web: "play_arrow",
+                              }
+                            : {
+                                ios: "pause.fill",
+                                android: "pause",
+                                web: "pause",
+                              }
+                        }
+                        size={phone(14)}
+                        tintColor={t.text}
+                      />
+                    </Glass>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={text("刷新新闻")}
+                    accessibilityState={{ disabled: feed.loading }}
+                    disabled={feed.loading}
+                    hitSlop={6}
+                    onPress={() => void feed.refresh()}
+                    style={({ pressed }) => [
+                      styles.center,
+                      {
+                        width: controlSize,
+                        height: controlSize,
+                        opacity: feed.loading ? 0.4 : pressed ? 0.6 : 1,
+                      },
+                    ]}
+                  >
+                    <SymbolView
+                      name={{
+                        ios: "arrow.clockwise",
+                        android: "refresh",
+                        web: "refresh",
+                      }}
+                      size={phone(16)}
+                      tintColor={t.secondary}
+                    />
+                  </Pressable>
+                </View>
+              </View>
+            )}
+            {!!needle && (
+              <View style={[styles.status, { borderColor: t.border }]}>
                 <Copy size={12} muted>
-                  部分快讯暂未翻译，已保留原文。
+                  {`${feed.items.length} 条中匹配 ${matches.length} 条`}
                 </Copy>
               </View>
-              <Copy role="link" onPress={translations.retry} size={12} muted>
-                重试
-              </Copy>
-            </View>
-          )}
-          {linkError && (
-            <View style={[styles.status, { borderColor: t.border }]}>
-              <Copy size={12} muted>
-                无法打开来源链接，请稍后重试。
-              </Copy>
-            </View>
-          )}
-          <FlatList
-            ref={list}
-            data={visible}
-            keyExtractor={itemKey}
-            renderItem={render}
-            style={{ flex: 1 }}
-            contentContainerStyle={{ paddingBottom: 90 + 64 }}
-            // "Show more" appears only once the reader reaches the end of the list.
-            scrollEventThrottle={100}
-            onScroll={(event) => {
-              const { contentOffset, contentSize, layoutMeasurement } =
-                event.nativeEvent;
-              setAtEnd(
-                contentOffset.y + layoutMeasurement.height >=
-                  contentSize.height - 120,
-              );
-            }}
-            ListEmptyComponent={
-              feed.loading && !feed.meta ? (
-                <LoadingStatus>
-                  {Array.from({ length: 8 }, (_, index) => (
-                    <View
-                      key={index}
-                      style={[styles.row, { borderColor: t.border }]}
-                    >
-                      <View style={byline}>
-                        <Skeleton height={phone(14)} width={HEADLINE_TIME} />
-                        <View style={{ flex: 1, gap: phone(8) }}>
-                          <Skeleton height={phone(16)} />
-                          {index % 3 !== 2 && (
-                            <Skeleton height={phone(16)} width="65%" />
-                          )}
+            )}
+            {refreshError && (
+              <View
+                style={[styles.status, { borderColor: t.border }]}
+                accessibilityLiveRegion="polite"
+              >
+                <Copy size={14}>更新失败，正在显示最近可用的快讯。</Copy>
+              </View>
+            )}
+            {translations.failed > 0 && translations.pending === 0 && (
+              <View
+                style={[styles.status, { borderColor: t.border }]}
+                accessibilityLiveRegion="polite"
+              >
+                <View style={{ flex: 1 }}>
+                  <Copy size={12} muted>
+                    部分快讯暂未翻译，已保留原文。
+                  </Copy>
+                </View>
+                <Copy role="link" onPress={translations.retry} size={12} muted>
+                  重试
+                </Copy>
+              </View>
+            )}
+            {linkError && (
+              <View style={[styles.status, { borderColor: t.border }]}>
+                <Copy size={12} muted>
+                  无法打开来源链接，请稍后重试。
+                </Copy>
+              </View>
+            )}
+            <FlatList
+              ref={list}
+              data={visible}
+              keyExtractor={itemKey}
+              renderItem={render}
+              style={{ flex: 1 }}
+              contentContainerStyle={{ paddingBottom: desktop ? 16 : 90 + 64 }}
+              // "Show more" appears only once the reader reaches the end of the list.
+              scrollEventThrottle={100}
+              onScroll={(event) => {
+                const { contentOffset, contentSize, layoutMeasurement } =
+                  event.nativeEvent;
+                setAtEnd(
+                  contentOffset.y + layoutMeasurement.height >=
+                    contentSize.height - 120,
+                );
+              }}
+              ListEmptyComponent={
+                feed.loading && !feed.meta ? (
+                  <LoadingStatus>
+                    {Array.from({ length: 8 }, (_, index) => (
+                      <View
+                        key={index}
+                        style={[styles.row, { borderColor: t.border }]}
+                      >
+                        <View style={byline}>
+                          <Skeleton height={phone(14)} width={HEADLINE_TIME} />
+                          <View style={{ flex: 1, gap: phone(8) }}>
+                            <Skeleton height={phone(16)} />
+                            {index % 3 !== 2 && (
+                              <Skeleton height={phone(16)} width="65%" />
+                            )}
+                          </View>
                         </View>
                       </View>
-                    </View>
-                  ))}
-                </LoadingStatus>
-              ) : (
-                <View style={styles.empty}>
-                  <SymbolView
-                    name={{
-                      ios: "newspaper",
-                      android: "newspaper",
-                      web: "newspaper",
-                    }}
-                    size={phone(24)}
-                    tintColor={t.secondary}
-                  />
-                  <Copy size={14} bold>
-                    {feed.error ? "新闻暂不可用" : "暂无快讯"}
-                  </Copy>
-                  <Button size="sm" onPress={() => void feed.refresh()}>
-                    重试
-                  </Button>
-                </View>
-              )
-            }
-          />
-          {feed.pending.length > 0 && (
-            // Floats centered under the toolbar, over the feed.
-            <View
-              pointerEvents="box-none"
-              style={[styles.floating, { top: phone(52) + phone(10) }]}
-            >
-              <FloatingPill
-                icon={{
-                  ios: "arrow.up",
-                  android: "arrow_upward",
-                  web: "arrow_upward",
-                }}
-                onPress={() => {
-                  feed.reveal();
-                  setLimit(PAGE_SIZE);
-                  list.current?.scrollToOffset({ offset: 0 });
-                }}
-                label={`查看 ${feed.pending.length} 条新消息`}
-              />
-            </View>
-          )}
-          {atEnd && visible.length < feed.items.length && (
-            // Floats centered above the tab bar.
-            <View
-              pointerEvents="box-none"
-              style={[styles.floating, { bottom: insets.bottom + phone(36) }]}
-            >
-              <FloatingPill
-                icon={{
-                  ios: "arrow.down",
-                  android: "arrow_downward",
-                  web: "arrow_downward",
-                }}
-                onPress={() => setLimit((limit) => limit + PAGE_SIZE)}
-                label="显示更多快讯"
-              />
-            </View>
-          )}
+                    ))}
+                  </LoadingStatus>
+                ) : needle && feed.items.length > 0 ? (
+                  <View style={styles.empty}>
+                    <Copy size={14} muted>
+                      没有匹配的快讯。
+                    </Copy>
+                  </View>
+                ) : (
+                  <View style={styles.empty}>
+                    <SymbolView
+                      name={{
+                        ios: "newspaper",
+                        android: "newspaper",
+                        web: "newspaper",
+                      }}
+                      size={phone(24)}
+                      tintColor={t.secondary}
+                    />
+                    <Copy size={14} bold>
+                      {feed.error ? "新闻暂不可用" : "暂无快讯"}
+                    </Copy>
+                    <Button size="sm" onPress={() => void feed.refresh()}>
+                      重试
+                    </Button>
+                  </View>
+                )
+              }
+            />
+            {feed.pending.length > 0 && (
+              // Floats centered under the toolbar, over the feed.
+              <View
+                pointerEvents="box-none"
+                style={[
+                  styles.floating,
+                  { top: desktop ? 16 + 48 + 10 : phone(52) + phone(10) },
+                ]}
+              >
+                <FloatingPill
+                  icon={{
+                    ios: "arrow.up",
+                    android: "arrow_upward",
+                    web: "arrow_upward",
+                  }}
+                  onPress={() => {
+                    feed.reveal();
+                    setLimit(PAGE_SIZE);
+                    list.current?.scrollToOffset({ offset: 0 });
+                  }}
+                  label={`查看 ${feed.pending.length} 条新消息`}
+                />
+              </View>
+            )}
+            {atEnd && visible.length < matches.length && (
+              // Floats centered above the tab bar.
+              <View
+                pointerEvents="box-none"
+                style={[
+                  styles.floating,
+                  { bottom: desktop ? 24 : insets.bottom + phone(36) },
+                ]}
+              >
+                <FloatingPill
+                  icon={{
+                    ios: "arrow.down",
+                    android: "arrow_downward",
+                    web: "arrow_downward",
+                  }}
+                  onPress={() => setLimit((limit) => limit + PAGE_SIZE)}
+                  label="显示更多快讯"
+                />
+              </View>
+            )}
+          </Shell>
         </View>
       </View>
     </View>
+  );
+}
+
+/** Desktop: the Web's ListCard around the toolbar and feed; on phones the feed stays full-bleed. */
+function Shell({
+  desktop,
+  children,
+}: {
+  desktop: boolean;
+  children: React.ReactNode;
+}) {
+  if (!desktop) return <View style={{ flex: 1 }}>{children}</View>;
+  return (
+    <Glass
+      clear
+      style={{ flex: 1, padding: 16, paddingBottom: 0, overflow: "hidden" }}
+    >
+      {children}
+    </Glass>
   );
 }
 
@@ -516,6 +668,20 @@ const styles = StyleSheet.create({
     gap: phone(8),
     paddingHorizontal: 16,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  deskToolbar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  deskActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    flexShrink: 0,
   },
   toolbarText: {
     flex: 1,

@@ -34,15 +34,17 @@ import { demoMode } from "../lib/api";
 import { usePreferences } from "../state/Preferences";
 import { translateNodes, useText } from "../lib/i18n";
 import { useTheme } from "../lib/theme";
+import { canPullToRefresh, isMac, useDesktop } from "../lib/layout";
 import SwiftGlass, { type SwiftGlassVariant } from "./native/SwiftGlass";
 import TabScrollMarker from "./native/TabScrollMarker";
 
 /**
  * The Web shrinks its rem from 16px to 14px on phones, so every size there is 87.5% of its
  * desktop value (globals.css). Sizes in this app are written in the Web's desktop px and
- * scaled here once, the way the Web's rem does; tiny labels keep its 11px floor.
+ * scaled here once, the way the Web's rem does; tiny labels keep its 11px floor. The Mac
+ * app is the Web's desktop, so it keeps the full size.
  */
-export const PHONE_SCALE = 0.875;
+export const PHONE_SCALE = isMac ? 1 : 0.875;
 export const phone = (px: number) => px * PHONE_SCALE;
 const fontPx = (size: number) =>
   size <= 12 ? Math.max(phone(size), 11) : phone(size);
@@ -105,7 +107,9 @@ function scaleSpacing(style: StyleProp<ViewStyle>): StyleProp<ViewStyle> {
   return Object.fromEntries(
     Object.entries(flat).map(([key, value]) => [
       key,
-      SPACING.test(key) && typeof value === "number" ? value * 0.875 : value,
+      SPACING.test(key) && typeof value === "number"
+        ? value * PHONE_SCALE
+        : value,
     ]),
   ) as ViewStyle;
 }
@@ -128,7 +132,9 @@ const subscribeReduce = (listener: () => void) => {
   reduceListeners.add(listener);
   return () => reduceListeners.delete(listener);
 };
-const liquidGlass = Platform.OS === "ios" && isLiquidGlassAvailable();
+// The Mac app draws the Web's own glass (rims, white segment thumb, darkened blurred
+// cards) rather than Liquid Glass, so it looks like the Web's desktop it stands in for.
+const liquidGlass = Platform.OS === "ios" && !isMac && isLiquidGlassAvailable();
 /** True where iOS 26 Liquid Glass can render and the reader has not asked for solid surfaces. */
 export function useLiquidGlass() {
   const reduce = useSyncExternalStore(
@@ -188,6 +194,18 @@ export function Glass({
       >
         {children}
       </GlassView>
+    );
+  // The Web's glass-card-blur: a card over artwork blurs what is behind it under the
+  // darkened card-glass fill.
+  if (clear && Platform.OS === "ios" && !reduceTransparency)
+    return (
+      <BlurView
+        tint={t.dark ? "dark" : "light"}
+        intensity={40}
+        style={[shell, { overflow: "hidden", backgroundColor: t.card }]}
+      >
+        {children}
+      </BlurView>
     );
   if (material && Platform.OS === "ios" && !reduceTransparency)
     return (
@@ -303,7 +321,8 @@ export function Button({
   selected?: boolean;
   disabled?: boolean;
   label?: string;
-  size?: "sm" | "md";
+  /** `lg` is the Web's size="lg" (h-12, px-8, 15px), used by the sign-in form. */
+  size?: "sm" | "md" | "lg";
   variant?: "neutral" | "primary";
   block?: boolean;
   /** Leading artwork, such as a provider logo. */
@@ -322,11 +341,17 @@ export function Button({
           paddingHorizontal: phone(16),
           paddingVertical: phone(6),
         }
-      : undefined;
+      : size === "lg"
+        ? { minHeight: phone(48), paddingHorizontal: phone(32) }
+        : undefined;
   const label_ = (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
       {icon}
-      <Copy size={14} bold color={primary ? t.onBrand : t.text}>
+      <Copy
+        size={size === "lg" ? 15 : 14}
+        bold
+        color={primary ? t.onBrand : t.text}
+      >
         {translateNodes(children, locale)}
       </Copy>
       {trailingIcon}
@@ -588,6 +613,8 @@ export function Page({
 }>) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  // Wide windows: the Web's desktop page frame (px-8, pt-7).
+  const desktop = useDesktop();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const nearEnd = useRef(true);
   const embedded = useContext(Embedded);
@@ -641,12 +668,17 @@ export function Page({
           automaticallyAdjustKeyboardInsets
           stickyHeaderIndices={stickyHeader ? [0] : undefined}
           contentContainerStyle={{
-            paddingHorizontal: phone(16),
+            paddingHorizontal: desktop ? 32 : phone(16),
+            // Pages with a floating header keep room for it.
             paddingTop:
-              (Platform.OS === "android" ? insets.top : 0) +
-              // The title row starts where a floating tab bar would, so every
-              // page's header sits at the same height.
-              (floatingHeader ? phone(8) + headerHeight + phone(20) : phone(8)),
+              desktop && !floatingHeader
+                ? 28
+                : (Platform.OS === "android" ? insets.top : 0) +
+                  // The title row starts where a floating tab bar would, so every
+                  // page's header sits at the same height.
+                  (floatingHeader
+                    ? phone(8) + headerHeight + phone(20)
+                    : phone(8)),
             // iOS already insets the content by the home-indicator area
             // (contentInsetAdjustmentBehavior), so only the floating tab bar is added here.
             paddingBottom:
@@ -656,7 +688,7 @@ export function Page({
             gap: phone(24),
           }}
           refreshControl={
-            onRefresh ? (
+            onRefresh && canPullToRefresh ? (
               <RefreshControl
                 refreshing={pulled && !!refreshing}
                 onRefresh={() => {
@@ -690,7 +722,13 @@ export function Page({
                     gap: phone(8),
                   }}
                 >
-                  <Copy size={24} bold lines={1} localize={titleLocalize}>
+                  {/* Wide windows: the Web's desktop h1 (md:text-[2rem]). */}
+                  <Copy
+                    size={desktop ? 32 : 24}
+                    bold
+                    lines={1}
+                    localize={titleLocalize}
+                  >
                     {title}
                   </Copy>
                   {!!badge && (
@@ -721,7 +759,11 @@ export function Page({
                 )}
               </View>
               {!!subtitle && (
-                <Copy size={14} muted localize={subtitleLocalize}>
+                <Copy
+                  size={desktop ? 15 : 14}
+                  muted
+                  localize={subtitleLocalize}
+                >
                   {subtitle}
                 </Copy>
               )}
@@ -1057,6 +1099,7 @@ export function ListPage<T>({
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const desktop = useDesktop();
   const embedded = useContext(Embedded);
   floatingHeader = withLead(useContext(PageLead), floatingHeader);
   const [headerHeight, setHeaderHeight] = useState(0);
@@ -1083,28 +1126,34 @@ export function ListPage<T>({
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
-          paddingHorizontal: phone(16),
+          paddingHorizontal: desktop ? 32 : phone(16),
           paddingTop:
-            (Platform.OS === "android" ? insets.top : 0) +
-            (floatingHeader ? phone(8) + headerHeight + phone(20) : phone(16)),
+            desktop && !floatingHeader
+              ? 28
+              : (Platform.OS === "android" ? insets.top : 0) +
+                (floatingHeader
+                  ? phone(8) + headerHeight + phone(20)
+                  : phone(16)),
           paddingBottom: insets.bottom + 100,
         }}
         ItemSeparatorComponent={() => <View style={{ height: 16 }} />}
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={t.accent}
-          />
+          canPullToRefresh ? (
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={t.accent}
+            />
+          ) : undefined
         }
         ListHeaderComponent={
           <View style={{ gap: phone(24), paddingBottom: phone(24) }}>
             <View style={{ gap: 4 }}>
-              <Copy size={24} bold>
+              <Copy size={desktop ? 32 : 24} bold>
                 {title}
               </Copy>
               {!!subtitle && (
-                <Copy size={14} muted>
+                <Copy size={desktop ? 15 : 14} muted>
                   {subtitle}
                 </Copy>
               )}

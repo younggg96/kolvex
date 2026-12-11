@@ -1,10 +1,15 @@
 // The Web's YouTube opinions overview (YouTubeOpinionExplorer, phone layout): the stock
 // or creator directory in one list card, each creator's latest video, and recent shifts.
+import { SearchPill } from "./SearchPill";
 import { useState } from "react";
-import { Image, Pressable, View } from "react-native";
+import { Image, Pressable, Text, View } from "react-native";
+import { useText } from "../lib/i18n";
 import { router } from "expo-router";
 import { apiRequest } from "../lib/http";
-import { opinionDay } from "../lib/opinionDates";
+import { formatOpinionDateShort, opinionDay } from "../lib/opinionDates";
+import { describeStrength } from "../lib/opinionStrength";
+import { useDesktop } from "../lib/layout";
+import { DesktopColumns } from "./DesktopColumns";
 import { useTheme } from "../lib/theme";
 import { useResource } from "../lib/useResource";
 import { usePreferences } from "../state/Preferences";
@@ -20,6 +25,23 @@ type Stock = {
   total_opinions: number;
   creator_count: number;
   avg_score: number;
+  latest_opinion_at?: string | null;
+  /** The newest opinion behind the row, which wide windows show under it like the Web. */
+  latest_evidence?: {
+    channel_id?: string;
+    channel_title?: string;
+    video_published_at?: string | null;
+    opinion_date?: string | null;
+    thesis?: string | null;
+    summary?: string | null;
+  };
+  /** Who backs which side over the last 30 days: the bar under the stance column. */
+  creator_distribution?: {
+    bullish: number;
+    neutral: number;
+    bearish: number;
+    total: number;
+  };
 };
 type Creator = {
   channel_id: string;
@@ -70,9 +92,20 @@ type Performance = Record<
 >;
 const PREVIEW = 10;
 
+const TONES = [
+  ["all", "全部"],
+  ["positive", "看多"],
+  ["negative", "看空"],
+  ["neutral", "中性"],
+] as const;
+
 export function YouTubeOverview({ revision }: { revision: number }) {
   const t = useTheme();
+  const desktop = useDesktop();
   const [view, setView] = useState("stocks");
+  // The Web's directory toolbar (stance filter and search), shown on wide windows.
+  const [tone, setTone] = useState("all");
+  const [query, setQuery] = useState("");
   const r = useResource(`youtube-overview:${revision}`, (signal) =>
     apiRequest<Catalogue>("/youtube-opinions/dashboard?limit=20", {
       signal,
@@ -80,9 +113,24 @@ export function YouTubeOverview({ revision }: { revision: number }) {
     }),
   );
   const data = r.data;
-  const stocks = [...(data?.stocks ?? [])]
-    .sort((a, b) => b.total_opinions - a.total_opinions)
-    .slice(0, PREVIEW);
+  const search = query.trim().toLocaleLowerCase();
+  const time = (value?: string | null) =>
+    value ? new Date(value).getTime() || 0 : 0;
+  // The Web's default order: the stocks with the newest opinion first.
+  const matching = [...(data?.stocks ?? [])]
+    .filter(
+      (s) =>
+        `${s.ticker} ${s.company_name ?? ""}`
+          .toLocaleLowerCase()
+          .includes(search) &&
+        (tone === "all" || describeStrength(s.avg_score).tone === tone),
+    )
+    .sort(
+      (a, b) =>
+        time(b.latest_opinion_at) - time(a.latest_opinion_at) ||
+        b.total_opinions - a.total_opinions,
+    );
+  const stocks = matching.slice(0, PREVIEW);
   const tickers = stocks.map((s) => s.ticker).join(",");
   const perf = useResource(
     `youtube-overview-perf:${tickers}:${revision}`,
@@ -97,16 +145,16 @@ export function YouTubeOverview({ revision }: { revision: number }) {
   const creators = [...(data?.creators ?? [])].sort((a, b) =>
     (b.latest_opinion_at ?? "").localeCompare(a.latest_opinion_at ?? ""),
   );
-  return (
+  const directory = (
     <>
       <View style={{ gap: 12 }}>
         <View style={[styles.row, { alignItems: "flex-start" }]}>
           <View style={{ flex: 1, gap: 4 }}>
-            <Copy size={20} bold>
+            <Copy size={desktop ? 28 : 20} bold>
               {view === "stocks" ? "YouTube 观点" : "追踪的博主"}
             </Copy>
             {!!data && (
-              <Copy size={12} muted>
+              <Copy size={desktop ? 14 : 12} muted>
                 {`${data.summary.total_stocks} 只股票，${data.summary.total_creators} 位博主，${data.summary.total_opinions} 条观点`}
               </Copy>
             )}
@@ -125,7 +173,12 @@ export function YouTubeOverview({ revision }: { revision: number }) {
             }}
           />
         </View>
-        <Glass style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
+        <Glass
+          style={{
+            paddingHorizontal: desktop ? 20 : 16,
+            paddingVertical: desktop ? 8 : 4,
+          }}
+        >
           {r.loading && !data ? (
             <View style={{ gap: 14, paddingVertical: 12 }}>
               {[0, 1, 2, 3].map((i) => (
@@ -136,12 +189,38 @@ export function YouTubeOverview({ revision }: { revision: number }) {
             <Copy size={14}>观点目录加载失败，请检查网络后重试。</Copy>
           ) : view === "stocks" ? (
             <>
+              {desktop && (
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 12,
+                    paddingTop: 12,
+                    paddingBottom: 8,
+                  }}
+                >
+                  <Filters values={TONES} value={tone} onChange={setTone} />
+                  <SearchPill
+                    value={query}
+                    onChange={setQuery}
+                    placeholder="搜索代码或公司"
+                  />
+                </View>
+              )}
+              {desktop && !stocks.length && (
+                <View style={{ paddingVertical: 16 }}>
+                  <Copy size={14} muted>
+                    没有符合筛选条件的股票
+                  </Copy>
+                </View>
+              )}
               {stocks.map((stock, index) => {
                 const p = perf.data?.[stock.ticker];
                 return (
                   <Row
                     key={stock.ticker}
                     first={index === 0}
+                    below={desktop ? <Insight stock={stock} /> : undefined}
                     onPress={() =>
                       router.push(`/stock/${encodeURIComponent(stock.ticker)}`)
                     }
@@ -155,7 +234,13 @@ export function YouTubeOverview({ revision }: { revision: number }) {
                         {stock.company_name || stock.ticker}
                       </Copy>
                     </View>
-                    <View style={{ alignItems: "flex-end", minWidth: 64 }}>
+                    <View
+                      style={
+                        desktop
+                          ? { alignItems: "flex-end", width: 110 }
+                          : { alignItems: "flex-end", minWidth: 64 }
+                      }
+                    >
                       {p ? (
                         <>
                           <Copy size={14} bold localize={false}>
@@ -185,19 +270,24 @@ export function YouTubeOverview({ revision }: { revision: number }) {
                       )}
                     </View>
                     <View
-                      style={{ alignItems: "flex-end", gap: 2, minWidth: 72 }}
+                      style={
+                        desktop
+                          ? { alignItems: "flex-end", gap: 4, width: 160 }
+                          : { alignItems: "flex-end", gap: 2, minWidth: 72 }
+                      }
                     >
                       <OpinionStrength value={stock.avg_score} />
-                      <Copy
-                        size={12}
-                        muted
-                      >{`${stock.creator_count} 位博主`}</Copy>
+                      <Copy size={12} muted>
+                        {desktop
+                          ? `${stock.creator_count} 位博主，${stock.total_opinions} 条观点`
+                          : `${stock.creator_count} 位博主`}
+                      </Copy>
                     </View>
                   </Row>
                 );
               })}
               <Footer
-                label={`查看全部股票 · ${stocks.length}/${data?.summary.total_stocks ?? 0}`}
+                label={`查看全部股票 · ${stocks.length}/${matching.length}`}
                 onPress={() => router.push("/creators?tab=stocks")}
               />
             </>
@@ -236,9 +326,17 @@ export function YouTubeOverview({ revision }: { revision: number }) {
       {view === "stocks" && !!data?.latest_videos?.length && (
         <LatestVideos groups={data.latest_videos} creators={data.creators} />
       )}
-      {!!data?.changes.length && (
-        <Shifts changes={data.changes} stocks={data.stocks} />
-      )}
+    </>
+  );
+  const shifts = !!data?.changes.length && (
+    <Shifts changes={data.changes} stocks={data.stocks} />
+  );
+  // Wide windows: the Web's grid, recent shifts in the right rail.
+  if (desktop) return <DesktopColumns main={directory} rail={shifts} />;
+  return (
+    <>
+      {directory}
+      {shifts}
     </>
   );
 }
@@ -246,10 +344,13 @@ export function YouTubeOverview({ revision }: { revision: number }) {
 function Row({
   children,
   first,
+  below,
   onPress,
 }: {
   children: React.ReactNode;
   first: boolean;
+  /** A full-width line under the row (the latest opinion on wide windows). */
+  below?: React.ReactNode;
   onPress: () => void;
 }) {
   const t = useTheme();
@@ -258,20 +359,135 @@ function Row({
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 10,
-        minHeight: 56,
+        gap: 6,
         paddingVertical: 8,
         borderTopWidth: first ? 0 : 1,
         borderColor: t.border,
         opacity: pressed ? 0.6 : 1,
       })}
     >
-      {children}
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 10,
+          minHeight: 40,
+        }}
+      >
+        {children}
+      </View>
+      {below}
     </Pressable>
   );
 }
+
+/** The Web's StockDirectoryInsight: who said what last, on one line under the stock. */
+function Insight({ stock }: { stock: Stock }) {
+  const t = useTheme();
+  const { locale } = usePreferences();
+  const evidence = stock.latest_evidence;
+  const reason = evidence?.thesis || evidence?.summary;
+  const author = evidence?.channel_title || evidence?.channel_id;
+  const date = formatOpinionDateShort(
+    evidence?.video_published_at || evidence?.opinion_date,
+    locale === "en" ? "en-US" : "zh-CN",
+  );
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        {reason ? (
+          <Copy size={13} muted lines={1} localize={false}>
+            {!!author && (
+              <Text style={{ color: t.text, fontWeight: "600" }}>{author}</Text>
+            )}
+            {date ? ` · ${date}` : ""}
+            {author ? "　" : ""}
+            {reason}
+          </Copy>
+        ) : (
+          <Copy size={13} muted lines={1}>
+            暂无观点摘要，可进入详情查看历史记录
+          </Copy>
+        )}
+      </View>
+      <View style={{ width: 160 }}>
+        <Distribution split={stock.creator_distribution} />
+      </View>
+    </View>
+  );
+}
+
+/** The Web's 30-day creator split: a thin bar and the count on each side. */
+function Distribution({ split }: { split?: Stock["creator_distribution"] }) {
+  const t = useTheme();
+  const text = useText();
+  if (!split?.total) return null;
+  const segments = [
+    { key: "bullish", label: "看多", count: split.bullish, fill: t.chartUp },
+    {
+      key: "neutral",
+      label: "中性/分歧",
+      count: split.neutral,
+      fill: t.washStrong,
+    },
+    { key: "bearish", label: "看空", count: split.bearish, fill: t.chartDown },
+  ];
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${text("博主分布")}: ${segments
+        .map((s) => `${text(s.label)} ${s.count}`)
+        .join(" · ")}`}
+      style={{ gap: 6 }}
+    >
+      <View
+        style={{
+          flexDirection: "row",
+          height: 4,
+          gap: 2,
+          borderRadius: 2,
+          overflow: "hidden",
+        }}
+      >
+        {segments
+          .filter((s) => s.count > 0)
+          .map((s) => (
+            <View
+              key={s.key}
+              style={{
+                flexGrow: s.count,
+                flexBasis: 0,
+                borderRadius: 2,
+                backgroundColor: s.fill,
+              }}
+            />
+          ))}
+      </View>
+      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+        {segments.map((s) => (
+          <View
+            key={s.key}
+            style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
+          >
+            <View
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: 3,
+                backgroundColor: s.fill,
+              }}
+            />
+            <Copy size={11} muted localize={false}>
+              {String(s.count)}
+            </Copy>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** The Web's directory search: a 44pt pill with a magnifier, 288 wide. */
 function Footer({ label, onPress }: { label: string; onPress: () => void }) {
   const t = useTheme();
   return (

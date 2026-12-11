@@ -16,6 +16,7 @@ import { usePreferences } from "../state/Preferences";
 import { TextBody } from "./Content";
 import { Button, Copy, Failure, Glass, phone } from "./UI";
 import { signedPercent } from "../lib/format";
+import { useDesktop, useRail } from "../lib/layout";
 
 const figure = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 const impacts = [
@@ -124,8 +125,9 @@ function BriefImpact({
 
 function BriefStory({ item }: { item: BriefItem }) {
   const t = useTheme();
+  const desktop = useDesktop();
   return (
-    <Glass clear style={{ padding: 16, gap: 20 }}>
+    <Glass clear style={{ padding: desktop ? 24 : 16, gap: 20 }}>
       {!!item.image && <BriefFigure image={item.image} />}
       <View style={styles.group}>
         {!!item.kicker && (
@@ -169,7 +171,7 @@ function BriefStory({ item }: { item: BriefItem }) {
             <Glass
               key={index}
               style={{
-                flexBasis: "48%",
+                flexBasis: desktop ? "31%" : "48%",
                 flexGrow: 1,
                 minWidth: 0,
                 padding: 12,
@@ -246,6 +248,9 @@ function BriefStory({ item }: { item: BriefItem }) {
 
 function BriefSectionContent({ section }: { section: BriefSection }) {
   const t = useTheme();
+  const desktop = useDesktop();
+  // The Web's sm:grid-cols-2 xl:grid-cols-3 index cards.
+  const wide = useRail();
   const narrative = Array.isArray(section.narrative)
     ? section.narrative
     : [section.narrative];
@@ -281,9 +286,16 @@ function BriefSectionContent({ section }: { section: BriefSection }) {
             <Prose key={index} text={text} />
           ))}
         {marketSection && section.indices.length > 0 && (
-          <View style={styles.group}>
+          <View style={desktop ? [styles.wrap, { gap: 12 }] : styles.group}>
             {section.indices.map((index, i) => (
-              <Glass key={i} clear style={{ padding: 16 }}>
+              <Glass
+                key={i}
+                clear
+                style={[
+                  { padding: 16 },
+                  desktop && { flexBasis: wide ? "31%" : "48%", flexGrow: 1 },
+                ]}
+              >
                 <Copy bold localize={false}>
                   {index.name}
                 </Copy>
@@ -329,29 +341,35 @@ function BriefSectionContent({ section }: { section: BriefSection }) {
             ))}
           </View>
         )}
-        {marketSection &&
-          (
-            [
-              ["领涨", t.accent, section.movers_up],
-              ["领跌", t.negative, section.movers_down],
-            ] as const
-          ).map(([label, color, items]) =>
-            items.length ? (
-              <View key={label} style={styles.group}>
-                <Copy bold color={color}>
-                  {label}
-                </Copy>
-                {items.map((item, index) => (
-                  <View key={index}>
-                    <Copy bold localize={false}>
-                      {item.name}
-                    </Copy>
-                    <Prose text={item.detail} />
-                  </View>
-                ))}
-              </View>
-            ) : null,
-          )}
+        {marketSection && (
+          <View style={desktop && { flexDirection: "row", gap: 24 }}>
+            {(
+              [
+                ["领涨", t.accent, section.movers_up],
+                ["领跌", t.negative, section.movers_down],
+              ] as const
+            ).map(([label, color, items]) =>
+              items.length ? (
+                <View
+                  key={label}
+                  style={[styles.group, desktop && { flex: 1 }]}
+                >
+                  <Copy bold color={color}>
+                    {label}
+                  </Copy>
+                  {items.map((item, index) => (
+                    <View key={index}>
+                      <Copy bold localize={false}>
+                        {item.name}
+                      </Copy>
+                      <Prose text={item.detail} />
+                    </View>
+                  ))}
+                </View>
+              ) : null,
+            )}
+          </View>
+        )}
         {marketSection && section.commodities.length > 0 && (
           <View style={styles.wrap}>
             {section.commodities.map((item, index) => (
@@ -416,6 +434,7 @@ function BriefSectionContent({ section }: { section: BriefSection }) {
 
 export function BriefArticle({ document }: { document: DailyBrief }) {
   const t = useTheme();
+  const desktop = useDesktop();
   const { locale } = usePreferences();
   const { brief, sections, disclaimer } = localizedBrief(document, locale);
   const weekend = isWeekendBriefDate(brief.date);
@@ -441,7 +460,12 @@ export function BriefArticle({ document }: { document: DailyBrief }) {
         <Copy size={14} bold localize={false}>
           {brief.title}
         </Copy>
-        <Copy size={24} lineHeight={30} bold localize={false}>
+        <Copy
+          size={desktop ? 32 : 24}
+          lineHeight={desktop ? 40 : 30}
+          bold
+          localize={false}
+        >
           {brief.headline}
         </Copy>
         {!!brief.subtitle && (

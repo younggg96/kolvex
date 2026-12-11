@@ -4,6 +4,8 @@
 >
 > 入口：Web `/dashboard/xhs-sentiment`（博主观点下的「小红书」，英文界面显示 RedNote）· 管理 `/dashboard/admin?tab=xhs` · 功能开关 `youtubeOpinions` · App `(tabs)/opinions`（2026-12-09）
 
+App 的手机布局从「KOL 观点 → 小红书」切换，桌面宽窗口从侧栏「KOL 观点 → 小红书」打开。
+
 ## 1. 定位
 
 用户看到的是**每天一份的小红书美股情绪日报**：当天整体情绪如何、大家具体在讨论什么。**不提供帖子 feed**，也不提供博主列表、博主主页或逐条笔记浏览。

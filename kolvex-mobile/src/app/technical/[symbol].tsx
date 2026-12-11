@@ -15,7 +15,6 @@ import {
   Pressable,
   ScrollView,
   Switch,
-  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -77,6 +76,7 @@ import {
 import { useAuth } from "../../state/Auth";
 import { ChartAiPanel } from "../../components/TechnicalAI";
 import { signedPercent } from "../../lib/format";
+import { useContentDimensions } from "../../lib/layout";
 
 export default function Technical() {
   const p = useLocalSearchParams<{ symbol: string }>();
@@ -347,7 +347,7 @@ function Workspace({ symbol }: { symbol: string }) {
   const t = useTheme();
   const text = useText();
   const insets = useSafeAreaInsets();
-  const screen = useWindowDimensions();
+  const screen = useContentDimensions();
   const { resolve } = useChartColors();
   const session = useAuth().session;
   const user = session?.user.id;

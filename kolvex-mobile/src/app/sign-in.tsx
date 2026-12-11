@@ -1,9 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Path } from "react-native-svg";
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
+import { useDesktop } from "../lib/layout";
 import { supabase } from "../lib/supabase";
 import { authConfigured } from "../lib/config";
 import { oauth } from "../lib/authFlow";
@@ -27,6 +35,70 @@ function Logo() {
   );
 }
 
+const BACKDROP = require("../../assets/auth-backdrop.jpg");
+/** The still is a portrait phone frame (1290 × 2796). */
+const BACKDROP_ASPECT = 1290 / 2796;
+
+/**
+ * A wide window can't crop the portrait still to fill it: the light would blow up into a
+ * blurry band. Like the Web's desktop backdrop, the light stands full height in the
+ * middle, and its sides fade into the black page.
+ */
+function DesktopBackdrop({
+  width,
+  height,
+  ground,
+}: {
+  width: number;
+  height: number;
+  /** The page colour the sides fade into. */
+  ground: string;
+}) {
+  const art = Math.min(width, height * BACKDROP_ASPECT);
+  const left = (width - art) / 2;
+  const fade = art * 0.3;
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <Image
+        source={BACKDROP}
+        resizeMode="cover"
+        style={{ position: "absolute", top: 0, left, width: art, height }}
+      />
+      <Svg
+        width={width}
+        height={height}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      >
+        <Defs>
+          <LinearGradient id="fadeLeft" x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0" stopColor={ground} stopOpacity={1} />
+            <Stop offset="1" stopColor={ground} stopOpacity={0} />
+          </LinearGradient>
+          <LinearGradient id="fadeRight" x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0" stopColor={ground} stopOpacity={0} />
+            <Stop offset="1" stopColor={ground} stopOpacity={1} />
+          </LinearGradient>
+        </Defs>
+        <Rect
+          x={left}
+          y={0}
+          width={fade}
+          height={height}
+          fill="url(#fadeLeft)"
+        />
+        <Rect
+          x={left + art - fade}
+          y={0}
+          width={fade}
+          height={height}
+          fill="url(#fadeRight)"
+        />
+      </Svg>
+    </View>
+  );
+}
+
 /**
  * The Web's /auth screen on a phone: the Waylume light (a still frame, as the Web
  * shows phones) behind one glass card. No top bar, language or theme controls.
@@ -35,6 +107,8 @@ export default function SignIn() {
   const t = useTheme();
   const text = useText();
   const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
+  const desktop = useDesktop();
   const oauthAction = useMutation();
   const [mode, setMode] = useState("login");
   const [fieldError, setFieldError] = useState<{
@@ -135,11 +209,19 @@ export default function SignIn() {
           importantForAccessibility="no-hide-descendants"
           style={StyleSheet.absoluteFill}
         >
-          <Image
-            source={require("../../assets/auth-backdrop.jpg")}
-            resizeMode="cover"
-            style={{ width: "100%", height: "100%" }}
-          />
+          {desktop ? (
+            <DesktopBackdrop
+              width={window.width}
+              height={window.height}
+              ground={t.background}
+            />
+          ) : (
+            <Image
+              source={BACKDROP}
+              resizeMode="cover"
+              style={{ width: "100%", height: "100%" }}
+            />
+          )}
         </View>
       )}
       <ScrollView
@@ -149,8 +231,8 @@ export default function SignIn() {
         contentContainerStyle={{
           paddingTop: insets.top + 12,
           paddingBottom: insets.bottom + 32,
-          paddingHorizontal: 16,
-          gap: 28,
+          paddingHorizontal: desktop ? 32 : 16,
+          gap: desktop ? 40 : 28,
         }}
       >
         <View
@@ -168,7 +250,19 @@ export default function SignIn() {
             message="配置 Supabase 地址和公共密钥后，可使用现有账户登录。"
           />
         ) : (
-          <Glass clear style={{ padding: 24, gap: 20 }}>
+          <Glass
+            clear
+            style={[
+              { padding: 24, gap: 20 },
+              // The Web's desktop card: 27.5rem wide and centred, with sm:p-8.
+              desktop && {
+                width: "100%",
+                maxWidth: 440,
+                alignSelf: "center",
+                padding: 32,
+              },
+            ]}
+          >
             <Copy size={30} bold>
               欢迎回来
             </Copy>
@@ -189,6 +283,7 @@ export default function SignIn() {
               }}
             />
             <Field
+              size="lg"
               label="邮箱"
               placeholder="输入邮箱地址"
               error={fieldError.email}
@@ -203,6 +298,7 @@ export default function SignIn() {
               editable={!busy}
             />
             <Field
+              size="lg"
               label="密码"
               placeholder="输入密码"
               error={fieldError.password}
@@ -260,6 +356,7 @@ export default function SignIn() {
             {!!notice && <Copy size={14}>{notice}</Copy>}
             <Button
               variant="primary"
+              size="lg"
               disabled={busy}
               onPress={() => void submit()}
             >
@@ -276,6 +373,7 @@ export default function SignIn() {
             </View>
             <Button
               block
+              size="lg"
               icon={
                 <Image
                   source={require("../../assets/google.png")}

@@ -31,6 +31,7 @@ import {
   type MarketObservation,
 } from "../lib/marketObservations";
 import { useTheme } from "../lib/theme";
+import { useDesktop, useRail } from "../lib/layout";
 import GlassTabs, { glassTabsAvailable } from "./native/GlassTabs";
 import { useResource } from "../lib/useResource";
 import { usePreferences } from "../state/Preferences";
@@ -239,10 +240,13 @@ export function InstrumentCard({
   instrument,
   range,
   revision,
+  fill = false,
 }: {
   instrument: MarketInstrument;
   range: RangeKey;
   revision: number;
+  /** Share a grid row's width (the Web's `xl:grid-cols-5`) instead of a fixed card. */
+  fill?: boolean;
 }) {
   const t = useTheme();
   const { locale } = usePreferences();
@@ -359,12 +363,20 @@ export function InstrumentCard({
       onPress={() =>
         router.push(`/stock/${encodeURIComponent(instrument.symbol)}`)
       }
-      style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+      style={({ pressed }) => ({
+        opacity: pressed ? 0.7 : 1,
+        ...(fill ? { flex: 1, minWidth: 0 } : null),
+      })}
     >
       {/* Fill the row's height, so a card without a session line matches its neighbours. */}
       <Glass
         interactive
-        style={{ flex: 1, width: phone(180), padding: 12, gap: 1 }}
+        style={{
+          flex: 1,
+          width: fill ? undefined : phone(180),
+          padding: fill ? 16 : 12,
+          gap: 1,
+        }}
       >
         <View
           style={{
@@ -482,12 +494,43 @@ export function InstrumentRow({
   range: RangeKey;
   revision: number;
 }) {
+  const desktop = useDesktop();
+  const wide = useRail();
+  // The Web lays the cards in one row of equal columns at `xl` (up to five per row).
+  if (wide)
+    return (
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
+        {Array.from({ length: Math.ceil(instruments.length / 5) }, (_, row) => (
+          <View
+            key={row}
+            style={{ flexDirection: "row", gap: 16, width: "100%" }}
+          >
+            {instruments.slice(row * 5, row * 5 + 5).map((item) => (
+              <InstrumentCard
+                key={item.symbol}
+                instrument={item}
+                range={range}
+                revision={revision}
+                fill
+              />
+            ))}
+            {Array.from(
+              { length: 5 - instruments.slice(row * 5, row * 5 + 5).length },
+              (_, i) => (
+                <View key={`gap-${i}`} style={{ flex: 1 }} />
+              ),
+            )}
+          </View>
+        ))}
+      </View>
+    );
+  const inset = desktop ? 32 : phone(16);
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      style={{ marginHorizontal: -phone(16) }}
-      contentContainerStyle={{ gap: phone(12), paddingHorizontal: phone(16) }}
+      style={{ marginHorizontal: -inset }}
+      contentContainerStyle={{ gap: phone(12), paddingHorizontal: inset }}
     >
       {instruments.map((item) => (
         <InstrumentCard
@@ -741,8 +784,9 @@ export function ViewToggle({
 }) {
   const t = useTheme();
   const glass = useLiquidGlass();
+  const desktop = useDesktop();
   // iOS draws the switch as the same native Liquid Glass track as the range tabs.
-  if (glass && glassTabsAvailable)
+  if (glass && glassTabsAvailable && !desktop)
     return (
       <GlassTabs
         size="sm"
@@ -780,8 +824,12 @@ export function ViewToggle({
           hitSlop={{ top: 8, bottom: 8 }}
           onPress={() => onChange(key)}
           style={{
-            width: phone(32),
-            height: phone(32),
+            // Wide windows: the Web's labelled pills (卡片 / 列表).
+            width: desktop ? undefined : phone(32),
+            height: desktop ? 36 : phone(32),
+            paddingHorizontal: desktop ? 14 : 0,
+            flexDirection: "row",
+            gap: 6,
             borderRadius: 999,
             alignItems: "center",
             justifyContent: "center",
@@ -793,6 +841,11 @@ export function ViewToggle({
             size={13}
             tintColor={value === key ? t.onThumb : t.text}
           />
+          {desktop && (
+            <Copy size={13} bold color={value === key ? t.onThumb : t.text}>
+              {label}
+            </Copy>
+          )}
         </Pressable>
       ))}
     </View>

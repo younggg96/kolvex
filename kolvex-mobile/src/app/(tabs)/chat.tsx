@@ -145,14 +145,17 @@ function Welcome() {
       >
         {/* The same round ≡ button as the other tabs: it opens the drawer, whose
             chat history sits below the menu. */}
-        <GlassIconButton
-          icon={{ ios: "line.3.horizontal", android: "menu", web: "menu" }}
-          label="打开导航菜单"
-          onPress={() => {
-            Keyboard.dismiss();
-            openDrawer?.();
-          }}
-        />
+        {/* Wide windows show the history in the desktop sidebar instead. */}
+        {openDrawer && (
+          <GlassIconButton
+            icon={{ ios: "line.3.horizontal", android: "menu", web: "menu" }}
+            label="打开导航菜单"
+            onPress={() => {
+              Keyboard.dismiss();
+              openDrawer();
+            }}
+          />
+        )}
       </View>
       <ScrollView
         keyboardShouldPersistTaps="handled"

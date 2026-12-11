@@ -2,7 +2,10 @@ import { latestQuote, quoteSessionLabel } from "../lib/chartQuote";
 import { useMarketPolling } from "../lib/useMarketPolling";
 // The Web's "Stock watch" panel (components/decision/StockObservationList.tsx) for the
 // market-wide lists: today's movers, volume surges and the curated core list.
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
+import { SymbolView } from "expo-symbols";
+import { useDesktop } from "../lib/layout";
+import { MARKET_RANGES } from "../lib/marketObservations";
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import {
@@ -105,6 +108,9 @@ const SCOPES = (
   ] as [Scope, string][]
 ).filter(([key]) => key !== "holdings" || portfolioEnabled);
 
+/** The range on show, for the desktop column header ("走势 · 1天"). */
+const RangeContext = createContext<RangeKey>("1D");
+
 export function StockWatch({
   revision,
   range = "1D",
@@ -141,154 +147,251 @@ export function StockWatch({
           : scope === "creators" && source === "youtube"
             ? "近 7 天发布的观点"
             : DESCRIPTIONS[scope];
+  const desktop = useDesktop();
   return (
-    <View style={{ gap: 12 }}>
-      <View style={styles.row}>
-        <Copy size={20} bold>
-          股票观察
-        </Copy>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <GlassIconButton
-            icon="info.circle"
-            label="名单说明"
-            selected={showNotes}
-            tint={t.secondary}
-            onPress={() => setShowNotes((v) => !v)}
-          />
-          <GlassIconButton
-            icon="magnifyingglass"
-            label="打开搜索页"
-            tint={t.secondary}
-            onPress={() => router.navigate("/search")}
-          />
-          <GlassIconButton
-            icon="slider.horizontal.3"
-            label="筛选股票"
-            badge={filtered}
-            onPress={() => setFiltering(true)}
-          />
-        </View>
-      </View>
-      {/* The Web's 股票列表 segmented control: one Liquid Glass track that scrolls sideways. */}
-      <Filters values={SCOPES} value={scope} onChange={changeScope} />
-      {showNotes && (
-        <View
-          style={{
-            gap: 6,
-            padding: 12,
-            borderRadius: phone(16),
-            backgroundColor: t.wash,
-          }}
-        >
-          <Copy size={12}>{description}</Copy>
-          {(scope === "movers" || scope === "active") && (
-            <Copy size={12} muted>
-              来自 Yahoo Finance
-              筛选候选，并非全市场完整排名。范围为美元美股，股价至少5美元、市值至少20亿美元、当日成交量至少2万股；每个来源榜单最多100只，页面可见时每分钟更新。右侧报价单独刷新。
-            </Copy>
+    <RangeContext.Provider value={range}>
+      <View style={{ gap: 12 }}>
+        <View style={[styles.row, desktop && { gap: 16 }]}>
+          <Copy size={20} bold>
+            股票观察
+          </Copy>
+          {/* Wide windows: the Web puts the list tabs in the heading row. */}
+          {desktop && (
+            <View style={{ flex: 1, alignItems: "center" }}>
+              <Filters values={SCOPES} value={scope} onChange={changeScope} />
+            </View>
           )}
-          {scope === "active" && (
-            <Copy size={12} muted>
-              放量倍数 = 当日累计成交量 /
-              3个月全天日均成交量，不是与平常同一时刻比较；开盘初期可能暂无符合条件的股票。
-            </Copy>
-          )}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <GlassIconButton
+              icon="info.circle"
+              label="名单说明"
+              selected={showNotes}
+              tint={t.secondary}
+              onPress={() => setShowNotes((v) => !v)}
+            />
+            <GlassIconButton
+              icon="magnifyingglass"
+              label="打开搜索页"
+              tint={t.secondary}
+              onPress={() => router.navigate("/search")}
+            />
+            <GlassIconButton
+              icon="slider.horizontal.3"
+              label="筛选股票"
+              badge={filtered}
+              onPress={() => setFiltering(true)}
+            />
+          </View>
         </View>
-      )}
-      {scope === "watchlist" || scope === "holdings" ? (
-        <PersonalList
-          key={scope}
-          scope={scope}
-          sort={sort}
-          rows={rows}
-          range={range}
-          revision={revision}
-          more={() => setRows((v) => v + PAGE)}
-        />
-      ) : scope === "creators" ? (
-        <BuzzList
-          source={source}
-          sort={sort === "latest" && source !== "reddit" ? "latest" : "heat"}
-          rows={rows}
-          range={range}
-          revision={revision}
-          more={() => setRows((v) => v + PAGE)}
-        />
-      ) : scope === "core" ? (
-        <CoreList
-          sector={sector}
-          rows={rows}
-          range={range}
-          revision={revision}
-          more={() => setRows((v) => v + PAGE)}
-        />
-      ) : (
-        <DiscoveryList
-          scope={scope}
-          sort={sort}
-          rows={rows}
-          range={range}
-          revision={revision}
-          more={() => setRows((v) => v + PAGE)}
-        />
-      )}
-      <OptionSheet
-        title="筛选股票"
-        visible={filtering}
-        onClose={() => setFiltering(false)}
-        onReset={filtered ? () => changeScope(scope) : undefined}
-      >
-        {scope === "core" && (
-          <OptionGroup
-            label="行业"
-            options={STOCK_SECTORS.map(
-              (item) =>
-                [item.key, locale === "en" ? item.en : item.zh] as const,
+        {/* The Web's 股票列表 segmented control: one Liquid Glass track that scrolls sideways. */}
+        {!desktop && (
+          <Filters values={SCOPES} value={scope} onChange={changeScope} />
+        )}
+        {showNotes && (
+          <View
+            style={{
+              gap: 6,
+              padding: 12,
+              borderRadius: phone(16),
+              backgroundColor: t.wash,
+            }}
+          >
+            <Copy size={12}>{description}</Copy>
+            {(scope === "movers" || scope === "active") && (
+              <Copy size={12} muted>
+                来自 Yahoo Finance
+                筛选候选，并非全市场完整排名。范围为美元美股，股价至少5美元、市值至少20亿美元、当日成交量至少2万股；每个来源榜单最多100只，页面可见时每分钟更新。右侧报价单独刷新。
+              </Copy>
             )}
-            value={sector}
-            onChange={(value) => {
-              setSector(value);
-              setRows(PAGE);
-            }}
+            {scope === "active" && (
+              <Copy size={12} muted>
+                放量倍数 = 当日累计成交量 /
+                3个月全天日均成交量，不是与平常同一时刻比较；开盘初期可能暂无符合条件的股票。
+              </Copy>
+            )}
+          </View>
+        )}
+        {scope === "watchlist" || scope === "holdings" ? (
+          <PersonalList
+            key={scope}
+            scope={scope}
+            sort={sort}
+            rows={rows}
+            range={range}
+            revision={revision}
+            more={() => setRows((v) => v + PAGE)}
+          />
+        ) : scope === "creators" ? (
+          <BuzzList
+            source={source}
+            sort={sort === "latest" && source !== "reddit" ? "latest" : "heat"}
+            rows={rows}
+            range={range}
+            revision={revision}
+            more={() => setRows((v) => v + PAGE)}
+          />
+        ) : scope === "core" ? (
+          <CoreList
+            sector={sector}
+            rows={rows}
+            range={range}
+            revision={revision}
+            more={() => setRows((v) => v + PAGE)}
+          />
+        ) : (
+          <DiscoveryList
+            scope={scope}
+            sort={sort}
+            rows={rows}
+            range={range}
+            revision={revision}
+            more={() => setRows((v) => v + PAGE)}
           />
         )}
-        {scope === "creators" && (
+        <OptionSheet
+          title="筛选股票"
+          visible={filtering}
+          onClose={() => setFiltering(false)}
+          onReset={filtered ? () => changeScope(scope) : undefined}
+        >
+          {scope === "core" && (
+            <OptionGroup
+              label="行业"
+              options={STOCK_SECTORS.map(
+                (item) =>
+                  [item.key, locale === "en" ? item.en : item.zh] as const,
+              )}
+              value={sector}
+              onChange={(value) => {
+                setSector(value);
+                setRows(PAGE);
+              }}
+            />
+          )}
+          {scope === "creators" && (
+            <OptionGroup
+              label="来源"
+              options={BUZZ_SOURCES}
+              value={source}
+              onChange={(value) => {
+                setSource(value as BuzzSource);
+                // Reddit rankings carry no per-post dates, so there is no "latest" order for them.
+                if (value === "reddit") setSort("heat");
+                setRows(PAGE);
+              }}
+            />
+          )}
           <OptionGroup
-            label="来源"
-            options={BUZZ_SOURCES}
-            value={source}
+            label="排序"
+            options={
+              scope === "creators" && source === "reddit"
+                ? SORTS.creators.slice(0, 1)
+                : SORTS[scope]
+            }
+            value={sort}
             onChange={(value) => {
-              setSource(value as BuzzSource);
-              // Reddit rankings carry no per-post dates, so there is no "latest" order for them.
-              if (value === "reddit") setSort("heat");
+              setSort(value);
               setRows(PAGE);
             }}
           />
-        )}
-        <OptionGroup
-          label="排序"
-          options={
-            scope === "creators" && source === "reddit"
-              ? SORTS.creators.slice(0, 1)
-              : SORTS[scope]
-          }
-          value={sort}
-          onChange={(value) => {
-            setSort(value);
-            setRows(PAGE);
-          }}
-        />
-      </OptionSheet>
-    </View>
+        </OptionSheet>
+      </View>
+    </RangeContext.Provider>
   );
 }
 
 /** The list surface: the Web's dark glass card (bg-card-glass, border-foreground/10). */
 function ListCard({ children }: { children: React.ReactNode }) {
+  const desktop = useDesktop();
   return (
-    <Glass clear style={{ paddingHorizontal: 12, paddingVertical: 4 }}>
+    <Glass
+      clear
+      style={{
+        paddingHorizontal: desktop ? 20 : 12,
+        paddingVertical: desktop ? 8 : 4,
+      }}
+    >
+      {desktop && <ColumnHeader />}
       {children}
     </Glass>
+  );
+}
+
+/** The Web's desktop table head: 股票 · 走势 · 价格 / 今日 · 自选. */
+function ColumnHeader() {
+  const t = useTheme();
+  const { locale } = usePreferences();
+  const range = useContext(RangeContext);
+  const spec = MARKET_RANGES.find((item) => item.key === range);
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 16,
+        height: 40,
+        borderBottomWidth: 1,
+        borderColor: t.border,
+      }}
+    >
+      <View style={{ flex: 1 }}>
+        <Copy size={11} muted>
+          股票
+        </Copy>
+      </View>
+      <View style={{ width: 100, alignItems: "center" }}>
+        <Copy size={11} muted localize={false}>
+          {`${locale === "en" ? "Trend" : "走势"} · ${
+            spec ? (locale === "en" ? spec.en : spec.zh) : range
+          }`}
+        </Copy>
+      </View>
+      <View style={{ width: 100, alignItems: "flex-end" }}>
+        <Copy size={11} muted>
+          价格 / 今日
+        </Copy>
+      </View>
+      <View style={{ width: 36, alignItems: "center" }}>
+        <Copy size={11} muted>
+          自选
+        </Copy>
+      </View>
+    </View>
+  );
+}
+
+/** The Web's desktop star column: a round outline button that adds or removes the symbol. */
+function StarButton({ symbol }: { symbol: string }) {
+  const t = useTheme();
+  const list = useWatchlist();
+  const on = list.symbols.includes(symbol);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={on ? `移除 ${symbol} 自选` : `加入 ${symbol} 自选`}
+      accessibilityState={{ selected: on }}
+      onPress={() => list.toggle(symbol)}
+      style={({ pressed }) => ({
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        alignItems: "center",
+        justifyContent: "center",
+        borderWidth: 1,
+        borderColor: t.rim,
+        backgroundColor: pressed ? t.wash : "transparent",
+      })}
+    >
+      <SymbolView
+        name={{
+          ios: on ? "star.fill" : "star",
+          android: "star",
+          web: "star",
+        }}
+        size={13}
+        tintColor={on ? t.warning : t.text}
+      />
+    </Pressable>
   );
 }
 
@@ -337,6 +440,22 @@ function WatchRow({
   const latest = latestQuote(q.data);
   const value = latest?.price ?? price ?? null;
   const move = latest?.changePercent ?? changePercent ?? null;
+  const desktop = useDesktop();
+  const chip = !!tag && (
+    <View
+      style={{
+        paddingHorizontal: phone(6),
+        paddingVertical: 1,
+        borderRadius: 999,
+        backgroundColor: t.wash,
+        flexShrink: 1,
+      }}
+    >
+      <Copy size={11} muted lines={1}>
+        {tag}
+      </Copy>
+    </View>
+  );
   return (
     <Pressable
       accessibilityRole="button"
@@ -345,41 +464,33 @@ function WatchRow({
       style={({ pressed }) => ({
         flexDirection: "row",
         alignItems: "center",
-        gap: 10,
-        minHeight: 56,
+        gap: desktop ? 16 : 10,
+        minHeight: desktop ? 70 : 56,
         paddingVertical: 8,
-        borderTopWidth: first ? 0 : 1,
+        borderTopWidth: first && !desktop ? 0 : first ? 0 : 1,
         borderColor: t.border,
         opacity: pressed ? 0.6 : 1,
       })}
     >
       <CompanyLogo symbol={symbol} size={phone(32)} />
-      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+      <View style={{ flex: 1, minWidth: 0, gap: desktop ? 3 : 1 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-          <Copy size={14} bold localize={false}>
+          <Copy size={desktop ? 15 : 14} bold localize={false}>
             {symbol}
           </Copy>
-          {!!tag && (
-            <View
-              style={{
-                paddingHorizontal: phone(6),
-                paddingVertical: 1,
-                borderRadius: 999,
-                backgroundColor: t.wash,
-                flexShrink: 1,
-              }}
-            >
-              <Copy size={11} muted lines={1}>
-                {tag}
-              </Copy>
-            </View>
-          )}
+          {!desktop && chip}
         </View>
-        <Copy size={11} muted lines={1} localize={false}>
-          {name ?? q.data?.name ?? ""}
-        </Copy>
+        {/* Wide windows: the Web's sub-line, the name with its tag beside it. */}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <View style={{ flexShrink: 1 }}>
+            <Copy size={desktop ? 12 : 11} muted lines={1} localize={false}>
+              {name ?? q.data?.name ?? ""}
+            </Copy>
+          </View>
+          {desktop && chip}
+        </View>
       </View>
-      <View style={{ width: phone(60) }}>
+      <View style={{ width: desktop ? 100 : phone(60) }}>
         <MiniTrend
           symbol={symbol}
           range={range}
@@ -387,7 +498,13 @@ function WatchRow({
           latest={latest}
         />
       </View>
-      <View style={{ width: phone(100), alignItems: "flex-end", gap: 1 }}>
+      <View
+        style={{
+          width: desktop ? 100 : phone(100),
+          alignItems: "flex-end",
+          gap: 1,
+        }}
+      >
         <Copy size={16} localize={false}>
           {money(value)}
         </Copy>
@@ -427,6 +544,11 @@ function WatchRow({
           )}
         </View>
       </View>
+      {desktop && (
+        <View style={{ width: 36, alignItems: "center" }}>
+          <StarButton symbol={symbol} />
+        </View>
+      )}
     </Pressable>
   );
 }

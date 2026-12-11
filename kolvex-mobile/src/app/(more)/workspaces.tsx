@@ -12,7 +12,14 @@ import {
   Skeleton,
   phone,
 } from "../../components/UI";
-import { workspaceErrorText } from "../../components/Workspace";
+import {
+  AgentStatusText,
+  StanceText,
+  formatRunTime,
+  workspaceErrorText,
+} from "../../components/Workspace";
+import { useDesktop } from "../../lib/layout";
+import { usePreferences } from "../../state/Preferences";
 import { useText } from "../../lib/i18n";
 import {
   createWorkspace,
@@ -69,6 +76,8 @@ function WorkspaceList() {
   const savingRef = useRef(false);
   const [formError, setFormError] = useState<string>();
   const items = resource.data ?? [];
+  const desktop = useDesktop();
+  const { locale } = usePreferences();
 
   async function submit() {
     if (!title.trim() || savingRef.current) return;
@@ -117,80 +126,114 @@ function WorkspaceList() {
     </Button>
   );
 
+  const header = (
+    <View
+      style={{
+        minHeight: phone(48),
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+      }}
+    >
+      <Copy size={desktop ? 32 : 24} bold lines={1}>
+        工作区
+      </Copy>
+      {!creating && desktop ? (
+        // The Web's outline "新建工作区" button beside the desktop title.
+        <Button
+          size="sm"
+          icon={
+            <SymbolView
+              name={{
+                ios: "folder.badge.plus",
+                android: "create_new_folder",
+                web: "create_new_folder",
+              }}
+              size={15}
+              tintColor={t.text}
+            />
+          }
+          onPress={() => setCreating(true)}
+        >
+          新建工作区
+        </Button>
+      ) : (
+        !creating && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={text("新建工作区")}
+            onPress={() => setCreating(true)}
+            hitSlop={4}
+            style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}
+          >
+            <Glass
+              style={{
+                width: phone(40),
+                height: phone(40),
+                borderRadius: phone(20),
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <SymbolView
+                name={{ ios: "plus", android: "add", web: "add" }}
+                size={phone(16)}
+                weight="semibold"
+                tintColor={t.text}
+              />
+            </Glass>
+          </Pressable>
+        )
+      )}
+    </View>
+  );
+
   return (
     <Page
       title="工作区"
       hideTitle
       // Title and the new-workspace button stay pinned while the list scrolls.
-      floatingHeader={
-        <View
-          style={{
-            minHeight: phone(48),
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
-          <Copy size={24} bold lines={1}>
-            工作区
-          </Copy>
-          {!creating && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={text("新建工作区")}
-              onPress={() => setCreating(true)}
-              hitSlop={4}
-              style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}
-            >
-              <Glass
-                style={{
-                  width: phone(40),
-                  height: phone(40),
-                  borderRadius: phone(20),
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <SymbolView
-                  name={{ ios: "plus", android: "add", web: "add" }}
-                  size={phone(16)}
-                  weight="semibold"
-                  tintColor={t.text}
-                />
-              </Glass>
-            </Pressable>
-          )}
-        </View>
-      }
+      floatingHeader={desktop ? undefined : header}
       onRefresh={resource.refresh}
       refreshing={resource.loading && !!resource.data}
     >
       <View style={{ marginHorizontal: 2, gap: phone(24) }}>
+        {desktop && header}
         {creating && (
-          <View style={{ gap: phone(12) }}>
-            <Field
-              label="名称"
-              hideLabel
-              style={{ minHeight: 44 }}
-              placeholder={text("名称，例如：AI 半导体")}
-              value={title}
-              maxLength={120}
-              autoFocus
-              returnKeyType="next"
-              onChangeText={setTitle}
-            />
-            <Field
-              label="股票"
-              hideLabel
-              style={{ minHeight: 44 }}
-              placeholder="NVDA AMD TSM"
-              value={tickers}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              returnKeyType="done"
-              onSubmitEditing={() => void submit()}
-              onChangeText={setTickers}
-            />
+          <View
+            style={
+              desktop
+                ? { flexDirection: "row", alignItems: "flex-start", gap: 12 }
+                : { gap: phone(12) }
+            }
+          >
+            <View style={desktop ? { flex: 3 } : undefined}>
+              <Field
+                label="名称"
+                hideLabel
+                style={{ minHeight: 44 }}
+                placeholder={text("名称，例如：AI 半导体")}
+                value={title}
+                maxLength={120}
+                autoFocus
+                returnKeyType="next"
+                onChangeText={setTitle}
+              />
+            </View>
+            <View style={desktop ? { flex: 2 } : undefined}>
+              <Field
+                label="股票"
+                hideLabel
+                style={{ minHeight: 44 }}
+                placeholder="NVDA AMD TSM"
+                value={tickers}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                returnKeyType="done"
+                onSubmitEditing={() => void submit()}
+                onChangeText={setTickers}
+              />
+            </View>
             <View style={{ flexDirection: "row", gap: phone(8) }}>
               <Button
                 disabled={saving}
@@ -215,14 +258,19 @@ function WorkspaceList() {
                 创建
               </Button>
             </View>
-            {!!formError && (
+            {!!formError && !desktop && (
               <Copy size={14} color={t.negative}>
                 {workspaceErrorText(formError)}
               </Copy>
             )}
           </View>
         )}
-        <Glass clear style={{ padding: 12 }}>
+        {!!formError && desktop && (
+          <Copy size={14} color={t.negative}>
+            {workspaceErrorText(formError)}
+          </Copy>
+        )}
+        <Glass clear style={{ padding: desktop ? 16 : 12 }}>
           {resource.loading && !resource.data ? (
             <LoadingStatus>{skeleton}</LoadingStatus>
           ) : !!resource.error && !resource.data ? (
@@ -252,7 +300,8 @@ function WorkspaceList() {
                   row,
                   {
                     paddingVertical: phone(8),
-                    minHeight: 44,
+                    paddingHorizontal: desktop ? 8 : 0,
+                    minHeight: desktop ? 80 : 44,
                     borderRadius: phone(16),
                     backgroundColor: pressed ? t.wash : undefined,
                   },
@@ -291,6 +340,35 @@ function WorkspaceList() {
                     {`${item.chat_count} 个对话`}
                   </Copy>
                 </View>
+                {desktop && (
+                  <View style={{ alignItems: "flex-end", gap: 2 }}>
+                    {item.latest_run?.status === "running" ? (
+                      <AgentStatusText status="running" />
+                    ) : (
+                      <StanceText stance={item.latest_run?.stance} />
+                    )}
+                    <Copy size={12} muted localize={!item.latest_run}>
+                      {item.latest_run
+                        ? formatRunTime(
+                            item.latest_run.completed_at ??
+                              item.latest_run.started_at,
+                            locale,
+                          )
+                        : "未研究"}
+                    </Copy>
+                  </View>
+                )}
+                {desktop && (
+                  <SymbolView
+                    name={{
+                      ios: "arrow.up.right",
+                      android: "north_east",
+                      web: "north_east",
+                    }}
+                    size={14}
+                    tintColor={t.secondary}
+                  />
+                )}
               </Pressable>
             ))
           )}

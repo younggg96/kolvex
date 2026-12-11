@@ -1,13 +1,7 @@
 // A compact glass composer that grows with the message. The footer holds skills,
 // the model picker, and the send or stop button.
 import { useEffect, useRef, useState } from "react";
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import { Modal, Pressable, ScrollView, View } from "react-native";
 import { GlassView } from "expo-glass-effect";
 import { SymbolView } from "expo-symbols";
 import { router } from "expo-router";
@@ -24,6 +18,7 @@ import { useTheme } from "../lib/theme";
 import NativeField from "./native/NativeField";
 import { ModelSheet, useModelProviders } from "./ModelSheet";
 import { Copy, phone, useLiquidGlass } from "./UI";
+import { useContentDimensions } from "../lib/layout";
 
 type Anchor = { x: number; bottom: number };
 
@@ -41,7 +36,7 @@ function Popover({
 }) {
   const t = useTheme();
   const glass = useLiquidGlass();
-  const screen = useWindowDimensions();
+  const screen = useContentDimensions();
   // Until the composer is measured, open from the bottom-left above the dock.
   const at = anchor ?? { x: 16, bottom: screen.height - 100 };
   return (

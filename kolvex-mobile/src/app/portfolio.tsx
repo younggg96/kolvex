@@ -8,6 +8,7 @@ import { isSymbol, number } from "../lib/models";
 import { AuthGate, ResourceState } from "../components/Content";
 import { Button, Copy, Empty, Glass, Page, Section } from "../components/UI";
 import { BackHeader } from "../components/BackHeader";
+import { useDesktop } from "../lib/layout";
 export default function Portfolio() {
   // Disabled in the Web feature manifest, whose middleware redirects to Markets.
   if (!portfolioEnabled) return <Redirect href="/" />;
@@ -47,9 +48,11 @@ function Positions() {
   const user = useAuth().session!.user.id;
   const resource = useResource(user, (signal) => holdings(user, signal));
   const data = resource.data;
+  const desktop = useDesktop();
   return (
     <Page
-      floatingHeader={<BackHeader />}
+      // Beside the desktop sidebar it is a top-level page: no back button.
+      floatingHeader={desktop ? undefined : <BackHeader />}
       title="投资组合"
       subtitle="查看已连接账户的持仓快照。"
       onRefresh={resource.refresh}

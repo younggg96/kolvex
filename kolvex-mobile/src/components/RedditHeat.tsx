@@ -23,6 +23,9 @@ import { CompanyLogo } from "./CompanyLogo";
 import { OptionChip, OptionGroup, OptionSheet } from "./OptionSheet";
 import { Button, Copy, Failure, Glass, Skeleton, styles } from "./UI";
 import { withSign } from "../lib/format";
+import { useText } from "../lib/i18n";
+import { useDesktop } from "../lib/layout";
+import { SearchPill } from "./SearchPill";
 
 const SORTS: [RedditSort, string][] = [
   ["mentions", "提及量最多"],
@@ -83,6 +86,9 @@ export function RedditHeat({ revision }: { revision: number }) {
   const [filters, setFilters] = useState(false);
   const [notes, setNotes] = useState(false);
   const list = useWatchlist();
+  const desktop = useDesktop();
+  const text = useText();
+  const [query, setQuery] = useState("");
   const resource = useResource(
     `reddit:${community}:${revision}:${reload}`,
     (signal) =>
@@ -93,7 +99,7 @@ export function RedditHeat({ revision }: { revision: number }) {
   const all = resource.data?.results ?? [];
   const rows = selectRedditStocks(
     all,
-    "",
+    desktop ? query : "",
     sort,
     onlySaved ? list.symbols : undefined,
   );
@@ -103,7 +109,7 @@ export function RedditHeat({ revision }: { revision: number }) {
     <View style={{ gap: 12 }}>
       <View style={styles.row}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <Copy size={24} bold>
+          <Copy size={desktop ? 32 : 24} bold>
             Reddit 热度榜
           </Copy>
           <IconButton
@@ -114,16 +120,18 @@ export function RedditHeat({ revision }: { revision: number }) {
           />
         </View>
         <View style={{ flexDirection: "row", gap: 2 }}>
-          <IconButton
-            icon={{
-              ios: "line.3.horizontal.decrease",
-              android: "filter_list",
-              web: "filter_list",
-            }}
-            label="筛选"
-            active={filtered}
-            onPress={() => setFilters(true)}
-          />
+          {!desktop && (
+            <IconButton
+              icon={{
+                ios: "line.3.horizontal.decrease",
+                android: "filter_list",
+                web: "filter_list",
+              }}
+              label="筛选"
+              active={filtered}
+              onPress={() => setFilters(true)}
+            />
+          )}
           <IconButton
             icon={{
               ios: "arrow.clockwise",
@@ -161,25 +169,120 @@ export function RedditHeat({ revision }: { revision: number }) {
         />
       )}
       {!!list.error && <Failure message={list.error} retry={list.refresh} />}
-      <Glass style={{ paddingHorizontal: 12, paddingVertical: 4 }}>
+      <Glass
+        clear={desktop}
+        style={
+          desktop
+            ? { padding: 16 }
+            : { paddingHorizontal: 12, paddingVertical: 4 }
+        }
+      >
+        {desktop && (
+          // The Web's lg toolbar: search, community, and the watchlist-only toggle.
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <View style={{ flex: 1 }}>
+              <SearchPill
+                width="100%"
+                value={query}
+                onChange={setQuery}
+                placeholder="搜索股票代码或公司"
+              />
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${text("社区")} · ${text(communityLabel(community))}`}
+              onPress={() => setFilters(true)}
+              style={({ pressed }) => ({
+                width: 192,
+                height: 44,
+                borderRadius: 22,
+                borderWidth: 1,
+                borderColor: t.rim,
+                backgroundColor: t.field,
+                paddingHorizontal: 14,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                opacity: pressed ? 0.7 : 1,
+              })}
+            >
+              <Copy size={14} lines={1}>
+                {communityLabel(community)}
+              </Copy>
+              <SymbolView
+                name={{
+                  ios: "chevron.down",
+                  android: "expand_more",
+                  web: "expand_more",
+                }}
+                size={12}
+                tintColor={t.secondary}
+              />
+            </Pressable>
+            <Button
+              selected={onlySaved}
+              disabled={!list.ready}
+              onPress={() => setOnlySaved((v) => !v)}
+              icon={
+                <SymbolView
+                  name={{
+                    ios: onlySaved ? "star.fill" : "star",
+                    android: "star",
+                    web: "star",
+                  }}
+                  size={14}
+                  tintColor={onlySaved ? t.onThumb : t.text}
+                />
+              }
+            >
+              {`仅关注 ${list.symbols.length}`}
+            </Button>
+          </View>
+        )}
         <View
           style={[
             styles.row,
             {
-              paddingVertical: 10,
+              marginTop: desktop ? 12 : 0,
+              paddingVertical: desktop ? 8 : 10,
+              paddingHorizontal: desktop ? 8 : 0,
               borderBottomWidth: 1,
               borderColor: t.border,
             },
           ]}
         >
-          <Copy size={12} muted>
-            代码／公司
-          </Copy>
-          <View style={{ paddingRight: 22 }}>
+          <View style={{ flex: 1, paddingLeft: desktop ? 30 : 0 }}>
             <Copy size={12} muted>
-              提及 / 24h
+              代码／公司
             </Copy>
           </View>
+          {desktop ? (
+            <>
+              <View style={{ width: 112, alignItems: "flex-end" }}>
+                <Copy size={12} muted>
+                  提及
+                </Copy>
+                <Copy size={12} muted>
+                  较前日
+                </Copy>
+              </View>
+              <View style={{ width: 120, paddingLeft: 16 }}>
+                <Copy size={12} muted>
+                  排名
+                </Copy>
+                <Copy size={12} muted>
+                  获赞
+                </Copy>
+              </View>
+              <View style={{ width: 22 }} />
+            </>
+          ) : (
+            <View style={{ paddingRight: 22 }}>
+              <Copy size={12} muted>
+                提及 / 24h
+              </Copy>
+            </View>
+          )}
         </View>
         {resource.loading && !resource.data ? (
           <View style={{ gap: 14, paddingVertical: 12 }}>
@@ -255,6 +358,7 @@ export function RedditHeat({ revision }: { revision: number }) {
 
 function RedditRow({ row, first }: { row: RedditStock; first: boolean }) {
   const t = useTheme();
+  const desktop = useDesktop();
   const list = useWatchlist();
   const [open, setOpen] = useState(false);
   const change = mentionChange(row);
@@ -285,8 +389,9 @@ function RedditRow({ row, first }: { row: RedditStock; first: boolean }) {
           flexDirection: "row",
           alignItems: "center",
           gap: 10,
-          minHeight: 56,
+          minHeight: desktop ? 64 : 56,
           paddingVertical: 8,
+          paddingHorizontal: desktop ? 8 : 0,
           opacity: pressed ? 0.6 : 1,
         })}
       >
@@ -304,14 +409,34 @@ function RedditRow({ row, first }: { row: RedditStock; first: boolean }) {
             {row.name}
           </Copy>
         </View>
-        <View style={{ alignItems: "flex-end" }}>
-          <Copy size={14} bold localize={false}>
-            {row.mentions.toLocaleString("en-US")}
-          </Copy>
-          <Copy size={12} muted>
-            {changeLabel}
-          </Copy>
-        </View>
+        {desktop ? (
+          <>
+            <View style={{ width: 112, alignItems: "flex-end" }}>
+              <Copy size={15} bold localize={false}>
+                {row.mentions.toLocaleString("en-US")}
+              </Copy>
+              <Copy size={12} muted>{`较前日 ${changeLabel}`}</Copy>
+            </View>
+            <View style={{ width: 120, paddingLeft: 16 }}>
+              <Copy size={14} lines={1}>
+                {rankChange}
+              </Copy>
+              <Copy
+                size={12}
+                muted
+              >{`获赞 ${row.upvotes.toLocaleString("en-US")}`}</Copy>
+            </View>
+          </>
+        ) : (
+          <View style={{ alignItems: "flex-end" }}>
+            <Copy size={14} bold localize={false}>
+              {row.mentions.toLocaleString("en-US")}
+            </Copy>
+            <Copy size={12} muted>
+              {changeLabel}
+            </Copy>
+          </View>
+        )}
         <SymbolView
           name={{
             ios: open ? "chevron.up" : "chevron.down",

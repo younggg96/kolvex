@@ -1,7 +1,9 @@
 // The Web's X opinions page (components/x/XContentExplorer + XCreatorSummaries) at phone
 // size: creators with their AI briefs, then the original posts as one list card.
 import { useState, type ReactNode } from "react";
-import { Image, Linking, Pressable, View } from "react-native";
+import { Image, Linking, Pressable, ScrollView, View } from "react-native";
+import { useDesktop } from "../lib/layout";
+import { SearchPill } from "./SearchPill";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import type { XPostAnalysis } from "../lib/contentTypes";
@@ -15,7 +17,6 @@ import { Field, Pager } from "./Content";
 import { TranslatableText } from "./Translate";
 import {
   Button,
-  Chip,
   Copy,
   Failure,
   Glass,
@@ -122,15 +123,20 @@ export function XOverview({
   const [author, setAuthor] = useState("");
   return (
     <>
-      <View style={{ gap: 6 }}>
-        <Copy size={24} bold>
-          X 博主观点
-        </Copy>
-      </View>
+      <XTitle />
       {tabs}
       <Creators revision={revision} author={author} onAuthor={setAuthor} />
       <Posts key={author} revision={revision} author={author} />
     </>
+  );
+}
+
+function XTitle() {
+  const desktop = useDesktop();
+  return (
+    <Copy size={desktop ? 30 : 24} bold>
+      X 博主观点
+    </Copy>
   );
 }
 
@@ -155,6 +161,8 @@ function Creators({
     ),
   );
   const [open, setOpen] = useState<string | null>(null);
+  const desktop = useDesktop();
+  const ring = desktop ? 88 : 74;
   const summaries = new Map(
     (briefs.data?.summaries ?? []).map((s) => [s.username, s]),
   );
@@ -169,182 +177,232 @@ function Creators({
       day: "numeric",
       year: "numeric",
     });
+  const selected = author ? summaries.get(author) : undefined;
+  const content = selected
+    ? (locale === "en" && selected.content.en) || selected.content.zh
+    : null;
   return (
-    <View style={{ gap: 12 }}>
-      <View style={{ gap: 4 }}>
-        <View style={[styles.row, { alignItems: "baseline" }]}>
-          <Copy size={20} bold>
-            博主与 AI 分析
-          </Copy>
-          {!!briefs.data?.generated_at && (
-            <Copy
-              size={12}
-              muted
-            >{`生成于 ${date(briefs.data.generated_at)}`}</Copy>
-          )}
-        </View>
-      </View>
-      <Glass style={{ paddingHorizontal: 12, paddingVertical: 10, gap: 4 }}>
-        <View style={{ alignSelf: "flex-start" }}>
-          <Chip selected={!author} onPress={() => onAuthor("")}>
-            {ALL_CREATORS}
-          </Chip>
-        </View>
-        {!!creators.error && !creators.data && (
-          <Failure message="暂时无法加载博主列表。" retry={creators.refresh} />
-        )}
-        {briefs.loading && !briefs.data && (
-          <LoadingStatus label="正在加载 AI 分析…">
-            <Skeleton height={16} width="85%" />
-            <Skeleton height={16} width="60%" />
-          </LoadingStatus>
-        )}
-        {!!briefs.error && !briefs.data && (
-          <Failure message="暂时无法加载 AI 分析。" retry={briefs.refresh} />
-        )}
-        {[...entries].map(([username, creator], index) => {
-          const summary = summaries.get(username);
-          const content = summary
-            ? (locale === "en" && summary.content.en) || summary.content.zh
-            : null;
-          const active = author === username;
+    // The Web's XCreatorSummaries: an avatar rail of creators, then the chosen one's AI analysis.
+    <View style={{ gap: 8 }}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: desktop ? 12 : 8, paddingHorizontal: 4 }}
+      >
+        <RailItem
+          label={ALL_CREATORS}
+          selected={!author}
+          size={ring}
+          onPress={() => onAuthor("")}
+        >
+          <SymbolView
+            name={{ ios: "person.2", android: "group", web: "group" }}
+            size={ring / 3}
+            tintColor={t.text}
+          />
+        </RailItem>
+        {[...entries].map(([username, creator]) => {
           const name = creator?.display_name || `@${username}`;
           return (
-            <View
+            <RailItem
               key={username}
-              style={{
-                paddingVertical: 6,
-                borderTopWidth: index ? 1 : 0,
-                borderColor: t.border,
-              }}
+              label={name}
+              localize={false}
+              selected={author === username}
+              size={ring}
+              onPress={() => onAuthor(username)}
             >
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                onPress={() => onAuthor(active ? "" : username)}
-                style={({ pressed }) => ({
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 10,
-                  minHeight: 44,
-                  padding: 6,
-                  borderRadius: 12,
-                  backgroundColor: active || pressed ? t.wash : "transparent",
-                })}
-              >
-                <Avatar uri={creator?.avatar_url} name={name} />
-                <View style={{ flex: 1 }}>
-                  <Copy size={14} bold localize={false}>
-                    {name}
-                  </Copy>
-                  <Copy size={12} muted localize={false}>
-                    {`@${username}`}
-                  </Copy>
-                </View>
-                {active && (
-                  <Copy size={12} muted>
-                    已筛选
-                  </Copy>
-                )}
-              </Pressable>
-              {!!summary && !!content && (
-                <>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded: open === username }}
-                    onPress={() => setOpen(open === username ? null : username)}
-                    style={{
-                      flexDirection: "row",
-                      gap: 8,
-                      paddingHorizontal: 6,
-                      paddingVertical: 8,
-                    }}
-                  >
-                    <View
-                      style={{
-                        flex: 1,
-                        flexDirection: "row",
-                        flexWrap: "wrap",
-                      }}
-                    >
-                      <Copy size={12} bold muted>
-                        AI 分析
-                      </Copy>
-                      <Copy size={14} localize={false}>
-                        {`  ${content.headline}`}
-                      </Copy>
-                    </View>
-                    <SymbolView
-                      name={{
-                        ios: open === username ? "chevron.up" : "chevron.down",
-                        android: "expand_more",
-                        web: "expand_more",
-                      }}
-                      size={12}
-                      tintColor={t.secondary}
-                    />
-                  </Pressable>
-                  {open === username && (
-                    <View
-                      style={{
-                        gap: 12,
-                        paddingHorizontal: 6,
-                        paddingBottom: 10,
-                      }}
-                    >
-                      <Copy size={12} muted localize={false}>
-                        {`${date(summary.coverage_start)}${summary.coverage_start !== summary.coverage_end ? ` – ${date(summary.coverage_end)}` : ""}`}
-                      </Copy>
-                      <View style={{ gap: 4 }}>
-                        <Copy size={14} bold>
-                          观点依据
-                        </Copy>
-                        <Copy size={14} muted localize={false} selectable>
-                          {content.basis}
-                        </Copy>
-                      </View>
-                      <View style={{ gap: 4 }}>
-                        <Copy size={14} bold>
-                          风险与限制
-                        </Copy>
-                        <Copy size={14} muted localize={false} selectable>
-                          {content.risks}
-                        </Copy>
-                      </View>
-                      <View style={{ gap: 6 }}>
-                        <Copy size={14} bold>
-                          依据原帖
-                        </Copy>
-                        <View
-                          style={{
-                            flexDirection: "row",
-                            flexWrap: "wrap",
-                            gap: 12,
-                          }}
-                        >
-                          {summary.sources.map((source, i) => (
-                            <OpenLink
-                              key={source.id}
-                              url={source.url}
-                              label={`#${i + 1}`}
-                            />
-                          ))}
-                        </View>
-                      </View>
-                    </View>
-                  )}
-                </>
+              {creator?.avatar_url ? (
+                <Image
+                  source={{ uri: creator.avatar_url }}
+                  style={{ width: "100%", height: "100%" }}
+                />
+              ) : (
+                <Copy size={18} bold localize={false}>
+                  {name.replace(/^@/, "").slice(0, 1).toUpperCase()}
+                </Copy>
               )}
-            </View>
+            </RailItem>
           );
         })}
-      </Glass>
+      </ScrollView>
+      {!!creators.error && !creators.data && (
+        <Failure message="暂时无法加载博主列表。" retry={creators.refresh} />
+      )}
+      {!!author && briefs.loading && !briefs.data && (
+        <LoadingStatus label="正在加载 AI 分析…">
+          <Skeleton height={16} width="85%" />
+        </LoadingStatus>
+      )}
+      {!!author && !!briefs.error && !briefs.data && (
+        <Failure message="暂时无法加载 AI 分析。" retry={briefs.refresh} />
+      )}
+      {!!selected && !!content && (
+        <Glass clear style={{ padding: desktop ? 16 : 12 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open === author }}
+            onPress={() => setOpen(open === author ? null : author)}
+            style={({ pressed }) => ({
+              flexDirection: "row",
+              gap: 8,
+              minHeight: 44,
+              paddingHorizontal: 8,
+              paddingVertical: 8,
+              borderRadius: 12,
+              backgroundColor: pressed ? t.wash : "transparent",
+            })}
+          >
+            <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap" }}>
+              <Copy size={12} bold muted>
+                AI 分析
+              </Copy>
+              <Copy size={14} localize={false}>
+                {`  ${content.headline}`}
+              </Copy>
+            </View>
+            <SymbolView
+              name={{
+                ios: open === author ? "chevron.up" : "chevron.down",
+                android: "expand_more",
+                web: "expand_more",
+              }}
+              size={12}
+              tintColor={t.secondary}
+            />
+          </Pressable>
+          {open === author && (
+            <View style={{ gap: 16, paddingHorizontal: 8, paddingBottom: 8 }}>
+              <Copy size={12} muted localize={false}>
+                {`${date(selected.coverage_start)}${selected.coverage_start !== selected.coverage_end ? ` – ${date(selected.coverage_end)}` : ""}`}
+              </Copy>
+              {!!briefs.data?.generated_at && (
+                <Copy size={12} muted>
+                  {`生成于 ${date(briefs.data.generated_at)}`}
+                </Copy>
+              )}
+              <View style={{ gap: 4 }}>
+                <Copy size={14} bold>
+                  观点依据
+                </Copy>
+                <Copy size={14} muted localize={false} selectable>
+                  {content.basis}
+                </Copy>
+              </View>
+              <View style={{ gap: 4 }}>
+                <Copy size={14} bold>
+                  风险与限制
+                </Copy>
+                <Copy size={14} muted localize={false} selectable>
+                  {content.risks}
+                </Copy>
+              </View>
+              <View style={{ gap: 6 }}>
+                <Copy size={14} bold>
+                  依据原帖
+                </Copy>
+                <View
+                  style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}
+                >
+                  {selected.sources.map((source, i) => (
+                    <OpenLink
+                      key={source.id}
+                      url={source.url}
+                      label={`#${i + 1}`}
+                    />
+                  ))}
+                </View>
+              </View>
+            </View>
+          )}
+        </Glass>
+      )}
+      {!!author && !!briefs.data && !selected && (
+        <Copy size={12} muted>
+          暂无 AI 分析
+        </Copy>
+      )}
     </View>
+  );
+}
+
+/** One creator in the Web's AvatarRail: a ringed round avatar, its name, and a bar under the selected one. */
+function RailItem({
+  label,
+  selected,
+  size,
+  localize = true,
+  onPress,
+  children,
+}: {
+  label: string;
+  selected: boolean;
+  size: number;
+  localize?: boolean;
+  onPress: () => void;
+  children: React.ReactNode;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        width: size + 8,
+        alignItems: "center",
+        gap: 4,
+        paddingTop: 4,
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <View
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          padding: 3,
+          borderWidth: 2,
+          borderColor: "transparent",
+        }}
+      >
+        <View
+          style={{
+            flex: 1,
+            borderRadius: size / 2,
+            overflow: "hidden",
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: t.wash,
+          }}
+        >
+          {children}
+        </View>
+      </View>
+      <Copy
+        size={size > 80 ? 14 : 12}
+        bold={selected}
+        muted={!selected}
+        lines={1}
+        localize={localize}
+      >
+        {label}
+      </Copy>
+      <View
+        style={{
+          width: 16,
+          height: 2,
+          borderRadius: 1,
+          backgroundColor: selected ? t.text : "transparent",
+        }}
+      />
+    </Pressable>
   );
 }
 
 function Posts({ revision, author }: { revision: number; author: string }) {
   const t = useTheme();
+  const desktop = useDesktop();
   const { locale } = usePreferences();
   const [page, setPage] = useState(1);
   const [draft, setDraft] = useState("");
@@ -415,30 +473,69 @@ function Posts({ revision, author }: { revision: number; author: string }) {
           />
         </Pressable>
       </View>
-      <Glass style={{ paddingHorizontal: 14, paddingVertical: 12, gap: 8 }}>
-        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}>
-          <View style={{ flex: 1 }}>
-            <Field
-              label="股票代码"
-              placeholder="股票代码，例如 NVDA"
-              value={draft}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              returnKeyType="search"
-              onSubmitEditing={apply}
-              error={invalid ? "请输入有效的股票代码。" : undefined}
-              onChangeText={(value) => {
-                setDraft(value);
-                setInvalid(false);
-                if (!value.trim() && ticker) {
-                  setTicker("");
-                  setPage(1);
-                }
-              }}
-            />
+      <Glass
+        clear={desktop}
+        style={
+          desktop
+            ? { padding: 16, gap: 8 }
+            : { paddingHorizontal: 14, paddingVertical: 12, gap: 8 }
+        }
+      >
+        {desktop ? (
+          // The Web's toolbar: a 320pt ticker search beside an outline Search button.
+          <View style={{ gap: 6 }}>
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+            >
+              <SearchPill
+                width={320}
+                value={draft}
+                onSubmit={apply}
+                placeholder="股票代码，例如 NVDA"
+                onChange={(value) => {
+                  setDraft(value);
+                  setInvalid(false);
+                  if (!value.trim() && ticker) {
+                    setTicker("");
+                    setPage(1);
+                  }
+                }}
+              />
+              <Button onPress={apply}>搜索</Button>
+            </View>
+            {invalid && (
+              <Copy size={14} color={t.negative}>
+                请输入有效的股票代码。
+              </Copy>
+            )}
           </View>
-          <Button onPress={apply}>搜索</Button>
-        </View>
+        ) : (
+          <View
+            style={{ flexDirection: "row", alignItems: "flex-end", gap: 8 }}
+          >
+            <View style={{ flex: 1 }}>
+              <Field
+                label="股票代码"
+                placeholder="股票代码，例如 NVDA"
+                value={draft}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                returnKeyType="search"
+                onSubmitEditing={apply}
+                error={invalid ? "请输入有效的股票代码。" : undefined}
+                onChangeText={(value) => {
+                  setDraft(value);
+                  setInvalid(false);
+                  if (!value.trim() && ticker) {
+                    setTicker("");
+                    setPage(1);
+                  }
+                }}
+              />
+            </View>
+            <Button onPress={apply}>搜索</Button>
+          </View>
+        )}
         {r.loading && !r.data ? (
           <View style={{ gap: 12, paddingVertical: 8 }}>
             {[0, 1, 2].map((i) => (

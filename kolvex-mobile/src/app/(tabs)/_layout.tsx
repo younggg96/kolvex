@@ -23,6 +23,7 @@ import { useAuth } from "../../state/Auth";
 import { useTheme } from "../../lib/theme";
 import { TabBarVisibility } from "../../state/TabBarVisibility";
 import { usePreferences } from "../../state/Preferences";
+import { useDesktop } from "../../lib/layout";
 
 export const unstable_settings = { anchor: "index" };
 export default function TabsLayout() {
@@ -75,6 +76,8 @@ function TabNavigator({ hidden }: { hidden: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuMounted, setMenuMounted] = useState(false);
   const { width } = useWindowDimensions();
+  // Wide windows navigate from the desktop sidebar: no tab bar, ≡ drawer or edge swipe.
+  const desktop = useDesktop();
   const insets = useSafeAreaInsets();
   const drawerWidth = Math.min(width * 0.8, 360);
   const [progress] = useState(() => new Animated.Value(0));
@@ -203,7 +206,9 @@ function TabNavigator({ hidden }: { hidden: boolean }) {
       </NativeTabs>
     ) : (
       <Tabs
-        tabBar={(props) => (hidden || menuOpen ? null : <Dock {...props} />)}
+        tabBar={(props) =>
+          hidden || menuOpen || desktop ? null : <Dock {...props} />
+        }
         screenOptions={{
           headerShown: false,
           sceneStyle: { backgroundColor: t.background },
@@ -217,7 +222,7 @@ function TabNavigator({ hidden }: { hidden: boolean }) {
     );
 
   return (
-    <AppDrawerContext.Provider value={openMenu}>
+    <AppDrawerContext.Provider value={desktop ? null : openMenu}>
       <View style={{ flex: 1, backgroundColor: t.background }}>
         {menuMounted && (
           <AppDrawer
@@ -254,11 +259,17 @@ function TabNavigator({ hidden }: { hidden: boolean }) {
             }
           >
             <TabBarSpace.Provider
-              value={Platform.OS === "ios" ? tabBarSpace(insets.bottom) : 0}
+              value={
+                Platform.OS === "ios" && !desktop
+                  ? tabBarSpace(insets.bottom)
+                  : 0
+              }
             >
               {tabs}
             </TabBarSpace.Provider>
-            {Platform.OS === "ios" && !hidden && !menuOpen && <GlassTabBar />}
+            {Platform.OS === "ios" && !hidden && !menuOpen && !desktop && (
+              <GlassTabBar />
+            )}
           </View>
           {menuMounted && (
             <Animated.View
@@ -276,7 +287,7 @@ function TabNavigator({ hidden }: { hidden: boolean }) {
           )}
           {/* Stays mounted through the drag it starts. Android keeps its system back
               swipe on the left edge. */}
-          {!menuOpen && Platform.OS === "ios" && (
+          {!menuOpen && !desktop && Platform.OS === "ios" && (
             <View
               {...edgeSwipe.panHandlers}
               accessibilityElementsHidden

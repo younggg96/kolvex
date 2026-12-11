@@ -91,8 +91,11 @@ export function Field({
   hideLabel = false,
   error,
   trailing,
+  size = "md",
   ...props
 }: ComponentProps<typeof TextInput> & {
+  /** `lg` is the Web's sign-in field (Input variant="auth": h-12, px-4). */
+  size?: "md" | "lg";
   label: string;
   hideLabel?: boolean;
   error?: string;
@@ -120,8 +123,8 @@ export function Field({
           flexDirection: "row",
           alignItems: "center",
           // The Web's h-10 px-3.5 field; text stays 16px so iOS never zooms, as on the Web.
-          paddingLeft: phone(14),
-          paddingRight: trailing ? 4 : phone(14),
+          paddingLeft: phone(size === "lg" ? 16 : 14),
+          paddingRight: trailing ? 4 : phone(size === "lg" ? 16 : 14),
           borderRadius: props.multiline ? 24 : 999,
           borderWidth: glass && !error ? 0 : 1,
           borderColor: error ? t.negative : t.rim,
@@ -137,7 +140,7 @@ export function Field({
           style={[
             {
               flex: 1,
-              minHeight: phone(40),
+              minHeight: phone(size === "lg" ? 48 : 40),
               color: t.text,
               fontSize: phone(16),
               paddingVertical: phone(8),

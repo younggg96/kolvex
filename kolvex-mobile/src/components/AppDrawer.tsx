@@ -3,126 +3,17 @@
 // behind it: the menu's pages as icon rows, and on the chat page the chat history below
 // them with a floating new-chat button, like ChatGPT's single sidebar.
 import { createContext, useContext } from "react";
-import {
-  Animated,
-  Pressable,
-  ScrollView,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import { Animated, Pressable, ScrollView, View } from "react-native";
 import { router, usePathname } from "expo-router";
-import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { SymbolView } from "expo-symbols";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useText } from "../lib/i18n";
-import { portfolioEnabled } from "../lib/productFeatures";
+import { ADMIN, ITEMS, type Item } from "../lib/menuItems";
 import { useTheme } from "../lib/theme";
 import { ChatHistoryList } from "./ChatHistoryDrawer";
 import ChatGlassButton from "./native/ChatGlassButton";
 import { Copy, GlassIconButton, phone } from "./UI";
-
-type Item = {
-  href: string;
-  label: string;
-  icon: SymbolViewProps["name"];
-};
-
-// The Web's dock menu order; Log out lives in Settings. Each page is pushed over the tabs.
-const ITEMS: Item[] = [
-  {
-    href: "/watchlist",
-    label: "自选股",
-    icon: { ios: "star", android: "star", web: "star" },
-  },
-  {
-    href: "/briefs",
-    label: "日报",
-    icon: { ios: "newspaper", android: "newspaper", web: "newspaper" },
-  },
-  {
-    href: "/news",
-    label: "新闻",
-    icon: {
-      ios: "dot.radiowaves.left.and.right",
-      android: "sensors",
-      web: "sensors",
-    },
-  },
-  {
-    href: "/person-updates",
-    label: "动态",
-    icon: { ios: "person", android: "person", web: "person" },
-  },
-  {
-    href: "/workspaces",
-    label: "工作区",
-    icon: { ios: "folder", android: "folder", web: "folder" },
-  },
-  {
-    href: "/research",
-    label: "研究",
-    icon: {
-      ios: "binoculars",
-      android: "travel_explore",
-      web: "travel_explore",
-    },
-  },
-  {
-    href: "/superinvestors",
-    label: "超级投资者",
-    icon: {
-      ios: "building.columns",
-      android: "account_balance",
-      web: "account_balance",
-    },
-  },
-  {
-    href: "/congress-trades",
-    label: "国会议员交易",
-    icon: { ios: "scroll", android: "gavel", web: "gavel" },
-  },
-  {
-    href: "/options-activity",
-    label: "期权异动",
-    icon: {
-      ios: "waveform.path.ecg",
-      android: "monitor_heart",
-      web: "monitor_heart",
-    },
-  },
-  {
-    href: "/paper-trading",
-    label: "虚拟交易",
-    icon: { ios: "book", android: "menu_book", web: "menu_book" },
-  },
-  ...(portfolioEnabled
-    ? [
-        {
-          href: "/portfolio",
-          label: "投资组合",
-          icon: { ios: "briefcase", android: "work", web: "work" },
-        } as Item,
-        {
-          href: "/community",
-          label: "社区",
-          icon: { ios: "person.3", android: "groups", web: "groups" },
-        } as Item,
-      ]
-    : []),
-  {
-    href: "/settings",
-    label: "设置",
-    icon: { ios: "gearshape", android: "settings", web: "settings" },
-  },
-];
-const ADMIN: Item = {
-  href: "/admin",
-  label: "管理员",
-  icon: {
-    ios: "checkmark.shield",
-    android: "verified_user",
-    web: "verified_user",
-  },
-};
+import { useContentDimensions } from "../lib/layout";
 
 /** Opens the drawer; null outside the tabs, where pages are pushed and have Back. */
 export const AppDrawerContext = createContext<(() => void) | null>(null);
@@ -136,9 +27,10 @@ export function MenuHeader({
 }: {
   children: (width: number) => React.ReactNode;
 }) {
-  const { width } = useWindowDimensions();
-  // Page gutters, the round button and the gap after it.
-  const rest = width - 32 - phone(40) - phone(8);
+  const { width } = useContentDimensions();
+  const menu = useContext(AppDrawerContext);
+  // Page gutters, then the round button and the gap after it (none beside the sidebar).
+  const rest = width - 32 - (menu ? phone(40) + phone(8) : 0);
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: phone(8) }}>
       <MenuButton />

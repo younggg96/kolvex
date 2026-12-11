@@ -5,7 +5,7 @@ import { useMarketPolling } from "../lib/useMarketPolling";
 // a collapsed 画线图层 line and the 高级 entry to the full-screen chart. The saved
 // AI analysis follows underneath.
 import { useMemo, useState } from "react";
-import { Alert, Pressable, View, useWindowDimensions } from "react-native";
+import { Alert, Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { apiRequest } from "../lib/http";
@@ -42,6 +42,7 @@ import { Filters } from "./Content";
 import { ChartSkeleton } from "./Skeletons";
 import { Chip, Copy, Failure, Glass } from "./UI";
 import { signedPercent } from "../lib/format";
+import { useContentDimensions } from "../lib/layout";
 
 /** Exactly the selected window, as the Web's compact graph loads it. */
 const PREVIEW: Record<AdvancedRange, { period: string; interval: string }> = {
@@ -62,7 +63,7 @@ export function TechnicalPreview({ symbol }: { symbol: string }) {
   const t = useTheme();
   const text = useText();
   const user = useAuth().session?.user.id;
-  const { width } = useWindowDimensions();
+  const { width } = useContentDimensions();
   const [range, setRange] = useState<AdvancedRange>("3M");
   const [active, setActive] = useState<number | null>(null);
   const [layersOpen, setLayersOpen] = useState(false);

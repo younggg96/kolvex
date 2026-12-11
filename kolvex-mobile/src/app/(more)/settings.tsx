@@ -23,6 +23,7 @@ import { safeExternal } from "../../lib/links";
 import { useTheme } from "../../lib/theme";
 import { useResource } from "../../lib/useResource";
 import { useAuth } from "../../state/Auth";
+import { useDesktop } from "../../lib/layout";
 import { usePreferences, type Appearance } from "../../state/Preferences";
 
 const TABS = [
@@ -151,8 +152,195 @@ function FieldRow({
   );
 }
 
+type Icon = { ios: string; android: string };
+
+/** The Web's desktop rounded group: hairline-divided rows in one bordered card. */
+function SettingsGroup({ children }: { children: ReactNode }) {
+  const t = useTheme();
+  return (
+    <View
+      style={{
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: t.border,
+        backgroundColor: t.card,
+        overflow: "hidden",
+      }}
+    >
+      {children}
+    </View>
+  );
+}
+
+function GroupRow({
+  first,
+  children,
+  onPress,
+}: {
+  first: boolean;
+  children: ReactNode;
+  onPress?: () => void;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable
+      disabled={!onPress}
+      accessibilityRole={onPress ? "button" : undefined}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 16,
+        minHeight: 52,
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        borderTopWidth: first ? 0 : 1,
+        borderColor: t.border,
+        backgroundColor: pressed ? t.wash : "transparent",
+      })}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+/** Desktop account tab, after the Web's: section title with 编辑, avatar, then grouped rows. */
+function DesktopAccount({
+  avatar,
+  email,
+  rows,
+  admin,
+  error,
+  onSignOut,
+}: {
+  avatar?: string | null;
+  email: string;
+  rows: (readonly [Icon, string, string])[];
+  admin: boolean;
+  error: ReactNode;
+  onSignOut: () => void;
+}) {
+  const t = useTheme();
+  const icon = (name: Icon, color: string = t.secondary) => (
+    <SymbolView
+      name={{ ...name, web: name.android } as never}
+      size={15}
+      tintColor={color}
+    />
+  );
+  return (
+    <View style={{ paddingTop: 8 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "flex-start",
+          justifyContent: "space-between",
+          gap: 16,
+          marginBottom: 20,
+        }}
+      >
+        <Copy size={22} bold>
+          账户信息
+        </Copy>
+        <Button
+          size="sm"
+          icon={
+            <SymbolView
+              name={{ ios: "pencil", android: "edit", web: "edit" }}
+              size={12}
+              tintColor={t.text}
+            />
+          }
+          onPress={() => router.push("/account")}
+        >
+          编辑
+        </Button>
+      </View>
+      {error}
+      <View style={{ paddingBottom: 20 }}>
+        {avatar ? (
+          <Image
+            source={{ uri: avatar }}
+            accessibilityIgnoresInvertColors
+            style={{ width: 72, height: 72, borderRadius: 36 }}
+          />
+        ) : (
+          <View
+            style={{
+              width: 72,
+              height: 72,
+              borderRadius: 36,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: t.brand,
+            }}
+          >
+            <Copy size={24} bold color={t.onBrand} localize={false}>
+              {(email || "US").slice(0, 2).toUpperCase()}
+            </Copy>
+          </View>
+        )}
+      </View>
+      <View style={{ gap: 24 }}>
+        <SettingsGroup>
+          {rows.map(([name, label, value], index) => (
+            <GroupRow key={label} first={!index}>
+              <View
+                style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+              >
+                {icon(name)}
+                <Copy size={15} bold>
+                  {label}
+                </Copy>
+              </View>
+              <View style={{ flex: 1, alignItems: "flex-end" }}>
+                <Copy size={15} lines={1} selectable localize={false}>
+                  {value}
+                </Copy>
+              </View>
+            </GroupRow>
+          ))}
+        </SettingsGroup>
+        <SettingsGroup>
+          {admin && (
+            <GroupRow first onPress={() => router.push("/admin")}>
+              <View
+                style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+              >
+                {icon({ ios: "checkmark.shield", android: "verified_user" })}
+                <Copy size={15} bold>
+                  管理员
+                </Copy>
+              </View>
+              {icon({ ios: "chevron.right", android: "chevron_right" })}
+            </GroupRow>
+          )}
+          <GroupRow first={!admin} onPress={onSignOut}>
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+            >
+              {icon(
+                {
+                  ios: "rectangle.portrait.and.arrow.right",
+                  android: "logout",
+                },
+                t.negative,
+              )}
+              <Copy size={15} bold color={t.negative}>
+                退出登录
+              </Copy>
+            </View>
+          </GroupRow>
+        </SettingsGroup>
+      </View>
+    </View>
+  );
+}
+
 function Account() {
   const t = useTheme();
+  const desktop = useDesktop();
   const auth = useAuth();
   const user = auth.session!.user;
   const r = useResource(`settings-profile:${user.id}`, (signal) =>
@@ -175,6 +363,29 @@ function Account() {
           <Skeleton />
         </Glass>
       </View>
+    );
+  if (desktop)
+    return (
+      <DesktopAccount
+        avatar={data?.avatar_url}
+        email={email}
+        rows={[
+          [{ ios: "envelope", android: "mail" }, "邮箱地址", email || "—"],
+          [
+            { ios: "person.crop.circle", android: "account_circle" },
+            "姓名",
+            data?.full_name || "—",
+          ],
+          [
+            { ios: "phone", android: "phone" },
+            "手机号码",
+            data?.phone_e164 || "—",
+          ],
+        ]}
+        admin={!!data?.is_admin}
+        error={r.error ? <Failure message={r.error} retry={r.refresh} /> : null}
+        onSignOut={() => void auth.signOut()}
+      />
     );
   return (
     <View style={{ gap: 16 }}>
@@ -805,30 +1016,49 @@ export default function Settings() {
 function SettingsTabs({ initial }: { initial: string }) {
   const [tab, setTab] = useState(initial);
   const signedInUser = useAuth().session?.user.id;
+  const desktop = useDesktop();
+  const body =
+    tab === "preferences" ? (
+      <>
+        <Preferences />
+        {!!signedInUser && (
+          <>
+            <ChatMemory user={signedInUser} />
+            <View style={{ marginTop: 28 }}>
+              <SettingsSection title="我的分享">
+                <ShareLinksSettings user={signedInUser} />
+              </SettingsSection>
+            </View>
+          </>
+        )}
+      </>
+    ) : (
+      <AuthGate inline title="设置" skeleton={<FormSkeleton fields={3} />}>
+        {tab === "account" ? <Account /> : <ApiKeys />}
+      </AuthGate>
+    );
   return (
     <Page
       title="设置"
       hideTitle
-      floatingHeader={<Filters values={TABS} value={tab} onChange={setTab} />}
+      floatingHeader={
+        desktop ? undefined : (
+          <Filters values={TABS} value={tab} onChange={setTab} />
+        )
+      }
     >
-      {tab === "preferences" ? (
-        <>
-          <Preferences />
-          {!!signedInUser && (
-            <>
-              <ChatMemory user={signedInUser} />
-              <View style={{ marginTop: 28 }}>
-                <SettingsSection title="我的分享">
-                  <ShareLinksSettings user={signedInUser} />
-                </SettingsSection>
-              </View>
-            </>
-          )}
-        </>
+      {desktop ? (
+        // The Web's settings column: max-w-[47.5rem], tabs then the section, 32 apart.
+        <View
+          style={{ width: "100%", maxWidth: 760, alignSelf: "center", gap: 32 }}
+        >
+          <View style={{ alignSelf: "flex-start" }}>
+            <Filters values={TABS} value={tab} onChange={setTab} />
+          </View>
+          <View>{body}</View>
+        </View>
       ) : (
-        <AuthGate inline title="设置" skeleton={<FormSkeleton fields={3} />}>
-          {tab === "account" ? <Account /> : <ApiKeys />}
-        </AuthGate>
+        body
       )}
     </Page>
   );
