@@ -5,6 +5,7 @@ import { Image, Linking, Pressable, TextInput, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { AuthGate, Filters } from "../../components/Content";
+import { ShareLinksSettings } from "../../components/ShareLinksSettings";
 import { FormSkeleton } from "../../components/Skeletons";
 import {
   Button,
@@ -813,7 +814,16 @@ function SettingsTabs({ initial }: { initial: string }) {
       {tab === "preferences" ? (
         <>
           <Preferences />
-          {!!signedInUser && <ChatMemory user={signedInUser} />}
+          {!!signedInUser && (
+            <>
+              <ChatMemory user={signedInUser} />
+              <View style={{ marginTop: 28 }}>
+                <SettingsSection title="我的分享">
+                  <ShareLinksSettings user={signedInUser} />
+                </SettingsSection>
+              </View>
+            </>
+          )}
         </>
       ) : (
         <AuthGate inline title="设置" skeleton={<FormSkeleton fields={3} />}>

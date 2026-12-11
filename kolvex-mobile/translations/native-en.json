@@ -2114,5 +2114,8 @@
   "微博": "Weibo",
   "附上我的提问": "Include my question",
   "任何拿到链接的人无需登录即可看到上方内容，请确认其中没有持仓等个人信息。": "Anyone with the link can read the content above without signing in. Check it holds nothing private, such as your holdings.",
-  "创建分享链接": "Create share link"
+  "创建分享链接": "Create share link",
+  "我的分享": "Share links",
+  "分享链接加载失败。": "Share links could not be loaded.",
+  "还没有分享过内容。": "You have not shared anything yet."
 }
