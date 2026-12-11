@@ -16,6 +16,7 @@ import { useText } from "../lib/i18n";
 import { useTheme } from "../lib/theme";
 import { usePreferences } from "../state/Preferences";
 import { Filters } from "./Content";
+import { ShareButton } from "./ContentShare";
 import { Button, Copy, Glass, styles } from "./UI";
 import { withSign } from "../lib/format";
 
@@ -704,9 +705,12 @@ export function UnusualContracts({
 function CandidateCard({
   item,
   sources,
+  runId,
 }: {
   item: ActivityCandidate;
   sources?: SymbolSource[];
+  /** Shareable only within a run: the share names `${runId}:${symbol}`. */
+  runId?: string;
 }) {
   const t = useTheme();
   const { locale } = usePreferences();
@@ -725,13 +729,23 @@ function CandidateCard({
           <SymbolLink symbol={item.underlying} />
           <SourceTags sources={sources} />
         </View>
-        <Tag
-          label={
-            { low: "低置信度", medium: "中置信度", high: "高置信度" }[
-              item.confidence
-            ]
-          }
-        />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
+          <Tag
+            label={
+              { low: "低置信度", medium: "中置信度", high: "高置信度" }[
+                item.confidence
+              ]
+            }
+          />
+          {runId && (
+            <ShareButton
+              target={{
+                kind: "options_candidate",
+                sourceId: `${runId}:${item.symbol}`,
+              }}
+            />
+          )}
+        </View>
       </View>
       <View
         style={{
@@ -804,6 +818,7 @@ export function ResearchCandidates({
             key={item.symbol}
             item={item}
             sources={sourcesOf.get(item.underlying)}
+            runId={run?.id}
           />
         ))
       ) : (

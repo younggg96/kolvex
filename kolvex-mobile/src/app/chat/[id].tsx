@@ -30,6 +30,9 @@ import { FreeQuotaError } from "../../lib/freeAllowance";
 import { formatTokens, type TokenUsage } from "../../lib/tokenUsage";
 import { sendChat } from "../../lib/stream";
 import type { Conversation, WebSource } from "../../lib/contentTypes";
+import { isSavedMessageId, type ShareCard } from "../../lib/contentShare";
+import { visibleQuestion } from "../../lib/pageEvidence";
+import { ShareButton } from "../../components/ContentShare";
 import { AuthGate, ResourceState, TextBody } from "../../components/Content";
 import {
   Backdrop,
@@ -374,11 +377,11 @@ function Room() {
         />
         {(data?.messages ?? [])
           .filter((message) => message.role !== "system")
-          .map((message) =>
+          .map((message, index, shown) =>
             message.role === "user" ? (
               <UserBubble
                 key={message.id}
-                text={message.content}
+                text={visibleQuestion(message.content)}
                 time={timeOf(message.created_at)}
               />
             ) : (
@@ -386,6 +389,20 @@ function Room() {
                 key={message.id}
                 time={timeOf(message.created_at)}
                 tokens={message.token_usage}
+                share={
+                  isSavedMessageId(message.id)
+                    ? {
+                        id: message.id,
+                        preview: answerPreview(
+                          shown
+                            .slice(0, index)
+                            .reverse()
+                            .find((item) => item.role === "user")?.content,
+                          message.content,
+                        ),
+                      }
+                    : undefined
+                }
               >
                 <TextBody
                   text={message.content}
@@ -667,15 +684,30 @@ function ReplyTokens({ usage }: { usage: TokenUsage }) {
   );
 }
 
+/** The Web ChatBubble's local preview of a chat share, shown before the link exists. */
+function answerPreview(asked: string | undefined, answer: string): ShareCard {
+  const question = asked ? visibleQuestion(asked) : "";
+  return {
+    v: 1,
+    title: question,
+    summary: "",
+    tickers: [],
+    data: { question, answer, excerpt: false },
+  };
+}
+
 function Answer({
   time,
   live = false,
   tokens,
+  share,
   children,
 }: {
   time: string;
   live?: boolean;
   tokens?: TokenUsage | null;
+  /** Saved answers only: the message id and its local preview. */
+  share?: { id: string; preview: ShareCard };
   children?: React.ReactNode;
 }) {
   return (
@@ -695,6 +727,14 @@ function Answer({
           {time}
         </Copy>
         {tokens && !live ? <ReplyTokens usage={tokens} /> : null}
+        {share && !live ? (
+          <View style={{ marginLeft: "auto" }}>
+            <ShareButton
+              target={{ kind: "chat", sourceId: share.id }}
+              preview={share.preview}
+            />
+          </View>
+        ) : null}
       </View>
       {children}
     </View>

@@ -2,6 +2,9 @@
 // bottom sheet. Pressing the button creates the share link; the backend builds the
 // snapshot from the source record, the App only names it (kind + id).
 //
+// Chat answers are private, so as on the Web they first show a local preview with an
+// "Include my question" switch and wait for "Create share link".
+//
 // Web → native:
 // - navigator.clipboard → expo-clipboard.
 // - "More apps" (navigator.share) → RN Share with the text and link.
@@ -9,7 +12,15 @@
 //   the file to expo-sharing; the iOS share sheet carries "Save Image", so there is no
 //   separate save button.
 import { useRef, useState } from "react";
-import { Image, Linking, Platform, Pressable, Share, View } from "react-native";
+import {
+  Image,
+  Linking,
+  Platform,
+  Pressable,
+  Share,
+  Switch,
+  View,
+} from "react-native";
 import { BottomSheet, RNHostView } from "@expo/ui";
 import * as Clipboard from "expo-clipboard";
 import { File, Paths } from "expo-file-system";
@@ -26,6 +37,7 @@ import {
   shareText,
   shareUrl,
   type ContentShare,
+  type ShareCard,
   type ShareTarget,
 } from "../lib/contentShare";
 import {
@@ -41,7 +53,7 @@ import { usePreferences } from "../state/Preferences";
 import { Filters } from "./Content";
 import { Button, Copy, LoadingStatus, phone, useLiquidGlass } from "./UI";
 
-type Phase = "creating" | "ready" | "error" | "revoked";
+type Phase = "confirm" | "creating" | "ready" | "error" | "revoked";
 type Created = { share: ContentShare; routeId: string };
 type Poster =
   | { state: "idle" }
@@ -56,8 +68,23 @@ const ERROR_TEXT: Record<string, string> = {
   unauthorized: "登录后才能创建分享链接。",
 };
 
-/** One share entry point for every card: a quiet icon that opens the share sheet. */
-export function ShareButton({ target }: { target: ShareTarget }) {
+/**
+ * One share entry point for every surface: a quiet icon on dense cards, or `label` for
+ * a "分享" button on report and brief pages. `preview` is the chat answer shown before
+ * the link is created.
+ */
+export function ShareButton({
+  target,
+  preview,
+  label = false,
+  size = "sm",
+}: {
+  target: ShareTarget;
+  preview?: ShareCard;
+  label?: boolean;
+  /** `label` only: match the buttons beside it. */
+  size?: "sm" | "md";
+}) {
   const t = useTheme();
   const text = useText();
   const user = useAuth().session?.user.id ?? null;
@@ -66,6 +93,7 @@ export function ShareButton({ target }: { target: ShareTarget }) {
   const [phase, setPhase] = useState<Phase>("creating");
   const [created, setCreated] = useState<Created | null>(null);
   const [errorCode, setErrorCode] = useState("");
+  const [includeQuestion, setIncludeQuestion] = useState(true);
   // Ignores a reply that arrives after the sheet closed or a newer attempt started.
   const attempt = useRef(0);
 
@@ -79,7 +107,7 @@ export function ShareButton({ target }: { target: ShareTarget }) {
       setPhase("error");
       return;
     }
-    createShare(user, target, locale === "en" ? "en" : "zh")
+    createShare(user, target, locale === "en" ? "en" : "zh", includeQuestion)
       .then((share) => {
         if (current !== attempt.current) return;
         const routeId = themedShareId(share.id, {
@@ -101,34 +129,56 @@ export function ShareButton({ target }: { target: ShareTarget }) {
     setOpen(false);
   }
 
+  function openSheet() {
+    setOpen(true);
+    if (target.kind === "chat") {
+      attempt.current++;
+      setPhase("confirm");
+      setCreated(null);
+      setErrorCode("");
+      setIncludeQuestion(true);
+    } else start();
+  }
+
+  const icon = (
+    <SymbolView
+      name="square.and.arrow.up"
+      size={phone(label ? 14 : 16)}
+      tintColor={label ? t.text : t.secondary}
+    />
+  );
+
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={text("分享")}
-        hitSlop={8}
-        onPress={() => {
-          setOpen(true);
-          start();
-        }}
-        style={({ pressed }) => ({
-          width: phone(32),
-          height: phone(32),
-          alignItems: "center",
-          justifyContent: "center",
-          opacity: pressed ? 0.55 : 1,
-        })}
-      >
-        <SymbolView
-          name="square.and.arrow.up"
-          size={phone(16)}
-          tintColor={t.secondary}
-        />
-      </Pressable>
+      {label ? (
+        <Button size={size} icon={icon} onPress={openSheet}>
+          分享
+        </Button>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={text("分享")}
+          hitSlop={8}
+          onPress={openSheet}
+          style={({ pressed }) => ({
+            width: phone(32),
+            height: phone(32),
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: pressed ? 0.55 : 1,
+          })}
+        >
+          {icon}
+        </Pressable>
+      )}
       <ShareSheet
         open={open}
         onClose={close}
         target={target}
+        preview={preview}
+        includeQuestion={includeQuestion}
+        onIncludeQuestion={setIncludeQuestion}
+        onCreate={start}
         phase={phase}
         created={created}
         errorCode={errorCode}
@@ -143,6 +193,10 @@ function ShareSheet({
   open,
   onClose,
   target,
+  preview,
+  includeQuestion,
+  onIncludeQuestion,
+  onCreate,
   phase,
   created,
   errorCode,
@@ -152,6 +206,10 @@ function ShareSheet({
   open: boolean;
   onClose: () => void;
   target: ShareTarget;
+  preview?: ShareCard;
+  includeQuestion: boolean;
+  onIncludeQuestion: (value: boolean) => void;
+  onCreate: () => void;
   phase: Phase;
   created: Created | null;
   errorCode: string;
@@ -252,6 +310,14 @@ function ShareSheet({
           <Copy size={18} bold localize={false}>
             {title}
           </Copy>
+          {phase === "confirm" && (
+            <ConfirmChat
+              preview={preview}
+              includeQuestion={includeQuestion}
+              onIncludeQuestion={onIncludeQuestion}
+              onCreate={onCreate}
+            />
+          )}
           {phase === "creating" && (
             <LoadingStatus label="正在生成链接…">
               <Copy size={14} muted>
@@ -457,5 +523,73 @@ function ShareSheet({
         </View>
       </RNHostView>
     </BottomSheet>
+  );
+}
+
+/** The chat answer before its link exists: what readers will see, and the explicit create. */
+function ConfirmChat({
+  preview,
+  includeQuestion,
+  onIncludeQuestion,
+  onCreate,
+}: {
+  preview?: ShareCard;
+  includeQuestion: boolean;
+  onIncludeQuestion: (value: boolean) => void;
+  onCreate: () => void;
+}) {
+  const t = useTheme();
+  const text = useText();
+  const question =
+    typeof preview?.data.question === "string" ? preview.data.question : "";
+  const answer =
+    typeof preview?.data.answer === "string" ? preview.data.answer : "";
+  return (
+    <View style={{ gap: 12 }}>
+      {!!(question || answer) && (
+        <View
+          style={{
+            gap: 8,
+            borderRadius: 16,
+            padding: 14,
+            backgroundColor: t.tint,
+          }}
+        >
+          {includeQuestion && !!question && (
+            <Copy size={15} bold lines={3} localize={false}>
+              {question}
+            </Copy>
+          )}
+          <Copy size={13} lines={8} color={t.secondaryOnTint} localize={false}>
+            {answer}
+          </Copy>
+        </View>
+      )}
+      {!!question && (
+        <View
+          style={{
+            minHeight: 44,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 16,
+          }}
+        >
+          <Copy size={15}>附上我的提问</Copy>
+          <Switch
+            accessibilityLabel={text("附上我的提问")}
+            value={includeQuestion}
+            onValueChange={onIncludeQuestion}
+            trackColor={{ true: t.brand }}
+          />
+        </View>
+      )}
+      <Copy size={12} muted>
+        任何拿到链接的人无需登录即可看到上方内容，请确认其中没有持仓等个人信息。
+      </Copy>
+      <Button variant="primary" onPress={onCreate}>
+        创建分享链接
+      </Button>
+    </View>
   );
 }

@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, View } from "react-native";
 import { BriefArticle } from "../../../components/BriefArticle";
+import { ShareButton } from "../../../components/ContentShare";
 import { AuthGate, ResourceState } from "../../../components/Content";
 import { ArticleSkeleton, ChartSkeleton } from "../../../components/Skeletons";
 import { Button, Copy, Page, phone } from "../../../components/UI";
@@ -59,6 +60,10 @@ function Reader() {
         <View
           style={{
             marginHorizontal: 2,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: phone(12),
           }}
         >
           <Pressable
@@ -88,6 +93,15 @@ function Reader() {
               日报
             </Copy>
           </Pressable>
+          {!!resource.data && (
+            <ShareButton
+              label
+              target={{
+                kind: "brief",
+                sourceId: resource.data.payload.brief.id,
+              }}
+            />
+          )}
         </View>
       }
     >

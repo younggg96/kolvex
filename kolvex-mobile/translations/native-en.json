@@ -2111,5 +2111,8 @@
   "人物动态": "Key-person update",
   "登录 Kolvex 查看详情": "Sign in to Kolvex to read the details",
   "在 Kolvex 查看": "View on Kolvex",
-  "微博": "Weibo"
+  "微博": "Weibo",
+  "附上我的提问": "Include my question",
+  "任何拿到链接的人无需登录即可看到上方内容，请确认其中没有持仓等个人信息。": "Anyone with the link can read the content above without signing in. Check it holds nothing private, such as your holdings.",
+  "创建分享链接": "Create share link"
 }
