@@ -108,6 +108,27 @@ test("native indicator formulas retain the Web financial calculations", () => {
   for (const key of ["ema", "vwap", "bollinger", "rsi", "macd", "kdj"])
     assert.deepEqual(actual.get(key), expected.get(key), key);
 });
+test("native chat questions drop old page context as the Web does", () => {
+  const declarations = (file: ts.SourceFile) => {
+    const found = new Map<string, unknown>();
+    ts.forEachChild(file, (node) => {
+      if (ts.isFunctionDeclaration(node) && node.name)
+        found.set(node.name.text, canonical(node));
+      if (ts.isVariableStatement(node))
+        for (const item of node.declarationList.declarations)
+          found.set(item.name.getText(), canonical(item));
+    });
+    return found;
+  };
+  const expected = declarations(
+    ast(new URL("components/chat/pageEvidence.ts", web)),
+  );
+  const actual = declarations(ast(new URL("pageEvidence.ts", native)));
+  for (const name of ["LEGACY_CONTEXT", "visibleQuestion"]) {
+    assert.ok(expected.has(name), name);
+    assert.deepEqual(actual.get(name), expected.get(name), name);
+  }
+});
 for (const [file, names] of [
   ["economicIndicators.ts", ["indicatorPeriod", "indicatorValue"]],
   ["marketEvents.ts", ["eventTime", "EVENT_CATEGORIES"]],

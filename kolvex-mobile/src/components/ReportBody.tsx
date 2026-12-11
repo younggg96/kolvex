@@ -14,6 +14,7 @@ import { useAuth } from "../state/Auth";
 import { usePreferences } from "../state/Preferences";
 import { Button, Copy, Failure, Glass, Section } from "./UI";
 import { TextBody } from "./Content";
+import { ShareButton } from "./ContentShare";
 import { Direction } from "./Decision";
 function ReportSection({
   title,
@@ -259,19 +260,28 @@ function ReportActions({ item }: { item: TradingAnalysis }) {
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        <Button
-          disabled={busy}
-          onPress={() =>
-            void run(() =>
-              Share.share({
-                title: `${item.ticker} — ${item.trade_date}`,
-                message: report(),
-              }),
-            )
-          }
-        >
-          分享研究报告
-        </Button>
+        {/* As on the Web: a published report gets a share link, anything else shares its text. */}
+        {item.is_published && item.status === "completed" ? (
+          <ShareButton
+            label
+            size="md"
+            target={{ kind: "research", sourceId: item.id }}
+          />
+        ) : (
+          <Button
+            disabled={busy}
+            onPress={() =>
+              void run(() =>
+                Share.share({
+                  title: `${item.ticker} — ${item.trade_date}`,
+                  message: report(),
+                }),
+              )
+            }
+          >
+            分享研究报告
+          </Button>
+        )}
         <Button
           disabled={busy}
           onPress={() =>

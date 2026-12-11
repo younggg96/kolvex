@@ -4,6 +4,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { BriefArticle } from "../../components/BriefArticle";
 import { BriefCalendar, BriefIconButton } from "../../components/BriefCalendar";
+import { ShareButton } from "../../components/ContentShare";
 import { AuthGate, Filters, ResourceState } from "../../components/Content";
 import { ArticleSkeleton, ChartSkeleton } from "../../components/Skeletons";
 import { Button, Copy, Glass, Page, phone } from "../../components/UI";
@@ -161,6 +162,14 @@ function Library() {
                 }}
               />
             </View>
+          )}
+          {!!resource.data && (
+            <ShareButton
+              target={{
+                kind: "brief",
+                sourceId: resource.data.payload.brief.id,
+              }}
+            />
           )}
           <BriefIconButton
             label="刷新"
