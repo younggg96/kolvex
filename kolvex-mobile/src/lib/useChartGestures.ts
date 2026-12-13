@@ -1,11 +1,13 @@
-import { useEffect, useMemo } from "react";
+import { useLayoutEffect, useMemo } from "react";
 import {
+  Animated,
   PanResponder,
   type GestureResponderEvent,
   type PanResponderGestureState,
   type LayoutChangeEvent,
 } from "react-native";
 import {
+  bufferedPan,
   panWindow,
   pinchWindow,
   normalizedWindow,
@@ -19,7 +21,17 @@ const distance = (event: GestureResponderEvent) => {
     points[0].pageY - points[1].pageY,
   );
 };
-function createController() {
+function createController(axis: number) {
+  const shift = axis ? new Animated.Value(0) : undefined;
+  let pending: ChartWindow | null = null;
+  const settle = () => {
+    const next = pending;
+    pending = null;
+    if (live && next && next.offset !== live.value.offset) {
+      live.value = next;
+      live.onChange(next);
+    } else shift?.setValue(0);
+  };
   let live: {
     value: ChartWindow;
     onChange: (next: ChartWindow) => void;
@@ -35,6 +47,7 @@ function createController() {
     gesture: PanResponderGestureState,
   ) => {
     if (!live) return;
+    settle();
     start = {
       value: normalizedWindow(live.value),
       distance: distance(event),
@@ -56,11 +69,25 @@ function createController() {
     onPanResponderGrant: reset,
     onPanResponderStart: reset,
     onPanResponderEnd: reset,
+    onPanResponderRelease: settle,
+    onPanResponderTerminate: settle,
     onPanResponderMove: (event, gesture) => {
       if (!live) return;
       const d = distance(event);
       if (d > 0 && start.distance === 0) {
         reset(event, gesture);
+        return;
+      }
+      if (shift && d === 0 && start.value.count) {
+        const pan = bufferedPan(
+          start.value,
+          gesture.dx - start.dx,
+          width,
+          live.value.offset,
+        );
+        pending = pan.next;
+        if (pan.rebase) settle();
+        else shift.setValue(pan.translation);
         return;
       }
       const next =
@@ -76,23 +103,31 @@ function createController() {
     onShouldBlockNativeResponder: () => true,
   });
   return {
+    shift,
     update(value: ChartWindow, onChange: (next: ChartWindow) => void) {
+      // Reset together with the newly rendered bars, never one frame earlier.
+      if (!pending) shift?.setValue(0);
       live = { value, onChange };
     },
     panHandlers: responder.panHandlers,
     onLayout(event: LayoutChangeEvent) {
       if (event.nativeEvent.layout.width > 0)
-        width = event.nativeEvent.layout.width;
+        width = Math.max(1, event.nativeEvent.layout.width - axis);
     },
   };
 }
 export function useChartGestures(
   value: ChartWindow,
   onChange: (next: ChartWindow) => void,
+  axis = 0,
 ) {
-  const controller = useMemo(() => createController(), []);
-  useEffect(() => {
+  const controller = useMemo(() => createController(axis), [axis]);
+  useLayoutEffect(() => {
     controller.update(value, onChange);
   }, [controller, value, onChange]);
-  return { panHandlers: controller.panHandlers, onLayout: controller.onLayout };
+  return {
+    shift: controller.shift,
+    panHandlers: controller.panHandlers,
+    onLayout: controller.onLayout,
+  };
 }

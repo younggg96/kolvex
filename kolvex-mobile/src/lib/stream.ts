@@ -1,3 +1,6 @@
+import type { AiAssistantSettings } from "./aiAssistantSettings";
+import { allowedAgents } from "./aiAssistantSettings";
+import type { ChatSkill } from "./chatSkills";
 import type { ProgressEvent } from "./contentTypes";
 import { freeQuotaError } from "./freeAllowance";
 import { ApiError, apiResponse } from "./http";
@@ -18,6 +21,8 @@ export async function consumeEvents(
       .join("\n");
     if (!data || data === "[DONE]") return;
     const event = JSON.parse(data) as ProgressEvent;
+    if (event.type === "error" && event.workspace_error)
+      throw new TeamLaunchError(event.workspace_error);
     if (event.type === "error")
       throw (
         freeQuotaError(event.code) ??
@@ -45,27 +50,44 @@ export async function consumeEvents(
     reader.releaseLock();
   }
 }
+export class TeamLaunchError extends Error {}
 export async function sendChat(
   id: string,
   user: string,
   content: string,
   signal: AbortSignal,
   onEvent: (event: ProgressEvent) => void,
-  context?: string,
-  sources: string[] = ["web"],
-  model?: string,
-  skills?: string[],
+  options?: { model: string; skills: ChatSkill[] } & (
+    | { agent: import("./researchWorkspaceApi").ChatAgent }
+    | {
+        settings: AiAssistantSettings;
+        context?: string;
+        sources: string[];
+        tickers: string[];
+      }
+  ),
 ) {
+  const routing = !options
+    ? { sources: ["web"] }
+    : "agent" in options
+      ? { agent: options.agent }
+      : {
+          context: options.context,
+          sources: options.sources,
+          tickers: options.tickers,
+          agents: allowedAgents(options.settings, options.skills),
+          team_research: options.settings.multiAgent,
+          max_team_agents: options.settings.maxAgents,
+        };
   const response = await apiResponse(
     `/chat/conversations/${encodeURIComponent(id)}/stream`,
     {
       method: "POST",
       body: {
         content,
-        context,
-        sources,
-        ...(model ? { model } : {}),
-        ...(skills ? { skills } : {}),
+        ...routing,
+        model: options?.model,
+        skills: options?.skills,
       },
       signal,
       authenticated: true,

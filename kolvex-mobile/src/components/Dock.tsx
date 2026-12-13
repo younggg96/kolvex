@@ -3,6 +3,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentProps,
   type ComponentRef,
   type ReactNode,
@@ -194,6 +195,8 @@ export function useDockSearch(id: string, content: DockSearchSlot) {
   const latest = useRef(content);
   useEffect(() => {
     latest.current = content;
+    if (slot.current?.id === id && slot.current.content !== content)
+      publish({ id, content });
   });
   /** Claims the dock's expanded surface; call when the screen gains focus. */
   const hold = useCallback(() => {
@@ -209,16 +212,16 @@ export function useDockSearch(id: string, content: DockSearchSlot) {
 }
 
 /** The dock's view of the slot, re-rendering when a screen claims or releases it. */
+function subscribeDock(notify: () => void) {
+  listeners.add(notify);
+  return () => {
+    listeners.delete(notify);
+  };
+}
+const readDock = () => slot.current?.content;
 function useDockSlot() {
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    const notify = () => setTick((tick) => tick + 1);
-    listeners.add(notify);
-    return () => {
-      listeners.delete(notify);
-    };
-  }, []);
-  return slot.current?.content;
+  // Focus can publish before the dock mounts on a direct search deep link.
+  return useSyncExternalStore(subscribeDock, readDock, () => undefined);
 }
 
 /** Floating navigation for Android and web. */

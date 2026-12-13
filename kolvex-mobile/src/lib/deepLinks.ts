@@ -16,15 +16,24 @@ export function nativePathFor(input: string): string {
       "https://kolvex.app",
     );
   }
-  const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  let parts: string[];
+  try {
+    parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  } catch {
+    return "/";
+  }
   const [a, b, c, d] = parts;
   const query = url.searchParams;
   const stock = (symbol: string) => {
     if (!SYMBOL.test(symbol)) return "/";
     const tab = query.get("tab");
     const peers = query.get("peers");
+    const report = query.get("earningsReport");
     const rest = [
       tab ? `tab=${encoded(tab)}` : "",
+      tab === "earnings" && report && /^\d{4}-\d{2}-\d{2}$/.test(report)
+        ? `earningsReport=${report}`
+        : "",
       peers ? `peers=${encoded(peers)}` : "",
     ]
       .filter(Boolean)
@@ -56,8 +65,32 @@ export function nativePathFor(input: string): string {
     case "research":
       if (c === "deep-research") return "/research";
       return c ? stock(c) : "/opinions";
+    case "chart": {
+      const symbol = query.get("symbol")?.trim().toUpperCase();
+      return symbol && SYMBOL.test(symbol)
+        ? `/chart?symbol=${encoded(symbol)}`
+        : "/chart";
+    }
+    case "trade-os": {
+      const view = c === "plans" ? "trades" : c;
+      if (
+        !view ||
+        !["trades", "strategies", "settings", "journal", "analytics"].includes(
+          view,
+        )
+      )
+        return "/trade-os";
+      query.set("view", view);
+      return `/trade-os?${query.toString()}`;
+    }
+    case "market-risk":
+      return "/market-risk";
+    case "search":
+      return `/search${url.search}`;
+    case "person-updates":
+      return `/person-updates${url.search}`;
     case "watchlist":
-      return "/watchlist";
+      return `/watchlist${url.search}`;
     case "news":
       return "/news";
     case "journal":
@@ -94,8 +127,19 @@ export function nativePathFor(input: string): string {
         : "/opinions";
     }
     case "x-opinions":
+      return c === "sentiment"
+        ? "/opinions?source=x&view=sentiment"
+        : "/opinions?source=x";
     case "reddit-opinions":
-      return "/opinions";
+      return "/opinions?source=reddit";
+    case "xhs-sentiment":
+      return "/opinions?source=xhs";
+    case "community":
+      return portfolioEnabled
+        ? c
+          ? `/community-member/${encoded(c)}`
+          : "/community"
+        : "/";
     case "portfolio":
       return portfolioEnabled ? "/portfolio" : "/";
     default:

@@ -175,10 +175,25 @@ export const conversation = (id: string, user: string, signal: AbortSignal) =>
     authenticated: true,
     expectedUser: user,
   });
-export const createConversation = (user: string, signal: AbortSignal) =>
+export const streamActive = async (
+  id: string,
+  user: string,
+  signal: AbortSignal,
+) =>
+  (
+    await apiRequest<{ active: boolean }>(
+      `/chat/conversations/${encoded(id)}/stream`,
+      { signal, authenticated: true, expectedUser: user },
+    )
+  ).active;
+export const createConversation = (
+  user: string,
+  signal: AbortSignal,
+  title = "新的研究对话",
+) =>
   apiRequest<Conversation>("/chat/conversations", {
     method: "POST",
-    body: { title: "新的研究对话" },
+    body: { title },
     signal,
     authenticated: true,
     expectedUser: user,

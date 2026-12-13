@@ -1,6 +1,7 @@
 // Wide windows (the Mac app, a large iPad in landscape) get the Web's desktop shell: a
 // persistent sidebar in place of the tab bar and the ≡ drawer. Narrow windows keep the
 // phone layout, so shrinking the Mac window falls back to it, as the Web does.
+import { createContext, useContext } from "react";
 import { Platform, useWindowDimensions } from "react-native";
 
 /** The Mac app (Mac Catalyst). React Native reads it at launch; it never changes. */
@@ -22,6 +23,8 @@ export const canPullToRefresh = !isMac;
  */
 export const DESKTOP_MIN_WIDTH = 960;
 export const SIDEBAR_WIDTH = 248;
+export const SIDEBAR_ICON_WIDTH = 56;
+export const DesktopSidebarWidth = createContext(SIDEBAR_WIDTH);
 
 /** The Expo Web preview keeps its phone column; the real Web app is the Next.js site. */
 export function isDesktopWidth(width: number) {
@@ -38,8 +41,9 @@ export function useDesktop() {
  */
 export function useContentDimensions() {
   const window = useWindowDimensions();
+  const sidebarWidth = useContext(DesktopSidebarWidth);
   return isDesktopWidth(window.width)
-    ? { ...window, width: window.width - SIDEBAR_WIDTH }
+    ? { ...window, width: window.width - sidebarWidth }
     : window;
 }
 
@@ -54,6 +58,7 @@ export const RAIL_GAP = 32;
  * of window, 1024 beside its sidebar), so the page area must be as wide.
  */
 export function useRail() {
-  const { width } = useWindowDimensions();
-  return isDesktopWidth(width) && width - SIDEBAR_WIDTH >= 1024;
+  const desktop = useDesktop();
+  const { width } = useContentDimensions();
+  return desktop && width >= 1024;
 }

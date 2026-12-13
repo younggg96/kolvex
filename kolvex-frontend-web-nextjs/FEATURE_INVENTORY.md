@@ -52,6 +52,12 @@
 
 后端提供 `/api/v1/plaid/status`、`/link-token`、`/exchange-token`、`/sync`、`/transactions`、`/disconnect`。
 
+### Mac Catalyst 与原生 App 投资组合
+
+`kolvex-mobile/src/app/portfolio.tsx` 复用本人持仓和估算历史接口。桌面按账户折叠股票、期权表，窄屏使用卡片。现金取各账户的 `cash_balance`，股票和期权按带符号数量计算，期权每张乘 100。行业配置按标的归组。组合价值、浮动盈亏曲线均注明按当前持仓估算。缺失必要字段时显示「—」，缺少价格、数量或现金余额时不计算目标差额。
+
+仓位计划按用户保存到本机，模板、目标分配和手动导入校验与 Web 做源码一致性测试。手动导入替换前显示清单并再次确认。可导出 CSV / JSON、移除账户、同步已连接券商、筛选交易、查看分析历史。AI 分析及仓位建议使用个人模型密钥，仅在点击生成后请求。新增 Plaid 授权、公开分享与逐仓隐藏设置仍在 Web 操作。
+
 ### 实时价格
 
 `GET /api/v1/portfolio/holdings`（含公开页）返回前，会把美国上市、美元计价的股票和 ETF 的价格换成 Yahoo Finance 最新报价（常规、盘前、盘后三者中时间最新的一个，`price_session` 标 `regular` / `pre` / `post`，持仓表在价格下方标「盘前」「盘后」）（`app/services/portfolio/live_prices.py`），并按价差同步调整 `open_pnl`。原券商价格保留在 `broker_price`，`price_source` 标 `market` 或 `broker`，`price_as_of` 是报价时间或券商最近同步时间。期权、非美元持仓和报价失败的股票保持券商价格，持仓表在价格下方标「券商价 · 日期」。
@@ -107,7 +113,7 @@
 | 仓位管理界面 | `components/portfolio/PositionManagement.tsx`，持仓页「仓位管理」标签（仅本人） |
 | AI 仓位建议 | `components/portfolio/PositionPlanAI.tsx` → `POST /api/portfolio/analysis/position-plan` → 后端 `app/services/portfolio/position_plan_ai.py`（测试 `tests/test_portfolio_position_plan_ai.py`） |
 
-Plaid 把账户现金报成 `CUR:USD` 这样的持仓（负数是融资欠款）。`/portfolio/holdings` 现在把这些行从 `portfolio_positions` 里拿掉，改放到每个账户的 `cash_balance`（和 `cash_positions`），响应里加 `securities_value`、`cash_value`；`total_value` 仍是净资产（证券 + 现金），持仓权重 `weight_percent` 只以证券市值为分母，不再被现金占掉。数据库里的行不变，所以无需迁移。公开页在关闭「显示总价值」时现金一并显示为 `***`；隐藏的现金行不计入。收益图估算和每日快照把现金当作不变的值计入，跟净资产对得上。AI 聊天的持仓工具返回单独的 `cash_balance`。
+Plaid 把账户现金报成 `CUR:USD` 这样的持仓（负数是融资欠款）。`/portfolio/holdings` 现在把这些行从 `portfolio_positions` 里拿掉，改放到每个账户的 `cash_balance`（和 `cash_positions`），服务层计算 `securities_value`、`cash_value`，本人接口的 `HoldingsResponse` 未透传这两个顶层字段；`total_value` 仍是净资产（证券 + 现金），持仓权重 `weight_percent` 只以证券市值为分母，不再被现金占掉。数据库里的行不变，所以无需迁移。公开页在关闭「显示总价值」时现金一并显示为 `***`；隐藏的现金行不计入。收益图估算和每日快照把现金当作不变的值计入，跟净资产对得上。AI 聊天的持仓工具返回单独的 `cash_balance`。
 
 **期权的单位**：各券商经 Plaid 报来的期权口径不一致（有的数量是合约张数、价格是每股权利金；有的价格是整张合约；Plaid 文档里数量按股数 = 张数 × 100）。数据库保留 Plaid 原始值，`/portfolio/holdings`（本人和公开页）在 `kolvex-backend-py/app/services/portfolio/options.py` 里用总市值（`open_pnl` + 总成本）反推，统一成 `units` = 合约张数、`price` / `average_purchase_price` = 每股权利金；手动导入本来就是这个口径，不做换算。标的、看涨 / 看跌、行权价、到期日优先取 Plaid 的 `option_contract`（同步时写入），缺失时从 OCC 代码（如 `SPCX270617P00050000`）解析。测试：`kolvex-backend-py/tests/test_portfolio_options.py`。
 

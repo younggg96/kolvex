@@ -22,8 +22,10 @@ export async function loadOpinionActivity(
   from: string,
   to: string,
   signal: AbortSignal,
+  ticker?: string,
 ) {
   const query = new URLSearchParams({ date_from: from, date_to: to });
+  if (ticker) query.set("ticker", ticker);
   const { opinions } = await apiRequest<{ opinions: ActivityOpinion[] }>(
     `/youtube-opinions/activity?${query}`,
     { signal },

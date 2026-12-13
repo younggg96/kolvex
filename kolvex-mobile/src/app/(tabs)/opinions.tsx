@@ -1,7 +1,7 @@
 // The Web's KOL opinions: one source switcher (YouTube, Reddit, X, RedNote) over each source's page.
 // Wide windows pick the source in the desktop sidebar (`?source=`), as the Web's sidebar does.
 import { useState } from "react";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { MenuHeader } from "../../components/AppDrawer";
 import { Filters } from "../../components/Content";
 import { RedditHeat } from "../../components/RedditHeat";
@@ -17,17 +17,9 @@ const isSource = (value: unknown): value is string =>
 
 export default function Opinions() {
   const desktop = useDesktop();
-  const params = useLocalSearchParams<{ source?: string }>();
-  // Phones switch sources in the page; wide windows pick them in the sidebar (`?source=`).
-  const [picked, setPicked] = useState(
-    isSource(params.source) ? params.source : "youtube",
-  );
-  const source = desktop
-    ? isSource(params.source)
-      ? params.source
-      : "youtube"
-    : picked;
-  const [xView, setXView] = useState("posts");
+  const params = useLocalSearchParams<{ source?: string; view?: string }>();
+  const source = isSource(params.source) ? params.source : "youtube";
+  const xView = params.view === "sentiment" ? "sentiment" : "posts";
   const [revision, setRevision] = useState(0);
   const xTabs = (
     <Filters
@@ -37,7 +29,7 @@ export default function Opinions() {
         ["sentiment", "每日情绪"],
       ]}
       value={xView}
-      onChange={setXView}
+      onChange={(view) => router.setParams({ view })}
     />
   );
   return (
@@ -52,7 +44,9 @@ export default function Opinions() {
               <Filters
                 values={OPINION_SOURCES}
                 value={source}
-                onChange={setPicked}
+                onChange={(source) =>
+                  router.setParams({ source, view: "posts" })
+                }
                 maxWidth={width}
               />
             )}

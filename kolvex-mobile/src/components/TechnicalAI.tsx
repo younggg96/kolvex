@@ -142,7 +142,11 @@ export function ChartAiPanel({
   onResult,
   forecastVisible,
   onToggleForecast,
+  workspace = false,
 }: {
+  /** The stock page's technical tab at desktop width: the Web's compact chart, whose
+   *  empty card is just "尚未生成分析", the symbol line, and one start button. */
+  workspace?: boolean;
   symbol: string;
   /** The chart's history parameters (interval, period or start/end). */
   query: Record<string, string>;
@@ -402,6 +406,65 @@ export function ChartAiPanel({
       </View>
     );
   }
+
+  if (workspace && !analysis && !active && !failed)
+    // The Web's AiAnalysisEmptyState: title and "FTNT · 日线 · 当前可见区间" on the left,
+    // the start button on the right, wrapping under them when the card is narrow.
+    return (
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          gap: 16,
+          paddingVertical: 8,
+        }}
+      >
+        <View style={{ flexGrow: 1, flexBasis: 320, minWidth: 0, gap: 12 }}>
+          <Copy size={18} bold>
+            尚未生成分析
+          </Copy>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            <Copy size={12} bold localize={false}>
+              {symbol}
+            </Copy>
+            <Copy size={12} muted localize={false}>
+              ·
+            </Copy>
+            <Copy size={12} muted>
+              {intervalLabels[interval as ChartInterval] ?? interval}
+            </Copy>
+            <Copy size={12} muted localize={false}>
+              ·
+            </Copy>
+            <Copy size={12} muted>
+              当前可见区间
+            </Copy>
+          </View>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: busy }}
+          disabled={busy}
+          onPress={() => run("analysis")}
+          style={({ pressed }) => ({
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+            minHeight: 44,
+            paddingHorizontal: 20,
+            borderRadius: 22,
+            backgroundColor: t.thumb,
+            opacity: busy ? 0.5 : pressed ? 0.8 : 1,
+          })}
+        >
+          <SymbolView name="text.viewfinder" size={15} tintColor={t.onThumb} />
+          <Copy size={14} bold color={t.onThumb}>
+            {model ? "开始分析" : "选择模型并开始"}
+          </Copy>
+        </Pressable>
+      </View>
+    );
 
   return (
     <View style={{ gap: 14 }}>

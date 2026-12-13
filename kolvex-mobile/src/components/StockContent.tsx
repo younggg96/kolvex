@@ -103,7 +103,7 @@ export function StockContent({
         <Multicharts symbol={symbol} />
       ) : tab === "earnings" ? (
         <>
-          <Earnings symbol={symbol} />
+          <Earnings symbol={symbol} currency={currency} review />
           <EarningsMaterials symbol={symbol} />
         </>
       ) : tab === "analyst" ? (

@@ -74,6 +74,15 @@ export const ITEMS: Item[] = [
     },
   },
   {
+    href: "/trade-os",
+    label: "Trade OS",
+    icon: {
+      ios: "checkmark.shield",
+      android: "verified_user",
+      web: "verified_user",
+    },
+  },
+  {
     href: "/paper-trading",
     label: "虚拟交易",
     icon: { ios: "book", android: "menu_book", web: "menu_book" },

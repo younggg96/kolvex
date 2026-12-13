@@ -195,6 +195,16 @@ Phones keep 44px touch targets.
 While another stock is charted, its AI analysis is not reported to the page's own
 technical tab. Phones keep the existing AI sheet; the panel column is desktop-only.
 
+## Mac Catalyst 看盘
+
+Mac 光标模式下水平拖动时，主图和副图同步平移，价格轴保持固定。接近预绘范围边缘或松手时重算可见区间和自动价格刻度。显示预测区间时沿用逐根平移。
+
+- Mac 宽屏从侧栏「盯盘 → 看盘」进入 `/chart?symbol=`，也识别 Web 对应链接。可输入股票代码或从自选面板选择，切换时更新当前路由，按账户保留上次标的，初次使用打开 SPY。
+- 宽屏右侧显示可开关、折叠和排序的自选、AI、新闻、财报面板，面板布局保存在设备上。自选包含持仓和行业分组，支持对已加载的股票排序；新闻使用现有股票新闻接口，财报使用现有原生 EPS 列表。
+- 原生高级图表与看盘共用周期和指标，提供从 1 分钟到月线的九档周期，并在区间不兼容时自动切换。MA / EMA 周期和模型计算沿用 Web 源码。窗口缩窄后，图表保留股票输入和 AI 操作入口。
+- 原生看盘页和个股高级图表把指标图例置于绘图区上方。用光标工具打开 K 线回放，点选柱线或时间轴后，按已揭示的历史重算指标。支持单步、拖动进度、1× / 2× / 4× 播放和暂停。回放期间隐藏实时行情、画线、预测与博主标记，退出恢复原窗口。
+- 原生版待补显示器全屏、回放键盘快捷键、交易时段高亮与部分图表设置、Web 自选详情字段、财报下次日期和窄窗面板抽屉。
+
 ## Reading saved analysis in another language
 
 Saved results retain their generation language. If it differs from the Web

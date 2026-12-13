@@ -13,6 +13,7 @@ import {
 } from "../../components/MarketCards";
 import { CompanyLogo } from "../../components/CompanyLogo";
 import { FearGreedCard } from "../../components/FearGreedCard";
+import { KolSentimentCard } from "../../components/SentimentDigest";
 import { MarketRiskCard } from "../../components/MarketRiskCard";
 import { ArrowLink, MarketWatchlist } from "../../components/MarketWatchlist";
 import { OpinionStrength } from "../../components/OpinionStrength";
@@ -169,6 +170,7 @@ function Overview({ revision }: { revision: number }) {
             <>
               <FearGreedCard revision={revision} />
               <MarketRiskCard revision={revision} />
+              <KolSentimentCard revision={revision} />
               <CreatorUpdates revision={revision} />
             </>
           }

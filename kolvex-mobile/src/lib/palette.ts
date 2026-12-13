@@ -1,5 +1,16 @@
 // Native adapter of kolvex-frontend-web-nextjs/app/globals.css.
 // Keep semantic roles distinct; tests/theme-parity.test.ts checks the source contract.
+// These sector tokens have the same values in both Web themes.
+const chartSectors = {
+  "sector-1": "rgb(59,130,246)",
+  "sector-3": "rgb(244,63,94)",
+  "sector-4": "rgb(251,191,36)",
+  "sector-6": "rgb(249,115,22)",
+  "sector-7": "rgb(20,184,166)",
+  "sector-10": "rgb(148,163,184)",
+  "sector-12": "rgb(99,102,241)",
+};
+
 export const palette = {
   light: {
     dark: false,
@@ -20,6 +31,13 @@ export const palette = {
     warning: "#855700",
     // Web --compare-1: identity lines and heat cells (FedWatch), not a direction hue.
     compare: "#2A78D6",
+    chartSeries: {
+      ...chartSectors,
+      "compare-2": "rgb(237,161,0)",
+      "compare-3": "rgb(232,123,164)",
+      "compare-5": "rgb(27,175,122)",
+      "compare-6": "rgb(235,104,52)",
+    },
     // Glass tokens from the Web's globals.css (--glass-rim, --card-glass, bg-foreground/x).
     rim: "rgba(15,23,42,0.1)",
     card: "#FFFFFF",
@@ -47,6 +65,13 @@ export const palette = {
     chartDown: "#FF5100",
     warning: "#FFB020",
     compare: "#3987E5",
+    chartSeries: {
+      ...chartSectors,
+      "compare-2": "rgb(201,133,0)",
+      "compare-3": "rgb(213,81,129)",
+      "compare-5": "rgb(25,158,112)",
+      "compare-6": "rgb(217,89,38)",
+    },
     rim: "rgba(255,255,255,0.13)",
     card: "rgba(0,0,0,0.4)",
     wash: "rgba(255,255,255,0.08)",

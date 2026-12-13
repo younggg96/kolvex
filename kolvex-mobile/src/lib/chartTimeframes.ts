@@ -1,8 +1,6 @@
-// Ported from the Web's components/youtube/chart/timeframes.ts so both charts load the same history.
+// Ported from the Web's lib/chart/range.ts so both charts load the same history.
 export type AdvancedRange =
   "1D" | "1W" | "1M" | "3M" | "6M" | "YTD" | "1Y" | "5Y" | "ALL";
-export type ChartInterval = "5m" | "15m" | "1h" | "4h" | "1d" | "1wk" | "1mo";
-
 export const advancedRanges: AdvancedRange[] = [
   "1D",
   "1W",
@@ -26,8 +24,10 @@ export const rangeLabels: Record<AdvancedRange, string> = {
   ALL: "全部",
 };
 export const intervalLabels: Record<ChartInterval, string> = {
+  "1m": "1分钟",
   "5m": "5分钟",
   "15m": "15分钟",
+  "30m": "30分钟",
   "1h": "1小时",
   "4h": "4小时",
   "1d": "日线",
@@ -35,11 +35,27 @@ export const intervalLabels: Record<ChartInterval, string> = {
   "1mo": "月线",
 };
 
+export type ChartInterval =
+  "1m" | "5m" | "15m" | "30m" | "1h" | "4h" | "1d" | "1wk" | "1mo";
+
+/** Every interval the advanced chart offers, shortest first (the interval menu's order). */
+export const chartIntervals: readonly ChartInterval[] = [
+  "1m",
+  "5m",
+  "15m",
+  "30m",
+  "1h",
+  "4h",
+  "1d",
+  "1wk",
+  "1mo",
+];
+
 /** Intervals that give a readable number of bars for each range, within yfinance's intraday limits. */
 export const rangeIntervals: Record<AdvancedRange, ChartInterval[]> = {
-  "1D": ["5m", "15m", "1h"],
-  "1W": ["5m", "15m", "1h", "4h"],
-  "1M": ["15m", "1h", "4h", "1d"],
+  "1D": ["1m", "5m", "15m", "30m", "1h"],
+  "1W": ["1m", "5m", "15m", "30m", "1h", "4h"],
+  "1M": ["5m", "15m", "30m", "1h", "4h", "1d"],
   "3M": ["1h", "4h", "1d"],
   "6M": ["1h", "4h", "1d", "1wk"],
   YTD: ["1h", "4h", "1d", "1wk"],
@@ -60,6 +76,22 @@ export const defaultInterval: Record<AdvancedRange, ChartInterval> = {
   ALL: "1mo",
 };
 
+/**
+ * Picking an interval the current range can't hold moves to this range (TradingView-style:
+ * the interval menu always lists every interval). 1m stays within yfinance's 7-day limit.
+ */
+export const rangeForInterval: Record<ChartInterval, AdvancedRange> = {
+  "1m": "1D",
+  "5m": "1D",
+  "15m": "1W",
+  "30m": "1W",
+  "1h": "1M",
+  "4h": "3M",
+  "1d": "6M",
+  "1wk": "5Y",
+  "1mo": "ALL",
+};
+
 export const isIntraday = (interval: string) =>
   /m$|h$/.test(interval) && interval !== "1mo";
 
@@ -69,7 +101,7 @@ const addDays = (date: Date, days: number) =>
 
 /**
  * More history than the range is loaded so long EMAs are warmed up and the reader can pan
- * back; yfinance caps 5m/15m at 60 days and hourly at 730 days.
+ * back; the minute intervals and hourly data have different lookback limits.
  */
 export function advancedHistoryQuery(
   range: AdvancedRange,
@@ -77,8 +109,12 @@ export function advancedHistoryQuery(
 ) {
   const params = new URLSearchParams({ interval });
   switch (interval) {
+    case "1m":
+      params.set("period", "5d");
+      break;
     case "5m":
     case "15m":
+    case "30m":
       params.set("period", "1mo");
       break;
     case "1h":

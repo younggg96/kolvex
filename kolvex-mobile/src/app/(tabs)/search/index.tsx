@@ -9,13 +9,14 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { GlassView } from "expo-glass-effect";
 import { SymbolView } from "expo-symbols";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CompanyLogo } from "../../../components/CompanyLogo";
 import {
   Backdrop,
+  Failure,
   Copy,
   LoadingStatus,
   PinnedHeader,
@@ -39,8 +40,11 @@ import { briefs, news, reports } from "../../../lib/contentApi";
 import type { TradingAnalysis } from "../../../lib/contentTypes";
 import { catalogue, xCreators } from "../../../lib/featureApi";
 import { useText } from "../../../lib/i18n";
+import { useDesktop, useRail } from "../../../lib/layout";
 import { safeExternal } from "../../../lib/links";
-import { companyNames, isSymbol } from "../../../lib/models";
+import { searchMarket } from "../../../lib/marketSearch";
+import { rankStockResults, type StockResult } from "../../../lib/searchStocks";
+import { companyNames } from "../../../lib/models";
 import { redditRanking } from "../../../lib/reddit";
 import {
   useSearchHistory,
@@ -48,15 +52,16 @@ import {
 } from "../../../lib/useSearchHistory";
 import { useTheme } from "../../../lib/theme";
 import { useResource } from "../../../lib/useResource";
-import { congressTrades, type CongressTrade } from "../../../lib/congressApi";
+import { useSearchFlows } from "../../../components/search/SearchFlows";
 import { useAuth } from "../../../state/Auth";
 import { useWatchlist } from "../../../state/Watchlist";
 
-type Filter = "all" | "stocks" | "creators" | "research" | "congress";
-type StockResult = { ticker: string; name: string };
+type Filter = "all" | "stocks" | "creators" | "research" | "flows" | "updates";
 
 const PILL_COUNT = 8;
-const NEWS_COUNT = 3;
+const TRENDING_STOCK_COUNT = 12;
+const NEWS_COUNT = 6;
+const REPORT_COUNT = 6;
 const BRIEF_COUNT = 2;
 const RESULT_LIMIT = 8;
 const RESEARCH_LIMIT = 5;
@@ -69,16 +74,9 @@ const FILTERS: [Filter, string][] = [
   ["stocks", "股票"],
   ["creators", "创作者"],
   ["research", "AI 研究"],
-  ["congress", "国会交易"],
+  ["flows", "资金动向"],
+  ["updates", "动态"],
 ];
-const CONGRESS_LIMIT = 3;
-const CONGRESS_SIDES = {
-  buy: "买入",
-  sell: "卖出",
-  exchange: "交换",
-  other: "其他",
-} as const;
-
 const go = (href: string) => router.push(href as never);
 const stockHref = (ticker: string) => `/stock/${encodeURIComponent(ticker)}`;
 const reportItem = (report: TradingAnalysis) => ({
@@ -146,17 +144,6 @@ function ResearchFold({
         })}
     </View>
   );
-}
-
-/** Lower scores list first; null means the stock doesn't match. */
-function stockMatchScore({ ticker, name }: StockResult, query: string) {
-  const symbol = ticker.toLowerCase();
-  const company = name.toLowerCase();
-  if (symbol === query) return 0;
-  if (symbol.startsWith(query)) return 1;
-  if (company.startsWith(query)) return 2;
-  if (company.includes(` ${query}`)) return 3;
-  return company.includes(query) ? 4 : null;
 }
 
 function WatchToggle({ ticker }: { ticker: string }) {
@@ -286,8 +273,18 @@ export default function Search() {
   const t = useTheme();
   const text = useText();
   const insets = useSafeAreaInsets();
-  const user = useAuth().session?.user.id;
-  const [value, setValue] = useState("");
+  const { session } = useAuth();
+  const user = session?.user.id;
+  const desktop = useDesktop();
+  const wide = useRail();
+  const params = useLocalSearchParams<{ q?: string }>();
+  const requestedQuery =
+    typeof params.q === "string" ? params.q.slice(0, 50) : "";
+  const [draft, setDraft] = useState({
+    source: requestedQuery,
+    value: requestedQuery,
+  });
+  const value = draft.source === requestedQuery ? draft.value : requestedQuery;
   const [filter, setFilter] = useState<Filter>("all");
   const [submitFailed, setSubmitFailed] = useState(false);
   const [recentHeight, setRecentHeight] = useState(RECENT_FALLBACK_HEIGHT);
@@ -308,13 +305,10 @@ export default function Search() {
   const creators = useResource("search-x-creators", xCreators);
   const latestReports = useResource(`search-reports:${user}`, (signal) =>
     user
-      ? reports(signal, user, 0, "", PILL_COUNT)
+      ? reports(signal, user, 0, "", REPORT_COUNT)
       : Promise.resolve({ items: [] as TradingAnalysis[] }),
   );
   const latestNews = useResource("search-news", (signal) => news(signal));
-  const latestCongress = useResource(`search-congress:${user}`, (signal) =>
-    user ? congressTrades("", 1, user, signal) : Promise.resolve(null),
-  );
   const latestBriefs = useResource(`search-briefs:${user}`, (signal) =>
     user ? briefs(signal, user, 1, "all") : Promise.resolve(null),
   );
@@ -333,32 +327,35 @@ export default function Search() {
   const query = value.trim().toLowerCase();
   const stockCatalogue = useMemo(() => {
     const stocks = new Map<string, StockResult>();
-    for (const [ticker, name] of Object.entries(companyNames))
-      stocks.set(ticker, { ticker, name });
     for (const stock of opinions.data?.stocks ?? [])
-      if (!stocks.has(stock.ticker))
-        stocks.set(stock.ticker, { ticker: stock.ticker, name: stock.ticker });
+      stocks.set(stock.ticker, {
+        ticker: stock.ticker,
+        name: stock.company_name || companyNames[stock.ticker] || stock.ticker,
+      });
     for (const stock of reddit.data?.results ?? [])
-      stocks.set(stock.ticker, { ticker: stock.ticker, name: stock.name });
+      if (!stocks.has(stock.ticker))
+        stocks.set(stock.ticker, { ticker: stock.ticker, name: stock.name });
+    // Retain the native offline catalogue while the covered lists load or fail.
+    if (!opinions.data || !reddit.data)
+      for (const [ticker, name] of Object.entries(companyNames))
+        if (!stocks.has(ticker)) stocks.set(ticker, { ticker, name });
     return [...stocks.values()];
   }, [opinions.data, reddit.data]);
 
+  const market = useResource(`market-search:${query}`, (signal) =>
+    searchMarket(query, signal),
+  );
   const stockResults = useMemo(() => {
-    if (!query) return [];
-    const matches = stockCatalogue
-      .map((stock) => ({ stock, score: stockMatchScore(stock, query) }))
-      .filter(
-        (match): match is { stock: StockResult; score: number } =>
-          match.score !== null,
-      )
-      .sort((a, b) => a.score - b.score)
-      .map((match) => match.stock);
-    // Tickers outside the catalogue still open directly: coverage doesn't limit lookup.
     const typed = query.toUpperCase();
-    if (isSymbol(typed) && !matches.some((stock) => stock.ticker === typed))
-      matches.unshift({ ticker: typed, name: typed });
-    return matches.slice(0, RESULT_LIMIT);
-  }, [stockCatalogue, query]);
+    return rankStockResults({
+      catalogue: stockCatalogue,
+      market: market.data ?? [],
+      query,
+      typedTicker: /^[A-Z][A-Z0-9.-]{0,9}$/.test(typed) ? typed : null,
+      marketSettled: !market.loading && !market.error,
+      limit: RESULT_LIMIT,
+    });
+  }, [stockCatalogue, query, market.data, market.loading, market.error]);
 
   const creatorResults = useMemo(() => {
     if (!query) return [];
@@ -389,7 +386,7 @@ export default function Search() {
     () =>
       [...(opinions.data?.stocks ?? [])]
         .sort((a, b) => b.total_opinions - a.total_opinions)
-        .slice(0, PILL_COUNT),
+        .slice(0, TRENDING_STOCK_COUNT),
     [opinions.data],
   );
   const youtubeCreatorPicks = useMemo(
@@ -399,7 +396,10 @@ export default function Search() {
         .slice(0, PILL_COUNT),
     [opinions.data],
   );
-  const redditPicks = (reddit.data?.results ?? []).slice(0, PILL_COUNT);
+  const redditPicks = (reddit.data?.results ?? []).slice(
+    0,
+    TRENDING_STOCK_COUNT,
+  );
   const xPicks = (creators.data?.creators ?? []).slice(0, PILL_COUNT);
   const reportPicks = latestReports.data?.items ?? [];
   const newsPicks = (latestNews.data?.articles ?? [])
@@ -407,39 +407,14 @@ export default function Search() {
     .sort((a, b) => (b.publish_time ?? 0) - (a.publish_time ?? 0))
     .slice(0, NEWS_COUNT);
   const briefPicks = (latestBriefs.data?.items ?? []).slice(0, BRIEF_COUNT);
-  // The tickers members traded most across the latest filings.
-  const congressPicks = useMemo(() => {
-    const byTicker = new Map<
-      string,
-      {
-        ticker: string;
-        count: number;
-        buys: number;
-        sells: number;
-        latest: string;
-      }
-    >();
-    for (const trade of latestCongress.data?.trades ?? []) {
-      const ticker = trade.ticker?.toUpperCase();
-      if (!ticker || !isSymbol(ticker)) continue;
-      const pick = byTicker.get(ticker) ?? {
-        ticker,
-        count: 0,
-        buys: 0,
-        sells: 0,
-        latest: trade.filed_date,
-      };
-      pick.count += 1;
-      if (trade.direction === "buy") pick.buys += 1;
-      if (trade.direction === "sell") pick.sells += 1;
-      if (trade.filed_date > pick.latest) pick.latest = trade.filed_date;
-      byTicker.set(ticker, pick);
-    }
-    return [...byTicker.values()]
-      .sort((a, b) => b.count - a.count || b.latest.localeCompare(a.latest))
-      .slice(0, 4);
-  }, [latestCongress.data]);
-
+  const flows = useSearchFlows(
+    query,
+    stockResults,
+    filter,
+    session?.access_token ? user : undefined,
+    open,
+    go,
+  );
   const topTicker = stockResults[0]?.ticker;
   useEffect(() => {
     if (!topTicker || !user) return;
@@ -462,45 +437,12 @@ export default function Search() {
   const researchResults =
     research && research.ticker === topTicker ? research.items : [];
 
-  // Congress trades: by the top ticker, or by member name for a word that isn't one.
-  const congressQuery = topTicker
-    ? `ticker=${encodeURIComponent(topTicker)}`
-    : query.length >= 3 && /[a-z]/.test(query)
-      ? `member=${encodeURIComponent(value.trim())}`
-      : "";
-  const [congress, setCongress] = useState<{
-    query: string;
-    items: CongressTrade[];
-    more: boolean;
-  } | null>(null);
-  useEffect(() => {
-    if (!congressQuery || !user) return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      congressTrades(congressQuery, 1, user, controller.signal)
-        .then((page) =>
-          setCongress({
-            query: congressQuery,
-            items: page.trades,
-            more: page.has_more || page.trades.length > CONGRESS_LIMIT,
-          }),
-        )
-        .catch(() => {
-          if (!controller.signal.aborted)
-            setCongress({ query: congressQuery, items: [], more: false });
-        });
-    }, RESEARCH_DEBOUNCE_MS);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [congressQuery, user]);
-  const congressResults =
-    congress && congress.query === congressQuery ? congress.items : [];
-  const congressHref = `/congress-trades?${congressQuery}`;
-
   const catalogueLoading =
-    opinions.loading || reddit.loading || creators.loading;
+    opinions.loading ||
+    reddit.loading ||
+    creators.loading ||
+    market.loading ||
+    flows.pending;
   const catalogueFailed = Boolean(
     opinions.error || reddit.error || creators.error,
   );
@@ -510,10 +452,8 @@ export default function Search() {
     (filter === "all" || filter === "creators") && creatorResults.length > 0;
   const showResearch =
     (filter === "all" || filter === "research") && researchResults.length > 0;
-  const showCongress =
-    (filter === "all" || filter === "congress") && congressResults.length > 0;
-  const hasResults = showStocks || showCreators || showResearch || showCongress;
-
+  const hasResults =
+    showStocks || showCreators || showResearch || flows.matched;
   const stockPick = (stock: StockResult) =>
     openStock({ ticker: stock.ticker, name: stock.name });
 
@@ -568,37 +508,7 @@ export default function Search() {
           />
         </SearchGroup>,
       );
-    if (showCongress)
-      groups.push(
-        <SearchGroup
-          title="国会议员交易"
-          key="congress"
-          action={congress?.more ? text("查看全部") : undefined}
-          onAction={() => go(congressHref)}
-        >
-          <View>
-            {congressResults.slice(0, CONGRESS_LIMIT).map((trade) => (
-              <ResultRow
-                key={trade.id}
-                title={`${trade.ticker ?? text("证券")} · ${text(CONGRESS_SIDES[trade.direction])} · ${trade.member_name}`}
-                detail={`${trade.amount_range ?? "—"} · ${trade.trade_date}`}
-                leading={
-                  trade.ticker ? (
-                    <CompanyLogo symbol={trade.ticker} size={32} />
-                  ) : undefined
-                }
-                onPress={() =>
-                  open({
-                    title: `${text("国会议员交易")} · ${trade.ticker ?? trade.member_name}`,
-                    detail: trade.member_name,
-                    href: congressHref,
-                  })
-                }
-              />
-            ))}
-          </View>
-        </SearchGroup>,
-      );
+    groups.push(...flows.sections);
     if (catalogueLoading && !hasResults)
       groups.push(
         <LoadingStatus key="loading">
@@ -608,7 +518,13 @@ export default function Search() {
           </View>
         </LoadingStatus>,
       );
-    if (!catalogueLoading && !hasResults)
+    if (
+      !catalogueLoading &&
+      !hasResults &&
+      !market.error &&
+      !catalogueFailed &&
+      !flows.failed
+    )
       groups.push(
         <Copy size={14} muted key="empty">
           {filter === "all"
@@ -616,11 +532,16 @@ export default function Search() {
             : "这个分类下没有结果，切换到“全部”看看其他内容。"}
         </Copy>,
       );
-    if (catalogueFailed)
+    if (catalogueFailed || market.error)
       groups.push(
-        <Copy size={14} muted key="partial">
-          部分来源暂时不可用，结果可能不完整。
-        </Copy>,
+        <Failure
+          key="partial"
+          message="部分来源暂时不可用，结果可能不完整。"
+          retry={() => {
+            for (const source of [opinions, reddit, creators, market])
+              if (source.error) source.refresh();
+          }}
+        />,
       );
     // Results read top-down, stocks first.
     lists = groups;
@@ -628,7 +549,7 @@ export default function Search() {
     const blocks: ReactNode[] = [];
     // The Web's discovery cards, in its order: trending stocks, creators, then the latest.
     blocks.push(
-      <MarketHeatmap key="heatmap" onOpen={openStock} />,
+      ...(!desktop ? [<MarketHeatmap key="heatmap" onOpen={openStock} />] : []),
       <TrendingStocks
         key="trending"
         youtube={youtubePicks.map((stock) => ({
@@ -639,7 +560,7 @@ export default function Search() {
           ticker: stock.ticker,
           name: stock.name,
         }))}
-        loading={catalogueLoading}
+        sources={{ youtube: opinions, reddit }}
         onOpen={stockPick}
         onViewAll={() => go("/opinions")}
       />,
@@ -675,32 +596,11 @@ export default function Search() {
               }),
           };
         })}
-        loading={catalogueLoading}
+        sources={{ youtube: opinions, x: creators }}
         onViewAll={() => go("/creators")}
       />,
     );
-    if (congressPicks.length > 0)
-      blocks.push(
-        <LatestRows
-          key="congress"
-          title="热门国会交易"
-          logo
-          onViewAll={() => go("/congress-trades")}
-          rows={congressPicks.map((pick) => ({
-            key: pick.ticker,
-            ticker: pick.ticker,
-            title: pick.ticker,
-            detail: `${text(`${pick.count} 笔交易`)} · ${text(`买入 ${pick.buys} · 卖出 ${pick.sells}`)}`,
-            trailing: pick.latest,
-            onPress: () =>
-              open({
-                title: `${text("国会议员交易")} · ${pick.ticker}`,
-                detail: pick.ticker,
-                href: `/congress-trades?ticker=${encodeURIComponent(pick.ticker)}`,
-              }),
-          }))}
-        />,
-      );
+    blocks.push(...flows.sections);
     if (reportPicks.length > 0)
       blocks.push(
         <LatestRows
@@ -708,7 +608,7 @@ export default function Search() {
           title="最新研究"
           logo
           onViewAll={() => go("/research")}
-          rows={reportPicks.slice(0, 4).map((report) => {
+          rows={reportPicks.slice(0, REPORT_COUNT).map((report) => {
             const item = reportItem(report);
             return {
               key: report.id,
@@ -759,12 +659,7 @@ export default function Search() {
         />,
       );
     // The stock and creator cards show their own placeholders.
-    if (
-      latestReports.loading ||
-      latestNews.loading ||
-      latestBriefs.loading ||
-      latestCongress.loading
-    )
+    if (latestReports.loading || latestNews.loading || latestBriefs.loading)
       blocks.push(
         <LoadingStatus key="loading">
           <View style={{ gap: 12 }}>
@@ -774,7 +669,35 @@ export default function Search() {
         </LoadingStatus>,
       );
     // Top-down: discovery first, recent searches last.
-    lists = blocks;
+    if (desktop) {
+      const [trending, creatorPicks, ...sections] = blocks;
+      lists = [
+        <View
+          key="discovery"
+          style={{ flexDirection: wide ? "row" : "column", gap: 32 }}
+        >
+          <View style={{ flex: wide ? 1.8 : undefined, minWidth: 0 }}>
+            {trending}
+          </View>
+          <View style={{ flex: wide ? 1 : undefined, minWidth: 0 }}>
+            {creatorPicks}
+          </View>
+        </View>,
+        ...Array.from({ length: Math.ceil(sections.length / 2) }, (_, row) => (
+          <View
+            key={`discover-row:${row}`}
+            style={{ flexDirection: "row", gap: 24 }}
+          >
+            <View style={{ flex: 1, minWidth: 0 }}>{sections[row * 2]}</View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              {sections[row * 2 + 1]}
+            </View>
+          </View>
+        )),
+      ];
+    } else {
+      lists = blocks;
+    }
     const recent = [
       ...history.map((item) => ({
         key: `history:${item.href}`,
@@ -797,8 +720,8 @@ export default function Search() {
     ].slice(0, PILL_COUNT);
     // A compact strip keeps the workspace bottom-first: long lists push the
     // newest block off-screen, while chips stay a single row.
-    if (recent.length > 0)
-      lists.push(
+    if (recent.length > 0) {
+      const recentList = (
         <SearchGroup
           key="recent"
           title="最近搜索"
@@ -816,12 +739,15 @@ export default function Search() {
               <Pill key={item.key} label={item.title} onPress={item.onPress} />
             ))}
           </ScrollView>
-        </SearchGroup>,
+        </SearchGroup>
       );
+      if (desktop) lists.unshift(recentList);
+      else lists.push(recentList);
+    }
   }
 
   function changeValue(next: string) {
-    setValue(next);
+    setDraft({ source: requestedQuery, value: next });
     setSubmitFailed(false);
   }
   function submit() {
@@ -830,17 +756,12 @@ export default function Search() {
       if (query) setSubmitFailed(true);
       return;
     }
-    remember({
-      title: top.name,
-      detail: top.ticker,
-      href: stockHref(top.ticker),
-    });
     changeValue("");
     openStock(top);
   }
   // iOS pins a glass field at the top, clear of the glass tab bar; Android and web keep
   // the field in the Dock.
-  const pinnedSearch = Platform.OS === "ios";
+  const pinnedSearch = !desktop && Platform.OS === "ios";
   const field = useRef<ComponentRef<typeof TextInput>>(null);
   const fieldContents = (
     <>
@@ -854,14 +775,14 @@ export default function Search() {
         value={value}
         onChangeText={changeValue}
         onSubmitEditing={submit}
-        accessibilityLabel={text("搜索股票和创作者")}
-        placeholder={text("搜索股票、公司、创作者")}
+        accessibilityLabel={text("搜索股票、创作者、投资者和动态")}
+        placeholder={text("搜索股票、创作者、投资者、议员")}
         placeholderTextColor={t.secondaryOnTint}
         autoCapitalize="none"
         autoCorrect={false}
         spellCheck={false}
         returnKeyType="search"
-        maxLength={40}
+        maxLength={50}
         style={{
           flex: 1,
           height: "100%",
@@ -931,10 +852,10 @@ export default function Search() {
   }, [pinnedSearch, searching, headerHeight]);
   useFocusEffect(
     useCallback(() => {
-      if (pinnedSearch) return;
+      if (pinnedSearch || desktop) return;
       hold();
       return release;
-    }, [hold, pinnedSearch, release]),
+    }, [desktop, hold, pinnedSearch, release]),
   );
 
   return (
@@ -952,29 +873,67 @@ export default function Search() {
           keyboardDismissMode="on-drag"
           automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
           contentContainerStyle={{
-            paddingHorizontal: 16,
-            // With a query, results start below the pinned filter tabs.
-            // Content starts below the pinned field and, with a query, its filter tabs.
-            paddingTop: pinnedSearch
-              ? insets.top + phone(8) + headerHeight + phone(20)
-              : (Platform.OS === "web" ? 16 : insets.top + 16) +
-                (query ? phone(8) + filterHeight : 0),
-            paddingBottom: pinnedSearch
-              ? insets.bottom + 100
-              : insets.bottom + 100 + (history.length ? recentHeight : 0),
+            paddingHorizontal: desktop ? 32 : 16,
+            paddingTop: desktop
+              ? insets.top + 28
+              : pinnedSearch
+                ? insets.top + phone(8) + headerHeight + phone(20)
+                : (Platform.OS === "web" ? 16 : insets.top + 16) +
+                  (query ? phone(8) + filterHeight : 0),
+            paddingBottom: desktop
+              ? 64
+              : pinnedSearch
+                ? insets.bottom + 100
+                : insets.bottom + 100 + (history.length ? recentHeight : 0),
             flexGrow: 1,
             justifyContent: "flex-start",
             gap: 24,
           }}
         >
-          {submitFailed && (
-            <View accessibilityRole="alert" style={{ paddingLeft: 16 }}>
-              <Copy size={14} color={t.negative}>
-                没有匹配的股票。试试股票代码，如 AAPL、BRK-B。
+          {desktop && (
+            <View style={{ maxWidth: 896, gap: 16 }}>
+              <Copy size={28} bold>
+                探索
               </Copy>
+              <View
+                style={{
+                  height: 44,
+                  borderRadius: 22,
+                  borderWidth: 1,
+                  borderColor: t.rim,
+                  backgroundColor: t.field,
+                  paddingLeft: 14,
+                  flexDirection: "row",
+                  alignItems: "center",
+                }}
+              >
+                {fieldContents}
+              </View>
+              {!!query && (
+                <Filters
+                  size="sm"
+                  values={FILTERS}
+                  value={filter}
+                  onChange={(key) => setFilter(key as Filter)}
+                />
+              )}
             </View>
           )}
-          {lists}
+          {submitFailed &&
+            !catalogueLoading &&
+            !market.error &&
+            !stockResults.length && (
+              <View accessibilityRole="alert" style={{ paddingLeft: 16 }}>
+                <Copy size={14} color={t.negative}>
+                  没有匹配的股票。试试股票代码，如 AAPL、BRK-B。
+                </Copy>
+              </View>
+            )}
+          {desktop && query ? (
+            <View style={{ maxWidth: 896, gap: 24 }}>{lists}</View>
+          ) : (
+            lists
+          )}
         </ScrollView>
       </TabScrollMarker>
       {pinnedSearch ? (
@@ -1003,7 +962,7 @@ export default function Search() {
           </View>
         </PinnedHeader>
       ) : null}
-      {query && !pinnedSearch ? (
+      {query && !pinnedSearch && !desktop ? (
         // Pinned like every page's header tabs; results scroll underneath.
         <View
           pointerEvents="box-none"

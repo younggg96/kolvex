@@ -1,5 +1,51 @@
 # Mobile migration verification
 
+## Market-wide search — 2026-12-12
+
+Catalyst and Aside at 390px and 1440px returned DUOL for Duolingo outside both active lists. Cleared the query and verified 12 stock picks on Mac. Verified a narrow direct link, changing queries and clearing the field. The local Docker API failed health checks, so the isolated preview used a read-only proxy for Kolvex public endpoints. No signed-in research, private data or physical phone verification. Tests cover Web ranking parity, cancellation during debounce, malformed payloads and encoding.
+
+## Discovery data — 2026-12-12
+
+The isolated Catalyst preview used public GET requests to the local FastAPI server. Verified stock picks, creator avatars and news after a reload. Aside at 390px and 1440px showed populated lists without the SVG attribute or nested-button warnings. Checked Reddit and X switching on desktop. The preview does not include a signed-in session. Reports and briefs returned 401 without login. No authentication changes in the app.
+
+## Bar replay and scanner results — 2026-12-12
+
+- In a local Catalyst preview, stepping from bar 84 to 85 advanced the date and recomputed EMA. Exiting restored the previous indicators and chart panels. In Trade OS, reversing relative strength changed the sort direction and selecting stocks excluded the ETF from the signal count.
+- Aside previews at 390px and 1440px covered the chart controls and responsive scanner metrics. The narrow preview also covered picking a candle and exiting. The browser preview showed a React DOM development warning. No real scan, account writes, iPhone simulator or release build.
+- After reconnecting the local Catalyst preview, verified the watch filter, an earnings blackout explanation, a signed stop distance and the next earnings date. Aside also showed these fields at 390px and 1440px.
+- Tests compare replay helpers to Web and check history truncation, end conditions, source counts and missing sort values.
+
+## Earnings and sharing — 2026-12-12
+
+- An isolated Mac Catalyst preview rendered the earnings and sharing components with local fixtures. Checked date switching, missing estimates, video image and text modes, clearing all items, selecting the summary alone, and the disabled share action for an empty answer selection. A system text selection showed the exact excerpt and survived turning off the question. Automated dragging alone did not select the text.
+- Aside previews at 390px and 1440px showed stacked and paired earnings columns and a responsive video share sheet. No real sign-in, public link creation, outbound sharing, iPhone simulator or release build. Watchlist scope and stock deep links have unit coverage.
+- Web parity tests cover earnings dates, price reaction, creator comparisons, video summary and share copy. Additional tests check missing estimates, live candles, video exclusions and Unicode pagination.
+
+## Chat and research workspaces — 2026-12-12
+
+- In an isolated Catalyst preview, opened a local workspace, changed the comparison round and expanded both conclusions. Aside previews at 1440px and 390px showed side-by-side and stacked comparisons without horizontal overflow.
+- Local tests cover agent permissions, ticker carryover, pinned and automatic stream payloads, workspace errors, saved links, source groups and conflicting figures. The Web source parity tests cover routing settings, researchers and comparison logic.
+- No live sign-in, team launch, model calls or production changes. Panel creation, simultaneous real answers, iPhone simulator and release signing remain unverified. Web `CommandLayer` sets `canAsk` to false, so the native sidebar keeps the ordinary chat entry.
+
+## Portfolio — 2026-12-12
+
+- Opened the portfolio from the sidebar of a local Catalyst debug copy. Verified the estimate, negative cash, short contract, exposure, balanced preset and capped allocation with fixture accounts.
+- Aside previews at 1440px and 390px covered both themes. Tested edits and persistence across tabs, transaction history, empty AI history, allocation and a local-only manual import. No production data, brokerage calls, removals or paid model requests. Native file sharing, iPhone simulator and distribution signing remain unverified.
+- Added parity checks for Web planning and manual import functions, with calculation and input tests.
+
+## Trade OS — 2026-12-12
+
+- In the isolated Mac Catalyst debug preview, used the sidebar, viewed Today, generated a plan from a synthetic signal and opened the blocked assessment for a fixture draft. No live account or brokerage actions.
+- Aside with the React Native Web fixture at 1440px and 390px, dark and light, showed no horizontal document overflow. Verified the sizing button, simulated create and approval, account lock and plan isolation, empty review and strategy and settings navigation. The Web preview displayed a development-only React attribute warning, dismissed for the final screenshots.
+- TypeScript, style, i18n, 124 tests and iOS Hermes export passed. Expo lint has five pre-existing warnings. Native file selection, CSV upload, actual account writes, real scanner runs and backtests, iPhone simulator and team-signed builds were not exercised in this pass.
+
+## Mac Catalyst desktop pass — 2026-12-12
+
+- Apple Silicon Debug Catalyst compilation and iOS Hermes export passed. The native app was opened in an isolated local preview with synthetic HTTP responses and a fixture session.
+- In the dark Mac Catalyst window, opened the chart from the sidebar, selected NVDA from the watchlist, checked its chart, and opened Market Risk with the score, stage, term structure and history.
+- In the light React Native Web preview at 1440px and 390px, checked panel ordering, ticker switching, collapsible navigation, risk ranges, narrow-screen spacing, and desktop search.
+- TypeScript, formatting, translations and 121 unit and contract tests passed. Expo lint reported five existing warnings with no errors. Team-signed installation, simulator screenshots and production-account or model operations remain unverified.
+
 ## Latest status — Mobile 0.4, 2026-11-02
 
 | Level                              | Result                                                                                                                    |

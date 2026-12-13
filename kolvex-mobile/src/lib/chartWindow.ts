@@ -44,3 +44,25 @@ export function pinchWindow(value: ChartWindow, ratio: number): ChartWindow {
     offset: current.offset + (current.count - next.count) / 2,
   });
 }
+
+// Keep some extra candles on both sides of the Mac viewport. Rebase before
+// reaching the edge so the pointer can keep moving while React commits.
+export const PAN_BUFFER = 0.2;
+export function bufferedPan(
+  start: ChartWindow,
+  dx: number,
+  width: number,
+  renderedOffset: number,
+) {
+  const next = panWindow(start, dx, width);
+  const slot = width / start.count;
+  const offset = clamp(start.offset + dx / slot, 0, start.length - start.count);
+  const translation = (offset - renderedOffset) * slot;
+  return {
+    next,
+    translation,
+    rebase:
+      Math.abs(translation) >= width * PAN_BUFFER * 0.8 &&
+      next.offset !== renderedOffset,
+  };
+}

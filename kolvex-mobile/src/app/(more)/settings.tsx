@@ -1,3 +1,4 @@
+import { AssistantPreferences } from "../../components/AssistantPreferences";
 // The Web's settings page (app/dashboard/settings) at phone size: a pill tab bar for
 // 账户 / API 密钥 / 偏好设置, each a bold section title over divided label/value rows.
 import { useState, type ReactNode } from "react";
@@ -1021,6 +1022,7 @@ function SettingsTabs({ initial }: { initial: string }) {
     tab === "preferences" ? (
       <>
         <Preferences />
+        <AssistantPreferences />
         {!!signedInUser && (
           <>
             <ChatMemory user={signedInUser} />

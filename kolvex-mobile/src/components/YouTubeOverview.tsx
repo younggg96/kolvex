@@ -1,3 +1,4 @@
+import { VideoShare } from "./VideoShare";
 // The Web's YouTube opinions overview (YouTubeOpinionExplorer, phone layout): the stock
 // or creator directory in one list card, each creator's latest video, and recent shifts.
 import { SearchPill } from "./SearchPill";
@@ -62,6 +63,7 @@ type VideoOpinion = {
 type VideoGroup = {
   videoId: string;
   video: {
+    video_id?: string;
     video_title?: string;
     video_url?: string;
     thumbnail_url?: string;
@@ -624,6 +626,17 @@ function LatestVideos({
                     {group.video.video_title ?? ""}
                   </Copy>
                 </View>
+                {!!channel && !!group.video.video_id && (
+                  <VideoShare
+                    creator={{
+                      channel_id: channel,
+                      channel_title:
+                        creator?.channel_title ||
+                        group.opinions[0]?.channel_title,
+                    }}
+                    videoId={group.video.video_id}
+                  />
+                )}
               </View>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                 {group.opinions.map((opinion) => (

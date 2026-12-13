@@ -1,3 +1,5 @@
+import { VideoShare } from "../../../components/VideoShare";
+import type { Opinion } from "../../../lib/models";
 import { useState } from "react";
 import { CardsSkeleton } from "../../../components/Skeletons";
 import { useLocalSearchParams, router } from "expo-router";
@@ -18,7 +20,12 @@ import {
   CoverageNote,
   OtherCreatorOpinions,
 } from "../../../components/CreatorExtras";
-import { Pager, ResourceState, SourceLink } from "../../../components/Content";
+import {
+  Filters,
+  Pager,
+  ResourceState,
+  SourceLink,
+} from "../../../components/Content";
 import { useStockOutcomes } from "../../../lib/useStockOutcomes";
 import { CreatorDistillationCard } from "../../../components/CreatorDistillationCard";
 import { CreatorReviewCard } from "../../../components/CreatorReviewCard";
@@ -47,6 +54,7 @@ export default function CreatorDetail() {
 }
 function YouTube({ id, ticker }: { id: string; ticker: string }) {
   const [page, setPage] = useState(1);
+  const [mode, setMode] = useState("opinions");
   // Pull to refresh also reloads the creator profile card, which owns its request.
   const [revision, setRevision] = useState(0);
   const profile = useResource(`creator:${id}`, (s) => creatorProfile(id, s));
@@ -145,14 +153,31 @@ function YouTube({ id, ticker }: { id: string; ticker: string }) {
         empty={!history.data?.latest.length}
         message="暂无观点"
       />
-      {history.data?.latest.map((o) => (
-        <OpinionCard
-          key={o.id}
-          item={o}
-          creatorLink={false}
-          {...outcomes(o.id)}
+      <Filters
+        values={[
+          ["opinions", "按观点"],
+          ["videos", "按视频"],
+        ]}
+        value={mode}
+        onChange={setMode}
+      />
+      {mode === "videos" ? (
+        <VideoHistory
+          rows={history.data?.latest ?? []}
+          id={id}
+          name={c?.channel_title}
+          outcomes={outcomes}
         />
-      ))}
+      ) : (
+        history.data?.latest.map((o) => (
+          <OpinionCard
+            key={o.id}
+            item={o}
+            creatorLink={false}
+            {...outcomes(o.id)}
+          />
+        ))
+      )}
       <Pager
         page={page}
         hasMore={history.data?.pagination?.has_more ?? false}
@@ -242,5 +267,67 @@ function XProfile({ id }: { id: string }) {
         onChange={setPage}
       />
     </Page>
+  );
+}
+
+function VideoHistory({
+  rows,
+  id,
+  name,
+  outcomes,
+}: {
+  rows: Opinion[];
+  id: string;
+  name?: string;
+  outcomes: ReturnType<typeof useStockOutcomes>;
+}) {
+  const groups = new Map<string, Opinion[]>();
+  for (const row of rows) {
+    const key = row.video_id || row.id;
+    const items = groups.get(key) ?? [];
+    items.push(row);
+    groups.set(key, items);
+  }
+  return (
+    <>
+      {[...groups].map(([key, items]) => {
+        const first = items[0];
+        return (
+          <View key={key} style={{ gap: 10 }}>
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
+            >
+              <View style={{ flex: 1, gap: 4 }}>
+                <Copy bold localize={false}>
+                  {first.video_title || first.video_id || first.ticker}
+                </Copy>
+                <Copy muted size={13} localize={false}>
+                  {first.opinion_date}
+                </Copy>
+              </View>
+              {!!first.video_id && (
+                <VideoShare
+                  creator={{ channel_id: id, channel_title: name }}
+                  videoId={first.video_id}
+                />
+              )}
+            </View>
+            {!!first.video_summary && (
+              <Copy size={14} localize={false}>
+                {first.video_summary}
+              </Copy>
+            )}
+            {items.map((o) => (
+              <OpinionCard
+                key={o.id}
+                item={o}
+                creatorLink={false}
+                {...outcomes(o.id)}
+              />
+            ))}
+          </View>
+        );
+      })}
+    </>
   );
 }

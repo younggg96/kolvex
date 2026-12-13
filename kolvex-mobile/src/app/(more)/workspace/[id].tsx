@@ -1,3 +1,14 @@
+import { AgentDesk } from "../../../components/AgentDesk";
+import { useContentDimensions } from "../../../lib/layout";
+import {
+  AnswerCheckNote,
+  ResearchComparison,
+} from "../../../components/ResearchComparison";
+import { useAssistant } from "../../../components/AssistantPreferences";
+import {
+  MAX_RESEARCH_AGENTS,
+  SPECIALIST_RESEARCH_AGENTS,
+} from "../../../lib/researchWorkspaceApi";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -66,15 +77,19 @@ const skeleton = (
 );
 
 export default function WorkspaceScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, run } = useLocalSearchParams<{ id: string; run?: string }>();
   return (
     <AuthGate title="工作区" skeleton={skeleton}>
-      <Detail key={id} id={String(id)} />
+      <Detail
+        key={JSON.stringify([id, run])}
+        id={String(id)}
+        initial={typeof run === "string" ? run : undefined}
+      />
     </AuthGate>
   );
 }
 
-function Detail({ id }: { id: string }) {
+function Detail({ id, initial }: { id: string; initial?: string }) {
   const user = useAuth().session!.user.id;
   const { locale } = usePreferences();
   const t = useTheme();
@@ -83,13 +98,23 @@ function Detail({ id }: { id: string }) {
     getWorkspace(id, user, signal),
   );
   const detail = resource.data;
+  const wide = useContentDimensions().width >= 900;
   const reload = resource.refresh;
   // The run on screen: the one the reader chose, else the newest. Fetched runs are cached.
-  const [viewedId, setViewedId] = useState<string | null>(null);
+  const [viewedId, setViewedId] = useState<string | null>(initial ?? null);
   const [runs, setRuns] = useState<Record<string, ResearchRun>>({});
   const runId = viewedId ?? detail?.latest_run?.id ?? null;
+  const selected = useResource(
+    `selected:${user}:${id}:${viewedId}`,
+    async (signal) => {
+      if (!viewedId) return null;
+      const data = await getRun(viewedId, user, signal);
+      return data.workspace_id === id && data.id === viewedId ? data : null;
+    },
+  );
   const run =
     (runId && runs[runId]) ||
+    selected.data ||
     (detail?.latest_run?.id === runId ? detail?.latest_run : null) ||
     null;
   const running = run?.status === "running";
@@ -112,13 +137,6 @@ function Detail({ id }: { id: string }) {
       controller.abort();
     };
   }, [run, user, reload]);
-  const viewRun = (next: string) => {
-    setViewedId(next);
-    getRun(next, user)
-      .then((data) => setRuns((previous) => ({ ...previous, [data.id]: data })))
-      .catch(() => {});
-  };
-
   return (
     <Page
       title={detail?.title ?? "工作区"}
@@ -177,58 +195,84 @@ function Detail({ id }: { id: string }) {
             onSaved={reload}
             onDeleted={() => router.replace("/workspaces")}
           />
-          <Launcher
-            workspaceId={detail.id}
-            user={user}
-            running={running}
-            onStarted={(created, agents) => {
-              // Show queued researchers immediately; polling fills them in.
-              setRuns((previous) => ({
-                ...previous,
-                [created.id]: {
-                  ...created,
-                  results: agents.map((agent) => ({
-                    id: agent,
-                    agent,
-                    status: "queued",
-                    summary: "",
-                    content: "",
-                    stance: null,
-                    confidence: null,
-                    tools_used: [],
-                    error: null,
-                    started_at: null,
-                    completed_at: null,
-                  })),
-                },
-              }));
-              setViewedId(created.id);
-              reload();
-            }}
-          />
-          <Chats detail={detail} user={user} />
-          {run && <RunView run={run} symbols={detail.tickers} />}
-          {detail.runs.length > 1 && (
-            <View style={{ gap: phone(8) }}>
-              <Copy size={14} bold>
-                历史研究
-              </Copy>
-              <Glass clear style={{ paddingHorizontal: 8 }}>
-                {detail.runs.map((item, index) => (
-                  <EarlierRun
-                    key={item.id}
-                    first={index === 0}
-                    viewing={item.id === run?.id}
-                    time={formatRunTime(item.started_at, locale)}
-                    question={item.question}
-                    running={item.status === "running"}
-                    stance={item.stance}
-                    onPress={() => viewRun(item.id)}
-                  />
+          <View style={{ flexDirection: wide ? "row" : "column", gap: 28 }}>
+            <View style={{ flex: wide ? 1 : undefined, minWidth: 0, gap: 24 }}>
+              <Launcher
+                workspaceId={detail.id}
+                user={user}
+                running={running || detail.latest_run?.status === "running"}
+                onStarted={(created, agents) => {
+                  // Show queued researchers immediately; polling fills them in.
+                  setRuns((previous) => ({
+                    ...previous,
+                    [created.id]: {
+                      ...created,
+                      results: agents.map((agent) => ({
+                        id: agent,
+                        agent,
+                        status: "queued",
+                        summary: "",
+                        content: "",
+                        stance: null,
+                        confidence: null,
+                        tools_used: [],
+                        error: null,
+                        started_at: null,
+                        completed_at: null,
+                      })),
+                    },
+                  }));
+                  setViewedId(created.id);
+                  reload();
+                }}
+              />
+
+              {viewedId &&
+                !run &&
+                (selected.loading ? (
+                  <ActivityIndicator />
+                ) : (
+                  <>
+                    <Copy>无法加载这轮研究。</Copy>
+                    <Button onPress={selected.refresh}>重试</Button>
+                  </>
                 ))}
-              </Glass>
+              {run && (
+                <ResearchComparison
+                  key={run.id}
+                  current={run}
+                  user={user}
+                  detail={detail}
+                />
+              )}
+              {run && <RunView run={run} symbols={detail.tickers} />}
+              <AgentDesk detail={detail} user={user} reload={reload} />
             </View>
-          )}
+            <View style={{ width: wide ? 280 : undefined, gap: 20 }}>
+              <Chats detail={detail} user={user} />
+              {detail.runs.length > 1 && (
+                <View style={{ gap: phone(8) }}>
+                  <Copy size={14} bold>
+                    历史研究
+                  </Copy>
+                  <Glass clear style={{ paddingHorizontal: 8 }}>
+                    {detail.runs.map((item, index) => (
+                      <EarlierRun
+                        key={item.id}
+                        first={index === 0}
+                        viewing={item.id === run?.id}
+                        time={formatRunTime(item.started_at, locale)}
+                        question={item.question}
+                        running={item.status === "running"}
+                        stance={item.stance}
+                        onPress={() => setViewedId(item.id)}
+                      />
+                    ))}
+                  </Glass>
+                </View>
+              )}
+            </View>
+          </View>
         </View>
       )}
     </Page>
@@ -464,21 +508,27 @@ function Launcher({
 }) {
   const t = useTheme();
   const text = useText();
-  const [agents, setAgents] = useState<ResearchAgent[]>(
+  const { settings } = useAssistant();
+  const choices: ResearchAgent[] = [
+    ...RESEARCH_AGENTS,
+    ...SPECIALIST_RESEARCH_AGENTS.filter(
+      (a) => !settings.disabledAgents.includes(a),
+    ),
+  ];
+  const [picked, setAgents] = useState<ResearchAgent[]>(
     DEFAULT_RESEARCH_AGENTS,
   );
+  const agents = picked.filter((a) => choices.includes(a));
   const [question, setQuestion] = useState("");
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showInfo, setShowInfo] = useState(false);
-  const toggle = (agent: ResearchAgent) =>
-    setAgents((previous) =>
-      previous.includes(agent)
-        ? previous.length === 1
-          ? previous
-          : previous.filter((a) => a !== agent)
-        : RESEARCH_AGENTS.filter((a) => a === agent || previous.includes(a)),
-    );
+  const toggle = (agent: ResearchAgent) => {
+    if (agents.includes(agent)) {
+      if (agents.length > 1) setAgents(agents.filter((a) => a !== agent));
+    } else if (agents.length < MAX_RESEARCH_AGENTS)
+      setAgents(choices.filter((a) => a === agent || agents.includes(a)));
+  };
   const start = async () => {
     setStarting(true);
     setError(null);
@@ -519,7 +569,7 @@ function Launcher({
           </Pressable>
         </View>
         <Copy size={12} muted>
-          {`已选 ${agents.length}/${RESEARCH_AGENTS.length} 位`}
+          {`已选 ${agents.length}/${MAX_RESEARCH_AGENTS} 位`}
         </Copy>
       </View>
       {showInfo && (
@@ -530,19 +580,30 @@ function Launcher({
         </Glass>
       )}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: phone(6) }}>
-        {RESEARCH_AGENTS.map((agent) => {
+        {choices.map((agent) => {
           const selected = agents.includes(agent);
+          const locked =
+            running ||
+            starting ||
+            (!selected && agents.length >= MAX_RESEARCH_AGENTS);
           return (
             <Pressable
               key={agent}
               accessibilityRole="button"
               accessibilityLabel={text(AGENT_NAMES[agent])}
-              accessibilityState={{ selected, disabled: running || starting }}
-              disabled={running || starting}
+              accessibilityState={{ selected, disabled: locked }}
+              disabled={locked}
               onPress={() => toggle(agent)}
               hitSlop={{ top: 4, bottom: 4 }}
               style={({ pressed }) => ({
-                opacity: pressed ? 0.6 : selected ? 1 : 0.7,
+                opacity:
+                  locked && !selected
+                    ? 0.35
+                    : pressed
+                      ? 0.6
+                      : selected
+                        ? 1
+                        : 0.7,
               })}
             >
               <Glass
@@ -613,7 +674,7 @@ function Launcher({
             variant="primary"
             block={false}
             label={running || starting ? "研究进行中" : "开始研究"}
-            disabled={running || starting}
+            disabled={running || starting || !agents.length}
             onPress={() => void start()}
             icon={
               running || starting ? (
@@ -689,6 +750,7 @@ function RunView({ run, symbols }: { run: ResearchRun; symbols: string[] }) {
             这轮没有生成综合结论。
           </Copy>
         ) : null}
+        <AnswerCheckNote check={run.answer_check} />
         {run.status === "partial" && !!run.synthesis && (
           <Copy size={12} color={t.warning}>
             部分研究员失败，结论不完整。
@@ -810,6 +872,7 @@ function ResultRow({
         (result.status === "completed" ? (
           <View style={{ gap: 8 }}>
             <TextBody text={result.content} symbols={symbols} />
+            <AnswerCheckNote check={result.answer_check} />
             {result.tools_used.length > 0 && (
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
                 <Copy size={12} muted>

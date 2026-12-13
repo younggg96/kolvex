@@ -19,6 +19,7 @@ import {
   Pressable,
   Share,
   Switch,
+  TextInput,
   View,
 } from "react-native";
 import { BottomSheet, RNHostView } from "@expo/ui";
@@ -27,6 +28,7 @@ import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { SymbolView } from "expo-symbols";
 import {
+  MAX_SELECTION_CHARS,
   SHARE_KIND_LABELS,
   SHARE_ORIGIN,
   shareEmailLink,
@@ -97,7 +99,13 @@ export function ShareButton({
   // Ignores a reply that arrives after the sheet closed or a newer attempt started.
   const attempt = useRef(0);
 
+  const [excerpt, setExcerpt] = useState<string | null>(null);
   function start() {
+    if (
+      excerpt !== null &&
+      (Array.from(excerpt).length < 2 || excerpt.length > MAX_SELECTION_CHARS)
+    )
+      return;
     const current = ++attempt.current;
     setPhase("creating");
     setCreated(null);
@@ -107,7 +115,12 @@ export function ShareButton({
       setPhase("error");
       return;
     }
-    createShare(user, target, locale === "en" ? "en" : "zh", includeQuestion)
+    createShare(
+      user,
+      excerpt === null ? target : { ...target, excerpt },
+      locale === "en" ? "en" : "zh",
+      includeQuestion,
+    )
       .then((share) => {
         if (current !== attempt.current) return;
         const routeId = themedShareId(share.id, {
@@ -137,6 +150,7 @@ export function ShareButton({
       setCreated(null);
       setErrorCode("");
       setIncludeQuestion(true);
+      setExcerpt(null);
     } else start();
   }
 
@@ -178,6 +192,8 @@ export function ShareButton({
         preview={preview}
         includeQuestion={includeQuestion}
         onIncludeQuestion={setIncludeQuestion}
+        excerpt={excerpt}
+        onExcerpt={setExcerpt}
         onCreate={start}
         phase={phase}
         created={created}
@@ -196,6 +212,8 @@ function ShareSheet({
   preview,
   includeQuestion,
   onIncludeQuestion,
+  excerpt,
+  onExcerpt,
   onCreate,
   phase,
   created,
@@ -209,6 +227,8 @@ function ShareSheet({
   preview?: ShareCard;
   includeQuestion: boolean;
   onIncludeQuestion: (value: boolean) => void;
+  excerpt: string | null;
+  onExcerpt: (value: string | null) => void;
   onCreate: () => void;
   phase: Phase;
   created: Created | null;
@@ -315,6 +335,8 @@ function ShareSheet({
               preview={preview}
               includeQuestion={includeQuestion}
               onIncludeQuestion={onIncludeQuestion}
+              excerpt={excerpt}
+              onExcerpt={onExcerpt}
               onCreate={onCreate}
             />
           )}
@@ -531,15 +553,22 @@ function ConfirmChat({
   preview,
   includeQuestion,
   onIncludeQuestion,
+  excerpt,
+  onExcerpt,
   onCreate,
 }: {
   preview?: ShareCard;
   includeQuestion: boolean;
   onIncludeQuestion: (value: boolean) => void;
+  excerpt: string | null;
+  onExcerpt: (value: string | null) => void;
   onCreate: () => void;
 }) {
   const t = useTheme();
   const text = useText();
+  const valid =
+    excerpt === null ||
+    (Array.from(excerpt).length >= 2 && excerpt.length <= MAX_SELECTION_CHARS);
   const question =
     typeof preview?.data.question === "string" ? preview.data.question : "";
   const answer =
@@ -560,9 +589,57 @@ function ConfirmChat({
               {question}
             </Copy>
           )}
-          <Copy size={13} lines={8} color={t.secondaryOnTint} localize={false}>
-            {answer}
-          </Copy>
+          {!!answer && (
+            <Filters
+              size="sm"
+              values={[
+                ["full", "整条回答"],
+                ["part", "分享所选内容"],
+              ]}
+              value={excerpt === null ? "full" : "part"}
+              onChange={(v) => onExcerpt(v === "part" ? "" : null)}
+            />
+          )}
+          {excerpt === null ? (
+            <Copy
+              size={13}
+              lines={8}
+              color={t.secondaryOnTint}
+              localize={false}
+            >
+              {answer}
+            </Copy>
+          ) : (
+            <>
+              <TextInput
+                multiline
+                readOnly
+                accessibilityLabel={text("选择回答原文")}
+                value={answer}
+                onSelectionChange={({ nativeEvent: { selection } }) =>
+                  onExcerpt(answer.slice(selection.start, selection.end).trim())
+                }
+                style={{
+                  color: t.text,
+                  fontSize: 14,
+                  height: 144,
+                  padding: 8,
+                  textAlignVertical: "top",
+                  backgroundColor: t.background,
+                  borderRadius: 10,
+                }}
+              />
+              {valid ? (
+                <Copy size={13} lines={4} localize={false}>
+                  {excerpt}
+                </Copy>
+              ) : (
+                <Copy muted size={13}>
+                  请在原文中选择 2 至 4000 个字符。
+                </Copy>
+              )}
+            </>
+          )}
         </View>
       )}
       {!!question && (
@@ -587,7 +664,7 @@ function ConfirmChat({
       <Copy size={12} muted>
         任何拿到链接的人无需登录即可看到上方内容，请确认其中没有持仓等个人信息。
       </Copy>
-      <Button variant="primary" onPress={onCreate}>
+      <Button variant="primary" disabled={!valid} onPress={onCreate}>
         创建分享链接
       </Button>
     </View>

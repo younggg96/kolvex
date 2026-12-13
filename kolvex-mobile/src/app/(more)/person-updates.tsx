@@ -4,15 +4,10 @@
 // time instead of a popover, the filters live in the shared native OptionSheet, the timeline
 // renders 30 rows at a time (显示更多) instead of all of them at once, and the share button is
 // left out until content sharing is ported (MIGRATION item 10).
+import { useLocalSearchParams } from "expo-router";
+import { PersonAvatar } from "../../components/PersonAvatar";
 import { useState } from "react";
-import {
-  Image,
-  Linking,
-  Pressable,
-  ScrollView,
-  View,
-  type ImageSourcePropType,
-} from "react-native";
+import { Image, Linking, Pressable, ScrollView, View } from "react-native";
 import { SymbolView } from "expo-symbols";
 import {
   Button,
@@ -32,7 +27,6 @@ import { useText } from "../../lib/i18n";
 import { safeExternal } from "../../lib/links";
 import {
   FED_GROUP,
-  FED_SEAL_AVATAR,
   PERSON_UPDATE_ZONES,
   isFedOfficial,
   matchesPersonFilter,
@@ -48,71 +42,6 @@ import { normalizeSymbol } from "../../lib/stockMentions";
 import { useTheme } from "../../lib/theme";
 import { useResource } from "../../lib/useResource";
 import { usePreferences } from "../../state/Preferences";
-
-/** The Web's public/person-updates portraits, bundled with the App. */
-const BUNDLED: Record<string, ImageSourcePropType> = {
-  "/person-updates/kevin-warsh.jpg": require("../../../assets/person-updates/kevin-warsh.jpg"),
-  "/person-updates/jensen-huang.jpg": require("../../../assets/person-updates/jensen-huang.jpg"),
-  "/person-updates/xi-jinping.jpg": require("../../../assets/person-updates/xi-jinping.jpg"),
-  "/person-updates/vladimir-putin.jpg": require("../../../assets/person-updates/vladimir-putin.jpg"),
-  [FED_SEAL_AVATAR]: require("../../../assets/person-updates/fed-seal.jpg"),
-};
-
-function avatarSource(src: string | null): ImageSourcePropType | null {
-  if (!src) return null;
-  if (BUNDLED[src]) return BUNDLED[src];
-  const safe = safeExternal(src);
-  return safe ? { uri: safe } : null;
-}
-
-/** The Web's PersonUpdateAvatar: portrait, else FED for officials, else the first character. */
-function PersonAvatar({
-  label,
-  src,
-  fedOfficial,
-  size,
-}: {
-  label: string;
-  src: string | null;
-  fedOfficial: boolean;
-  size: number;
-}) {
-  const t = useTheme();
-  const [failed, setFailed] = useState(false);
-  const source = failed ? null : avatarSource(src);
-  return (
-    <View
-      importantForAccessibility="no-hide-descendants"
-      accessibilityElementsHidden
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        overflow: "hidden",
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: fedOfficial && !source ? t.text : t.tint,
-      }}
-    >
-      {source ? (
-        <Image
-          source={source}
-          onError={() => setFailed(true)}
-          style={{ width: size, height: size }}
-        />
-      ) : (
-        <Copy
-          size={fedOfficial ? 12 : 14}
-          bold
-          localize={false}
-          color={fedOfficial ? t.background : t.text}
-        >
-          {fedOfficial ? "FED" : (Array.from(label)[0] ?? "")}
-        </Copy>
-      )}
-    </View>
-  );
-}
 
 /** The Web's PersonUpdatesPeopleRail: everyone, then each person, with new-update badges. */
 function PeopleRail({
@@ -527,13 +456,18 @@ function UpdatesLoading() {
 }
 
 export default function PersonUpdatesScreen() {
+  const { person } = useLocalSearchParams<{ person?: string }>();
+  const initial = typeof person === "string" ? person : "";
+  return <Timeline key={initial} initial={initial} />;
+}
+function Timeline({ initial }: { initial: string }) {
   const t = useTheme();
   const text = useText();
   const [revision, setRevision] = useState(0);
   // "New since yesterday" is measured from when the page loaded or was last refreshed;
   // reading the clock during render would make it impure.
   const [now, setNow] = useState(() => Date.now());
-  const [person, setPerson] = useState("");
+  const [person, setPerson] = useState(initial);
   const [tag, setTag] = useState("");
   const [sheet, setSheet] = useState(false);
   const [shown, setShown] = useState(BATCH);

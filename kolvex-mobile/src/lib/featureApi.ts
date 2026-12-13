@@ -50,6 +50,7 @@ export type Catalogue = Dashboard & {
 export type VideoGroup = {
   videoId: string;
   video: {
+    video_id?: string;
     video_title?: string;
     video_url?: string;
     video_published_at?: string;
@@ -153,5 +154,15 @@ export const optionChain = (
 export const creatorLatestVideo = (id: string, signal: AbortSignal) =>
   apiRequest<CreatorLatestVideo>(
     `/youtube-opinions/creators/${encodeURIComponent(id)}/latest-video`,
+    { signal },
+  );
+
+export const creatorVideo = (
+  channel: string,
+  video: string,
+  signal: AbortSignal,
+) =>
+  apiRequest<CreatorLatestVideo>(
+    `/youtube-opinions/creators/${encodeURIComponent(channel)}/videos/${encodeURIComponent(video)}`,
     { signal },
   );

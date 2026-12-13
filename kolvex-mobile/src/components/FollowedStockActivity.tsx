@@ -2,11 +2,11 @@
 // Watchlist page: per followed stock, this week's published earnings dates and the last seven
 // days of YouTube opinions (with direction changes), for the watchlist or held stocks.
 // Matching is done here, so the public opinion endpoint never sees the account's lists.
-// Differences: the scope is component state (the Web keeps it in ?activity=), and each stock's
+// The scope follows ?activity=holdings, as on the Web. Each stock's
 // opinions expand in place instead of in a <details>.
 import { useMemo, useState } from "react";
 import { Linking, Pressable, View } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { holdings } from "../lib/contentApi";
 import { apiRequest } from "../lib/http";
@@ -30,7 +30,7 @@ const PAGE_SIZE = 4;
 
 type Update = ReturnType<typeof recentOpinionUpdates>[number];
 
-function Direction({ value }: { value: ActivityOpinion["sentiment"] }) {
+export function Direction({ value }: { value: ActivityOpinion["sentiment"] }) {
   const t = useTheme();
   const label =
     value === "bullish"
@@ -264,7 +264,9 @@ export function FollowedStockActivity({
   revision: number;
 }) {
   const t = useTheme();
-  const [scope, setScope] = useState<"watchlist" | "holdings">("watchlist");
+  const { activity } = useLocalSearchParams<{ activity?: string }>();
+  const scope =
+    portfolioEnabled && activity === "holdings" ? "holdings" : "watchlist";
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [attempt, setAttempt] = useState(0);
   const held = useResource(
@@ -373,7 +375,9 @@ export function FollowedStockActivity({
             size="sm"
             value={scope}
             onChange={(next) => {
-              setScope(next as "watchlist" | "holdings");
+              router.setParams({
+                activity: next === "holdings" ? "holdings" : undefined,
+              });
               setLimit(PAGE_SIZE);
             }}
             values={[

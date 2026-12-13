@@ -7,7 +7,7 @@ import { SymbolView } from "expo-symbols";
 import { useTheme } from "../../lib/theme";
 import { CompanyLogo } from "../CompanyLogo";
 import { Filters } from "../Content";
-import { Copy, Glass, Skeleton, phone } from "../UI";
+import { Copy, Failure, Glass, Skeleton, phone } from "../UI";
 
 export type Pick = {
   key: string;
@@ -133,10 +133,16 @@ function Grid({ children }: { children: ReactNode[] }) {
   );
 }
 
-function GridSkeleton({ avatar = 28 }: { avatar?: number }) {
+function GridSkeleton({
+  avatar = 28,
+  count = 8,
+}: {
+  avatar?: number;
+  count?: number;
+}) {
   return (
     <Grid>
-      {Array.from({ length: 8 }, (_, i) => (
+      {Array.from({ length: count }, (_, i) => (
         <View
           key={i}
           style={{
@@ -188,21 +194,28 @@ function Toolbar({
   );
 }
 
+type SourceState = {
+  loading: boolean;
+  error?: string;
+  refresh: () => void;
+};
+
 export function TrendingStocks({
   youtube,
   reddit,
-  loading,
+  sources,
   onOpen,
   onViewAll,
 }: {
   youtube: { ticker: string; name: string }[];
   reddit: { ticker: string; name: string }[];
-  loading: boolean;
+  sources: Record<"youtube" | "reddit", SourceState>;
   onOpen: (stock: { ticker: string; name: string }) => void;
   onViewAll: () => void;
 }) {
   const t = useTheme();
   const [source, setSource] = useState("youtube");
+  const request = source === "youtube" ? sources.youtube : sources.reddit;
   const stocks = source === "youtube" ? youtube : reddit;
   return (
     <DiscoverySection title="热议股票" onViewAll={onViewAll}>
@@ -251,8 +264,10 @@ export function TrendingStocks({
               </Pressable>
             ))}
           </Grid>
-        ) : loading ? (
-          <GridSkeleton avatar={24} />
+        ) : request.error ? (
+          <Failure message={request.error} retry={request.refresh} />
+        ) : request.loading ? (
+          <GridSkeleton avatar={24} count={12} />
         ) : (
           <Copy size={12} muted>
             暂时没有热议股票。
@@ -282,16 +297,17 @@ export type CreatorPick = {
 export function DiscoverCreators({
   youtube,
   x,
-  loading,
+  sources,
   onViewAll,
 }: {
   youtube: CreatorPick[];
   x: CreatorPick[];
-  loading: boolean;
+  sources: Record<"youtube" | "x", SourceState>;
   onViewAll: () => void;
 }) {
   const t = useTheme();
   const [source, setSource] = useState("youtube");
+  const request = source === "youtube" ? sources.youtube : sources.x;
   const creators = source === "youtube" ? youtube : x;
   return (
     <DiscoverySection title="发现创作者" onViewAll={onViewAll}>
@@ -334,7 +350,9 @@ export function DiscoverCreators({
               </Pressable>
             ))}
           </Grid>
-        ) : loading ? (
+        ) : request.error ? (
+          <Failure message={request.error} retry={request.refresh} />
+        ) : request.loading ? (
           <GridSkeleton avatar={24} />
         ) : (
           <Copy size={12} muted>
@@ -355,7 +373,11 @@ export function LatestRows({
   multiline = false,
 }: {
   title: string;
-  rows: (Pick & { ticker?: string; trailing?: string })[];
+  rows: (Pick & {
+    ticker?: string;
+    leading?: ReactNode;
+    trailing?: ReactNode;
+  })[];
   onViewAll: () => void;
   logo?: boolean;
   multiline?: boolean;
@@ -381,6 +403,7 @@ export function LatestRows({
               opacity: pressed ? 0.6 : 1,
             })}
           >
+            {row.leading}
             {logo && !!row.ticker && (
               <CompanyLogo symbol={row.ticker} size={24} />
             )}
@@ -397,10 +420,12 @@ export function LatestRows({
                 {row.detail}
               </Copy>
             </View>
-            {!!row.trailing && (
+            {typeof row.trailing === "string" ? (
               <Copy size={12} muted localize={false}>
                 {row.trailing}
               </Copy>
+            ) : (
+              row.trailing
             )}
           </Pressable>
         ))}

@@ -8,13 +8,15 @@ import { useMarketPolling } from "../../lib/useMarketPolling";
 // a pinned back button and watch star, logo and name, "ticker · exchange · currency", the watch star, the price
 // with its change and New York time, then the pill tabs over the price card and panels.
 import { useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
+import { SymbolView } from "expo-symbols";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { CompanyLogo } from "../../components/CompanyLogo";
 import { StockContent } from "../../components/StockContent";
 import { StockPriceCard } from "../../components/StockPriceCard";
 import { TextLine } from "../../components/Skeletons";
 import {
+  Button,
   Copy,
   Failure,
   GlassIconButton,
@@ -30,6 +32,8 @@ import { useResource } from "../../lib/useResource";
 import { usePreferences } from "../../state/Preferences";
 import { useWatchlist } from "../../state/Watchlist";
 import { withSign } from "../../lib/format";
+import { useDesktop } from "../../lib/layout";
+import { useText } from "../../lib/i18n";
 
 type StockQuote = ChartQuote & {
   name?: string;
@@ -78,6 +82,65 @@ function WatchButton({ symbol }: { symbol: string }) {
   );
 }
 
+/** The Web's WatchlistButton with its label: an outline pill reading 加入自选 / 已加入自选. */
+function WatchPill({ symbol }: { symbol: string }) {
+  const t = useTheme();
+  const list = useWatchlist();
+  const saved = list.symbols.includes(symbol);
+  return (
+    <Button
+      selected={saved}
+      disabled={!list.ready || list.pending}
+      label={saved ? `将 ${symbol} 移出自选股` : `将 ${symbol} 加入自选股`}
+      onPress={() => list.toggle(symbol)}
+      icon={
+        <SymbolView
+          name={{
+            ios: saved ? "star.fill" : "star",
+            android: "star",
+            web: "star",
+          }}
+          size={14}
+          tintColor={saved ? t.onThumb : t.text}
+        />
+      }
+    >
+      {saved ? "已加入自选" : "加入自选"}
+    </Button>
+  );
+}
+
+/** The Web's PageBreadcrumb: "行情 / FTNT", the first part going back. */
+function Breadcrumb({ from, symbol }: { from?: string; symbol: string }) {
+  const t = useTheme();
+  const watchlist = from === "watchlist";
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <Pressable
+        accessibilityRole="link"
+        hitSlop={6}
+        onPress={() =>
+          router.canGoBack()
+            ? router.back()
+            : router.navigate(watchlist ? "/watchlist" : "/")
+        }
+      >
+        {({ pressed }) => (
+          <Copy size={13} color={pressed ? t.text : t.secondary}>
+            {watchlist ? "自选股" : "行情"}
+          </Copy>
+        )}
+      </Pressable>
+      <Copy size={13} muted localize={false}>
+        /
+      </Copy>
+      <Copy size={13} localize={false}>
+        {symbol}
+      </Copy>
+    </View>
+  );
+}
+
 export default function Stock() {
   const params = useLocalSearchParams<{
     symbol: string;
@@ -90,6 +153,7 @@ export default function Stock() {
   const valid = isSymbol(symbol);
   const t = useTheme();
   const { locale } = usePreferences();
+  const text = useText();
   const list = useWatchlist();
   const [revision, setRevision] = useState(0);
   const benchmark = BENCHMARKS.find((item) => item.symbol === symbol);
@@ -112,6 +176,126 @@ export default function Stock() {
   const latest = latestQuote(quote);
   const extended = latest?.session !== "regular" ? latest : null;
   const extendedChange = extended?.changePercent;
+  const desktop = useDesktop();
+  if (desktop)
+    // The Web's StockWorkspace header at md and up: breadcrumb, logo and name with the labelled
+    // watch button, then the price block with the extended-hours price beside it after a rule.
+    return (
+      <Page
+        title={symbol || "股票详情"}
+        hideTitle
+        refreshing={q.loading && !!q.data}
+        onRefresh={() => setRevision((v) => v + 1)}
+      >
+        <Stack.Screen options={{ headerShown: false }} />
+        <View style={{ gap: 24 }}>
+          <Breadcrumb from={params.from} symbol={symbol} />
+          <View
+            style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}
+          >
+            <CompanyLogo symbol={symbol} size={40} />
+            <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
+              <Copy size={24} bold lines={2} localize={false}>
+                {name}
+              </Copy>
+              <Copy size={14} muted localize={false}>
+                {[symbol, quote?.exchange, currency]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Copy>
+            </View>
+            {valid && <WatchPill symbol={symbol} />}
+          </View>
+        </View>
+        {!!q.error && <Failure message={q.error} retry={q.refresh} />}
+        {q.loading && !quote ? (
+          <LoadingStatus>
+            <View style={{ gap: 6 }}>
+              <TextLine size={36} width="25%" />
+              <TextLine size={14} width="18%" />
+            </View>
+          </LoadingStatus>
+        ) : quote ? (
+          <View
+            style={{ flexDirection: "row", alignItems: "flex-start", gap: 32 }}
+          >
+            <View style={{ gap: 4 }}>
+              <Copy size={36} bold localize={false}>
+                {quote.current_price == null
+                  ? "—"
+                  : money(quote.current_price, currency, locale)}
+              </Copy>
+              {quote.change != null && quote.change_percent != null && (
+                <Copy
+                  size={14}
+                  bold
+                  localize={false}
+                  color={up ? t.accent : t.negative}
+                >
+                  {`${signed(quote.change)} (${signed(quote.change_percent)}%)`}
+                </Copy>
+              )}
+              <Copy size={12} muted localize={!quote.market_time}>
+                {quote.market_time ? nyTime(quote.market_time) : "最新可用报价"}
+              </Copy>
+            </View>
+            {extended && extended.session !== "regular" && extended.time && (
+              <View
+                style={{
+                  gap: 8,
+                  paddingLeft: 24,
+                  borderLeftWidth: 1,
+                  borderColor: t.border,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "baseline",
+                    gap: 8,
+                  }}
+                >
+                  <Copy size={24} bold localize={false}>
+                    {money(extended.price, currency, locale)}
+                  </Copy>
+                  {extendedChange != null && (
+                    <Copy
+                      size={13}
+                      bold
+                      localize={false}
+                      color={extendedChange >= 0 ? t.accent : t.negative}
+                    >
+                      {`${signed(extendedChange)}%`}
+                    </Copy>
+                  )}
+                </View>
+                <Copy size={12} muted localize={false}>
+                  {`${text(quoteSessionLabel(extended))} · ${nyTime(extended.time, true)}`}
+                </Copy>
+              </View>
+            )}
+          </View>
+        ) : null}
+        {!!list.error && <Failure message={list.error} />}
+        {valid && (
+          <StockContent
+            key={`${symbol}:${revision}`}
+            symbol={symbol}
+            currency={currency}
+            companyName={quote?.name}
+            initialTab={typeof params.tab === "string" ? params.tab : undefined}
+            chart={
+              <StockPriceCard
+                symbol={symbol}
+                currency={currency}
+                revision={revision}
+                latest={latest}
+              />
+            }
+          />
+        )}
+      </Page>
+    );
   return (
     <Page
       title={symbol || "股票详情"}

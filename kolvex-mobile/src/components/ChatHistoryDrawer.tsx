@@ -59,7 +59,10 @@ function Row({
   user,
   onOpen,
   onDeleted,
+  compact = false,
 }: {
+  /** The Web's ChatSidebarContent row: a chat icon, 13pt title, 11pt time, trash on hover. */
+  compact?: boolean;
   item: Conversation;
   active: boolean;
   user: string;
@@ -71,6 +74,7 @@ function Row({
   const text = useText();
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string>();
+  const [hover, setHover] = useState(false);
   const remove = () => {
     setDeleting(true);
     setError(undefined);
@@ -97,26 +101,50 @@ function Row({
       <Pressable
         accessibilityRole="button"
         onPress={onOpen}
+        onHoverIn={() => setHover(true)}
+        onHoverOut={() => setHover(false)}
         style={({ pressed }) => ({
           flexDirection: "row",
           alignItems: "flex-start",
           gap: 8,
           padding: 8,
-          paddingRight: 44,
+          paddingRight: compact ? 32 : 44,
           borderRadius: phone(16),
-          backgroundColor: active || pressed ? t.wash : "transparent",
+          backgroundColor:
+            active || pressed || (compact && hover) ? t.wash : "transparent",
         })}
       >
+        {compact && (
+          <View style={{ paddingTop: 2 }}>
+            <SymbolView
+              name={{
+                ios: "bubble.left.and.bubble.right",
+                android: "forum",
+                web: "forum",
+              }}
+              size={13}
+              tintColor={hover || active ? t.text : t.secondary}
+            />
+          </View>
+        )}
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Copy size={17} bold={active} lines={1} localize={false}>
+          <Copy
+            size={compact ? 13 : 17}
+            bold={active || compact}
+            muted={compact && !hover && !active}
+            lines={1}
+            localize={false}
+          >
             {item.title}
           </Copy>
-          <Copy size={13} muted lines={1}>
+          <Copy size={compact ? 11 : 13} muted lines={1}>
             {relativeTime(item.updated_at, locale)}
           </Copy>
         </View>
       </Pressable>
       <Pressable
+        onHoverIn={() => setHover(true)}
+        onHoverOut={() => setHover(false)}
         accessibilityRole="button"
         accessibilityLabel={text("删除对话")}
         disabled={deleting}
@@ -130,7 +158,8 @@ function Row({
           borderRadius: 18,
           alignItems: "center",
           justifyContent: "center",
-          opacity: deleting ? 0.4 : 1,
+          // The Web hides the trash until the row is hovered; it stays reachable by keyboard.
+          opacity: deleting ? 0.4 : compact && !hover ? 0 : 1,
         }}
       >
         <SymbolView
@@ -139,6 +168,7 @@ function Row({
           tintColor={t.secondary}
         />
       </Pressable>
+
       {!!error && (
         <View style={{ paddingHorizontal: 8 }}>
           <Copy size={11} color={t.negative}>
@@ -203,7 +233,10 @@ export function ChatHistoryList({
   bottomPadding,
   header,
   onOpen,
+  compact = false,
 }: {
+  /** The Web's history sheet: smaller rows with a chat icon. */
+  compact?: boolean;
   user: string;
   topPadding: number;
   bottomPadding: number;
@@ -272,7 +305,7 @@ export function ChatHistoryList({
       }}
       renderSectionHeader={({ section }) => (
         <View style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
-          <Copy size={14} bold muted>
+          <Copy size={compact ? 12 : 14} bold muted>
             {section.title}
           </Copy>
         </View>
@@ -282,6 +315,7 @@ export function ChatHistoryList({
           item={item}
           user={user}
           active={false}
+          compact={compact}
           onOpen={() => onOpen(item.id)}
           onDeleted={() => {
             request.current = { page: data?.page ?? 1 };

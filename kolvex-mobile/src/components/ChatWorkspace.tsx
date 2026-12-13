@@ -33,6 +33,7 @@ export function useChatWorkspace(conversationId: string, user: string) {
   return {
     // Before the workspace migration the backend answers 503; the chat keeps working.
     available: !(current.error && current.data === undefined),
+    refresh: current.refresh,
     workspace,
     loading: current.loading && !workspace,
     label: workspace ? `工作区 · ${workspace.title}` : "加入工作区",

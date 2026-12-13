@@ -1,31 +1,95 @@
 import type { PriceBar } from "./technicalTypes";
 
-export type IndicatorKey =
-  "volume" | "vwap" | "ema5" | "ema20" | "ema50" | "ema200" | "bb";
+/** Moving-average periods offered on the advanced chart (A-share and US conventions). */
+export const MA_PERIODS = [5, 10, 20, 30, 60, 120, 250] as const;
+export const EMA_PERIODS = [5, 10, 12, 20, 26, 50, 100, 200] as const;
+
+type MaKey = `ma${(typeof MA_PERIODS)[number]}`;
+type EmaKey = `ema${(typeof EMA_PERIODS)[number]}`;
+/** Indicators drawn as one line over the price. */
+export type LineKey = MaKey | EmaKey | "vwap";
+export type IndicatorKey = "volume" | LineKey | "bb";
+export type IndicatorGroup = "ma" | "ema" | "other";
 export type Series = (number | null)[];
+
+/** Each period keeps one colour wherever it appears; MA and EMA of a period share a hue family. */
+const LINE_COLORS: Record<MaKey | EmaKey, string> = {
+  ma5: "rgb(var(--sector-4))",
+  ma10: "rgb(var(--sector-6))",
+  ma20: "rgb(var(--sector-3))",
+  ma30: "rgb(var(--sector-12))",
+  ma60: "rgb(var(--sector-1))",
+  ma120: "rgb(var(--sector-7))",
+  ma250: "rgb(var(--sector-10))",
+  ema5: "rgb(20 184 166)",
+  ema10: "rgb(var(--compare-2))",
+  ema12: "rgb(var(--compare-6))",
+  ema20: "rgb(168 85 247)",
+  ema26: "rgb(var(--compare-3))",
+  ema50: "rgb(59 130 246)",
+  ema100: "rgb(var(--compare-5))",
+  ema200: "rgb(125 175 205)",
+};
 
 export const indicatorMeta: Record<
   IndicatorKey,
-  { label: string; color: string }
+  { label: string; color: string; group: IndicatorGroup }
 > = {
-  volume: { label: "Volume", color: "rgb(var(--muted-foreground))" },
-  vwap: { label: "VWAP", color: "rgb(236 72 153)" },
-  ema5: { label: "EMA (5)", color: "rgb(20 184 166)" },
-  ema20: { label: "EMA (20)", color: "rgb(168 85 247)" },
-  ema50: { label: "EMA (50)", color: "rgb(59 130 246)" },
-  ema200: { label: "EMA (200)", color: "rgb(125 175 205)" },
-  bb: { label: "BB (20, 2)", color: "rgb(148 163 184)" },
+  volume: {
+    label: "Volume",
+    color: "rgb(var(--muted-foreground))",
+    group: "other",
+  },
+  vwap: { label: "VWAP", color: "rgb(236 72 153)", group: "other" },
+  ...(Object.fromEntries(
+    MA_PERIODS.map((period) => [
+      `ma${period}`,
+      {
+        label: `MA (${period})`,
+        color: LINE_COLORS[`ma${period}`],
+        group: "ma",
+      },
+    ]),
+  ) as Record<MaKey, { label: string; color: string; group: IndicatorGroup }>),
+  ...(Object.fromEntries(
+    EMA_PERIODS.map((period) => [
+      `ema${period}`,
+      {
+        label: `EMA (${period})`,
+        color: LINE_COLORS[`ema${period}`],
+        group: "ema",
+      },
+    ]),
+  ) as Record<EmaKey, { label: string; color: string; group: IndicatorGroup }>),
+  bb: { label: "BB (20, 2)", color: "rgb(148 163 184)", group: "other" },
 };
 
-export const indicatorOrder: IndicatorKey[] = [
-  "volume",
+export const LINE_KEYS: LineKey[] = [
+  ...MA_PERIODS.map((period) => `ma${period}` as MaKey),
+  ...EMA_PERIODS.map((period) => `ema${period}` as EmaKey),
   "vwap",
-  "ema5",
-  "ema20",
-  "ema50",
-  "ema200",
-  "bb",
 ];
+
+/** Menu and legend order: MA, then EMA, then VWAP / Bollinger / volume. */
+export const indicatorOrder: IndicatorKey[] = [
+  ...MA_PERIODS.map((period) => `ma${period}` as MaKey),
+  ...EMA_PERIODS.map((period) => `ema${period}` as EmaKey),
+  "vwap",
+  "bb",
+  "volume",
+];
+
+/** Simple moving average; the first `period - 1` points stay empty. */
+export function sma(values: number[], period: number): Series {
+  const out: Series = new Array(values.length).fill(null);
+  let sum = 0;
+  for (let index = 0; index < values.length; index++) {
+    sum += values[index];
+    if (index >= period) sum -= values[index - period];
+    if (index >= period - 1) out[index] = sum / period;
+  }
+  return out;
+}
 
 /** Seeded with the simple average of the first `period` values; earlier points stay empty. */
 export function ema(values: number[], period: number): Series {
@@ -91,14 +155,11 @@ export function computeIndicators(
   vwapAnchor = 0,
 ) {
   const closes = bars.map((bar) => bar.close);
-  return {
-    vwap: vwap(bars, intraday, vwapAnchor),
-    ema5: ema(closes, 5),
-    ema20: ema(closes, 20),
-    ema50: ema(closes, 50),
-    ema200: ema(closes, 200),
-    bb: bollinger(closes),
-  };
+  const lines = {} as Record<LineKey, Series>;
+  for (const period of MA_PERIODS) lines[`ma${period}`] = sma(closes, period);
+  for (const period of EMA_PERIODS) lines[`ema${period}`] = ema(closes, period);
+  lines.vwap = vwap(bars, intraday, vwapAnchor);
+  return { ...lines, bb: bollinger(closes) };
 }
 
 export type IndicatorValues = ReturnType<typeof computeIndicators>;

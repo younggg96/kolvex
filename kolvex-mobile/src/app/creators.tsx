@@ -1,3 +1,5 @@
+import { View } from "react-native";
+import { VideoShare } from "../components/VideoShare";
 import { CoverageNote } from "../components/CreatorExtras";
 import { useState } from "react";
 import { CardsSkeleton } from "../components/Skeletons";
@@ -175,13 +177,22 @@ function VideoFeed() {
       />
       {r.data?.videos.map((v) => (
         <Glass key={v.videoId} style={{ padding: 12, gap: 8 }}>
-          <Copy bold>{v.video.video_title || v.videoId}</Copy>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Copy bold localize={false}>
+                {v.video.video_title || v.videoId}
+              </Copy>
+            </View>
+            {!!v.creator?.channel_id && !!v.video.video_id && (
+              <VideoShare creator={v.creator} videoId={v.video.video_id} />
+            )}
+          </View>
           <Copy muted size={13}>
             {v.creator?.channel_title} ·{" "}
             {v.video.video_published_at?.slice(0, 10)}
           </Copy>
-          {v.video_summary && (
-            <Copy size={14} selectable>
+          {!!v.video_summary && (
+            <Copy size={14} selectable localize={false}>
               {v.video_summary}
             </Copy>
           )}

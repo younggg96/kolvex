@@ -229,6 +229,12 @@ export type NewsFeed = {
   delivery: string;
 };
 export type Position = {
+  is_hidden?: boolean;
+  weight_percent?: number;
+  average_purchase_price?: number;
+  price_source?: string;
+  price_session?: string;
+  price_as_of?: string;
   id: string;
   symbol: string;
   security_name?: string;
@@ -251,9 +257,29 @@ export type Holdings = {
     id: string;
     account_name?: string;
     brokerage_name?: string;
+    source?: string;
+    cash_balance?: number;
     portfolio_positions?: Position[];
   }[];
 };
+export interface AnswerCheckClaim {
+  text: string;
+  kind: "money" | "percent" | "multiple" | "points" | "bp";
+  status: "matched" | "mismatch" | "unverified";
+  expected?: { value: number; label: string };
+}
+
+/** Server check of the numbers in an answer against that turn's evidence. */
+export interface AnswerCheck {
+  version: number;
+  matched: number;
+  mismatch: number;
+  unverified: number;
+  claims: AnswerCheckClaim[];
+  /** Tools that returned nothing this turn: failed ("unavailable") or empty source ("no_data"). */
+  data_gaps?: { tool: string; kind: "unavailable" | "no_data" }[];
+}
+
 export type Conversation = {
   id: string;
   title: string;
@@ -269,11 +295,15 @@ export type Message = {
   /** Next questions the answer suggested (backend app/agent/follow_ups.py); assistant only. */
   follow_ups?: string[] | null;
   /** Linked pages this turn's tools returned (backend app/agent/web_sources.py). */
+  answer_check?: AnswerCheck | null;
   web_sources?: WebSource[] | null;
   /** The server's token count for this answer (docs/free-llm-allowance.md); assistant only. */
   token_usage?: TokenUsage | null;
 };
 export type WebSource = {
+  tool?: string;
+  query?: string;
+  snippet?: string;
   url: string;
   domain: string;
   title: string;
@@ -293,6 +323,12 @@ export interface AnalysisProgressEvent {
   detail_type?: "tool_call" | "tool_result" | "thinking" | "report_preview";
 }
 export type ProgressEvent = {
+  agents?: string[];
+  question?: string;
+  agent?: string;
+  workspace_id?: string;
+  run_id?: string;
+  workspace_error?: string;
   type: string;
   /** "error": a machine-readable reason, e.g. "free_quota_exceeded". */
   code?: string;

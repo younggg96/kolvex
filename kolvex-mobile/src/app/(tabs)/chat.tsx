@@ -1,3 +1,4 @@
+import { useAssistant } from "../../components/AssistantPreferences";
 // The Web's new-chat page (/dashboard/chat, ChatWelcome variant="dock"): a round history
 // button, three suggested questions as quiet rows, and the composer docked above the dock.
 import { useContext, useEffect, useRef, useState } from "react";
@@ -6,6 +7,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChatComposer } from "../../components/ChatComposer";
+import { ChatHistorySheet } from "../../components/ChatHistorySheet";
+import { useDesktop } from "../../lib/layout";
 import { AppDrawerContext } from "../../components/AppDrawer";
 import { AuthGate } from "../../components/Content";
 import { CardsSkeleton } from "../../components/Skeletons";
@@ -17,12 +20,30 @@ import {
   TabBarSpace,
   phone,
 } from "../../components/UI";
-import { DEFAULT_CHAT_SKILLS, type ChatSkill } from "../../lib/chatSkills";
+import { type ChatSkill } from "../../lib/chatSkills";
 import { createConversation } from "../../lib/contentApi";
 import { useText } from "../../lib/i18n";
 import { isSymbol } from "../../lib/models";
 import { useTheme } from "../../lib/theme";
 import { useAuth } from "../../state/Auth";
+
+/** Pages worth opening, shown as chips under the composer on wide windows (the Web's referenceLinks). */
+const REFERENCES = [
+  {
+    label: "比较博主的股票观点",
+    href: "/opinions",
+    icon: {
+      ios: "play.rectangle",
+      android: "smart_display",
+      web: "smart_display",
+    },
+  },
+  {
+    label: "查看投资组合",
+    href: "/portfolio",
+    icon: { ios: "briefcase", android: "work", web: "work" },
+  },
+] as const;
 
 const SUGGESTIONS = [
   "NVDA 上博主最近怎么说？",
@@ -61,7 +82,9 @@ function Welcome() {
   const [query, setQuery] = useState("");
   // The Web's welcome sends every source; skills choose what the reply may use.
   const sources = ["plaid", "portfolio", "web"];
-  const [skills, setSkills] = useState<ChatSkill[]>(DEFAULT_CHAT_SKILLS);
+  const assistant = useAssistant();
+  const [customSkills, setSkills] = useState<ChatSkill[]>();
+  const skills = customSkills ?? assistant.settings.defaultSkills;
   const [model, setModel] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -89,7 +112,7 @@ function Welcome() {
   /** Creates the conversation and opens it; the conversation page sends the question. */
   async function start(question: string) {
     const content = question.trim();
-    if (!content || action.current) return;
+    if (!assistant.ready || !content || action.current) return;
     if (!model) {
       setQuery(content);
       setError("请先选择模型。");
@@ -122,6 +145,89 @@ function Welcome() {
       setBusy(false);
     }
   }
+
+  const desktop = useDesktop();
+  const composer = (
+    <ChatComposer
+      value={query}
+      onChange={setQuery}
+      onSend={() => void start(query)}
+      busy={busy}
+      disabled={!assistant.ready}
+      skills={skills}
+      onSkills={setSkills}
+      model={model}
+      onModel={(next) => {
+        setModel(next);
+        setError((previous) =>
+          previous === "请先选择模型。" ? undefined : previous,
+        );
+      }}
+      user={user}
+    />
+  );
+  const suggestionRows = SUGGESTIONS.map((suggestion) => (
+    <SuggestionRow
+      key={suggestion}
+      label={suggestion}
+      desktop={desktop}
+      busy={busy}
+      onPress={() => void start(text(suggestion))}
+    />
+  ));
+  if (desktop)
+    // The Web's /dashboard/chat at md and up: the history button in a 56pt bar, the
+    // suggestions at the top of a 672pt column, the composer at its foot, and two page
+    // links under it.
+    return (
+      <View style={{ flex: 1, backgroundColor: t.background }}>
+        <Backdrop />
+        <View
+          style={{
+            // Clears the Mac title bar, then the Web's h-14 row.
+            marginTop: insets.top + 16,
+            height: 56,
+            paddingHorizontal: 24,
+            flexDirection: "row",
+            alignItems: "center",
+          }}
+        >
+          <ChatHistorySheet user={user} />
+        </View>
+        <View style={{ flex: 1, paddingHorizontal: 32, paddingTop: 40 }}>
+          <View
+            style={{
+              flex: 1,
+              width: "100%",
+              maxWidth: 672,
+              alignSelf: "center",
+            }}
+          >
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ gap: 0 }}
+            >
+              {suggestionRows}
+              {!!error && <Failure message={error} />}
+            </ScrollView>
+            {composer}
+            <View
+              style={{
+                flexDirection: "row",
+                flexWrap: "wrap",
+                gap: 6,
+                marginTop: 16,
+                paddingBottom: 40,
+              }}
+            >
+              {REFERENCES.map((item) => (
+                <ReferenceChip key={item.href} item={item} />
+              ))}
+            </View>
+          </View>
+        </View>
+      </View>
+    );
 
   // iOS: just above the floating glass tab bar; Android and web: above the Dock.
   const dockTop =
@@ -165,47 +271,7 @@ function Welcome() {
           paddingBottom: bottom + 140,
         }}
       >
-        {SUGGESTIONS.map((suggestion) => (
-          <Pressable
-            key={suggestion}
-            accessibilityRole="button"
-            disabled={busy}
-            onPress={() => void start(text(suggestion))}
-            style={({ pressed }) => ({
-              flexDirection: "row",
-              alignItems: "center",
-              gap: phone(12),
-              minHeight: 44,
-              paddingHorizontal: phone(12),
-              paddingVertical: phone(10),
-              borderRadius: phone(12),
-              backgroundColor: pressed ? t.wash : "transparent",
-              opacity: busy ? 0.5 : 1,
-            })}
-          >
-            <SymbolView
-              name={{
-                ios: "message",
-                android: "chat_bubble",
-                web: "chat_bubble",
-              }}
-              size={15}
-              tintColor={t.secondary}
-            />
-            <View style={{ flex: 1 }}>
-              <Copy size={17}>{suggestion}</Copy>
-            </View>
-            <SymbolView
-              name={{
-                ios: "arrow.up.right",
-                android: "north_east",
-                web: "north_east",
-              }}
-              size={14}
-              tintColor={t.secondary}
-            />
-          </Pressable>
-        ))}
+        {suggestionRows}
         {!!error && <Failure message={error} />}
       </ScrollView>
       <View
@@ -216,23 +282,93 @@ function Welcome() {
           bottom,
         }}
       >
-        <ChatComposer
-          value={query}
-          onChange={setQuery}
-          onSend={() => void start(query)}
-          busy={busy}
-          skills={skills}
-          onSkills={setSkills}
-          model={model}
-          onModel={(next) => {
-            setModel(next);
-            setError((previous) =>
-              previous === "请先选择模型。" ? undefined : previous,
-            );
-          }}
-          user={user}
-        />
+        {composer}
       </View>
     </View>
+  );
+}
+
+/** One suggested question: a chat icon, the question, and an arrow; it lights on hover. */
+function SuggestionRow({
+  label,
+  desktop,
+  busy,
+  onPress,
+}: {
+  label: string;
+  desktop: boolean;
+  busy: boolean;
+  onPress: () => void;
+}) {
+  const t = useTheme();
+  const [hover, setHover] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={busy}
+      onPress={onPress}
+      onHoverIn={() => setHover(true)}
+      onHoverOut={() => setHover(false)}
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        alignItems: "center",
+        gap: desktop ? 12 : phone(12),
+        minHeight: 44,
+        paddingHorizontal: desktop ? 12 : phone(12),
+        paddingVertical: desktop ? 10 : phone(10),
+        borderRadius: desktop ? 12 : phone(12),
+        backgroundColor: pressed || hover ? t.wash : "transparent",
+        opacity: busy ? 0.5 : 1,
+      })}
+    >
+      <SymbolView
+        name={{ ios: "message", android: "chat_bubble", web: "chat_bubble" }}
+        size={desktop ? 14 : 15}
+        tintColor={t.secondary}
+      />
+      <View style={{ flex: 1 }}>
+        <Copy size={desktop ? 14 : 17}>{label}</Copy>
+      </View>
+      <SymbolView
+        name={{
+          ios: "arrow.up.right",
+          android: "north_east",
+          web: "north_east",
+        }}
+        size={desktop ? 12 : 14}
+        tintColor={t.secondary}
+      />
+    </Pressable>
+  );
+}
+
+/** The Web's reference link chip under the composer. */
+function ReferenceChip({ item }: { item: (typeof REFERENCES)[number] }) {
+  const t = useTheme();
+  const [hover, setHover] = useState(false);
+  const tone = hover ? t.text : t.secondary;
+  return (
+    <Pressable
+      accessibilityRole="link"
+      onPress={() => router.navigate(item.href)}
+      onHoverIn={() => setHover(true)}
+      onHoverOut={() => setHover(false)}
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 999,
+        borderWidth: 1,
+        borderColor: hover ? t.rim : t.border,
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <SymbolView name={item.icon} size={13} tintColor={tone} />
+      <Copy size={13} color={tone}>
+        {item.label}
+      </Copy>
+    </Pressable>
   );
 }

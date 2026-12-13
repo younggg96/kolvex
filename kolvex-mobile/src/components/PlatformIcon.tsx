@@ -1,4 +1,5 @@
 // The Web's monochrome platform marks (components/common/PlatformIcons.tsx, Simple Icons, CC0).
+import { Platform as Runtime } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
 const PATHS = {
@@ -25,7 +26,9 @@ export function PlatformIcon({
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      accessibilityElementsHidden
+      {...(Runtime.OS === "web"
+        ? { "aria-hidden": true }
+        : { accessibilityElementsHidden: true })}
     >
       <Path d={PATHS[platform]} fill={color} />
     </Svg>

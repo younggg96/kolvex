@@ -105,7 +105,16 @@ test("native indicator formulas retain the Web financial calculations", () => {
     );
   const expected = functions(source),
     actual = functions(client);
-  for (const key of ["ema", "vwap", "bollinger", "rsi", "macd", "kdj"])
+  for (const key of [
+    "sma",
+    "ema",
+    "vwap",
+    "bollinger",
+    "computeIndicators",
+    "rsi",
+    "macd",
+    "kdj",
+  ])
     assert.deepEqual(actual.get(key), expected.get(key), key);
 });
 test("native chat questions drop old page context as the Web does", () => {
@@ -143,6 +152,55 @@ for (const [file, names] of [
       "isoDate",
       "monthBefore",
       "lastMonth",
+    ],
+  ],
+  [
+    "researchRunComparison.ts",
+    ["sourceLinks", "checkedFigures", "compareResearchRuns"],
+  ],
+  [
+    "aiAssistantSettings.ts",
+    [
+      "MAX_AGENT_OPTIONS",
+      "AGENT_REQUIRED_SKILL",
+      "parse",
+      "allowedAgents",
+      "panelSkills",
+    ],
+  ],
+  [
+    "researchWorkspaceApi.ts",
+    [
+      "CHAT_AGENTS",
+      "SPECIALIST_RESEARCH_AGENTS",
+      "MAX_RESEARCH_AGENTS",
+      "isChatAgent",
+    ],
+  ],
+  [
+    "positionManagement.ts",
+    [
+      "PLAN_PRESETS",
+      "parsePlan",
+      "parsePctInput",
+      "groupSymbol",
+      "summarizeExposure",
+      "buildPositionRows",
+      "exposureAdjustment",
+      "targetsTotal",
+      "applyPreset",
+      "matchingPreset",
+      "proportionalTargets",
+      "checkPlan",
+    ],
+  ],
+  [
+    "portfolioManualImport.ts",
+    [
+      "extractJsonText",
+      "optionContractSymbol",
+      "parseManualImport",
+      "summarizeManualImport",
     ],
   ],
   ["tokenUsage.ts", ["formatTokens"]],
@@ -203,6 +261,16 @@ for (const [file, names] of [
       "personUpdateRail",
       "matchesPersonFilter",
     ],
+  ],
+  ["searchStocks.ts", ["rankStockResults", "stockMatchScore"]],
+  [
+    "chart/replay.ts",
+    ["REPLAY_SPEEDS", "defaultReplayStart", "replayPosition", "replayWindow"],
+  ],
+  ["creatorSharing.ts", ["creatorVideoSummary", "creatorShareContent"]],
+  [
+    "earningsReview.ts",
+    ["datedEarnings", "earningsOpinionPairs", "earningsCloseReaction"],
   ],
   ["opinionActivity.ts", ["recentOpinionUpdates", "opinionVideoUrl"]],
   [

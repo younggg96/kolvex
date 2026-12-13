@@ -50,7 +50,7 @@ npm run web
 
 ### Mac 端（Mac Catalyst）
 
-Mac 版是同一份代码通过 Mac Catalyst 编出来的 macOS 应用，不单独维护。窗口宽度 ≥ 960pt 时（Mac、横屏 iPad），登录后左侧显示和 Web 桌面版一样的侧边栏导航，代替底部标签栏和 ≡ 抽屉（`components/DesktopSidebar.tsx`、`lib/layout.ts`）；窗口缩窄后回到手机布局。各页面内部仍是手机布局，拉宽到内容区宽度，还没有多栏页面。相关配置都在仓库里，`expo prebuild` 会自动带上：
+Mac 版是同一份代码通过 Mac Catalyst 编出来的 macOS 应用，不单独维护。窗口宽度 ≥ 960pt 时（Mac、横屏 iPad），登录后左侧显示和 Web 桌面版一样的侧边栏导航，代替底部标签栏和 ≡ 抽屉（`components/DesktopSidebar.tsx`、`lib/layout.ts`）；窗口缩窄后回到手机布局。宽屏版支持图标侧栏、看盘右侧面板、市场风险多栏和探索发现双栏。其他页面对齐进度见 [MIGRATION.md](MIGRATION.md)。相关配置都在仓库里，`expo prebuild` 会自动带上：
 
 - `plugins/withMacCatalyst.js`：给 App target 打开 `SUPPORTS_MACCATALYST`，并把 Mac 界面设成「Optimize for Mac」（按 Mac 原生 1:1 尺寸绘制，不再把 iPad 界面缩到 77%；只对 Catalyst 生效，iPhone/iPad 不受影响）；并让 Expo 模块从源码编译（`EXPO_USE_PRECOMPILED_MODULES=false`），因为 Expo 预编译的 xcframework 没有 Catalyst 版本。副作用是 iPhone 的原生构建也会变慢。
   它还会在 `pod install` 之后修好 React Native 预编译的 `React`、`ReactNativeDependencies` 的 Catalyst 版本：这两个包解压时丢了符号链接，结构不是合法的 macOS framework，用团队证书签名会报 “bundle format is ambiguous”。

@@ -46,13 +46,15 @@
 
 ### 从聊天启动团队研究
 
-Web 流式请求发送 `team_research`（`auto` / `ask` / `off`）、`max_team_agents` 和识别的股票代码。路由模型可为宽泛问题选择多个专项研究员，常见复合问题也可直接按关键词识别。明确要求用多 Agent 的简短追问会继承上一条研究问题。关闭时和固定 Agent 面板内仍按普通聊天处理。未发送新字段的客户端保持普通聊天。
+Web、Mac 和移动 App 的流式请求发送 `team_research`（`auto` / `ask` / `off`）、`max_team_agents` 和识别的股票代码。路由模型可为宽泛问题选择多个专项研究员，常见复合问题也可直接按关键词识别。明确要求用多 Agent 的简短追问会继承上一条研究问题。关闭时和固定 Agent 面板内仍按普通聊天处理。未发送新字段的客户端保持普通聊天。
 
-自动模式在服务端创建或复用当前对话的工作区，为这条用户消息保存一轮研究，然后在后台并行执行。聊天保存一条带进度入口的回复。工作区保存每位专项研究员的状态、内容和综合结论。按用户消息 ID 去重，沿用模型、数据源和技能设置。`GET /chat/conversations` 在分页前过滤已绑定子 Agent 的历史面板，旧面板可在 Web 工作区里打开。团队研究需要迁移 `20261117011931_chat_team_research.sql`。
+自动模式在服务端创建或复用当前对话的工作区，为这条用户消息保存一轮研究，然后在后台并行执行。聊天保存一条带进度入口的回复。工作区保存每位专项研究员的状态、内容和综合结论。按用户消息 ID 去重，沿用模型、数据源和技能设置。`GET /chat/conversations` 在分页前过滤已绑定子 Agent 的历史面板，旧面板可在 Web 和原生工作区里打开。团队研究需要迁移 `20261117011931_chat_team_research.sql`。
+
+Mac 和移动 App 在「设置 → 偏好设置 → AI 助手」保存本机默认技能、可用研究员、协作模式和人数上限。默认自动启动，最多 3 位。询问模式用原用户消息 ID 确认。工作区手动研究可从五位基础研究员和五位专项研究员中选择最多 5 位。Agent 面板各自绑定对话，独立读取进度。移除面板只解除工作区关联。
 
 ### 对比研究轮次
 
-Web 工作区里，已有综合结论的已完成或部分完成轮次可以选择同一工作区更早的已完成或部分完成轮次。界面读取 `GET /research-workspaces/runs/{id}`，展示两轮原问题、保存的结论、立场、此轮新增的出处 URL，以及两轮都通过校验、标签和单位一致且值不同的数字。出处来自已保存的综合结论和专项笔记。较早的轮次可以缺少数字核对字段。打开对比只读取历史记录。
+Web 和原生工作区里，已有综合结论的已完成或部分完成轮次可以选择同一工作区更早的已完成或部分完成轮次。界面读取 `GET /research-workspaces/runs/{id}`，展示两轮原问题、保存的结论、立场、此轮新增的出处 URL，以及两轮都通过校验、标签和单位一致且值不同的数字。出处来自已保存的综合结论和专项笔记。较早的轮次可以缺少数字核对字段。打开对比只读取历史记录。
 
 ### 流式事件（`stream_agent`）
 
@@ -60,7 +62,7 @@ Web 工作区里，已有综合结论的已完成或部分完成轮次可以选�
 | --- | --- |
 | `status` | 阶段：`routing` → `planning` → `writing` |
 | `agent` | 本轮用哪个子 Agent：`agent`，`pinned` 表示是请求固定的（工作区 Agent 面板） |
-| `agent_suggestion` | Web 选择「先问我」时返回专项研究员 `agents`、研究问题 `question` 和用户消息 `message_id`。确认后调用 `POST /research-workspaces/by-chat/{conversation_id}/runs` |
+| `agent_suggestion` | Web 或原生端选择询问模式时返回专项研究员 `agents`、研究问题 `question` 和用户消息 `message_id`。确认后调用 `POST /research-workspaces/by-chat/{conversation_id}/runs` |
 | `token` | 回答文字片段 |
 | `token_reset` | 撤回刚才的片段：模型写了几个字后决定去调工具 |
 | `tool_start` / `tool_end` | 工具开始 / 结束，带工具名；前端按工具名显示中英文进度文案 |
@@ -138,7 +140,7 @@ Web 工作区里，已有综合结论的已完成或部分完成轮次可以选�
 
 手动发起的研究（`POST /research-workspaces/{id}/runs`）可选两类研究员，每轮最多 `MAX_RUN_AGENTS`（5）位：`AGENT_KEYS` 里的五位工作区研究员走 `tools_for` + `agent_prompt`；`SPECIALIST_AGENTS`（valuation / earnings / smart_money / macro / buzz）走聊天专项的 `AGENT_PROMPTS` 和 `tools_for_agent`，手动发起没有数据源和技能设置，所以不过滤工具。从聊天发起的研究只用聊天专项研究员。
 
-团队研究也做第 5 节的数字核对（`research_workspace.check_text`）：每位研究员的笔记对照它自己调用的工具结果，综合结论对照全部研究员的工具结果，先修单位错误再核对，结果存在 `research_agent_results.answer_check` 和 `research_workspace_runs.answer_check`，Web 工作区用 `AnswerCheckNote` 显示。需要迁移 `20261120213000_team_research_answer_check.sql`；没跑迁移时照常保存研究，只是不存核对结果。
+团队研究也做第 5 节的数字核对（`research_workspace.check_text`）：每位研究员的笔记对照它自己调用的工具结果，综合结论对照全部研究员的工具结果，先修单位错误再核对，结果存在 `research_agent_results.answer_check` 和 `research_workspace_runs.answer_check`，Web 和原生工作区用 `AnswerCheckNote` 显示。需要迁移 `20261120213000_team_research_answer_check.sql`；没跑迁移时照常保存研究，只是不存核对结果。
 
 ### 加一个新工具要改的地方
 

@@ -457,99 +457,109 @@ function WatchRow({
     </View>
   );
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${symbol} ${name ?? ""}`}
-      onPress={() => router.push(`/stock/${encodeURIComponent(symbol)}`)}
-      style={({ pressed }) => ({
+    <View
+      style={{
         flexDirection: "row",
         alignItems: "center",
-        gap: desktop ? 16 : 10,
-        minHeight: desktop ? 70 : 56,
-        paddingVertical: 8,
-        borderTopWidth: first && !desktop ? 0 : first ? 0 : 1,
+        gap: desktop ? 16 : 0,
+        borderTopWidth: first ? 0 : 1,
         borderColor: t.border,
-        opacity: pressed ? 0.6 : 1,
-      })}
+      }}
     >
-      <CompanyLogo symbol={symbol} size={phone(32)} />
-      <View style={{ flex: 1, minWidth: 0, gap: desktop ? 3 : 1 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-          <Copy size={desktop ? 15 : 14} bold localize={false}>
-            {symbol}
-          </Copy>
-          {!desktop && chip}
-        </View>
-        {/* Wide windows: the Web's sub-line, the name with its tag beside it. */}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <View style={{ flexShrink: 1 }}>
-            <Copy size={desktop ? 12 : 11} muted lines={1} localize={false}>
-              {name ?? q.data?.name ?? ""}
-            </Copy>
-          </View>
-          {desktop && chip}
-        </View>
-      </View>
-      <View style={{ width: desktop ? 100 : phone(60) }}>
-        <MiniTrend
-          symbol={symbol}
-          range={range}
-          revision={revision}
-          latest={latest}
-        />
-      </View>
-      <View
-        style={{
-          width: desktop ? 100 : phone(100),
-          alignItems: "flex-end",
-          gap: 1,
-        }}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${symbol} ${name ?? ""}`}
+        onPress={() => router.push(`/stock/${encodeURIComponent(symbol)}`)}
+        style={({ pressed }) => ({
+          flexDirection: "row",
+          alignItems: "center",
+          gap: desktop ? 16 : 10,
+          minHeight: desktop ? 70 : 56,
+          paddingVertical: 8,
+          flex: 1,
+          minWidth: 0,
+          opacity: pressed ? 0.6 : 1,
+        })}
       >
-        <Copy size={16} localize={false}>
-          {money(value)}
-        </Copy>
-        <View
-          style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            justifyContent: "flex-end",
-            alignItems: "center",
-            gap: 4,
-          }}
-        >
-          <Copy
-            size={12}
-            bold
-            localize={false}
-            color={
-              move == null ? t.secondary : move < 0 ? t.negative : t.accent
-            }
-          >
-            {move == null ? "—" : signedPercent(move)}
-          </Copy>
-          {/* The Web's session tag: a small neutral badge beside the extended-hours move. */}
-          {latest && latest.session !== "regular" && (
-            <View
-              style={{
-                paddingHorizontal: 4,
-                paddingVertical: 1,
-                borderRadius: 4,
-                backgroundColor: t.tint,
-              }}
-            >
-              <Copy size={10} color={t.secondaryOnTint}>
-                {quoteSessionLabel(latest)}
+        <CompanyLogo symbol={symbol} size={phone(32)} />
+        <View style={{ flex: 1, minWidth: 0, gap: desktop ? 3 : 1 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+            <Copy size={desktop ? 15 : 14} bold localize={false}>
+              {symbol}
+            </Copy>
+            {!desktop && chip}
+          </View>
+          {/* Wide windows: the Web's sub-line, the name with its tag beside it. */}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <View style={{ flexShrink: 1 }}>
+              <Copy size={desktop ? 12 : 11} muted lines={1} localize={false}>
+                {name ?? q.data?.name ?? ""}
               </Copy>
             </View>
-          )}
+            {desktop && chip}
+          </View>
         </View>
-      </View>
+        <View style={{ width: desktop ? 100 : phone(60) }}>
+          <MiniTrend
+            symbol={symbol}
+            range={range}
+            revision={revision}
+            latest={latest}
+          />
+        </View>
+        <View
+          style={{
+            width: desktop ? 100 : phone(100),
+            alignItems: "flex-end",
+            gap: 1,
+          }}
+        >
+          <Copy size={16} localize={false}>
+            {money(value)}
+          </Copy>
+          <View
+            style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              justifyContent: "flex-end",
+              alignItems: "center",
+              gap: 4,
+            }}
+          >
+            <Copy
+              size={12}
+              bold
+              localize={false}
+              color={
+                move == null ? t.secondary : move < 0 ? t.negative : t.accent
+              }
+            >
+              {move == null ? "—" : signedPercent(move)}
+            </Copy>
+            {/* The Web's session tag: a small neutral badge beside the extended-hours move. */}
+            {latest && latest.session !== "regular" && (
+              <View
+                style={{
+                  paddingHorizontal: 4,
+                  paddingVertical: 1,
+                  borderRadius: 4,
+                  backgroundColor: t.tint,
+                }}
+              >
+                <Copy size={10} color={t.secondaryOnTint}>
+                  {quoteSessionLabel(latest)}
+                </Copy>
+              </View>
+            )}
+          </View>
+        </View>
+      </Pressable>
       {desktop && (
         <View style={{ width: 36, alignItems: "center" }}>
           <StarButton symbol={symbol} />
         </View>
       )}
-    </Pressable>
+    </View>
   );
 }
 

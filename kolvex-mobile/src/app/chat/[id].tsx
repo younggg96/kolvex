@@ -1,3 +1,19 @@
+import {
+  savedWorkspaceLink,
+  groupSources,
+  sourceGroups,
+  researchTickers,
+} from "../../lib/chatResearch";
+import { useAssistant, agentName } from "../../components/AssistantPreferences";
+import { AnswerCheckNote } from "../../components/ResearchComparison";
+import { workspaceErrorText, TOOL_NAMES } from "../../components/Workspace";
+import { allowedAgents } from "../../lib/aiAssistantSettings";
+import {
+  startChatResearch,
+  workspaceErrorCode,
+  isChatAgent,
+  type ChatResearchRequest,
+} from "../../lib/researchWorkspaceApi";
 import { findSymbols } from "../../lib/stockMentions";
 import { useChatWorkspace } from "../../components/ChatWorkspace";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -28,7 +44,7 @@ import { useResource } from "../../lib/useResource";
 import { parseSkills } from "../../lib/chatSkills";
 import { FreeQuotaError } from "../../lib/freeAllowance";
 import { formatTokens, type TokenUsage } from "../../lib/tokenUsage";
-import { sendChat } from "../../lib/stream";
+import { sendChat, TeamLaunchError } from "../../lib/stream";
 import type { Conversation, WebSource } from "../../lib/contentTypes";
 import { isSavedMessageId, type ShareCard } from "../../lib/contentShare";
 import { visibleQuestion } from "../../lib/pageEvidence";
@@ -88,6 +104,33 @@ function Room() {
   const market = useResource(`context:${ticker}`, (signal) =>
     ticker && !demoMode ? quote(ticker, signal) : Promise.resolve(null),
   );
+  const assistant = useAssistant();
+  const [offer, setOffer] = useState<ChatResearchRequest>();
+  const [receipt, setReceipt] = useState<{ workspace: string; run: string }>();
+  const [autoMessage, setAutoMessage] = useState<string>();
+  const [launchError, setLaunchError] = useState<string>();
+  const [launching, setLaunching] = useState(false);
+  const launchLock = useRef(false);
+  async function confirm() {
+    if (!offer || launchLock.current) return;
+    launchLock.current = true;
+    setLaunching(true);
+    setLaunchError(undefined);
+    try {
+      const next = await startChatResearch(id, user, offer);
+      if (alive.current) {
+        setOffer(undefined);
+        setReceipt({ workspace: next.workspace_id, run: next.id });
+        workspace.refresh();
+      }
+    } catch (e) {
+      if (alive.current)
+        setLaunchError(workspaceErrorText(workspaceErrorCode(e)));
+    } finally {
+      launchLock.current = false;
+      if (alive.current) setLaunching(false);
+    }
+  }
   const [model, setModel] = useState(
     typeof params.model === "string" ? params.model : "",
   );
@@ -98,7 +141,10 @@ function Room() {
       ? params.sources.split(",")
       : ["plaid", "portfolio", "web"],
   );
-  const [skills, setSkills] = useState(() => parseSkills(params.skills));
+  const [customSkills, setSkills] = useState(() =>
+    typeof params.skills === "string" ? parseSkills(params.skills) : undefined,
+  );
+  const skills = customSkills ?? assistant.settings.defaultSkills;
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [recovering, setRecovering] = useState(false);
@@ -166,6 +212,8 @@ function Room() {
     const content = (again ?? input).trim();
     if (
       action.current ||
+      launchLock.current ||
+      !assistant.ready ||
       (uncertain && again === undefined) ||
       !content ||
       content.length > 100000
@@ -184,7 +232,12 @@ function Room() {
     setPartial("");
     setError(undefined);
     setSent(content);
+    setOffer(undefined);
+    setReceipt(undefined);
+    setAutoMessage(undefined);
+    setLaunchError(undefined);
     setStatus("正在连接研究助手…");
+    const tickers = researchTickers(content, data?.messages ?? [], ticker);
     const context =
       attach && market.data
         ? JSON.stringify({
@@ -216,13 +269,54 @@ function Room() {
                 } as Record<string, string>
               )[event.stage ?? ""] ?? "正在研究…",
             );
-          if (event.type === "tool_start") setStatus("正在查询资料…");
+          if (event.type === "agent" && isChatAgent(event.agent))
+            setStatus(text(agentName(event.agent)));
+          if (event.type === "tool_start")
+            setStatus(
+              text(
+                event.tool && TOOL_NAMES[event.tool]
+                  ? TOOL_NAMES[event.tool]
+                  : "正在查询资料…",
+              ),
+            );
+          if (
+            event.type === "agent_suggestion" &&
+            assistant.settings.multiAgent === "ask" &&
+            event.message_id &&
+            event.question !== undefined
+          ) {
+            const allowed = allowedAgents(assistant.settings, skills);
+            const agents = [...new Set(event.agents?.filter(isChatAgent))]
+              .filter((a) => allowed.includes(a))
+              .slice(0, assistant.settings.maxAgents);
+            const symbols = findSymbols(event.question);
+            if (agents.length >= 2)
+              setOffer({
+                message_id: event.message_id,
+                question: event.question,
+                agents,
+                model,
+                skills,
+                sources,
+                context,
+                tickers: symbols.length ? symbols.slice(0, 10) : tickers,
+              });
+          }
+          if (event.type === "done" && event.workspace_id && event.run_id) {
+            setAutoMessage(event.message_id);
+            setReceipt({ workspace: event.workspace_id, run: event.run_id });
+            workspace.refresh();
+          }
           if (event.type === "done" && event.content) setPartial(event.content);
         },
-        context,
-        sources,
-        model,
-        skills,
+        {
+          context,
+          sources,
+          model,
+          skills,
+          settings: assistant.settings,
+          tickers,
+        },
       );
       // Reconcile the authoritative history before re-enabling Send. A stream's
       // done event may not guarantee that every storage write succeeded.
@@ -238,7 +332,9 @@ function Room() {
       if (alive.current) {
         setUncertain(true);
         // The weekly free allowance: say so, and re-read which models are still usable.
-        if (failure instanceof FreeQuotaError) {
+        if (failure instanceof TeamLaunchError)
+          setError(workspaceErrorText(failure.message));
+        else if (failure instanceof FreeQuotaError) {
           setProvidersRevision((value) => value + 1);
           setError(failure.message);
         } else
@@ -269,7 +365,12 @@ function Room() {
   const opening = useRef(false);
   const sendOpening = useEffectEvent((question: string) => void send(question));
   useEffect(() => {
-    if (opening.current || !resource.data || typeof params.q !== "string")
+    if (
+      !assistant.ready ||
+      opening.current ||
+      !resource.data ||
+      typeof params.q !== "string"
+    )
       return;
     const question = params.q;
     const empty = !resource.data.messages.length;
@@ -279,7 +380,7 @@ function Room() {
       if (empty) sendOpening(question);
     }, 0);
     return () => clearTimeout(timer);
-  }, [resource.data, params.q]);
+  }, [resource.data, params.q, assistant.ready]);
   const timeOf = (iso?: string) =>
     iso
       ? new Date(iso).toLocaleTimeString(locale === "en" ? "en-US" : "zh-CN", {
@@ -407,17 +508,59 @@ function Room() {
                     : undefined
                 }
               >
-                <TextBody
-                  text={message.content}
+                <SavedAnswer
+                  content={message.content}
                   symbols={knownSymbols}
-                  size={MESSAGE_SIZE}
+                  run={autoMessage === message.id ? receipt?.run : undefined}
                 />
+                <AnswerCheckNote check={message.answer_check} />
                 {!!message.web_sources?.length && (
                   <Sources sources={message.web_sources} />
                 )}
               </Answer>
             ),
           )}
+        {receipt &&
+          !data?.messages.some(
+            (m) => m.id === autoMessage && savedWorkspaceLink(m.content),
+          ) && (
+            <Button
+              onPress={() =>
+                router.push({
+                  pathname: "/workspace/[id]",
+                  params: { id: receipt.workspace, run: receipt.run },
+                })
+              }
+            >
+              查看研究进度和结果
+            </Button>
+          )}
+        {offer && !busy && !uncertain && (
+          <Glass style={{ padding: 14, gap: 10 }}>
+            <Copy bold>交给研究团队？</Copy>
+            <Copy muted localize={false}>
+              {offer.agents.map((a) => text(agentName(a))).join(" · ")}
+            </Copy>
+            <Copy localize={false}>{offer.question}</Copy>
+            {!!launchError && <Failure message={launchError} />}
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              <Button
+                size="sm"
+                disabled={launching}
+                onPress={() => void confirm()}
+              >
+                {launching ? "正在启动…" : "启动团队研究"}
+              </Button>
+              <Button
+                size="sm"
+                disabled={launching}
+                onPress={() => setOffer(undefined)}
+              >
+                暂不启动
+              </Button>
+            </View>
+          </Glass>
+        )}
         {(() => {
           // Only the latest answer offers follow-ups, and only while nothing else is in flight.
           const visible = (data?.messages ?? []).filter(
@@ -495,7 +638,7 @@ function Room() {
             onSend={() => void send()}
             onStop={() => action.current?.abort()}
             busy={busy}
-            disabled={!data || recovering}
+            disabled={!assistant.ready || !data || recovering || launching}
             skills={skills}
             onSkills={setSkills}
             model={model}
@@ -552,34 +695,49 @@ function Sources({ sources }: { sources: WebSource[] }) {
         <Copy size={13} muted>{`${links.length} 个来源`}</Copy>
       </Pressable>
       {open &&
-        links.map((source) => (
-          <Pressable
-            key={source.url}
-            accessibilityRole="link"
-            accessibilityLabel={`${source.title} ${source.domain}`}
-            onPress={() =>
-              void Linking.openURL(source.url)
-                .then(() => setLinkError(false))
-                .catch(() => setLinkError(true))
-            }
-            style={({ pressed }) => ({
-              minHeight: 44,
-              justifyContent: "center",
-              paddingVertical: 6,
-              borderTopWidth: 1,
-              borderColor: t.border,
-              opacity: pressed ? 0.6 : 1,
-            })}
+        groupSources(links).map(({ tool, query, items }) => (
+          <View
+            key={JSON.stringify([tool, query])}
+            style={{ gap: 4, marginTop: 8 }}
           >
-            <Copy size={14} localize={false} lines={2}>
-              {source.title}
+            <Copy bold size={13} localize={!query}>
+              {query || sourceGroups[tool] || sourceGroups.other}
             </Copy>
-            <Copy size={12} muted localize={false}>
-              {source.published_date
-                ? `${source.domain} · ${source.published_date.slice(0, 10)}`
-                : source.domain}
-            </Copy>
-          </Pressable>
+            {items.map((source, index) => (
+              <Pressable
+                key={JSON.stringify([source.url, index])}
+                accessibilityRole="link"
+                accessibilityLabel={`${source.title} ${source.domain}`}
+                onPress={() =>
+                  void Linking.openURL(source.url)
+                    .then(() => setLinkError(false))
+                    .catch(() => setLinkError(true))
+                }
+                style={({ pressed }) => ({
+                  minHeight: 44,
+                  justifyContent: "center",
+                  paddingVertical: 6,
+                  borderTopWidth: 1,
+                  borderColor: t.border,
+                  opacity: pressed ? 0.6 : 1,
+                })}
+              >
+                <Copy size={14} localize={false} lines={2}>
+                  {source.title}
+                </Copy>
+                <Copy size={12} muted localize={false}>
+                  {source.published_date
+                    ? `${source.domain} · ${source.published_date.slice(0, 10)}`
+                    : source.domain}
+                </Copy>
+                {!!source.snippet && (
+                  <Copy size={13} muted localize={false} lines={3}>
+                    {source.snippet}
+                  </Copy>
+                )}
+              </Pressable>
+            ))}
+          </View>
         ))}
       {linkError && <Failure message="无法打开链接" />}
     </View>
@@ -740,6 +898,40 @@ function Answer({
         ) : null}
       </View>
       {children}
+    </View>
+  );
+}
+
+function SavedAnswer({
+  content,
+  symbols,
+  run,
+}: {
+  content: string;
+  symbols: string[];
+  run?: string;
+}) {
+  const link = savedWorkspaceLink(content);
+  if (!link)
+    return <TextBody text={content} symbols={symbols} size={MESSAGE_SIZE} />;
+  return (
+    <View style={{ gap: 8 }}>
+      {!!link.intro && (
+        <Copy size={MESSAGE_SIZE} localize={false}>
+          {link.intro}
+        </Copy>
+      )}
+      <Button
+        size="sm"
+        onPress={() =>
+          router.push({
+            pathname: "/workspace/[id]",
+            params: { id: link.id, ...(run ? { run } : {}) },
+          })
+        }
+      >
+        {link.label}
+      </Button>
     </View>
   );
 }

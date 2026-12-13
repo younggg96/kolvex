@@ -1,3 +1,4 @@
+import { StockEarningsReview } from "./StockEarningsReview";
 import { useState } from "react";
 import { CardsSkeleton, ChartCardSkeleton, ChipsSkeleton } from "./Skeletons";
 import { ScrollView, View } from "react-native";
@@ -442,7 +443,15 @@ function ViewlessBar({
     </>
   );
 }
-export function Earnings({ symbol }: { symbol: string }) {
+export function Earnings({
+  symbol,
+  currency,
+  review,
+}: {
+  symbol: string;
+  currency?: string;
+  review?: boolean;
+}) {
   const theme = useTheme();
   const resource = useResource(symbol, (signal) =>
     apiRequest<EarningsData>(`/market/earnings/${encodeURIComponent(symbol)}`, {
@@ -452,6 +461,13 @@ export function Earnings({ symbol }: { symbol: string }) {
   const rows = resource.data ? earningsRows(resource.data) : [];
   return (
     <View style={{ gap: 16 }}>
+      {review && resource.data && (
+        <StockEarningsReview
+          symbol={symbol}
+          currency={currency}
+          data={resource.data}
+        />
+      )}
       <Section
         title="盈利与预期"
         note="每股收益 · 币种及会计口径以原始财报为准"
@@ -496,7 +512,9 @@ export function Earnings({ symbol }: { symbol: string }) {
                       : outcome.kind === "miss"
                         ? "低于预期"
                         : "符合预期"
-                    : "待公布"}
+                    : finite(row.actual)
+                      ? "已公布"
+                      : "待公布"}
                 </Copy>
               </View>
               <Copy size={type.body}>

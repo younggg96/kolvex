@@ -1,21 +1,20 @@
 // The Web's desktop sidebar (components/layout/Sidebar.tsx) for wide windows: the
 // wordmark, the AI chat call to action and Search over a rule, then the pages grouped by
 // what the user is doing (KOL opinions with one row per source), and the account card
-// at the foot. It replaces the tab bar and the ≡ drawer; on the chat page the chat
-// history follows the menu, as it does in the drawer.
+// at the foot. It replaces the tab bar and the ≡ drawer; past chats open from the chat
+// page's own history sheet, as on the Web.
+import { useContext } from "react";
 import { Image, Pressable, ScrollView, View } from "react-native";
 import { router, useGlobalSearchParams, usePathname } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { profile } from "../lib/contentApi";
 import { useText } from "../lib/i18n";
-import { SIDEBAR_WIDTH } from "../lib/layout";
+import { DesktopSidebarWidth } from "../lib/layout";
 import { useResource } from "../lib/useResource";
 import { useTheme } from "../lib/theme";
 import { useAuth } from "../state/Auth";
 import { ADMIN, ITEMS, OPINION_SOURCES, type Item } from "../lib/menuItems";
-import { ChatHistoryList } from "./ChatHistoryDrawer";
-import ChatGlassButton from "./native/ChatGlassButton";
 import { PlatformIcon } from "./PlatformIcon";
 import { Copy } from "./UI";
 
@@ -23,6 +22,7 @@ const WORDMARK = {
   light: require("../../assets/brand/kolvex-wordmark-light.png"),
   dark: require("../../assets/brand/kolvex-wordmark-dark.png"),
   aspect: 480 / 125,
+  icon: require("../../assets/brand/kolvex-icon-small.png"),
 };
 
 /** The tab pages: reached by switching tabs, never pushed. */
@@ -47,6 +47,24 @@ const MARKETS: Item = {
   label: "行情",
   icon: { ios: "chart.bar", android: "bar_chart", web: "bar_chart" },
 };
+const CHART: Item = {
+  href: "/chart",
+  label: "看盘",
+  icon: {
+    ios: "chart.xyaxis.line",
+    android: "candlestick_chart",
+    web: "candlestick_chart",
+  },
+};
+const MARKET_RISK: Item = {
+  href: "/market-risk",
+  label: "市场风险指标",
+  icon: {
+    ios: "gauge.with.dots.needle.50percent",
+    android: "speed",
+    web: "speed",
+  },
+};
 const OPINIONS: Item = {
   href: "/opinions",
   label: "KOL 观点",
@@ -66,15 +84,19 @@ const pick = (...hrefs: string[]) =>
 
 // The Web's NAV_GROUPS, holding only the pages this app has.
 const GROUPS: { title: string; items: Item[] }[] = [
-  { title: "盯盘", items: [MARKETS, ...pick("/watchlist")] },
+  { title: "盯盘", items: [MARKETS, CHART, ...pick("/watchlist")] },
   {
     title: "资讯",
     items: [...pick("/briefs", "/news", "/person-updates"), OPINIONS],
   },
   {
     title: "资金动向",
-    items: pick("/superinvestors", "/congress-trades", "/options-activity"),
+    items: [
+      ...pick("/superinvestors", "/congress-trades", "/options-activity"),
+      MARKET_RISK,
+    ],
   },
+  { title: "交易", items: pick("/trade-os") },
   { title: "AI 研究", items: pick("/workspaces", "/research") },
   {
     title: "组合与模拟",
@@ -96,7 +118,14 @@ function go(pathname: string, href: string) {
   else router.replace(href as never);
 }
 
-export function DesktopSidebar() {
+export function DesktopSidebar({
+  collapsed,
+  onToggle,
+}: {
+  collapsed: boolean;
+  onToggle: () => void;
+}) {
+  const width = useContext(DesktopSidebarWidth);
   const t = useTheme();
   const text = useText();
   const insets = useSafeAreaInsets();
@@ -113,37 +142,45 @@ export function DesktopSidebar() {
   const name =
     me?.full_name || me?.username || me?.email || session?.user.email || "";
   const email = me?.email || session?.user.email || "";
-  const chat = pathname === "/chat";
   const onOpinions = isActive(pathname, OPINIONS.href);
   const onSettings = isActive(pathname, "/settings");
 
   const groups = (
-    <View style={{ gap: 24 }}>
+    <View style={{ gap: collapsed ? 12 : 24 }}>
       {GROUPS.map((group) => (
         <View key={group.title} style={{ gap: 2 }}>
-          <View
-            style={{ height: 24, justifyContent: "center", paddingLeft: 8 }}
-          >
-            <Copy size={11} bold muted>
-              {group.title}
-            </Copy>
-          </View>
+          {!collapsed && (
+            <View
+              style={{ height: 24, justifyContent: "center", paddingLeft: 8 }}
+            >
+              <Copy size={11} bold muted>
+                {group.title}
+              </Copy>
+            </View>
+          )}
           {group.items.map((item) =>
             item === OPINIONS ? (
               <View key={item.href} style={{ gap: 2 }}>
                 {/* The parent marks its section; the source row carries the fill. */}
-                <Row
-                  item={item}
-                  active={false}
-                  strong={onOpinions}
-                  onPress={() => go(pathname, item.href)}
-                />
+                {!collapsed && (
+                  <Row
+                    item={item}
+                    active={false}
+                    strong={onOpinions}
+                    onPress={() =>
+                      router.navigate({
+                        pathname: "/opinions",
+                        params: { source: "youtube", view: "posts" },
+                      })
+                    }
+                  />
+                )}
                 <View
                   style={{
-                    marginLeft: 20,
-                    marginTop: 2,
-                    paddingLeft: 12,
-                    borderLeftWidth: 1,
+                    marginLeft: collapsed ? 0 : 20,
+                    marginTop: collapsed ? 0 : 2,
+                    paddingLeft: collapsed ? 0 : 12,
+                    borderLeftWidth: collapsed ? 0 : 1,
                     borderLeftColor: t.border,
                     gap: 2,
                   }}
@@ -153,11 +190,12 @@ export function DesktopSidebar() {
                       key={key}
                       platform={key}
                       label={label}
+                      collapsed={collapsed}
                       active={onOpinions && source === key}
                       onPress={() =>
                         router.navigate({
                           pathname: "/opinions",
-                          params: { source: key },
+                          params: { source: key, view: "posts" },
                         })
                       }
                     />
@@ -168,6 +206,7 @@ export function DesktopSidebar() {
               <Row
                 key={item.href}
                 item={item}
+                collapsed={collapsed}
                 active={isActive(pathname, item.href)}
                 onPress={() => go(pathname, item.href)}
               />
@@ -182,7 +221,7 @@ export function DesktopSidebar() {
     <View
       accessibilityRole="menu"
       style={{
-        width: SIDEBAR_WIDTH,
+        width,
         borderRightWidth: 1,
         borderRightColor: t.border,
         backgroundColor: t.background,
@@ -192,91 +231,99 @@ export function DesktopSidebar() {
       <View
         style={{
           paddingTop: insets.top + 8,
-          paddingHorizontal: 12,
+          paddingHorizontal: collapsed ? 8 : 12,
           paddingBottom: 12,
           gap: 12,
           borderBottomWidth: 1,
           borderBottomColor: t.border,
         }}
       >
-        <View style={{ paddingVertical: 8, paddingHorizontal: 4 }}>
-          <Image
-            source={t.dark ? WORDMARK.dark : WORDMARK.light}
+        <View
+          style={{
+            flexDirection: collapsed ? "column" : "row",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 4,
+          }}
+        >
+          <Pressable
+            accessibilityRole="link"
             accessibilityLabel="Kolvex"
-            style={{ height: 18, width: 18 * WORDMARK.aspect }}
-            resizeMode="contain"
-          />
+            onPress={() => go(pathname, "/")}
+            style={{ paddingVertical: 4, paddingHorizontal: 4 }}
+          >
+            <Image
+              source={
+                collapsed
+                  ? WORDMARK.icon
+                  : t.dark
+                    ? WORDMARK.dark
+                    : WORDMARK.light
+              }
+              style={{
+                height: collapsed ? 28 : 18,
+                width: collapsed ? 28 : 18 * WORDMARK.aspect,
+                borderRadius: collapsed ? 6 : 0,
+              }}
+              resizeMode="contain"
+              accessibilityElementsHidden
+            />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={text(collapsed ? "展开侧栏" : "折叠侧栏")}
+            accessibilityState={{ expanded: !collapsed }}
+            onPress={onToggle}
+            style={({ pressed }) => ({
+              width: 32,
+              height: 32,
+              borderRadius: 16,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: pressed ? t.wash : "transparent",
+            })}
+          >
+            <SymbolView
+              name={{
+                ios: "sidebar.left",
+                android: "left_panel_close",
+                web: "left_panel_close",
+              }}
+              size={16}
+              tintColor={t.secondary}
+            />
+          </Pressable>
         </View>
         <View style={{ gap: 2 }}>
           <Cta
             label={CHAT.label}
             icon={CHAT.icon}
+            collapsed={collapsed}
             onPress={() => go(pathname, CHAT.href)}
           />
           <Row
             item={SEARCH}
+            collapsed={collapsed}
             active={isActive(pathname, SEARCH.href)}
             onPress={() => go(pathname, SEARCH.href)}
           />
         </View>
       </View>
       <View style={{ flex: 1 }}>
-        {chat && user ? (
-          <ChatHistoryList
-            user={user}
-            topPadding={16}
-            bottomPadding={72}
-            header={
-              <View style={{ gap: 16, paddingBottom: 8 }}>
-                {groups}
-                <View
-                  style={{
-                    height: 1,
-                    marginHorizontal: 8,
-                    backgroundColor: t.border,
-                  }}
-                />
-                <View style={{ paddingHorizontal: 8 }}>
-                  <Copy size={11} bold muted>
-                    历史对话
-                  </Copy>
-                </View>
-              </View>
-            }
-            onOpen={(id) => router.push(`/chat/${encodeURIComponent(id)}`)}
-          />
-        ) : (
-          <ScrollView
-            contentContainerStyle={{
-              paddingHorizontal: 12,
-              paddingVertical: 16,
-            }}
-          >
-            {groups}
-          </ScrollView>
-        )}
-        {chat && (
-          <View style={{ position: "absolute", left: 16, bottom: 12 }}>
-            <ChatGlassButton
-              icon="new"
-              label={text("新建对话")}
-              showLabel
-              onPress={() =>
-                // A new `fresh` key remounts the chat page with an empty composer.
-                router.navigate({
-                  pathname: "/chat",
-                  params: { fresh: String(Date.now()) },
-                })
-              }
-            />
-          </View>
-        )}
+        <ScrollView
+          contentContainerStyle={{
+            paddingHorizontal: collapsed ? 8 : 12,
+            paddingVertical: 16,
+          }}
+        >
+          {groups}
+        </ScrollView>
       </View>
       {/* Fixed bottom: the account card, which is also the way into Settings. */}
       <View
         style={{
           gap: 2,
-          paddingHorizontal: 12,
+          paddingHorizontal: collapsed ? 8 : 12,
           paddingTop: 12,
           paddingBottom: Math.max(12, insets.bottom),
           borderTopWidth: 1,
@@ -286,6 +333,7 @@ export function DesktopSidebar() {
         {me?.is_admin && (
           <Row
             item={ADMIN}
+            collapsed={collapsed}
             active={isActive(pathname, ADMIN.href)}
             onPress={() => go(pathname, ADMIN.href)}
           />
@@ -301,7 +349,8 @@ export function DesktopSidebar() {
               alignItems: "center",
               gap: 10,
               minHeight: 48,
-              paddingHorizontal: 8,
+              justifyContent: collapsed ? "center" : undefined,
+              paddingHorizontal: collapsed ? 0 : 8,
               borderRadius: 12,
               backgroundColor: onSettings
                 ? t.tint
@@ -332,26 +381,30 @@ export function DesktopSidebar() {
                 </Copy>
               </View>
             )}
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Copy size={14} bold lines={1} localize={false}>
-                {name}
-              </Copy>
-              {/* The Web's account card: the name over the sign-in email. */}
-              {!!email && email !== name && (
-                <Copy size={12} muted lines={1} localize={false}>
-                  {email}
-                </Copy>
-              )}
-            </View>
-            <SymbolView
-              name={{
-                ios: "chevron.right",
-                android: "chevron_right",
-                web: "chevron_right",
-              }}
-              size={12}
-              tintColor={t.secondary}
-            />
+            {!collapsed && (
+              <>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Copy size={14} bold lines={1} localize={false}>
+                    {name}
+                  </Copy>
+                  {/* The Web's account card: the name over the sign-in email. */}
+                  {!!email && email !== name && (
+                    <Copy size={12} muted lines={1} localize={false}>
+                      {email}
+                    </Copy>
+                  )}
+                </View>
+                <SymbolView
+                  name={{
+                    ios: "chevron.right",
+                    android: "chevron_right",
+                    web: "chevron_right",
+                  }}
+                  size={12}
+                  tintColor={t.secondary}
+                />
+              </>
+            )}
           </Pressable>
         )}
       </View>
@@ -363,10 +416,12 @@ export function DesktopSidebar() {
 function Cta({
   label,
   icon,
+  collapsed,
   onPress,
 }: {
   label: string;
   icon: Item["icon"];
+  collapsed: boolean;
   onPress: () => void;
 }) {
   const t = useTheme();
@@ -381,7 +436,8 @@ function Cta({
         alignItems: "center",
         gap: 12,
         height: 44,
-        paddingHorizontal: 12,
+        justifyContent: collapsed ? "center" : undefined,
+        paddingHorizontal: collapsed ? 0 : 12,
         marginBottom: 6,
         borderRadius: 10,
         backgroundColor: t.thumb,
@@ -389,20 +445,24 @@ function Cta({
       })}
     >
       <SymbolView name={icon} size={18} tintColor={t.onThumb} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Copy size={14} bold lines={1} color={t.onThumb}>
-          {label}
-        </Copy>
-      </View>
-      <SymbolView
-        name={{
-          ios: "arrow.right",
-          android: "arrow_forward",
-          web: "arrow_forward",
-        }}
-        size={14}
-        tintColor={t.onThumb}
-      />
+      {!collapsed && (
+        <>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Copy size={14} bold lines={1} color={t.onThumb}>
+              {label}
+            </Copy>
+          </View>
+          <SymbolView
+            name={{
+              ios: "arrow.right",
+              android: "arrow_forward",
+              web: "arrow_forward",
+            }}
+            size={14}
+            tintColor={t.onThumb}
+          />
+        </>
+      )}
     </Pressable>
   );
 }
@@ -410,11 +470,13 @@ function Cta({
 function Row({
   item,
   active,
+  collapsed = false,
   strong = false,
   onPress,
 }: {
   item: Item;
   active: boolean;
+  collapsed?: boolean;
   /** Bold without the fill: a parent whose child row is the page on show. */
   strong?: boolean;
   onPress: () => void;
@@ -433,7 +495,8 @@ function Row({
         alignItems: "center",
         gap: 8,
         height: 36,
-        paddingHorizontal: 8,
+        justifyContent: collapsed ? "center" : undefined,
+        paddingHorizontal: collapsed ? 0 : 8,
         borderRadius: 18,
         backgroundColor: active ? t.tint : pressed ? t.wash : "transparent",
       })}
@@ -443,11 +506,13 @@ function Row({
         size={16}
         tintColor={on ? t.text : t.secondary}
       />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Copy size={14} bold={on} lines={1} color={on ? t.text : t.secondary}>
-          {item.label}
-        </Copy>
-      </View>
+      {!collapsed && (
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Copy size={14} bold={on} lines={1} color={on ? t.text : t.secondary}>
+            {item.label}
+          </Copy>
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -457,11 +522,13 @@ function SubRow({
   platform,
   label,
   active,
+  collapsed,
   onPress,
 }: {
   platform: (typeof OPINION_SOURCES)[number][0];
   label: string;
   active: boolean;
+  collapsed: boolean;
   onPress: () => void;
 }) {
   const t = useTheme();
@@ -478,7 +545,8 @@ function SubRow({
         alignItems: "center",
         gap: 8,
         height: 32,
-        paddingHorizontal: 8,
+        justifyContent: collapsed ? "center" : undefined,
+        paddingHorizontal: collapsed ? 0 : 8,
         borderRadius: 16,
         backgroundColor: active ? t.tint : pressed ? t.wash : "transparent",
       })}
@@ -492,9 +560,11 @@ function SubRow({
       ) : (
         <PlatformIcon platform={platform} size={14} color={color} />
       )}
-      <Copy size={13} bold={active} lines={1} color={color}>
-        {label}
-      </Copy>
+      {!collapsed && (
+        <Copy size={13} bold={active} lines={1} color={color}>
+          {label}
+        </Copy>
+      )}
     </Pressable>
   );
 }

@@ -1,3 +1,4 @@
+import type { AnswerCheck } from "./contentTypes";
 // Types and ticker parsing follow the Web's lib/researchWorkspaceApi.ts. The app calls
 // FastAPI directly with the account's session instead of the Next.js proxy.
 import { ApiError, apiRequest } from "./http";
@@ -9,22 +10,48 @@ export const RESEARCH_AGENTS = [
   "creators",
   "portfolio",
 ] as const;
-export type ResearchAgent = (typeof RESEARCH_AGENTS)[number];
-export type RunAgent =
-  | ResearchAgent
-  | "financial"
-  | "earnings"
-  | "macro"
-  | "smart_money"
-  | "valuation"
-  | "buzz"
-  | "paper_review";
+/** Chat specialists a manual run can add; they keep their chat prompt and tools (backend SPECIALIST_AGENTS). */
+export const SPECIALIST_RESEARCH_AGENTS = [
+  "valuation",
+  "earnings",
+  "smart_money",
+  "macro",
+  "buzz",
+] as const;
+/** Researchers in one manual run (backend MAX_RUN_AGENTS). */
+export const MAX_RESEARCH_AGENTS = 5;
+export type ResearchAgent =
+  | (typeof RESEARCH_AGENTS)[number]
+  | (typeof SPECIALIST_RESEARCH_AGENTS)[number];
 export const DEFAULT_RESEARCH_AGENTS: ResearchAgent[] = [
   "market",
   "fundamentals",
   "news",
   "creators",
 ];
+
+/** Chat sub-agents (backend app/agent/agents.py). A workspace chat bound to one is its panel. */
+export const CHAT_AGENTS = [
+  "financial",
+  "valuation",
+  "earnings",
+  "smart_money",
+  "creators",
+  "buzz",
+  "macro",
+  "portfolio",
+  "paper_review",
+  "research",
+] as const;
+export type ChatAgent = (typeof CHAT_AGENTS)[number];
+export type RunAgent = ResearchAgent | Exclude<ChatAgent, "research">;
+
+export function isChatAgent(value: unknown): value is ChatAgent {
+  return (
+    typeof value === "string" &&
+    (CHAT_AGENTS as readonly string[]).includes(value)
+  );
+}
 
 export type Stance = "bullish" | "bearish" | "neutral" | "mixed";
 export type RunStatus = "running" | "completed" | "partial" | "failed";
@@ -56,6 +83,7 @@ export interface AgentResult {
   stance: Stance | null;
   confidence: number | null;
   tools_used: string[];
+  answer_check?: AnswerCheck | null;
   error: string | null;
   started_at: string | null;
   completed_at: string | null;
@@ -70,6 +98,7 @@ export interface ResearchRun {
   model_id: string | null;
   synthesis: string | null;
   stance: Stance | null;
+  answer_check?: AnswerCheck | null;
   error: string | null;
   started_at: string;
   completed_at: string | null;
@@ -158,10 +187,11 @@ export const attachChat = (
   workspaceId: string,
   conversationId: string,
   user: string,
+  agent?: ChatAgent,
 ) =>
   request(`/${encodeURIComponent(workspaceId)}/chats`, user, {
     method: "POST",
-    body: { conversation_id: conversationId },
+    body: { conversation_id: conversationId, agent },
   });
 export const startRun = (
   workspaceId: string,
@@ -201,3 +231,25 @@ export const detachChat = (conversationId: string, user: string) =>
   request(`/chats/${encodeURIComponent(conversationId)}`, user, {
     method: "DELETE",
   });
+
+export interface ChatResearchRequest {
+  message_id: string;
+  question: string;
+  agents: ChatAgent[];
+  model?: string;
+  sources?: string[];
+  skills?: string[];
+  context?: string;
+  tickers: string[];
+}
+
+export function startChatResearch(
+  id: string,
+  user: string,
+  body: ChatResearchRequest,
+) {
+  return request<ResearchRun>(`/by-chat/${encodeURIComponent(id)}/runs`, user, {
+    method: "POST",
+    body,
+  });
+}

@@ -7,6 +7,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Linking, Pressable, View, type LayoutChangeEvent } from "react-native";
 import { SymbolView } from "expo-symbols";
+import { router } from "expo-router";
 import Svg, {
   Circle,
   Line,
@@ -15,7 +16,7 @@ import Svg, {
   Text as SvgText,
 } from "react-native-svg";
 import { signedPercent } from "../lib/format";
-import { apiRequest } from "../lib/http";
+import { apiRequest, ApiError } from "../lib/http";
 import { useText } from "../lib/i18n";
 import { safeExternal } from "../lib/links";
 import { useTheme } from "../lib/theme";
@@ -614,6 +615,166 @@ function TrendChart({
           ) : null}
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/** Latest sentiment digest on the wide Markets overview. */
+export function KolSentimentCard({ revision }: { revision: number }) {
+  const t = useTheme();
+  const { locale } = usePreferences();
+  const lang = locale === "en" ? "en" : "zh";
+  const [platform, setPlatform] = useState<SentimentPlatform>("x");
+  const colors = useStanceColors();
+  const resource = useResource(
+    `${platform}-sentiment-days:${revision}`,
+    async (signal) => {
+      try {
+        return await SOURCES[platform].readDays(signal);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return [];
+        throw error;
+      }
+    },
+    20_000,
+    { cache: true },
+  );
+  const day = resource.data?.reduce<XhsDaySummary | undefined>(
+    (latest, item) =>
+      !latest || item.date_pt > latest.date_pt ? item : latest,
+    undefined,
+  );
+  const counts = day?.sentiment.all;
+  const total = counts ? countsTotal(counts) : 0;
+  const bearish =
+    counts && total ? Math.round((negativeCount(counts) / total) * 100) : 0;
+  const dominant = counts ? dominantStance(counts) : null;
+  const shares = counts ? stanceShares(counts) : null;
+  const open = () =>
+    router.navigate({
+      pathname: "/opinions",
+      params: { source: platform, view: "sentiment" },
+    });
+
+  return (
+    <View style={{ gap: 12 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
+        <Copy size={18} bold>
+          KOL 指标
+        </Copy>
+        <GlassIconButton
+          icon="arrow.up.right"
+          label="查看情绪详情"
+          onPress={open}
+        />
+      </View>
+      <Glass clear style={{ padding: 16, gap: 12 }}>
+        <Filters
+          size="sm"
+          stretch
+          values={[
+            ["x", "X"],
+            ["xhs", "小红书"],
+          ]}
+          value={platform}
+          onChange={(value) => setPlatform(value as SentimentPlatform)}
+        />
+        {!!resource.error && (
+          <Failure
+            message={
+              day
+                ? "暂时无法刷新，正在显示上次读取的数据。"
+                : "暂时无法加载 KOL 情绪。"
+            }
+            retry={resource.refresh}
+          />
+        )}
+        {resource.loading && !resource.data && (
+          <LoadingStatus label="正在加载 KOL 情绪">
+            <Skeleton height={100} />
+          </LoadingStatus>
+        )}
+        {day && counts && shares ? (
+          <>
+            <View
+              style={{
+                flexDirection: "row",
+                justifyContent: "space-between",
+                alignItems: "baseline",
+                flexWrap: "wrap",
+                gap: 4,
+              }}
+            >
+              {dominant ? (
+                <Copy
+                  size={24}
+                  bold
+                  localize={false}
+                  color={colors.text[dominant]}
+                >
+                  {stanceLabel(dominant, lang)}
+                </Copy>
+              ) : (
+                <Copy size={20} bold>
+                  没有单一倾向
+                </Copy>
+              )}
+              <Copy size={12} muted localize={false}>
+                {formatPtDate(day.date_pt, lang, false)}
+              </Copy>
+            </View>
+            <Copy
+              size={13}
+              muted
+            >{`恐慌 + 看空 ${bearish}% · 共 ${new Intl.NumberFormat(lang === "en" ? "en-US" : "zh-CN").format(total)} 条`}</Copy>
+            <StanceBar counts={counts} />
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+              {XHS_STANCES.map(({ key }) => (
+                <View
+                  key={key}
+                  style={{
+                    flexBasis: "46%",
+                    flexGrow: 1,
+                    flexDirection: "row",
+                    gap: 5,
+                    alignItems: "center",
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 7,
+                      height: 7,
+                      borderRadius: 4,
+                      backgroundColor: colors.fill[key],
+                    }}
+                  />
+                  <Copy size={11} localize={false}>
+                    {stanceLabel(key, lang)}
+                  </Copy>
+                  <Copy
+                    size={11}
+                    muted
+                    localize={false}
+                  >{`${shares[key]}%`}</Copy>
+                </View>
+              ))}
+            </View>
+          </>
+        ) : (
+          !resource.loading &&
+          !resource.error && (
+            <Copy size={13} color={t.secondary}>
+              暂无情绪数据。
+            </Copy>
+          )
+        )}
+      </Glass>
     </View>
   );
 }

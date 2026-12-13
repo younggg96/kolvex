@@ -1,50 +1,23 @@
-// The Web's MarketRiskCard (components/decision/MarketRiskCard.tsx): the market stress
-// score, its level and stage, for the Markets rail. The app has no market risk page yet,
-// so the card has no link out.
+import { router } from "expo-router";
 import { View } from "react-native";
 import { withSign } from "../lib/format";
-import { apiRequest } from "../lib/http";
+import {
+  marketRiskLatest,
+  RISK_LEVEL_LABELS,
+  RISK_STAGE_LABELS,
+  type RiskLevel,
+  type RiskStage,
+} from "../lib/marketRisk";
 import { useTheme } from "../lib/theme";
 import { useResource } from "../lib/useResource";
 import { Button, Copy, Glass, Skeleton, styles } from "./UI";
-
-type RiskLevel = "low" | "moderate" | "elevated" | "high" | "extreme";
-type RiskStage =
-  | "stable"
-  | "stress_build_up"
-  | "stress_acceleration"
-  | "post_stress_normalization";
-type Latest = {
-  as_of: string;
-  score: { value: number; previous_value: number | null; level: RiskLevel };
-  stage: { current: RiskStage };
-};
-
-const LEVELS: Record<RiskLevel, string> = {
-  low: "低",
-  moderate: "中等",
-  elevated: "偏高",
-  high: "高",
-  extreme: "极高",
-};
-const STAGES: Record<RiskStage, string> = {
-  stable: "平稳",
-  stress_build_up: "压力积累",
-  stress_acceleration: "压力加速",
-  post_stress_normalization: "压力后修复",
-};
 
 export function MarketRiskCard({ revision }: { revision: number }) {
   const t = useTheme();
   const r = useResource(
     `market-risk-latest:${revision}`,
-    (signal) =>
-      apiRequest<Latest>("/market-risk/latest", {
-        signal,
-        authenticated: true,
-        timeout: 30_000,
-      }),
-    15_000,
+    marketRiskLatest,
+    30_000,
     { cache: true },
   );
   // Text always accompanies the colour (the Web's levelTone / stageTone).
@@ -76,6 +49,9 @@ export function MarketRiskCard({ revision }: { revision: number }) {
         <Copy size={18} bold>
           市场风险指标
         </Copy>
+        <Button size="sm" onPress={() => router.push("/market-risk")}>
+          查看详情
+        </Button>
       </View>
       <Glass clear style={{ padding: 16, gap: 12 }}>
         {r.loading && !data ? (
@@ -126,7 +102,7 @@ export function MarketRiskCard({ revision }: { revision: number }) {
                     </Copy>
                   </View>
                   <Copy size={14} bold color={levelColor(score.level)}>
-                    {LEVELS[score.level]}
+                    {RISK_LEVEL_LABELS[score.level][1]}
                   </Copy>
                   {change != null && (
                     <Copy size={12} muted localize={false}>
@@ -147,7 +123,7 @@ export function MarketRiskCard({ revision }: { revision: number }) {
                       阶段
                     </Copy>
                     <Copy size={14} bold color={stageColor(data.stage.current)}>
-                      {STAGES[data.stage.current]}
+                      {RISK_STAGE_LABELS[data.stage.current][1]}
                     </Copy>
                   </View>
                   <View style={styles.row}>

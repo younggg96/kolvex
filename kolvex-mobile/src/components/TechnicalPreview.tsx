@@ -42,7 +42,7 @@ import { Filters } from "./Content";
 import { ChartSkeleton } from "./Skeletons";
 import { Chip, Copy, Failure, Glass } from "./UI";
 import { signedPercent } from "../lib/format";
-import { useContentDimensions } from "../lib/layout";
+import { useContentDimensions, useDesktop } from "../lib/layout";
 
 /** Exactly the selected window, as the Web's compact graph loads it. */
 const PREVIEW: Record<AdvancedRange, { period: string; interval: string }> = {
@@ -61,6 +61,7 @@ const NO_GROUPS: ReadonlySet<DrawingGroup> = new Set();
 
 export function TechnicalPreview({ symbol }: { symbol: string }) {
   const t = useTheme();
+  const desktop = useDesktop();
   const text = useText();
   const user = useAuth().session?.user.id;
   const { width } = useContentDimensions();
@@ -354,7 +355,7 @@ export function TechnicalPreview({ symbol }: { symbol: string }) {
       </Glass>
 
       {!!user && (
-        <Glass style={{ padding: 16, gap: 12 }}>
+        <Glass clear={desktop} style={{ padding: desktop ? 20 : 16, gap: 12 }}>
           <ChartAiPanel
             symbol={symbol}
             query={spec}
@@ -368,6 +369,7 @@ export function TechnicalPreview({ symbol }: { symbol: string }) {
                 : saved.setAnalysis(result)
             }
             forecastVisible={false}
+            workspace={desktop}
           />
         </Glass>
       )}

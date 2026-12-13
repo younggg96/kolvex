@@ -6,7 +6,7 @@ import {
   type HoldingActivity,
   type InstitutionSummary,
 } from "../lib/freeResearch";
-import profiles from "../lib/investorProfiles.json";
+import { INVESTOR_PROFILES } from "../lib/searchFlows";
 import { useTheme } from "../lib/theme";
 import { usePreferences } from "../state/Preferences";
 import { useFormat } from "./SecResearch";
@@ -190,11 +190,6 @@ export function ChangeBreakdown({
 }
 
 type Bilingual = { en: string; zh: string };
-/** Same curated list as the Web's INVESTOR_PROFILES; ids match the backend MANAGERS. */
-export const INVESTOR_PROFILES: Record<
-  string,
-  { zhName: string; person: Bilingual; role: Bilingual }
-> = profiles;
 const LOGOS: Record<string, ImageSourcePropType> = {
   berkshire: require("../../assets/superinvestors/berkshire.png"),
   bridgewater: require("../../assets/superinvestors/bridgewater.png"),

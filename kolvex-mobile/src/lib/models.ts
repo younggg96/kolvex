@@ -23,6 +23,10 @@ export type Opinion = {
   thesis?: string;
   sentiment: "bullish" | "bearish" | "neutral" | "mixed";
   opinion_date: string;
+  video_id?: string;
+  video_summary?: string | null;
+  video_title?: string;
+  video_published_at?: string;
   video_url?: string;
 };
 export type Dashboard = {

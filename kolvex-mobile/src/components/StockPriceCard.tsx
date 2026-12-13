@@ -24,6 +24,15 @@ import { usePreferences } from "../state/Preferences";
 import { ChartSkeleton } from "./Skeletons";
 import { Copy, Failure, Glass, phone } from "./UI";
 import { signedPercent } from "../lib/format";
+import { useDesktop } from "../lib/layout";
+
+/** "$173.11", as on the Web's chart header. */
+const money = (value: number, currency = "USD") =>
+  new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 2,
+  }).format(value);
 
 // Calendar ranges load one period more than they show, then cut at `rangeStart` (measured
 // back from the last bar, as on the technical chart). yfinance measures `3mo` back from today,
@@ -39,18 +48,22 @@ const RANGES = [
   { key: "5Y", zh: "5年", en: "5Y", period: "10y", interval: "1wk" },
 ] as const;
 
-const W = 320;
 const H = 180;
 const SCALE = 44;
 
 function Graph({
   bars,
   up,
+  H = 180,
 }: {
   bars: { date: string; close: number }[];
   up: boolean;
+  /** Plot height; the width follows the card so a wide window doesn't letterbox the line. */
+  H?: number;
 }) {
   const t = useTheme();
+  const [measured, setMeasured] = useState(0);
+  const W = measured || 320;
   const values = bars.map((b) => b.close);
   const min = Math.min(...values);
   const max = Math.max(...values);
@@ -69,45 +82,47 @@ function Graph({
       minimumFractionDigits: v >= 1000 ? 0 : 2,
     }).format(v);
   return (
-    <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`}>
-      <Defs>
-        <LinearGradient id="area" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={color} stopOpacity={0.22} />
-          <Stop offset="1" stopColor={color} stopOpacity={0} />
-        </LinearGradient>
-      </Defs>
-      {ticks.map((v) => (
-        <Line
-          key={v}
-          x1={0}
-          x2={plot}
-          y1={y(v)}
-          y2={y(v)}
-          stroke={t.border}
-          strokeDasharray="2 4"
+    <View onLayout={(e) => setMeasured(Math.round(e.nativeEvent.layout.width))}>
+      <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`}>
+        <Defs>
+          <LinearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={color} stopOpacity={0.22} />
+            <Stop offset="1" stopColor={color} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        {ticks.map((v) => (
+          <Line
+            key={v}
+            x1={0}
+            x2={plot}
+            y1={y(v)}
+            y2={y(v)}
+            stroke={t.border}
+            strokeDasharray="2 4"
+          />
+        ))}
+        <Path d={`${line} L${plot},${H} L0,${H} Z`} fill="url(#area)" />
+        <Path
+          d={line}
+          stroke={color}
+          strokeWidth={1.6}
+          fill="none"
+          strokeLinejoin="round"
         />
-      ))}
-      <Path d={`${line} L${plot},${H} L0,${H} Z`} fill="url(#area)" />
-      <Path
-        d={line}
-        stroke={color}
-        strokeWidth={1.6}
-        fill="none"
-        strokeLinejoin="round"
-      />
-      {ticks.map((v) => (
-        <SvgText
-          key={`t${v}`}
-          x={W - 2}
-          y={y(v) + 3.5}
-          fontSize={9.5}
-          fill={t.secondary}
-          textAnchor="end"
-        >
-          {fmt(v)}
-        </SvgText>
-      ))}
-    </Svg>
+        {ticks.map((v) => (
+          <SvgText
+            key={`t${v}`}
+            x={W - 2}
+            y={y(v) + 3.5}
+            fontSize={9.5}
+            fill={t.secondary}
+            textAnchor="end"
+          >
+            {fmt(v)}
+          </SvgText>
+        ))}
+      </Svg>
+    </View>
   );
 }
 
@@ -157,8 +172,10 @@ export function StockPriceCard({
   const last = points.at(-1)?.close;
   const change = first && last != null ? ((last - first) / first) * 100 : null;
   const up = (change ?? 0) >= 0;
+  const desktop = useDesktop();
+  const height = desktop ? 340 : H;
   return (
-    <Glass style={{ padding: 16, gap: 10 }}>
+    <Glass clear={desktop} style={{ padding: 16, gap: desktop ? 12 : 10 }}>
       <View
         style={{
           flexDirection: "row",
@@ -167,9 +184,14 @@ export function StockPriceCard({
           flexWrap: "wrap",
         }}
       >
+        {desktop && last != null && (
+          <Copy size={16} bold localize={false}>
+            {money(last, currency)}
+          </Copy>
+        )}
         {change != null && (
           <Copy
-            size={16}
+            size={desktop ? 14 : 16}
             bold
             localize={false}
             color={up ? t.accent : t.negative}
@@ -203,10 +225,10 @@ export function StockPriceCard({
             flexDirection: "row",
             alignItems: "center",
             gap: 4,
-            paddingHorizontal: phone(12),
+            paddingHorizontal: desktop ? 4 : phone(12),
             minHeight: phone(32),
             borderRadius: 999,
-            backgroundColor: t.wash,
+            backgroundColor: desktop ? "transparent" : t.wash,
             opacity: pressed ? 0.6 : 1,
           })}
         >
@@ -231,29 +253,46 @@ export function StockPriceCard({
         </Copy>
       )}
       {bars.loading && !bars.data ? (
-        <ChartSkeleton height={H} />
+        <ChartSkeleton height={height} />
       ) : bars.error && !bars.data ? (
         <Failure message="走势暂不可用。" retry={bars.refresh} />
       ) : points.length < 2 ? (
         <View
-          style={{ height: H, alignItems: "center", justifyContent: "center" }}
+          style={{
+            height: height,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
         >
           <Copy size={12} muted>
             这个区间暂无走势数据。
           </Copy>
         </View>
       ) : (
-        <Graph bars={points} up={up} />
+        <Graph bars={points} up={up} H={height} />
       )}
       {/* Every range fits on one line, evenly spaced, like a segmented control. */}
       <View
         accessibilityRole="tablist"
-        style={{
-          flexDirection: "row",
-          padding: 3,
-          borderRadius: 999,
-          backgroundColor: t.wash,
-        }}
+        style={
+          desktop
+            ? // The Web's range control: a bordered track that hugs its labels, left-aligned.
+              {
+                alignSelf: "flex-start",
+                flexDirection: "row",
+                padding: 3,
+                gap: 2,
+                borderRadius: 999,
+                borderWidth: 1,
+                borderColor: t.border,
+              }
+            : {
+                flexDirection: "row",
+                padding: 3,
+                borderRadius: 999,
+                backgroundColor: t.wash,
+              }
+        }
       >
         {RANGES.map((item) => {
           const selected = item.key === range;
@@ -264,7 +303,8 @@ export function StockPriceCard({
               accessibilityState={{ selected }}
               onPress={() => setRange(item.key)}
               style={({ pressed }) => ({
-                flex: 1,
+                flex: desktop ? undefined : 1,
+                paddingHorizontal: desktop ? 12 : 0,
                 minHeight: phone(32),
                 alignItems: "center",
                 justifyContent: "center",
