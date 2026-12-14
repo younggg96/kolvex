@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 // Headless Chrome only serves fixture pages to test the collector logic; production runs in Aside.
-import { browserTab, collectRun, describeFailure, signedIn } from "./browser.mjs";
+import { browserTab, collectRun, describeFailure, openCollectorSession, signedIn } from "./browser.mjs";
 import { createXCollector } from "./collect-in-cua.mjs";
 
 test("Playwright adapter preserves original text and safe checkpoint evidence", async () => {
@@ -177,4 +177,37 @@ test("a first scan exports full posts and skips subscriber-only ones instead of 
   assert.deepEqual(summary.unavailable.map(item => item.id), ["997"]);
   assert.equal(exported.posts.length, 49);
   assert.ok(!exported.posts.some(post => post.id === "997"));
+});
+
+test("disconnected Aside profile retries before collection without exposing account details", async () => {
+  const events = [];
+  const logs = [];
+  let attempts = 0;
+  const session = await openCollectorSession({
+    open: async () => {
+      events.push("open");
+      if (++attempts === 1) throw Object.assign(new Error("Profile private@example.org is not connected to the daemon"), { name: "AsideUnavailable" });
+      return "ready";
+    },
+    wake: async () => events.push("wake"),
+    wait: async ms => events.push(ms),
+    log: line => logs.push(line),
+  });
+  assert.equal(session, "ready");
+  assert.deepEqual(events, process.platform === "darwin" ? ["open", "wake", 5000, "open"] : ["open", 5000, "open"]);
+  assert.match(logs.join(" "), /断开/);
+  assert.doesNotMatch(logs.join(" "), /private/);
+});
+
+test("Aside startup stops after one retry and skips retries for a missing CLI", async () => {
+  for (const [message, expected] of [["timed out", 2], ["ENOENT", 1]]) {
+    let attempts = 0;
+    const error = Object.assign(new Error(message), { name: "AsideUnavailable" });
+    await assert.rejects(openCollectorSession({
+      open: async () => { attempts++; throw error; },
+      wait: async () => {},
+      log: () => {},
+    }), error);
+    assert.equal(attempts, expected);
+  }
 });

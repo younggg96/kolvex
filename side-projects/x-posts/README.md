@@ -24,7 +24,7 @@
 
 - **浏览器配置**：读 `~/Library/Application Support/Kolvex/aside.json` 的 `profile`（`aside host profiles` 列出的 ID），必须是已登录 X 的那个配置；也可用环境变量 `KOLVEX_ASIDE_PROFILE` 覆盖。CLI 默认 `~/.local/bin/aside`，可用 `KOLVEX_ASIDE_BIN` 或 `aside.json` 的 `bin` 指定。小红书、恐慌贪婪采集读同一个文件。
 - **标签页**：每个账号开一个新标签页，跑完关掉；不动用户自己的标签页，也不退出 Aside。Aside 每次调用最多 120 秒，采集器按步骤调用，所以整轮时长不受此限制。
-- **不可用时**：Aside 没开、CLI 未登录（`aside login`）或配置不存在时，本轮各账号记为 `aside_unavailable`，下一轮再试。Aside 里 X 未登录时记为 `login_required`。
+- **不可用时**：自动采集启动连接失败时，除 CLI 缺失或无执行权限外，等待 5 秒重试一次。若明确提示浏览器配置与后台服务断开，先用 `open -g -a Aside` 在 macOS 后台尝试打开应用，不切换配置或登录账号。重试后仍不可用或无法执行 CLI 时，本轮各账号记为 `aside_unavailable`，下一轮再试。Aside 里 X 未登录时记为 `login_required`。
 - 旧的 Chrome 方案（专用 Chrome 配置目录、日常 Chrome 远程调试 + 常驻连接进程 `app.kolvex.x-posts.browser`）已移除；`install` 会停掉并删除旧的常驻连接 LaunchAgent。日常 Chrome 里的「允许远程调试」开关不再需要，可以关掉。
 
 **切换前先停用 Codex 自动化 `x-kolvex`**（在 Codex 桌面应用里关闭），否则两套采集会同时运行。两者共用检查点和数据库 ID 去重，不会写入重复帖子，但会重复打开 X。

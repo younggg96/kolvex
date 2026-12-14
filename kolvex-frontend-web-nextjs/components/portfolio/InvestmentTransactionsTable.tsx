@@ -216,11 +216,12 @@ export function InvestmentTransactionsTable({
                     <Badge variant="secondary" className="capitalize">
                       {normalizeLabel(transaction.type, t)}
                     </Badge>
-                    {transaction.subtype && (
-                      <div className="mt-1 text-xs capitalize text-muted-foreground">
-                        {normalizeLabel(transaction.subtype, t)}
-                      </div>
-                    )}
+                    {transaction.subtype &&
+                      transaction.subtype.toLowerCase() !== transaction.type?.toLowerCase() && (
+                        <div className="mt-1 text-xs capitalize text-muted-foreground">
+                          {normalizeLabel(transaction.subtype, t)}
+                        </div>
+                      )}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
                     {formatQuantity(transaction.quantity, dateLocale)}

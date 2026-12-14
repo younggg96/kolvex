@@ -1,6 +1,9 @@
 // Collect public X Posts in the user's Aside browser. No model drives the browser: every step is
 // a fixed Playwright-style call sent to Aside's REPL (see ../aside/aside-page.mjs).
 // Tabs opened here are closed at the end; the user's own tabs and Aside itself are never touched.
+import { execFile } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
+import { promisify } from "node:util";
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -16,6 +19,32 @@ export const signedIn = [
   '[data-testid="SideNav_NewTweet_Button"]',
 ].join(", ");
 
+function bridgeDisconnected(error) {
+  return error?.name === "AsideUnavailable"
+    && /not connected to the daemon|bridge-unreachable|no bridge for requested browser profile/i.test(error.message);
+}
+
+// Only retry startup, before opening X or writing any source results.
+export async function openCollectorSession({
+  open = () => AsideSession.open(readConfig()),
+  wake = () => promisify(execFile)("/usr/bin/open", ["-g", "-a", "Aside"], { timeout: 5000 }),
+  wait = delay,
+  log = console.error,
+} = {}) {
+  try {
+    return await open();
+  } catch (error) {
+    if (error.name !== "AsideUnavailable" || /ENOENT|EACCES/.test(error.message)) throw error;
+    log(describeFailure(error, "collect"));
+    if (bridgeDisconnected(error) && process.platform === "darwin") {
+      await wake().catch(() => log("无法在后台打开 Aside。"));
+    }
+    log("5 秒后重试一次 Aside 连接。");
+    await wait(5000);
+    return open();
+  }
+}
+
 // Explain a failure without printing page content, URLs with tokens, or stack traces.
 export function describeFailure(error, mode) {
   const name = error?.name || "Error";
@@ -24,6 +53,9 @@ export function describeFailure(error, mode) {
     return "15 分钟内没有检测到 X 登录。请在 Aside 浏览器里登录 X 后重新运行 login。";
   }
   if (name === "AsideUnavailable") {
+    if (bridgeDisconnected(error)) return "Aside 浏览器配置与后台服务断开，请打开 aside.json 指定的浏览器配置。";
+    if (/ENOENT|EACCES/.test(message)) return "无法执行 Aside CLI，请检查安装路径和权限。";
+    if (/timed out/i.test(message)) return "Aside 启动连接超时。";
     return "连不上 Aside：请确认 Aside 正在运行、aside CLI 已登录（aside login），"
       + "并在 ~/Library/Application Support/Kolvex/aside.json 里设好已登录 X 的浏览器配置（profile）。";
   }
@@ -142,7 +174,7 @@ async function main() {
   const directory = runPath ? resolve(runPath) : null;
   let session;
   try {
-    session = await AsideSession.open(readConfig());
+    session = await (directory ? openCollectorSession() : AsideSession.open(readConfig()));
   } catch (error) {
     if (error.name !== "AsideUnavailable") throw error;
     if (directory) await writeSummaries(directory, "aside_unavailable");

@@ -98,9 +98,11 @@ export default function PortfolioChanges({ tickers }: { tickers: string[] }) {
                     <span className="min-w-0">
                       <span className="block text-sm font-semibold">{shift.ticker}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {c("Creators", "博主观点")}
-                        {c(", ", "，")}
-                        {dayLabel(shift.current_date)}
+                        {dayLabel(shift.current_date)} ·{" "}
+                        {c(
+                          `${shift.opinion_count} ${shift.opinion_count === 1 ? "opinion" : "opinions"}`,
+                          `${shift.opinion_count} 条观点`,
+                        )}
                       </span>
                     </span>
                   </span>

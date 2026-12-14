@@ -40,6 +40,10 @@ class PlaidConfigurationError(Exception):
     """Raised when Plaid credentials are missing."""
 
 
+class PlaidNotConnectedError(ValueError):
+    """Raised when the user has no connected Plaid item left to sync."""
+
+
 class PlaidApiError(Exception):
     """Raised when Plaid returns an error response."""
 
@@ -252,17 +256,24 @@ class PlaidService:
             "item_id": (first_item or {}).get("item_id"),
         }
 
-    async def sync(self, user_id: str) -> Dict[str, Any]:
+    async def sync(self, user_id: str, automated: bool = False) -> Dict[str, Any]:
+        """Refresh holdings and investment transactions from every connected Plaid item.
+
+        ``automated`` is the daily background sync: a failing item keeps its connection
+        (a transient Plaid error must not log the user out), and the user's own refresh
+        stays the place where a broken login is surfaced and disconnected.
+        """
         started_at = datetime.now(timezone.utc)
         items = await self._get_items(user_id)
         active_items = [item for item in items if item["is_connected"]]
         if not active_items:
-            raise ValueError("Plaid is not connected")
+            raise PlaidNotConnectedError("Plaid is not connected")
 
         connection = await self._ensure_portfolio_connection(user_id, mark_synced=False)
         accounts_count = 0
         holdings_count = 0
         transactions_count = 0
+        synced_items = 0
         last_error = None
         snapshot_holdings = {}
         removed = _removed_ids(connection)
@@ -283,6 +294,7 @@ class PlaidService:
                 holdings_count += len(holdings.get("holdings", []))
                 tx_count = await self._sync_transactions(user_id, item, access_token, removed)
                 transactions_count += tx_count
+                synced_items += 1
                 now = datetime.now(timezone.utc).isoformat()
                 (
                     await asyncio.to_thread(
@@ -295,26 +307,31 @@ class PlaidService:
             except Exception as error:
                 last_error = str(error)
                 logger.exception("Failed to sync Plaid item %s", item.get("item_id"))
+                failure = {"last_error": last_error[:1000]}
+                if not automated:
+                    failure["is_connected"] = False
                 (
                     await asyncio.to_thread(
                         self.supabase.table("plaid_items")
-                        .update({"last_error": last_error[:1000], "is_connected": False})
+                        .update(failure)
                         .eq("id", item["id"])
                         .execute
                     )
                 )
 
         now = datetime.now(timezone.utc).isoformat()
-        (
-            await asyncio.to_thread(
-                self.supabase.table("portfolio_connections")
-                .update({"is_connected": True, "last_synced_at": now, "updated_at": now})
-                .eq("id", connection["id"])
-                .execute
+        # "Updated N ago" must not move when no item could be read.
+        if synced_items:
+            (
+                await asyncio.to_thread(
+                    self.supabase.table("portfolio_connections")
+                    .update({"is_connected": True, "last_synced_at": now, "updated_at": now})
+                    .eq("id", connection["id"])
+                    .execute
+                )
             )
-        )
 
-        if last_error and accounts_count == 0 and holdings_count == 0:
+        if last_error and not synced_items:
             raise PlaidApiError(last_error)
 
         if len(snapshot_holdings) == len(items) and not last_error:

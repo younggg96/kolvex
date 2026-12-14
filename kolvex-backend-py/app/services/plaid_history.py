@@ -11,6 +11,9 @@ from zoneinfo import ZoneInfo
 import exchange_calendars
 
 NEW_YORK = ZoneInfo("America/New_York")
+# Plaid refreshes investment holdings about once a day, overnight. Waiting this long after
+# the close (about 4am New York on a normal day) picks up that refresh before the next open.
+HOLDINGS_REFRESH_DELAY = timedelta(hours=12)
 US_EQUITY_MARKETS = {"XNYS", "XNAS", "XASE", "ARCX", "BATS", "IEXG"}
 CloseLookup = Callable[[str, date], Awaitable[float | None]]
 
@@ -33,6 +36,11 @@ def capture_session(now: datetime) -> date | None:
     if close <= now < min(next_open, close + timedelta(hours=18)):
         return session.date()
     return None
+
+
+def holdings_refresh_time(session: date) -> datetime:
+    """When the daily automatic sync for a session's holdings may start."""
+    return _calendar().session_close(session).to_pydatetime() + HOLDINGS_REFRESH_DELAY
 
 
 def _number(value) -> float | None:

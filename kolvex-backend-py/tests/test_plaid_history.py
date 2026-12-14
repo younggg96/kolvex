@@ -5,7 +5,11 @@ from unittest.mock import AsyncMock, call
 
 from app.services import plaid_snapshot_worker as worker
 from app.services.plaid import PlaidService
-from app.services.plaid_history import calculate_snapshot, capture_session
+from app.services.plaid_history import (
+    calculate_snapshot,
+    capture_session,
+    holdings_refresh_time,
+)
 
 SESSION = date(2026, 11, 16)
 
@@ -181,5 +185,138 @@ def test_worker_runs_once_per_slot_and_retries_next_slot(monkeypatch):
         await worker.run_snapshot_tick(datetime(2026, 11, 17, 2, tzinfo=timezone.utc))
 
     asyncio.run(run())
-    assert collect.await_args_list == [call(service, SESSION), call(service, SESSION)]
+    assert collect.await_args_list == [
+        call(service, SESSION, datetime(2026, 11, 17, 0, tzinfo=timezone.utc)),
+        call(service, SESSION, datetime(2026, 11, 17, 2, tzinfo=timezone.utc)),
+    ]
     assert redis.release_lock.await_count == 2
+
+
+class FakeConnectionsQuery:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def __getattr__(self, name):
+        return lambda *args, **kwargs: self
+
+    def execute(self):
+        return SimpleNamespace(data=self.rows)
+
+
+def worker_service(rows):
+    service = SimpleNamespace(
+        supabase=SimpleNamespace(table=lambda name: FakeConnectionsQuery(rows)),
+        sync=AsyncMock(),
+        capture_daily_snapshot=AsyncMock(return_value=True),
+    )
+    return service
+
+
+def test_holdings_refresh_waits_for_plaid_overnight_update():
+    # The 2026-11-16 session closes at 21:00 UTC; Plaid's overnight refresh is due 12h later.
+    assert holdings_refresh_time(SESSION) == datetime(2026, 11, 17, 9, tzinfo=timezone.utc)
+
+
+def test_worker_only_snapshots_before_the_refresh_is_due():
+    connection = {"id": "c1", "user_id": "user-one", "created_at": "2026-11-01T00:00:00Z"}
+    service = worker_service([connection])
+    now = datetime(2026, 11, 17, 2, tzinfo=timezone.utc)
+    asyncio.run(worker.collect_snapshots(service, SESSION, now))
+    service.sync.assert_not_awaited()
+    service.capture_daily_snapshot.assert_awaited_once_with(connection, SESSION)
+
+
+def test_worker_syncs_stale_connections_once_the_refresh_is_due():
+    stale = {
+        "id": "c1",
+        "user_id": "user-stale",
+        "created_at": "2026-11-01T00:00:00Z",
+        "last_synced_at": "2026-11-14T15:00:00+00:00",
+    }
+    fresh = {
+        "id": "c2",
+        "user_id": "user-fresh",
+        "created_at": "2026-11-01T00:00:00Z",
+        "last_synced_at": "2026-11-17T09:30:00.123456+00:00",
+    }
+    never = {"id": "c3", "user_id": "user-never", "created_at": "2026-11-01T00:00:00Z"}
+    service = worker_service([stale, fresh, never])
+    now = datetime(2026, 11, 17, 10, tzinfo=timezone.utc)
+    asyncio.run(worker.collect_snapshots(service, SESSION, now))
+    assert service.sync.await_args_list == [
+        call("user-stale", automated=True),
+        call("user-never", automated=True),
+    ]
+    # The user already refreshed after Plaid's update: only the snapshot may still be due.
+    service.capture_daily_snapshot.assert_awaited_once_with(fresh, SESSION)
+
+
+def test_worker_keeps_going_after_one_user_fails():
+    rows = [
+        {"id": "c1", "user_id": "user-gone", "created_at": "2026-11-01T00:00:00Z"},
+        {"id": "c2", "user_id": "user-error", "created_at": "2026-11-01T00:00:00Z"},
+        {"id": "c3", "user_id": "user-ok", "created_at": "2026-11-01T00:00:00Z"},
+    ]
+    service = worker_service(rows)
+    service.sync.side_effect = [
+        worker.PlaidNotConnectedError("Plaid is not connected"),
+        RuntimeError("Plaid timeout"),
+        {"success": True},
+    ]
+    now = datetime(2026, 11, 17, 10, tzinfo=timezone.utc)
+    asyncio.run(worker.collect_snapshots(service, SESSION, now))
+    assert service.sync.await_count == 3
+
+
+class RecordingTable:
+    def __init__(self, name, updates):
+        self.name = name
+        self.updates = updates
+
+    def update(self, values):
+        self.updates.append((self.name, values))
+        return self
+
+    def eq(self, *args):
+        return self
+
+    def execute(self):
+        return SimpleNamespace(data=[])
+
+
+def failing_sync_service():
+    updates = []
+    supabase = SimpleNamespace(table=lambda name: RecordingTable(name, updates))
+    service = PlaidService(supabase=supabase)
+    item = {
+        "id": "item",
+        "item_id": "plaid-item",
+        "is_connected": True,
+        "access_token_encrypted": service._encrypt("mock"),
+    }
+    service._get_items = AsyncMock(return_value=[item])
+    service._ensure_portfolio_connection = AsyncMock(return_value={"id": "connection"})
+    service._post = AsyncMock(side_effect=RuntimeError("INTERNAL_SERVER_ERROR"))
+    return service, updates
+
+
+def test_automated_sync_failure_keeps_the_connection_and_timestamp():
+    service, updates = failing_sync_service()
+    try:
+        asyncio.run(service.sync("user", automated=True))
+    except Exception as error:
+        assert "INTERNAL_SERVER_ERROR" in str(error)
+    else:
+        raise AssertionError("a sync where every item failed must raise")
+    assert updates == [("plaid_items", {"last_error": "INTERNAL_SERVER_ERROR"})]
+
+
+def test_manual_sync_failure_still_disconnects_the_item():
+    service, updates = failing_sync_service()
+    try:
+        asyncio.run(service.sync("user"))
+    except Exception:
+        pass
+    assert updates == [
+        ("plaid_items", {"last_error": "INTERNAL_SERVER_ERROR", "is_connected": False})
+    ]
