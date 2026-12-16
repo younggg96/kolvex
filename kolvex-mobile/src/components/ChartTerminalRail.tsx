@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { memo, useState, type ReactNode } from "react";
 import { Linking, Pressable, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { quote } from "../lib/api";
 import {
   moveSidePanel,
@@ -70,6 +71,7 @@ export function ChartTerminalRail({
   ai: ReactNode;
 }) {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   // Once shown, the AI panel stays mounted so a running analysis keeps its state.
   const [keepAi, setKeepAi] = useState(false);
   const [height, setHeight] = useState(0);
@@ -93,7 +95,15 @@ export function ChartTerminalRail({
   }
 
   return (
-    <View style={{ width, minWidth: 0, flexDirection: "row" }}>
+    <View
+      style={{
+        width,
+        minWidth: 0,
+        flexDirection: "row",
+        // Out of full screen a Mac window's title bar covers the top and takes its clicks.
+        paddingTop: insets.top,
+      }}
+    >
       <ScrollView
         style={{
           flex: 1,

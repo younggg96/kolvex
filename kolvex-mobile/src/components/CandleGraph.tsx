@@ -109,6 +109,31 @@ export const callMarkEdges = (high: number, low: number, floor: number) => ({
   bottom: Math.min(low + 4, floor - 5),
 });
 
+/** The marks of one bar as path data, for a chart that draws every bar's marks together. */
+export function callMarkPaths(
+  cx: number,
+  high: number,
+  low: number,
+  entry: CallCounts,
+  floor: number,
+) {
+  const { top, bottom } = callMarkEdges(high, low, floor);
+  const at = (x: number, y: number) => `${x.toFixed(2)},${y.toFixed(2)}`;
+  const dot = Math.min(bottom + (entry.bullish ? 15 : 3), floor - 1) + 1.5;
+  return {
+    bearish:
+      entry.bearish > 0 ? `M${at(cx - 3, top - 5)}h6L${at(cx, top)}Z` : "",
+    bullish:
+      entry.bullish > 0
+        ? `M${at(cx, bottom)}L${at(cx - 3, bottom + 5)}h6Z`
+        : "",
+    other:
+      entry.other > 0
+        ? `M${at(cx - 1.5, dot)}a1.5,1.5 0 1 0 3,0a1.5,1.5 0 1 0 -3,0Z`
+        : "",
+  };
+}
+
 export function CallMarks({
   cx,
   high,

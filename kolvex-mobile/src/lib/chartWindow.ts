@@ -72,9 +72,18 @@ export function zoomWindowAt(
   };
 }
 
-// Keep some extra candles on both sides of the Mac viewport. Rebase before
-// reaching the edge so the pointer can keep moving while React commits.
-export const PAN_BUFFER = 0.2;
+/**
+ * Points drawn beyond each edge of a plot, so a pan has candles to reveal. Capped, because a
+ * chart filling a large display would otherwise need a canvas several screens wide.
+ */
+export const panBuffer = (width: number) => Math.min(width * 0.75, 900);
+/** This share of the buffer used up, the next window starts drawing in the background. */
+const PAN_REBASE = 0.55;
+
+/**
+ * Where a pan of `dx` from `start` leads. `travel` follows the pointer inside a candle;
+ * `settled` is where the plot rests once it snaps to `next`, its whole-bar window.
+ */
 export function bufferedPan(
   start: ChartWindow,
   dx: number,
@@ -84,12 +93,15 @@ export function bufferedPan(
   const next = panWindow(start, dx, width);
   const slot = width / start.count;
   const offset = clamp(start.offset + dx / slot, 0, start.length - start.count);
-  const translation = (offset - renderedOffset) * slot;
+  const ahead = Math.abs(offset - renderedOffset) * slot;
+  const moved = next.offset !== renderedOffset;
+  const buffer = panBuffer(width);
   return {
     next,
-    translation,
-    rebase:
-      Math.abs(translation) >= width * PAN_BUFFER * 0.8 &&
-      next.offset !== renderedOffset,
+    travel: (offset - start.offset) * slot,
+    settled: (next.offset - start.offset) * slot,
+    rebase: moved && ahead >= buffer * PAN_REBASE,
+    /** The drawn candles are about to run out: the next window cannot wait. */
+    urgent: moved && ahead >= buffer * 0.9,
   };
 }

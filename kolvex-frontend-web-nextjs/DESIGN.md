@@ -123,9 +123,7 @@ action beside its content heading, news controls in the list-card toolbar,
 portfolio account actions above the portfolio content and New chat above the
 message input. Mobile navigation includes a menu button that expands the dock to
 keep other routes and settings reachable. The sidebar footer holds only the account card (avatar, name, email), which opens Settings; administrator access and log out live once, on the Settings account tab, and are not repeated in the sidebar. Pages retain their established content scroller and use 16px
-horizontal padding on mobile and 32px from the medium breakpoint. The root font size is 16px at every width, so
-`text-xs` is 12px and `text-sm` is 14px on phones as well. Do not shrink the root to gain density: when a
-layout does not fit a phone, change that layout with breakpoints (fewer columns, smaller padding, a stacked row).
+horizontal padding on mobile and 32px from the medium breakpoint. The root font size is 14px below 640px and 16px otherwise.
 Primary mobile dock targets are at least 44px tall.
 
 Phone patterns (below 768px): page-level tabs are 40px with 15px labels and fill the row; controls inside a view,
@@ -141,17 +139,11 @@ instruments. Lines use `--compare-1` to `--compare-5`, which mark identity and d
 direction hues. The order passed the palette validator in both themes, so do not reorder it, and a symbol keeps its
 color while selected. Daily series are unavailable in the 1D range because they have no intraday line.
 Editable controls are a fixed-pixel exception: `app/globals.css` owns a
-14px input font and a 44px minimum single-line field height on narrow screens
-and touch devices, including landscape. This covers shared Input, SearchInput,
-Textarea and native fields, selects and editable regions, whatever their local
-text utilities. iOS would zoom a focused field below 16px, so
-a viewport boot script in `app/layout.tsx` sets `maximum-scale=1` on iOS and iPadOS only, before first paint. Non-text input types
-retain their own geometry; textareas retain their existing height/autogrow behavior.
-Desktop pointer layouts retain their existing type sizes, and manual page zoom
-stays available: iOS honours pinch zoom despite that limit, and other platforms
-keep `maximum-scale=5`. Placeholders inherit the same 14px, so text does not change
-size when typing starts. These values share the global editable-control media
-rule, including auth and search.
+16px input font and a 44px minimum single-line field height on narrow screens
+and touch devices, including landscape. Inputs, textareas, selects and editable
+regions use 16 CSS pixels before and during focus to prevent iOS auto-zoom.
+Placeholders inherit the field size. Keep manual zoom available and preserve
+textarea autogrow, non-text input geometry and desktop pointer typography.
 Published
 reports stay within 1080px; Creator Opinions retains a wider two-column layout.
 

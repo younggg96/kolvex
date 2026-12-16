@@ -32,7 +32,11 @@ import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChartCardSkeleton } from "./Skeletons";
-import { useChartGestures } from "../lib/useChartGestures";
+import {
+  INITIAL_PLACEMENT,
+  useChartGestures,
+  type Placement,
+} from "../lib/useChartGestures";
 import { apiRequest } from "../lib/http";
 import { useResource } from "../lib/useResource";
 import { useStoredState } from "../lib/useStoredState";
@@ -128,6 +132,9 @@ const DEFAULT_INDICATORS: IndicatorKey[] = [
   "ema200",
 ];
 const MIN_BARS = 8;
+/** The chart's side padding, and the gap between its header and the plot. */
+const CHART_PADDING = 16;
+const AREA_GAP = 4;
 /** The oscillator's plot height; its tab row adds 28pt. */
 const OSC_HEIGHT = 64;
 const DESKTOP_OSC_HEIGHT = 80;
@@ -345,6 +352,8 @@ export function TechnicalChartWorkspace({
   const text = useText();
   const { locale } = usePreferences();
   const insets = useSafeAreaInsets();
+  const paddingTop = insets.top + 2;
+  const paddingBottom = Math.max(insets.bottom - 8, 8);
   const screen = useContentDimensions();
   const desktop = useDesktop();
   const terminal = !!onSelectSymbol && !!panelLayout && !!onPanelChange;
@@ -424,6 +433,7 @@ export function TechnicalChartWorkspace({
   const [win, setWin] = useState<{ count: number; offset: number } | null>(
     null,
   );
+  const [placement, setPlacement] = useState(INITIAL_PLACEMENT);
   const defaultCount = useMemo(() => {
     if (!count) return 0;
     const extendedStart =
@@ -484,7 +494,8 @@ export function TechnicalChartWorkspace({
     [count, windowCount, offset],
   );
   const onGesture = useCallback(
-    (next: { count: number; offset: number }) => {
+    (next: { count: number; offset: number }, placed?: Placement) => {
+      if (placed) setPlacement(placed);
       if (replay)
         setReplay(
           (s) =>
@@ -538,6 +549,8 @@ export function TechnicalChartWorkspace({
     ? ((desktop ? liveActive : null) ??
       (replay.choosing ? replay.position : null))
     : liveActive;
+  // The crosshair would stay behind while the candles move under it.
+  const clearActive = useCallback(() => setActive(null), []);
   const inspect = (index: number | null) => {
     if (!replay) setActive(index);
     else if (index !== null && replay.choosing)
@@ -617,11 +630,13 @@ export function TechnicalChartWorkspace({
       settings.zoomAnchor === "right" ? { count: next.count, offset } : next,
     );
   };
-  const gestures = useChartGestures(
-    gestureWindow,
-    onGesture,
-    isMac && !forecast ? AXIS : 0,
-  );
+  const gestures = useChartGestures({
+    value: gestureWindow,
+    onChange: onGesture,
+    axis: isMac && !forecast ? AXIS : 0,
+    request: placement.request,
+    onPanStart: clearActive,
+  });
   const lastVisible = Math.max(0, end - 1);
   const activeBar = active === null ? null : (bars[active] ?? null);
   const shownBar = activeBar ?? bars[lastVisible] ?? null;
@@ -689,7 +704,18 @@ export function TechnicalChartWorkspace({
   const [sheet, setSheet] = useState<
     "ai" | "settings" | "tools" | "colors" | "interval" | null
   >(null);
-  const [areaHeight, setAreaHeight] = useState(0);
+  // Beside the side panels the chart fills the window, so its size is known as soon as the
+  // window's is. Measuring it first would draw the whole chart at the old size once more,
+  // past the edges of a window that just left full screen.
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const [measuredHeight, setMeasuredHeight] = useState(0);
+  const areaHeight =
+    withRail && headerHeight
+      ? screen.height - paddingTop - headerHeight - AREA_GAP - paddingBottom
+      : measuredHeight;
+  const chartWidth = withRail
+    ? screen.width - railWidth - 2 * CHART_PADDING
+    : undefined;
   /** Desktop: the control strip and the replay bar sit between the plot and the oscillator. */
   const [stripHeight, setStripHeight] = useState(0);
   const oscHeight = desktop ? DESKTOP_OSC_HEIGHT : OSC_HEIGHT;
@@ -1375,16 +1401,23 @@ export function TechnicalChartWorkspace({
         flex: 1,
         minWidth: 0,
         backgroundColor: t.background,
-        paddingTop: insets.top + 2,
-        paddingBottom: Math.max(insets.bottom - 8, 8),
-        paddingHorizontal: 16,
+        paddingTop,
+        paddingBottom,
+        paddingHorizontal: CHART_PADDING,
+        overflow: "hidden",
       }}
     >
-      {desktop ? desktopTop : phoneTop}
+      {desktop ? (
+        <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
+          {desktopTop}
+        </View>
+      ) : (
+        phoneTop
+      )}
       {/* The plot and the oscillator share whatever height is left. */}
       <View
-        style={{ flex: 1, marginTop: 4 }}
-        onLayout={(e) => setAreaHeight(e.nativeEvent.layout.height)}
+        style={{ flex: 1, marginTop: AREA_GAP }}
+        onLayout={(e) => setMeasuredHeight(e.nativeEvent.layout.height)}
       >
         {!count ? (
           <View
@@ -1421,6 +1454,7 @@ export function TechnicalChartWorkspace({
                   bars={bars}
                   view={view}
                   height={plotHeight}
+                  width={chartWidth}
                   intraday={intraday}
                   domain={domain}
                   interval={interval}
@@ -1444,6 +1478,7 @@ export function TechnicalChartWorkspace({
                               settings.zoomAnchor === "right" ? end : index,
                             ),
                           scroll: gestures.scroll,
+                          panning: gestures.panning,
                           axisStart: gestures.axisStart,
                           axisZoom: gestures.axisZoom,
                           axisEnd: gestures.axisEnd,
@@ -1478,6 +1513,7 @@ export function TechnicalChartWorkspace({
                   showCalls={!replay && showCalls}
                   containing={interval === "1wk" || interval === "1mo"}
                   shift={gestures.shift}
+                  origin={placement.origin}
                   active={active}
                   onActive={inspect}
                   forecast={forecast}
@@ -1514,9 +1550,11 @@ export function TechnicalChartWorkspace({
                   onChange={setOscillator}
                   view={{ start, end }}
                   shift={gestures.shift}
+                  origin={placement.origin}
                   active={active}
                   onActive={inspect}
                   height={oscHeight}
+                  width={chartWidth}
                   dense={desktop}
                 />
               )}

@@ -1,8 +1,10 @@
 // The Web's fullscreen chart for phones, ported from components/youtube/chart/ChartView.tsx
 // (advanced plot), ChartDrawingLayer.tsx (shapes, labels and axis tags) and OscillatorPane.tsx.
 import {
+  createContext,
   Fragment,
   memo,
+  use,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -26,7 +28,7 @@ import Svg, {
   Stop,
   Text as SvgText,
 } from "react-native-svg";
-import { PAN_BUFFER } from "../lib/chartWindow";
+import { panBuffer } from "../lib/chartWindow";
 import {
   Animated,
   Pressable,
@@ -79,7 +81,7 @@ import {
 import {
   callMarkEdges,
   callMarks,
-  CallMarks,
+  callMarkPaths,
   type CallEvent,
 } from "./CandleGraph";
 import { Copy } from "./UI";
@@ -381,6 +383,7 @@ const PlotSurface = memo(
     a.width === b.width &&
     a.height === b.height &&
     a.shift === b.shift &&
+    a.origin === b.origin &&
     sameStamp(a.stamp, b.stamp),
 );
 
@@ -388,6 +391,7 @@ function PlotCanvases({
   width,
   height,
   shift,
+  origin = 0,
   grid,
   axisTexts,
   overlay,
@@ -397,6 +401,8 @@ function PlotCanvases({
   width: number;
   height: number;
   shift?: Animated.Value;
+  /** The value of `shift` these candles were drawn for. */
+  origin?: number;
   /** Every value the canvases are drawn from; arrays compare by their items. */
   stamp: readonly unknown[];
   grid: ReactNode;
@@ -432,7 +438,7 @@ function PlotCanvases({
       </>
     );
   const plot = Math.max(1, width - AXIS);
-  const pad = plot * PAN_BUFFER;
+  const pad = panBuffer(plot);
   return (
     <>
       <Svg width={width} height={height}>
@@ -452,21 +458,28 @@ function PlotCanvases({
           overflow: "hidden",
         }}
       >
-        <Animated.View
-          style={{
-            left: -pad,
-            width: plot + 2 * pad,
-            height,
-            transform: [{ translateX: shift }],
-          }}
+        <PannedContent
+          value={
+            <View
+              style={{
+                position: "absolute",
+                left: -pad - origin,
+                top: 0,
+                width: plot + 2 * pad,
+                height,
+              }}
+            >
+              <Svg width={plot + 2 * pad} height={height}>
+                <G x={pad}>{children}</G>
+              </Svg>
+              <TextLayer left={pad} width={plot} height={height}>
+                {texts}
+              </TextLayer>
+            </View>
+          }
         >
-          <Svg width={plot + 2 * pad} height={height}>
-            <G x={pad}>{children}</G>
-          </Svg>
-          <TextLayer left={pad} width={plot} height={height}>
-            {texts}
-          </TextLayer>
-        </Animated.View>
+          <PannedLayer shift={shift} />
+        </PannedContent>
       </View>
       {!!overlay && (
         <View
@@ -481,6 +494,34 @@ function PlotCanvases({
     </>
   );
 }
+
+const PannedContent = createContext<ReactNode>(null);
+const PannedSlot = () => use(PannedContent);
+
+/**
+ * Moved natively while new candles are prepared. The content arrives by context so this view
+ * never renders again: a commit would put back the position it had when rendering began.
+ */
+const PannedLayer = memo(function PannedLayer({
+  shift,
+}: {
+  shift: Animated.Value;
+}) {
+  return (
+    <Animated.View
+      style={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        transform: [{ translateX: shift }],
+      }}
+    >
+      <PannedSlot />
+    </Animated.View>
+  );
+});
 
 function TextLayer({
   left = 0,
@@ -711,6 +752,7 @@ export type ChartPointerControls = {
   onHover: (index: number | null) => void;
   zoom: (factor: number, index: number) => void;
   scroll: (phase: "began" | "changed" | "ended", dx: number) => void;
+  panning: () => boolean;
   axisStart: () => void;
   axisZoom: (factor: number) => void;
   axisEnd: () => void;
@@ -742,6 +784,7 @@ export function AdvancedChart({
   bars,
   view,
   height: totalHeight,
+  width: knownWidth,
   intraday,
   domain,
   interval,
@@ -765,6 +808,7 @@ export function AdvancedChart({
   showCalls,
   containing,
   shift,
+  origin,
   active,
   onActive,
   forecast,
@@ -780,6 +824,8 @@ export function AdvancedChart({
   bars: PriceBar[];
   view: ChartWindowView;
   height: number;
+  /** Set where the page can work it out, so a resize does not wait to be measured. */
+  width?: number;
   intraday: boolean;
   /** A held price scale; without one the scale follows the visible bars. */
   domain?: PriceDomain | null;
@@ -807,6 +853,7 @@ export function AdvancedChart({
   showCalls: boolean;
   containing: boolean;
   shift?: Animated.Value;
+  origin?: number;
   active: number | null;
   onActive: (index: number | null) => void;
   /** Wide windows: hover, wheel, axis dragging and keys, as on the Web. */
@@ -819,7 +866,8 @@ export function AdvancedChart({
   const text = useText();
   const { locale } = usePreferences();
   const { level, resolve } = useChartColors();
-  const [width, setWidth] = useState(0);
+  const [measuredWidth, setWidth] = useState(0);
+  const width = knownWidth ?? measuredWidth;
   const [legendOpen, setLegendOpen] = useState(false);
   const [draft, setDraft] = useState<{
     drawing: Drawing;
@@ -878,7 +926,7 @@ export function AdvancedChart({
   const volumeH = showVolume ? (priceBottomFull - priceTop) * 0.18 : 0;
   const priceBottom = Math.max(plotH - volumeH - 16, priceTop + 1);
   const slot = plotW / Math.max(view.end - view.start, 1e-6);
-  const padX = shift ? plotW * PAN_BUFFER : 0;
+  const padX = shift ? panBuffer(plotW) : 0;
   const buffer = Math.ceil(padX / slot);
   const fromBar = Math.max(0, firstVisible - buffer);
   const toBar = Math.min(count - 1, lastVisible + buffer);
@@ -1563,6 +1611,11 @@ export function AdvancedChart({
     // Over an axis or past the last bar nothing is inspected.
     const inside = x >= 0 && x <= plotW && y >= 0 && y <= plotH;
     const index = Math.floor(view.start + x / slot);
+    // The bar under the pointer changes all the time in a pan; it is inspected at the end.
+    if (inside && controls.panning()) {
+      pointer.set({ index, x, y, hover: true });
+      return;
+    }
     if (!inside || index < 0 || index >= count) return leave();
     pointer.set({ index, x, y, hover: true });
     if (index !== active) controls.onHover(index);
@@ -1637,6 +1690,21 @@ export function AdvancedChart({
   const marks = showCalls
     ? callMarks(visibleBars, events, containing, 20, (i) => xOf(fromBar + i))
     : [];
+  // One path per colour, not a shape per bar: panning redraws these often.
+  const markPaths = { bearish: "", bullish: "", other: "" };
+  for (const { index, entry } of marks) {
+    const bar = visibleBars[index];
+    const paths = callMarkPaths(
+      xOf(fromBar + index),
+      yOf(bar.high),
+      yOf(bar.low),
+      entry,
+      priceBottom,
+    );
+    markPaths.bearish += paths.bearish;
+    markPaths.bullish += paths.bullish;
+    markPaths.other += paths.other;
+  }
   const extremes = (() => {
     if (lastVisible < firstVisible) return null;
     let high = firstVisible;
@@ -1979,7 +2047,6 @@ export function AdvancedChart({
         )}
       </>
     );
-
   return (
     <View
       style={{ height: totalHeight }}
@@ -2050,6 +2117,7 @@ export function AdvancedChart({
             width={width}
             height={height}
             shift={shift}
+            origin={origin}
             stamp={[
               bars,
               view.start,
@@ -2443,23 +2511,18 @@ export function AdvancedChart({
               )}
               {bodies}
               {draftBody}
-              {marks.map(({ index, entry }) => {
-                const bar = visibleBars[index];
-                return (
-                  <CallMarks
-                    key={`call${index}`}
-                    cx={xOf(fromBar + index)}
-                    high={yOf(bar.high)}
-                    low={yOf(bar.low)}
-                    entry={entry}
-                    up={t.chartUp}
-                    down={t.chartDown}
-                    dot={t.secondary}
-                    floor={priceBottom}
-                    counts={false}
-                  />
-                );
-              })}
+              {(
+                [
+                  ["bearish", t.chartDown],
+                  ["bullish", t.chartUp],
+                  ["other", t.secondary],
+                ] as const
+              ).map(
+                ([kind, fill]) =>
+                  !!markPaths[kind] && (
+                    <Path key={kind} d={markPaths[kind]} fill={fill} />
+                  ),
+              )}
             </G>
           </PlotSurface>
         )}
@@ -2618,9 +2681,11 @@ export function OscillatorPane({
   onChange,
   view,
   shift,
+  origin,
   active,
   onActive,
   height: HEIGHT = 92,
+  width: knownWidth,
   dense = false,
 }: {
   bars: PriceBar[];
@@ -2628,17 +2693,20 @@ export function OscillatorPane({
   onChange: (next: Oscillator | null) => void;
   view: ChartWindowView;
   shift?: Animated.Value;
+  origin?: number;
   active: number | null;
   onActive: (index: number | null) => void;
   /** Plot height; the tab row above it adds 28pt. */
   height?: number;
+  width?: number;
   /** Wide windows name the parameters beside the tabs. */
   dense?: boolean;
 }) {
   const t = useTheme();
   const text = useText();
   const { level, resolve } = useChartColors();
-  const [width, setWidth] = useState(0);
+  const [measuredWidth, setWidth] = useState(0);
+  const width = knownWidth ?? measuredWidth;
   const data = useMemo(() => {
     const closes = bars.map((b) => b.close);
     if (kind === "rsi")
@@ -2680,7 +2748,7 @@ export function OscillatorPane({
   const last = Math.min(bars.length - 1, Math.ceil(view.end) - 1);
   const plotW = Math.max(width - AXIS, 1);
   const slot = plotW / Math.max(view.end - view.start, 1);
-  const buffer = shift ? Math.ceil(PAN_BUFFER * (view.end - view.start)) : 0;
+  const buffer = shift ? Math.ceil(panBuffer(plotW) / slot) : 0;
   const fromBar = Math.max(0, first - buffer);
   const toBar = Math.min(bars.length - 1, last + buffer);
   const x = (i: number) => (i - view.start + 0.5) * slot;
@@ -2713,6 +2781,18 @@ export function OscillatorPane({
       }
       d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
       pen = true;
+    }
+    return d;
+  };
+  const histogramPath = (series: Series, up: boolean) => {
+    let d = "";
+    const w = Math.max(1, slot * 0.6).toFixed(2);
+    for (let i = fromBar; i <= toBar; i++) {
+      const v = series[i];
+      if (v == null || v >= 0 !== up) continue;
+      const top = Math.min(y(v), y(0)).toFixed(2);
+      const tall = Math.max(1, Math.abs(y(v) - y(0))).toFixed(2);
+      d += `M${(x(i) - slot * 0.3).toFixed(2)},${top}h${w}v${tall}h-${w}Z`;
     }
     return d;
   };
@@ -2818,6 +2898,7 @@ export function OscillatorPane({
             width={width}
             height={HEIGHT}
             shift={shift}
+            origin={origin}
             stamp={[bars, kind, view.start, view.end, t, level]}
             grid={thresholds.map((v) => (
               <G key={v}>
@@ -2841,22 +2922,17 @@ export function OscillatorPane({
             ))}
           >
             {data.histogram &&
-              Array.from(
-                { length: Math.max(0, toBar - fromBar + 1) },
-                (_, k) => fromBar + k,
-              ).map((i) => {
-                const v = data.histogram![i];
-                if (v == null) return null;
+              [true, false].map((up) => {
+                const d = histogramPath(data.histogram!, up);
                 return (
-                  <Rect
-                    key={i}
-                    x={x(i) - slot * 0.3}
-                    width={Math.max(1, slot * 0.6)}
-                    y={Math.min(y(v), y(0))}
-                    height={Math.max(1, Math.abs(y(v) - y(0)))}
-                    fill={v >= 0 ? t.chartUp : t.chartDown}
-                    opacity={0.55}
-                  />
+                  !!d && (
+                    <Path
+                      key={String(up)}
+                      d={d}
+                      fill={up ? t.chartUp : t.chartDown}
+                      opacity={0.55}
+                    />
+                  )
                 );
               })}
             {data.lines.map((l) => (

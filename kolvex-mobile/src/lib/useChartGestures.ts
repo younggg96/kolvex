@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo } from "react";
+import { startTransition, useLayoutEffect, useState } from "react";
 import {
   Animated,
   PanResponder,
@@ -22,22 +22,66 @@ const distance = (event: GestureResponderEvent) => {
     points[0].pageY - points[1].pageY,
   );
 };
-function createController(axis: number) {
-  const shift = axis ? new Animated.Value(0) : undefined;
-  let pending: ChartWindow | null = null;
-  const settle = () => {
-    const next = pending;
-    pending = null;
-    if (live && next && next.offset !== live.value.offset) {
-      live.value = next;
-      live.onChange(next);
-    } else shift?.setValue(0);
+/**
+ * A window with its place on the panned canvas: `origin` is the value of `shift` at which it
+ * sits still, and `request` numbers it so the controller knows when it has been drawn.
+ */
+export type Placement = { origin: number; request: number };
+export const INITIAL_PLACEMENT: Placement = { origin: 0, request: 0 };
+type Change = (next: ChartWindow, placement: Placement) => void;
+type Inputs = {
+  value: ChartWindow;
+  onChange: Change;
+  /** Width of the price axis; set, the plot pans on a buffered canvas. */
+  axis: number;
+  /** The request number of the window on screen. */
+  request: number;
+  onPanStart?: () => void;
+};
+
+function createController() {
+  // Driven natively, so panning never waits for a React commit. It is never reset: each drawn
+  // window carries its own `origin`, which lands in the same commit as its candles.
+  const shift = new Animated.Value(0, { useNativeDriver: true });
+  /** `value` can be ahead of `drawn` while the next window is being prepared. */
+  let live: Inputs | null = null;
+  let drawn: ChartWindow | null = null;
+  let request = 0;
+  /** The bar offset being drawn in the background, if any. */
+  let requested: number | null = null;
+  let origin = 0;
+  let pan: { next: ChartWindow; settled: number; from: number } | null = null;
+  let layoutWidth = 320;
+  const plotWidth = () => Math.max(1, layoutWidth - (live?.axis ?? 0));
+  const change = (next: ChartWindow, at = origin) =>
+    live?.onChange(next, { origin: at, request: ++request });
+  const panTo = (dx: number) => {
+    if (!live || !start.value.count) return;
+    if (!pan) live.onPanStart?.();
+    const from = pan?.from ?? origin;
+    const at = drawn?.offset ?? start.value.offset;
+    const move = bufferedPan(start.value, dx, plotWidth(), at);
+    const settled = from + move.settled;
+    pan = { next: move.next, settled, from };
+    shift.setValue(from + move.travel);
+    if (!move.rebase || requested === move.next.offset) return;
+    // One background drawing at a time: restarting it on every move would never finish.
+    if (requested !== null && !move.urgent) return;
+    requested = move.next.offset;
+    if (move.urgent) change(move.next, settled);
+    else startTransition(() => change(move.next, settled));
   };
-  let live: {
-    value: ChartWindow;
-    onChange: (next: ChartWindow) => void;
-  } | null = null;
-  let width = 320;
+  const settle = () => {
+    if (!pan || !live) return;
+    const { next, settled } = pan;
+    pan = null;
+    origin = settled;
+    shift.setValue(settled);
+    live.value = next;
+    if (next.offset === (requested ?? drawn?.offset)) return;
+    requested = next.offset;
+    startTransition(() => change(next, settled));
+  };
   /** An axis is being dragged: the plot must not pan along with it. */
   let blocked = false;
   /** The zoomed window before rounding, so small wheel steps are not lost. */
@@ -58,7 +102,7 @@ function createController(axis: number) {
       )
         return;
       live.value = shown;
-      live.onChange(shown);
+      change(shown);
     });
   };
   let start = {
@@ -103,26 +147,18 @@ function createController(axis: number) {
         reset(event, gesture);
         return;
       }
-      if (shift && d === 0 && start.value.count) {
-        const pan = bufferedPan(
-          start.value,
-          gesture.dx - start.dx,
-          width,
-          live.value.offset,
-        );
-        pending = pan.next;
-        if (pan.rebase) settle();
-        else shift.setValue(pan.translation);
+      if (live.axis && d === 0 && start.value.count) {
+        panTo(gesture.dx - start.dx);
         return;
       }
       const next =
         d > 0
           ? pinchWindow(start.value, d / start.distance)
-          : panWindow(start.value, gesture.dx - start.dx, width);
+          : panWindow(start.value, gesture.dx - start.dx, plotWidth());
       if (next.count === live.value.count && next.offset === live.value.offset)
         return;
       live.value = next;
-      live.onChange(next);
+      change(next);
     },
     onPanResponderTerminationRequest: () => true,
     onShouldBlockNativeResponder: () => true,
@@ -154,22 +190,11 @@ function createController(axis: number) {
       }
       scrolled += dx;
       if (!start.value.count) return;
-      if (shift) {
-        const pan = bufferedPan(
-          start.value,
-          scrolled,
-          width,
-          live.value.offset,
-        );
-        pending = pan.next;
-        if (pan.rebase) settle();
-        else shift.setValue(pan.translation);
-        return;
-      }
-      const next = panWindow(start.value, scrolled, width);
+      if (live.axis) return panTo(scrolled);
+      const next = panWindow(start.value, scrolled, plotWidth());
       if (next.offset === live.value.offset) return;
       live.value = next;
-      live.onChange(next);
+      change(next);
     },
     /** Dragging the time axis stretches the bars from the right edge. */
     axisStart() {
@@ -184,33 +209,38 @@ function createController(axis: number) {
       blocked = false;
       held = null;
     },
-    update(value: ChartWindow, onChange: (next: ChartWindow) => void) {
-      // Reset together with the newly rendered bars, never one frame earlier.
-      if (!pending) shift?.setValue(0);
-      live = { value, onChange };
+    /** Mid-pan the pointer, not the drawn window, decides where the plot is. */
+    panning: () => pan !== null,
+    update(inputs: Inputs) {
+      drawn = inputs.value;
+      if (inputs.request === request) requested = null;
+      live = { ...inputs, value: pan && live ? live.value : inputs.value };
     },
     panHandlers: responder.panHandlers,
     onLayout(event: LayoutChangeEvent) {
       if (event.nativeEvent.layout.width > 0)
-        width = Math.max(1, event.nativeEvent.layout.width - axis);
+        layoutWidth = event.nativeEvent.layout.width;
     },
   };
 }
-export function useChartGestures(
-  value: ChartWindow,
-  onChange: (next: ChartWindow) => void,
+export function useChartGestures({
+  value,
+  onChange,
   axis = 0,
-) {
-  const controller = useMemo(() => createController(axis), [axis]);
+  request,
+  onPanStart,
+}: Omit<Inputs, "axis"> & { axis?: number }) {
+  const [controller] = useState(createController);
   useLayoutEffect(() => {
-    controller.update(value, onChange);
-  }, [controller, value, onChange]);
+    controller.update({ value, onChange, axis, request, onPanStart });
+  }, [controller, value, onChange, axis, request, onPanStart]);
   return {
-    shift: controller.shift,
+    shift: axis ? controller.shift : undefined,
     panHandlers: controller.panHandlers,
     onLayout: controller.onLayout,
     zoom: controller.zoom,
     scroll: controller.scroll,
+    panning: controller.panning,
     axisStart: controller.axisStart,
     axisZoom: controller.axisZoom,
     axisEnd: controller.axisEnd,
