@@ -87,6 +87,19 @@ def update_creator(
         raise HTTPException(status_code=404, detail="Creator not found")
 
 
+@router.delete("/creators/{channel_id}")
+def delete_creator(
+    channel_id: str,
+    admin_id: str = Depends(verify_admin),
+    service: YouTubeStockOpinionService = Depends(get_service),
+):
+    """Admin only: permanently remove a creator with all their videos and opinions."""
+    try:
+        return service.delete_creator(channel_id)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="Creator not found")
+
+
 @router.get("/coverage")
 async def get_youtube_upload_coverage(
     service: YouTubeStockOpinionService = Depends(get_service),

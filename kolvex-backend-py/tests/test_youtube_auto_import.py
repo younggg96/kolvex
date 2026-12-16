@@ -161,6 +161,25 @@ class ImportVideoTests(unittest.TestCase):
         self.assertIn("500", result["error"])
         opinions.upload_import.assert_not_awaited()
 
+    def test_deleted_creator_is_not_imported_again(self):
+        # Deleted before the analysis (which is then not paid for), or while it was running.
+        for present, analyses in ([False], 0), ([True, False], 1):
+            with self.subTest(present=present):
+                store = FakeStore()
+                opinions = Mock()
+                opinions.has_creator.side_effect = present
+                opinions.upload_import = AsyncMock()
+                analyze = AsyncMock(return_value={"summary": "s", "opinions": []})
+                with patch.object(auto, "analyze_transcript", analyze):
+                    result = asyncio.run(
+                        auto.import_video(store, opinions, {"id": "r"}, VIDEO, "字幕" * 20)
+                    )
+                self.assertEqual(result["status"], "failed")
+                self.assertIn("已在管理后台删除", result["error"])
+                self.assertEqual(analyze.await_count, analyses)
+                opinions.upload_import.assert_not_awaited()
+                self.assertEqual(store.appended, [result])
+
 
 class BackgroundImportTests(unittest.IsolatedAsyncioTestCase):
     """A request may not outlive Railway's 5-minute limit, so the analysis runs behind it."""

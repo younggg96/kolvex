@@ -25,6 +25,10 @@ async function getAccessToken(): Promise<string | null> {
   }
 }
 
+function isCreatorWrite(path: string[]) {
+  return path.length === 2 && path[0] === "creators";
+}
+
 function isOpinionWrite(path: string[]) {
   return path.length === 2 && path[0] === "opinions";
 }
@@ -88,8 +92,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
 export async function PATCH(request: NextRequest, { params }: RouteParams) {
   const { path } = await params;
-  const creatorUpdate = path.length === 2 && path[0] === "creators";
-  if (!creatorUpdate && !isOpinionWrite(path)) {
+  if (!isCreatorWrite(path) && !isOpinionWrite(path)) {
     return NextResponse.json({ error: "Unsupported path" }, { status: 400 });
   }
   return proxyJson(request, path, "PATCH", true);
@@ -97,7 +100,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
 
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
   const { path } = await params;
-  if (!isOpinionWrite(path)) {
+  if (!isCreatorWrite(path) && !isOpinionWrite(path)) {
     return NextResponse.json({ error: "Unsupported path" }, { status: 400 });
   }
   return proxyJson(request, path, "DELETE", true);

@@ -8,6 +8,22 @@ video count, view count, channel link and the creator's imported stock opinions.
 
 On the YouTube opinions page, the By Creator tab opens as a horizontal avatar rail. Select an avatar to visit that creator’s existing detail page. A ring marks creators with a video published in the preceding 24 hours, based on recorded video publication times or available upload coverage. View all opens the detailed list with channel handles, update dates and opinion counts. Avatar view switches back. Search, sentiment filters and sorting apply to both views.
 
+## Delete a creator (administrators, Web)
+
+Admin → Creator content → YouTube opinions (`/dashboard/admin?tab=creators`) has a delete
+button on every creator row. After confirmation it permanently removes the creator's
+videos, stock opinions and video-level summaries (`youtube_stock_opinions`) and distilled
+profiles (`youtube_creator_distillations`). There is no undo.
+
+- Automatic import derives its tracking list from stored videos, so it stops following the
+  creator. An import run already in progress skips the creator's remaining videos and
+  records them as failed. See [YouTube 自动导入](youtube-auto-import.md).
+- There is no blocklist: importing one of the creator's videos as JSON adds them back.
+- Share links users already created are immutable snapshots and keep working; past import
+  runs keep their log.
+- API: `DELETE /api/v1/youtube-opinions/creators/{channel_id}` (administrators only) returns
+  the number of deleted `videos` and `opinions`; an unknown creator returns 404. No migration.
+
 ## Share opinions from a video on Web
 
 Use the share icon at the right end of a video card’s title row (it shares the video summary and the selected stock opinions), in the video feed or the creator’s video history.

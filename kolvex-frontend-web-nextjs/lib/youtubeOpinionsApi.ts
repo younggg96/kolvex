@@ -500,6 +500,16 @@ export function updateYouTubeCreator(channelId: string, values: YouTubeCreatorUp
   );
 }
 
+/** Permanently removes the creator with every stored video, opinion and distilled profile. */
+export function deleteYouTubeCreator(channelId: string) {
+  return apiRequest<{ success: boolean; channel_id: string; videos: number; opinions: number }>(
+    `/creators/${encodeURIComponent(channelId)}`,
+    {
+      method: "DELETE",
+    },
+  );
+}
+
 export interface YouTubeOpinionWrite {
   ticker: string;
   company_name?: string | null;

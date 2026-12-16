@@ -34,6 +34,7 @@ from supabase import Client
 logger = logging.getLogger(__name__)
 
 TABLE_NAME = "youtube_stock_opinions"
+DISTILLATION_TABLE = "youtube_creator_distillations"
 # An empty ticker stores a video-level analysis without inventing a stock.
 # It uses the existing (video_id, ticker) key and is excluded from stock metrics.
 VIDEO_ANALYSIS_TICKER = ""
@@ -154,6 +155,42 @@ class YouTubeStockOpinionService:
             raise LookupError("Creator not found")
         rows = self._fetch_rows(channel_id=channel_id)
         return {"success": True, "creator": self._build_creator_summaries(rows)[0]}
+
+    def has_creator(self, channel_id: str) -> bool:
+        """Whether any video of the channel is stored, read past the cache."""
+        result = (
+            self.supabase.table(TABLE_NAME)
+            .select("id")
+            .eq("channel_id", channel_id)
+            .limit(1)
+            .execute()
+        )
+        return bool(result.data)
+
+    def delete_creator(self, channel_id: str) -> Dict[str, Any]:
+        """Remove a creator's videos, opinions and distilled profiles. Cannot be undone.
+
+        The creator exists only through these rows, so automatic import stops tracking them
+        too; importing one of their videos by hand adds them back. Opinions go last, so a
+        retry after a failure still finds the creator.
+        """
+        invalidate_opinion_cache()
+        rows = self._fetch_rows(channel_id=channel_id)
+        if not rows:
+            raise LookupError("Creator not found")
+        self.supabase.table(DISTILLATION_TABLE).delete().eq("channel_id", channel_id).execute()
+        try:
+            self.supabase.table(TABLE_NAME).delete(returning="minimal").eq(
+                "channel_id", channel_id
+            ).execute()
+        finally:
+            invalidate_opinion_cache()
+        return {
+            "success": True,
+            "channel_id": channel_id,
+            "videos": len({row.get("video_id") for row in rows}),
+            "opinions": sum(bool(row.get("ticker")) for row in rows),
+        }
 
     def ticker_rows(self, ticker: str) -> List[Dict[str, Any]]:
         """Every stored opinion on one ticker (cached)."""

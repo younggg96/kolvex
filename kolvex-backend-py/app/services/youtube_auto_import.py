@@ -412,6 +412,12 @@ class YouTubeAutoImportStore:
         )
 
 
+async def _require_creator(opinions: YouTubeStockOpinionService, channel_id: str) -> None:
+    """A run works through a list made at its start; a creator deleted since must stay deleted."""
+    if not await asyncio.to_thread(opinions.has_creator, channel_id):
+        raise ValueError("该博主已在管理后台删除，未导入。")
+
+
 async def import_video(
     store: YouTubeAutoImportStore,
     opinions: YouTubeStockOpinionService,
@@ -427,9 +433,11 @@ async def import_video(
         "channel_title": video["channel_title"],
     }
     try:
+        await _require_creator(opinions, video["channel_id"])  # before paying for the analysis
         analysis = await asyncio.wait_for(
             analyze_transcript(video, transcript, model), ANALYSIS_TIMEOUT_SECONDS
         )
+        await _require_creator(opinions, video["channel_id"])  # the analysis took minutes
         payload = build_payload(video, analysis, model, _now())
         # The worker's publish time comes from Kolvex's verified upload coverage; it is the
         # fallback when this server cannot reach YouTube to verify the video itself.

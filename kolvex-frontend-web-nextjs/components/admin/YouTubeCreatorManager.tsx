@@ -3,15 +3,26 @@
 import { AdminRowsSkeleton } from "@/components/admin/AdminSkeletons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SearchInput } from "@/components/ui/search-input";
 import { Textarea } from "@/components/ui/textarea";
+import { useCopy } from "@/components/decision/shared";
 import CreatorAvatar from "@/components/youtube/CreatorAvatar";
 import { cn } from "@/lib/utils";
 import { opinionDay } from "@/lib/opinionDates";
 import {
   createCreatorOpinion,
+  deleteYouTubeCreator,
   deleteYouTubeOpinion,
   getAdminYouTubeCreators,
   getCreatorOpinions,
@@ -154,6 +165,7 @@ function sentimentLabel(value: OpinionSentiment) {
 }
 
 export default function YouTubeCreatorManager() {
+  const c = useCopy();
   const [creators, setCreators] = useState<YouTubeCreatorSummary[]>([]);
   const [search, setSearch] = useState("");
   const [opinionQuery, setOpinionQuery] = useState("");
@@ -166,6 +178,10 @@ export default function YouTubeCreatorManager() {
   const [loadingOpinions, setLoadingOpinions] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  // Kept after closing so the dialog does not go blank while it animates out.
+  const [removing, setRemoving] = useState<YouTubeCreatorSummary | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [removeError, setRemoveError] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
@@ -319,6 +335,32 @@ export default function YouTubeCreatorManager() {
       setMessage(`已删除 ${opinion.ticker} 的观点。`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "删除失败，请重试。");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function removeCreator() {
+    if (!removing || saving) return;
+    const { channel_id: channelId, channel_title: title } = removing;
+    setSaving(true);
+    setRemoveError("");
+    setMessage("");
+    setError("");
+    try {
+      const result = await deleteYouTubeCreator(channelId);
+      setCreators((current) => current.filter((item) => item.channel_id !== channelId));
+      setConfirmOpen(false);
+      setMessage(
+        c(
+          `Deleted ${title || channelId}: ${result.videos} videos and ${result.opinions} opinions.`,
+          `已删除 ${title || channelId}：${result.videos} 个视频、${result.opinions} 条观点。`,
+        ),
+      );
+    } catch (e) {
+      setRemoveError(
+        c("Delete failed.", "删除失败。") + (e instanceof Error ? ` ${e.message}` : ""),
+      );
     } finally {
       setSaving(false);
     }
@@ -777,6 +819,23 @@ export default function YouTubeCreatorManager() {
                     >
                       观点
                     </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="-ml-1 -mr-2 size-8 shrink-0 text-muted-foreground hover:text-negative"
+                      disabled={saving}
+                      aria-label={c(
+                        `Delete ${creator.channel_title || creator.channel_id}`,
+                        `删除 ${creator.channel_title || creator.channel_id}`,
+                      )}
+                      onClick={() => {
+                        setRemoveError("");
+                        setRemoving(creator);
+                        setConfirmOpen(true);
+                      }}
+                    >
+                      <Trash2 className="size-4" aria-hidden />
+                    </Button>
                   </div>
                 ))}
                 {!filtered.length && (
@@ -789,6 +848,38 @@ export default function YouTubeCreatorManager() {
           )}
         </>
       )}
+
+      <Dialog open={confirmOpen} onOpenChange={(open) => !open && !saving && setConfirmOpen(false)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="break-words">
+              {c(
+                `Delete ${removing?.channel_title || removing?.channel_id}?`,
+                `删除 ${removing?.channel_title || removing?.channel_id}？`,
+              )}
+            </DialogTitle>
+            <DialogDescription>
+              {c(
+                `All of this creator's videos, ${removing?.total_opinions} stock opinions and AI profile are removed from the site, and automatic import stops tracking them. This cannot be undone.`,
+                `将从网站删除该博主的全部视频、${removing?.total_opinions} 条股票观点和 AI 画像，自动导入也不再追踪。删除后无法恢复。`,
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          {removeError && (
+            <p role="alert" className="break-words text-sm text-destructive">
+              {removeError}
+            </p>
+          )}
+          <DialogFooter>
+            <Button variant="ghost" disabled={saving} onClick={() => setConfirmOpen(false)}>
+              {c("Cancel", "取消")}
+            </Button>
+            <Button variant="destructive" disabled={saving} onClick={() => void removeCreator()}>
+              {saving ? c("Deleting…", "正在删除…") : c("Delete", "删除")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
