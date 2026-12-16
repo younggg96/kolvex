@@ -264,3 +264,11 @@ test("an X day maps onto the shared day view without inventing values", () => {
   assert.equal(topic.sources[0].likes, 10);
   assert.equal(view.rumors[0].sources[0].note_id, "101");
 });
+
+test("X digests are expected only for Pacific days that ended at least 3 hours ago", () => {
+  const days = (iso) => [...xLib.settledXDays(2, new Date(iso))];
+  // 01:30 PT on Dec 16: Dec 15 has not settled yet. 03:30 PT: it has.
+  assert.deepEqual(days("2026-12-16T09:30:00Z"), ["2026-12-14", "2026-12-13"]);
+  assert.deepEqual(days("2026-12-16T11:30:00Z"), ["2026-12-15", "2026-12-14"]);
+  assert.deepEqual(days("2027-01-01T20:00:00Z"), ["2026-12-31", "2026-12-30"]);
+});

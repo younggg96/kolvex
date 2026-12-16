@@ -181,6 +181,7 @@ const digestLabels: Record<string, [string, string]> = {
   incomplete_classification: ["incomplete classification", "情绪标注不完整"],
   no_traceable_topics: ["no traceable topics", "没有可溯源的话题"],
   validation_failed: ["digest failed validation", "日报未通过校验"],
+  model_http_402: ["DeepSeek balance used up", "DeepSeek 余额不足"],
 };
 
 function eventLabel(code: string, c: Copy): string {

@@ -163,3 +163,53 @@ def test_provider_error_during_single_retries_keeps_untried_posts_pending():
     assert result["failed"] == 1
     table.update.assert_called_once()
     table.update.return_value.eq.assert_called_once_with("id", "1")
+
+
+@pytest.mark.parametrize(
+    ("message", "code"),
+    [("Content Exists Risk", "content_rejected"), ("Model Not Exist", "deepseek_http_400")],
+)
+def test_content_filter_is_told_apart_from_other_bad_requests(message, code):
+    refuse = httpx.MockTransport(
+        lambda _: httpx.Response(400, json={"error": {"message": message}})
+    )
+    with httpx.Client(transport=refuse) as client:
+        with pytest.raises(AnalysisError, match=f"^{code}$"):
+            analyze_batch(client, [POST])
+
+
+@pytest.mark.parametrize("code", ["content_rejected", "deepseek_http_400"])
+def test_refused_post_leaves_the_queue_and_later_batches_are_analyzed(code):
+    """Regression: one refused post stopped every run at the same batch for five days."""
+    db, table = queue_db([[{**POST, "id": "1"}, {**POST, "id": "2"}], [{**POST, "id": "3"}]])
+    analysis = {key: value for key, value in LABEL.items() if key != "id"}
+
+    def model(_client, posts):
+        if any(post["id"] == "1" for post in posts):
+            raise AnalysisError(code)
+        return {post["id"]: {**analysis, "status": "complete"} for post in posts}
+
+    with patch("app.services.x_post_analysis.analyze_batch", side_effect=model):
+        result = analyze_pending(db, "test-key")
+    assert "error" not in result
+    assert (result["analyzed"], result["failed"]) == (2, 1)
+    saved = {
+        eq.args[1]: call.args[0]["ai_analysis"]
+        for call, eq in zip(
+            table.update.call_args_list, table.update.return_value.eq.call_args_list, strict=True
+        )
+    }
+    assert (saved["1"]["status"], saved["1"]["error"]) == ("failed", code)
+    assert saved["2"]["status"] == saved["3"]["status"] == "complete"
+
+
+def test_bad_request_on_every_post_stops_without_failing_any():
+    db, table = queue_db([[{**POST, "id": "1"}, {**POST, "id": "2"}], [{**POST, "id": "3"}]])
+    with patch(
+        "app.services.x_post_analysis.analyze_batch",
+        side_effect=AnalysisError("deepseek_http_400"),
+    ):
+        result = analyze_pending(db, "test-key")
+    assert result["error"] == "deepseek_http_400"
+    assert result["failed"] == 0
+    table.update.assert_not_called()

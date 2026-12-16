@@ -113,3 +113,22 @@ export async function readXDays(signal: AbortSignal): Promise<XhsDaySummary[]> {
 export function readXDay(date: string) {
   return async (signal: AbortSignal) => toDayView(await readJson<XDay>(xDayPath(date), signal));
 }
+
+const SETTLE_HOURS = 3;
+
+/**
+ * The last `count` Pacific days a digest can exist for, newest first. A day counts as
+ * finished SETTLE_HOURS after midnight, like the generator (x_daily_sentiment.py).
+ */
+export function settledXDays(count: number, now = new Date()): string[] {
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Los_Angeles",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(now.getTime() - SETTLE_HOURS * 3_600_000));
+  const start = Date.parse(`${today}T00:00:00Z`);
+  return Array.from({ length: count }, (_, index) =>
+    new Date(start - (index + 1) * 86_400_000).toISOString().slice(0, 10),
+  );
+}

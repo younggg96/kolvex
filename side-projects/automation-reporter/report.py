@@ -156,7 +156,7 @@ def normalize_reason(value):
     code = value.partition(":")[0]
     if code in REASONS or code in DIGEST_REASONS:
         return code
-    if match := re.match(r"deepseek_http_(400|401|403|429|5[0-9]{2})\b", value):
+    if match := re.match(r"deepseek_http_(400|401|402|403|429|5[0-9]{2})\b", value):
         return "model_http_" + match[1]
     return "error"
 
@@ -231,6 +231,11 @@ def workflow_run(job, result, state, log_time=None):
         ):
             if (result.get(code) or {}).get("error"):
                 events.append({"code": value})
+                if code == "analysis":
+                    # Why it failed, e.g. the DeepSeek balance is used up.
+                    reason = normalize_reason(str(result[code]["error"]))
+                    if reason != "error":
+                        events.append({"code": reason})
                 if status == "complete":
                     status = "partial"
         for source in result.get("sources") or []:

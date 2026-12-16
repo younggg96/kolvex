@@ -15,6 +15,7 @@ import DailyBriefImporter from "@/components/admin/DailyBriefImporter";
 import YouTubeOpinionImporter from "@/components/admin/YouTubeOpinionImporter";
 import YouTubeAutoImportPanel from "@/components/admin/YouTubeAutoImportPanel";
 import YouTubeCreatorManager from "@/components/admin/YouTubeCreatorManager";
+import XSentimentStatus from "@/components/admin/XSentimentStatus";
 import XContentManager from "@/components/admin/XContentManager";
 import XCrawlerSettingsPanel from "@/components/admin/XCrawlerSettingsPanel";
 import EmailSettingsManager from "@/components/admin/EmailSettingsManager";
@@ -394,6 +395,7 @@ export default function AdminPageClient({ initialTab }: { initialTab?: string })
           </TabsContent>
           <TabsContent value="x" className="mt-6 space-y-10">
             <AutomationJobPanel adminId={profile.id} job="x" />
+            <XSentimentStatus />
             <XCrawlerSettingsPanel />
             <XContentManager onSaved={() => void refresh()} />
           </TabsContent>
