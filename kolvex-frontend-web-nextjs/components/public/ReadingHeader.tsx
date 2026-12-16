@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import KolvexWordmark from "@/components/common/KolvexWordmark";
 import { Button } from "@/components/ui/button";
 import ThemeToggle from "@/components/theme/ThemeToggle";
@@ -16,6 +16,8 @@ const links = [
   { href: "/research", en: "Stock research", zh: "股票研究" },
   { href: "/creators", en: "Creator opinions", zh: "博主观点" },
   { href: "/stocks", en: "Stock directory", zh: "股票目录" },
+  { href: "/daily", en: "Daily digest", zh: "美股日报" },
+  { href: "/valuation", en: "Valuation", zh: "估值计算" },
   { href: "/congress", en: "Congress trades", zh: "国会交易" },
   { href: "/social", en: "Social media", zh: "社交媒体" },
   ...(isProductFeatureEnabled("personUpdates")
@@ -24,7 +26,10 @@ const links = [
 ];
 
 export function ReadingHeader() {
-  const pathname = usePathname();
+  const router = useRouter();
+  const current = usePathname();
+  const pathname = current.replace(/^\/en\//, "/");
+  const paired = (url: string) => /^\/(stocks|daily|valuation)(\/|$)/.test(url);
   const c = useCopy();
   const { locale, setLocale } = useTranslation();
   return (
@@ -51,7 +56,10 @@ export function ReadingHeader() {
                 lang={value === "zh" ? "zh-CN" : "en"}
                 aria-pressed={locale === value}
                 className="min-h-11 px-2 text-xs aria-pressed:bg-foreground/[0.08] aria-pressed:text-foreground"
-                onClick={() => setLocale(value)}
+                onClick={() => {
+                  setLocale(value);
+                  if (paired(pathname)) router.push((value === "en" ? "/en" : "") + pathname);
+                }}
               >
                 {nativeLabel}
               </Button>
@@ -83,7 +91,7 @@ export function ReadingHeader() {
           return (
             <Link
               key={href}
-              href={href}
+              href={locale === "en" && paired(href) ? "/en" + href : href}
               aria-current={active ? "page" : undefined}
               className={cn(
                 "reading-nav-link inline-flex min-h-11 items-center rounded-full px-2 text-sm sm:px-4 font-semibold transition-colors focus-visible:outline-none",

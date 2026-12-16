@@ -1,5 +1,6 @@
 "use client";
 
+import { chineseName } from "@/lib/publicDiscovery";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import CreatorAvatar from "@/components/youtube/CreatorAvatar";
@@ -91,7 +92,7 @@ export function StockDirectory({ stocks }: { stocks: YouTubeStockSummary[] }) {
       <ListRows aria-label={c("Listed stocks", "已收录股票")}>
         {stocks.map((stock) => (
           <ListRow key={stock.ticker} data-reading-reveal data-reading-item="row">
-            <Link href={publicStockPath(stock.ticker)} className={rowTargetClass}>
+            <Link href={c("/en", "") + publicStockPath(stock.ticker)} className={rowTargetClass}>
               <div className="flex min-w-0 flex-1 items-center gap-3">
                 <CompanyLogo
                   symbol={stock.ticker}
@@ -103,7 +104,10 @@ export function StockDirectory({ stocks }: { stocks: YouTubeStockSummary[] }) {
                   <h2 className="break-words text-[0.9375rem] font-semibold">
                     {stock.ticker}
                     <span className="ml-3 font-normal text-muted-foreground">
-                      {stock.company_name}
+                      {c(
+                        stock.company_name ?? "",
+                        chineseName(stock.ticker, stock.company_name) ?? "",
+                      )}
                     </span>
                   </h2>
                   <p className="mt-1 text-xs leading-6 text-muted-foreground">

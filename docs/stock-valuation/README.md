@@ -147,3 +147,7 @@ node --test scripts/stock-valuation.test.cjs scripts/company-valuation.test.cjs
 ## 后续范围
 
 账户级私人方案和版本保存、公司实际财季目标日期、历史自定义假设重算、逐年预测参数、专用行业模型、正式上线数据授权。扩大历史股票范围前须补充公司财报解析、股本口径依据和质量测试。
+
+## 公开手填估值工具
+
+Web 访客可访问 `/valuation` 或 `/en/valuation`。在浏览器手填正的美元 TTM EPS 和目标 PE，或目标 PEG 和预期 EPS 年增长率（10% 填 10）。每股价值等于 EPS 乘以目标 PE，PEG 模式下用 PEG 乘以增长率百分数得到隐含 PE。无默认行情、联网财报、AI 假设或数据保存。工作台中的公司估值和历史估值接口保持原有权限。

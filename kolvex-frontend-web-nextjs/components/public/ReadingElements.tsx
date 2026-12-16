@@ -281,7 +281,7 @@ export function OpinionList({ opinions }: { opinions: YouTubeOpinion[] }) {
                     </Link>
                     <h3 className="inline-flex items-center gap-1.5">
                       <Link
-                        href={publicStockPath(opinion.ticker)}
+                        href={c("/en", "") + publicStockPath(opinion.ticker)}
                         className="inline-flex items-center gap-2 rounded-sm text-[0.9375rem] font-semibold hover:underline focus-visible:outline-none "
                       >
                         <CompanyLogo symbol={opinion.ticker} size="sm" />

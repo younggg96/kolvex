@@ -1,3 +1,4 @@
+import { chineseName } from "@/lib/publicDiscovery";
 import { stockLabel } from "@/lib/publicTrends";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -12,7 +13,7 @@ import {
 import {
   breadcrumbData,
   opinionCollectionData,
-  readingMetadata,
+  localizedMetadata,
   stockOpinionSummary,
 } from "@/lib/publicSeo";
 import {
@@ -28,7 +29,7 @@ import {
 import { ReadingSchema } from "@/components/public/ReadingSchema";
 
 // Also served as `/stocks/[ticker]/page/[page]`, which passes the page number in params.
-type Props = { params: { ticker: string; page?: string } };
+type Props = { params: { ticker: string; english?: boolean; page?: string } };
 
 // Render each ticker on first visit, then serve it from the ISR cache.
 export async function generateStaticParams() {
@@ -39,7 +40,7 @@ async function load({ params }: Props) {
   const ticker = params.ticker.toUpperCase();
   const page = publicPage(params.page);
   if (!validTicker(ticker) || !page) notFound();
-  const path = publicStockPath(ticker);
+  const path = (params.english ? "/en" : "") + publicStockPath(ticker);
   if (params.ticker !== ticker || params.page === "1")
     permanentRedirect(publicPagePath(path, page));
   const [opinions, research] = await Promise.all([
@@ -54,38 +55,56 @@ async function load({ params }: Props) {
     opinions?.latest.find((opinion) => opinion.company_name)?.company_name ??
     null;
   // Data-backed answer paragraph for readers and AI search; latest is only meaningful on page 1.
+  const zhName = stockLabel(ticker, chineseName(ticker, companyName));
   const summary = stockOpinionSummary(
-    ticker,
+    zhName,
     opinions?.summary,
     page === 1 ? opinions?.latest[0] : null,
     research.total,
   );
-  return { ticker, page, path, opinions, research, total, companyName, summary };
+  return { ticker, page, path, opinions, research, total, companyName, zhName, summary };
 }
 
 export async function generateMetadata(props: Props) {
-  const { ticker, page, path, summary, companyName } = await load(props);
-  return readingMetadata(
-    `${stockLabel(ticker, companyName)} 股票研究与博主观点${page > 1 ? ` — 第 ${page} 页` : ""} | Kolvex`,
-    summary ??
-      `阅读 ${ticker} 的财经博主观点和已发布 AI 股票研究。查看原视频、观点日期和分析证据，无需登录。`,
+  const { ticker, page, path, summary, companyName, zhName, opinions, research } =
+    await load(props);
+  return localizedMetadata(
     publicPagePath(path, page),
+    [
+      `${zhName} 股票研究与博主观点${page > 1 ? ` — 第 ${page} 页` : ""} | Kolvex`,
+      summary ??
+        `阅读 ${ticker} 的财经博主观点和已发布 AI 股票研究。查看原视频、观点日期和分析证据，无需登录。`,
+    ],
+    [
+      `${stockLabel(ticker, companyName)} stock research and creator opinions${page > 1 ? " — Page " + page : ""} | Kolvex`,
+      stockOpinionSummary(
+        ticker,
+        opinions?.summary,
+        page === 1 ? opinions?.latest[0] : null,
+        research.total,
+        "en",
+      ) ?? `Read published research on ${ticker}.`,
+    ],
   );
 }
 
 export default async function StockReadingPage(props: Props) {
-  const { ticker, page, path, opinions, research, total, companyName, summary } = await load(props);
+  const directory = props.params.english ? "/en/stocks" : "/stocks";
+  const { ticker, page, path, opinions, research, total, companyName, zhName, summary } =
+    await load(props);
   return (
     <>
       <ReadingSchema
         data={breadcrumbData([
-          { name: "股票目录", path: "/stocks" },
+          { name: props.params.english ? "Stock directory" : "股票目录", path: directory },
           { name: ticker, path },
         ])}
       />
       <ReadingSchema
         data={opinionCollectionData(
-          `${stockLabel(ticker, companyName)} 股票研究与博主观点`,
+          props.params.english
+            ? `${ticker} research and creator opinions`
+            : `${zhName} 股票研究与博主观点`,
           publicPagePath(path, page),
           opinions?.latest ?? [],
           {
@@ -96,14 +115,14 @@ export default async function StockReadingPage(props: Props) {
         )}
       />
       <div className="mb-6">
-        <ReadingBackButton href="/stocks" en="Back to stock directory" zh="返回股票目录" />
+        <ReadingBackButton href={directory} en="Back to stock directory" zh="返回股票目录" />
       </div>
       {/* The stock identity is the quotes-page shortcut: logo + ticker chip open `/dashboard/market/<TICKER>`. */}
       <ReadingHeading
         title={
           <ReadingText
             en={`${stockLabel(ticker, companyName)} research and creator opinions`}
-            zh={`${stockLabel(ticker, companyName)} 股票研究与博主观点`}
+            zh={`${zhName} 股票研究与博主观点`}
           />
         }
         icon={<ReadingQuotesIcon ticker={ticker} />}

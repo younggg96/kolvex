@@ -71,21 +71,20 @@ successful sitemap. Split sitemaps before reaching 50,000 entries.
   one `Comment` per opinion (creator as author, opinion date, summary, source
   video URL, ticker); missing fields are omitted. Research pages' `Article` also
   carries `about` (ticker), `inLanguage` and `isAccessibleForFree`.
-- The reading shell renders Chinese in cached server HTML and labels itself
+- Outside explicit English routes the reading shell renders Chinese in cached server HTML and labels itself
   `lang="zh-CN"`. The header offers `中文` and `English`; the chosen interface
   language is shared with the homepage, sign-in, contact and legal pages, and the
   workspace. The browser restores the saved choice after hydration, or uses its
   preferred supported language on a first visit. The wrapper's `lang` follows
   the selection. After sign-in the account's saved preference applies.
 - The choice applies to navigation, list and detail labels, dates, pagination,
-  and error states, including creator share pages. Stock tickers, company and
+  and error states, including creator share pages. Stock tickers,
   creator names and video text keep the supplied text. Public reports show the
   original in English mode and use an existing stored Chinese translation in
   Chinese mode, with the original for any missing sections. Reading switches
   do not request a translation or rerun research.
 - The cached HTML response, Chinese metadata and canonical URLs remain the same
-  for search discovery. No request headers, cookies or locale routes are needed
-  to choose the browser interface language.
+  for search discovery. The independent English routes below use the same cache policy.
 
 The contact page offers the support email link. Privacy and Terms include a
 Chinese translation of the existing English text and keep the same canonical
@@ -185,3 +184,19 @@ share. Disagreement ranks by the smaller directional share, excluding zero. The
 lists can overlap. Ties favor larger samples, then ticker. Each list shows up to five.
 Visitors can copy a dated weekly post with a tagged link or download a PNG locally.
 No account, scheduled publishing, saved daily archive or model call is involved.
+
+## Public daily archive, stock names and English URLs
+
+- `/daily` lists populated YouTube opinion dates, newest first. `/daily/[day]` uses
+  matching Eastern date bounds on the public dashboard. It summarizes all opinions
+  for the date, groups mixed with neutral, lists up to ten most discussed stocks
+  and shows up to ten recent opinions with sources. Invalid or empty dates return
+  404. Backfills update these pages. No private workspace brief is published.
+- Stock titles, summaries, directory and digest use curated Chinese aliases where
+  available, otherwise the supplied name or ticker. Source text stays intact.
+- `/en/stocks`, ticker pages including pagination, `/en/daily`, dated issues and
+  `/en/valuation` render English interface text in server HTML. The language switch
+  navigates between paired paths. Each has a self canonical, reciprocal zh-CN and
+  en alternatives, the base path as x-default and a sitemap entry.
+- `/valuation` is a browser-only manual calculator described in
+  [stock valuation](stock-valuation/README.md). No financial feed or paid call is used.

@@ -164,6 +164,7 @@ test("sitemap walks every report batch, adds opinion routes and pagination witho
   const offsets = [];
   const api = {
     getPublicOpinions: async () => ({
+      daily: [{ date: "2026-12-15", total: 4 }],
       creators: [{ channel_id: "creator1", total_opinions: 45 }],
       stocks: [{ ticker: "NVDA", total_opinions: 45 }],
     }),
@@ -184,6 +185,11 @@ test("sitemap walks every report batch, adds opinion routes and pagination witho
   assert.ok(urls.includes("https://kolvex.app/social/trends"));
   assert.ok(urls.every((url) => !url.includes("?")));
   for (const path of [
+    "/en/stocks/NVDA/page/3",
+    "/en/daily/2026-12-15",
+    "/daily/2026-12-15",
+    "/valuation",
+    "/en/valuation",
     "/congress",
     "/social",
     "/social/xiaohongshu",
@@ -312,4 +318,62 @@ test("public trends separate weekly volume from creator votes and exclude small 
   assert.equal(result.heat.map((s) => s.ticker).join(), "D,B,A");
   assert.equal(result.consensus.map((s) => s.ticker).join(), "B,A");
   assert.equal(result.split.map((s) => s.ticker).join(), "C,B");
+});
+
+test("public stock aliases and reciprocal language metadata retain the page number", () => {
+  const { chineseName } = load("lib/publicDiscovery.ts");
+  assert.equal(chineseName("NVDA", "NVIDIA"), "英伟达");
+  assert.equal(chineseName("UNKNOWN", "source"), "source");
+  const { localizedMetadata } = load("lib/publicSeo.ts");
+  for (const prefix of ["", "/en"]) {
+    const path = prefix + "/stocks/NVDA/page/2";
+    const m = localizedMetadata(path, ["中文", "说明"], ["English", "Description"]);
+    assert.equal(m.title, prefix ? "English" : "中文");
+    assert.equal(m.alternates.canonical, "https://kolvex.app" + path);
+    assert.equal(m.alternates.languages.en, "https://kolvex.app/en/stocks/NVDA/page/2");
+    assert.equal(m.alternates.languages["zh-CN"], "https://kolvex.app/stocks/NVDA/page/2");
+  }
+});
+
+test("daily archive uses only populated calendar days and equal date bounds", async () => {
+  const { archiveDays } = load("lib/publicDiscovery.ts");
+  assert.equal(
+    archiveDays([
+      { date: "2024-02-28", total: 1 },
+      { date: "2024-02-29", total: 2 },
+      { date: "2025-02-29", total: 1 },
+      { date: "2025-03-01", total: 0 },
+    ])
+      .map((d) => d.date)
+      .join(),
+    "2024-02-29,2024-02-28",
+  );
+  const calls = [];
+  const api = load(
+    "lib/publicContent.ts",
+    {},
+    {
+      fetch: async (url) => {
+        calls.push(new URL(url));
+        return response({ creators: [], stocks: [], latest: [] });
+      },
+    },
+  );
+  assert.equal(await api.getPublicOpinions("", 0, 10, "2025-02-29"), null);
+  await api.getPublicOpinions("", 0, 10, "2024-02-29");
+  assert.equal(calls.length, 1);
+  for (const key of ["date_from", "date_to"])
+    assert.equal(calls[0].searchParams.get(key), "2024-02-29");
+});
+
+test("manual PE and PEG support positive inputs without fabricated defaults", () => {
+  const { perShare } = load("lib/publicDiscovery.ts");
+  assert.equal(perShare("5", "20").value, 100);
+  assert.equal(perShare("5", "1.5", "10").value, 75);
+  for (const bad of ["", "0", "-1", "NaN", "Infinity"]) {
+    assert.equal(perShare(bad, "1"), null);
+    assert.equal(perShare("1", bad), null);
+    assert.equal(perShare("1", "2", bad), null);
+  }
+  assert.equal(perShare("1e308", "10"), null);
 });

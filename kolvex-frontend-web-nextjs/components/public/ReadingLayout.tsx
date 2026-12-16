@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { Suspense } from "react";
 import { useCopy } from "@/components/decision/shared";
@@ -38,9 +39,10 @@ const readingMotionClass = [
 ].join(" ");
 
 export function ReadingLayout({ children }: { children: React.ReactNode }) {
+  const english = usePathname().startsWith("/en/");
   const { locale, ready } = useTranslation();
   return (
-    <FixedLocale locale={ready ? locale : "zh"}>
+    <FixedLocale locale={english ? "en" : ready ? locale : "zh"}>
       <ReadingShell>{children}</ReadingShell>
     </FixedLocale>
   );

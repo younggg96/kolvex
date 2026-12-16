@@ -1,3 +1,4 @@
+import { archiveDays } from "./publicDiscovery";
 import type { MetadataRoute } from "next";
 import { getPublicOpinions, getPublicResearchList, getPublicXhsDays } from "@/lib/publicContent";
 import { SITE_URL } from "@/lib/seo";
@@ -29,12 +30,15 @@ export async function buildPublicSitemap(): Promise<MetadataRoute.Sitemap> {
     "/research",
     "/creators",
     "/stocks",
+    "/daily",
+    "/valuation",
     "/congress",
     "/social",
     "/social/trends",
     "/social/xiaohongshu",
   ].forEach((path) => add(path));
   const [opinions, first] = await Promise.all([getPublicOpinions(), getPublicResearchList(0, 100)]);
+  archiveDays(opinions?.daily).forEach((day) => add("/daily/" + day.date));
   const creators = (opinions?.creators || []).filter(
     (creator) => validChannelId(creator.channel_id) && creator.total_opinions > 0,
   );
@@ -68,6 +72,13 @@ export async function buildPublicSitemap(): Promise<MetadataRoute.Sitemap> {
     if (!batch.items.length) throw new Error("Public research sitemap pagination is incomplete");
   }
   // Fail visibly rather than emit an invalid oversized sitemap.
+  for (const entry of Array.from(urls.values())) {
+    const path = new URL(entry.url).pathname;
+    if (/^\/(stocks|daily|valuation)(\/|$)/.test(path)) {
+      const url = SITE_URL + "/en" + path;
+      urls.set(url, { ...entry, url });
+    }
+  }
   if (urls.size > 50_000)
     throw new Error("Public sitemap needs to be split into multiple sitemaps");
   return Array.from(urls.values());

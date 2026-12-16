@@ -1,4 +1,5 @@
 import "server-only";
+import { validDay } from "./publicDiscovery";
 import { cache } from "react";
 import type { TradingAnalysis, TradingAnalysisListResponse } from "@/lib/tradingAnalysisApi";
 import type { YouTubeOpinionDashboard } from "@/lib/youtubeOpinionsApi";
@@ -25,21 +26,28 @@ async function readPublic<T>(path: string): Promise<T | null> {
   return response.json();
 }
 
-export const getPublicOpinions = cache(async (ticker = "", offset = 0, limit = 20) => {
-  if (ticker && !validTicker(ticker)) return null;
-  const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
-  if (ticker) query.set("ticker", ticker);
-  const data = await readPublic<YouTubeOpinionDashboard>(`youtube-opinions/dashboard?${query}`);
-  if (
-    !data ||
-    !Array.isArray(data.creators) ||
-    !Array.isArray(data.stocks) ||
-    !Array.isArray(data.latest)
-  ) {
-    throw new Error("Public opinions are temporarily unavailable");
-  }
-  return data;
-});
+export const getPublicOpinions = cache(
+  async (ticker = "", offset = 0, limit = 20, day?: string) => {
+    if (ticker && !validTicker(ticker)) return null;
+    const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    if (ticker) query.set("ticker", ticker);
+    if (day !== undefined) {
+      if (!validDay(day)) return null;
+      query.set("date_from", day);
+      query.set("date_to", day);
+    }
+    const data = await readPublic<YouTubeOpinionDashboard>(`youtube-opinions/dashboard?${query}`);
+    if (
+      !data ||
+      !Array.isArray(data.creators) ||
+      !Array.isArray(data.stocks) ||
+      !Array.isArray(data.latest)
+    ) {
+      throw new Error("Public opinions are temporarily unavailable");
+    }
+    return data;
+  },
+);
 
 export const getPublicResearchList = cache(async (offset = 0, limit = 20, ticker = "") => {
   const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });

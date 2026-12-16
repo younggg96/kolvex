@@ -5,7 +5,8 @@ import { DISABLED_PRODUCT_REDIRECT, isProductRouteDisabled } from "@/lib/product
 import { PAGINATED_PUBLIC_PATH, publicPage, publicPagePath } from "@/lib/publicRoutes";
 
 // Anonymous, ISR-cached reading pages: no session work, so crawlers cost no auth round trip.
-const PUBLIC_READING_PATH = /^\/(?:research|creators|stocks|tracker|share|congress|social)(?:\/|$)/;
+const PUBLIC_READING_PATH =
+  /^\/(?:en\/(?:stocks|daily|valuation)|daily|valuation|research|creators|stocks|tracker|share|congress|social)(?:\/|$)/;
 
 export async function middleware(request: NextRequest) {
   if (isProductRouteDisabled(request.nextUrl.pathname)) {
@@ -16,7 +17,7 @@ export async function middleware(request: NextRequest) {
   if (PUBLIC_READING_PATH.test(pathname)) {
     // Legacy `?page=N` links move to the cacheable `/page/N` path.
     const page =
-      searchParams.has("page") && PAGINATED_PUBLIC_PATH.test(pathname)
+      searchParams.has("page") && PAGINATED_PUBLIC_PATH.test(pathname.replace(/^\/en\//, "/"))
         ? publicPage(searchParams.get("page") ?? undefined)
         : null;
     if (page)

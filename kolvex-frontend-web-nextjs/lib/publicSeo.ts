@@ -98,7 +98,7 @@ export function opinionCollectionData(
     "@type": "CollectionPage",
     name,
     url,
-    inLanguage: "zh-CN",
+    inLanguage: path.startsWith("/en/") ? "en" : "zh-CN",
     isAccessibleForFree: true,
     ...(about ? { about } : {}),
     publisher: { "@type": "Organization", name: "Kolvex", url: SITE_URL },
@@ -174,4 +174,23 @@ export function stockOpinionSummary(
   }
   if (researchTotal > 0) parts.push(`另有 ${researchTotal} 篇已发布的 ${ticker} AI 研究报告。`);
   return parts.length ? parts.join("") : null;
+}
+
+export function localizedMetadata(path: string, zh: [string, string], en: [string, string]) {
+  const english = path.startsWith("/en/");
+  const base = english ? path.slice(3) : path;
+  const [title, description] = english ? en : zh;
+  const metadata = publicPageMetadata(title, description, path);
+  return {
+    ...metadata,
+    alternates: {
+      ...metadata.alternates,
+      languages: {
+        "zh-CN": SITE_URL + base,
+        en: SITE_URL + "/en" + base,
+        "x-default": SITE_URL + base,
+      },
+    },
+    openGraph: { ...metadata.openGraph, locale: english ? "en_US" : "zh_CN" },
+  };
 }
