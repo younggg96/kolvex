@@ -340,6 +340,12 @@ export default function YouTubeCreatorManager() {
     }
   }
 
+  function askRemoveCreator(creator: YouTubeCreatorSummary) {
+    setRemoveError("");
+    setRemoving(creator);
+    setConfirmOpen(true);
+  }
+
   async function removeCreator() {
     if (!removing || saving) return;
     const { channel_id: channelId, channel_title: title } = removing;
@@ -351,6 +357,8 @@ export default function YouTubeCreatorManager() {
       const result = await deleteYouTubeCreator(channelId);
       setCreators((current) => current.filter((item) => item.channel_id !== channelId));
       setConfirmOpen(false);
+      setSelected(null);
+      closeForm();
       setMessage(
         c(
           `Deleted ${title || channelId}: ${result.videos} videos and ${result.opinions} opinions.`,
@@ -417,9 +425,19 @@ export default function YouTubeCreatorManager() {
                 </p>
               </div>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button type="button" size="sm" disabled={saving || formOpen} onClick={beginCreate}>
                 新增观点
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="text-negative hover:text-negative"
+                disabled={saving || formOpen}
+                onClick={() => askRemoveCreator(selected)}
+              >
+                {c("Delete creator", "删除博主")}
               </Button>
               <Button
                 type="button"
@@ -828,11 +846,7 @@ export default function YouTubeCreatorManager() {
                         `Delete ${creator.channel_title || creator.channel_id}`,
                         `删除 ${creator.channel_title || creator.channel_id}`,
                       )}
-                      onClick={() => {
-                        setRemoveError("");
-                        setRemoving(creator);
-                        setConfirmOpen(true);
-                      }}
+                      onClick={() => askRemoveCreator(creator)}
                     >
                       <Trash2 className="size-4" aria-hidden />
                     </Button>

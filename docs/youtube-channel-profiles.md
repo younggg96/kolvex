@@ -11,7 +11,7 @@ On the YouTube opinions page, the By Creator tab opens as a horizontal avatar ra
 ## Delete a creator (administrators, Web)
 
 Admin → Creator content → YouTube opinions (`/dashboard/admin?tab=creators`) has a delete
-button on every creator row. After confirmation it permanently removes the creator's
+button on every creator row and a "Delete creator" button on a creator's opinions page. After confirmation it permanently removes the creator's
 videos, stock opinions and video-level summaries (`youtube_stock_opinions`) and distilled
 profiles (`youtube_creator_distillations`). There is no undo.
 
