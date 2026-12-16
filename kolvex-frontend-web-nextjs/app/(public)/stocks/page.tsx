@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { StockDirectory } from "@/components/public/ReadingDirectories";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getPublicOpinions } from "@/lib/publicContent";
@@ -40,6 +41,12 @@ export default async function StocksPage({ params }: Props) {
   return (
     <>
       <ReadingHeading title={<ReadingText en="Stock directory" zh="股票目录" />} />
+      <Link
+        href="/social/trends"
+        className="mb-6 inline-flex text-sm font-medium text-positive hover:underline"
+      >
+        <ReadingText zh="查看美股热度与多空榜 →" en="Explore stock trends and sentiment →" />
+      </Link>
       <ReadingSectionHeading
         title={<ReadingText en="Listed stocks" zh="已收录股票" />}
         count={stocks.length}

@@ -1,3 +1,4 @@
+import { stockLabel } from "@/lib/publicTrends";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getPublicOpinions, getPublicResearchList } from "@/lib/publicContent";
@@ -49,7 +50,9 @@ async function load({ params }: Props) {
   if (!total && !research.total) notFound();
   if (page > 1 && (page - 1) * PUBLIC_PAGE_SIZE >= total) notFound();
   const companyName =
-    opinions?.latest.find((opinion) => opinion.company_name)?.company_name ?? null;
+    opinions?.stocks.find((stock) => stock.ticker === ticker)?.company_name ??
+    opinions?.latest.find((opinion) => opinion.company_name)?.company_name ??
+    null;
   // Data-backed answer paragraph for readers and AI search; latest is only meaningful on page 1.
   const summary = stockOpinionSummary(
     ticker,
@@ -61,9 +64,9 @@ async function load({ params }: Props) {
 }
 
 export async function generateMetadata(props: Props) {
-  const { ticker, page, path, summary } = await load(props);
+  const { ticker, page, path, summary, companyName } = await load(props);
   return readingMetadata(
-    `${ticker} 股票研究与博主观点${page > 1 ? ` — 第 ${page} 页` : ""} | Kolvex`,
+    `${stockLabel(ticker, companyName)} 股票研究与博主观点${page > 1 ? ` — 第 ${page} 页` : ""} | Kolvex`,
     summary ??
       `阅读 ${ticker} 的财经博主观点和已发布 AI 股票研究。查看原视频、观点日期和分析证据，无需登录。`,
     publicPagePath(path, page),
@@ -82,7 +85,7 @@ export default async function StockReadingPage(props: Props) {
       />
       <ReadingSchema
         data={opinionCollectionData(
-          `${ticker} 股票研究与博主观点`,
+          `${stockLabel(ticker, companyName)} 股票研究与博主观点`,
           publicPagePath(path, page),
           opinions?.latest ?? [],
           {
@@ -99,8 +102,8 @@ export default async function StockReadingPage(props: Props) {
       <ReadingHeading
         title={
           <ReadingText
-            en={`${ticker} research and creator opinions`}
-            zh={`${ticker} 股票研究与博主观点`}
+            en={`${stockLabel(ticker, companyName)} research and creator opinions`}
+            zh={`${stockLabel(ticker, companyName)} 股票研究与博主观点`}
           />
         }
         icon={<ReadingQuotesIcon ticker={ticker} />}
@@ -142,6 +145,12 @@ export default async function StockReadingPage(props: Props) {
           <ReadingPagination page={page} total={total} size={PUBLIC_PAGE_SIZE} path={path} />
         </section>
         <aside className="min-w-0 border-t border-border pt-8 lg:border-t-0 lg:pt-0">
+          <Link
+            href="/social/trends"
+            className="mb-6 inline-flex text-sm font-medium text-positive hover:underline"
+          >
+            <ReadingText zh="查看美股热度与多空榜 →" en="Explore stock trends and sentiment →" />
+          </Link>
           <ReadingSectionHeading
             title={<ReadingText en="Published reports" zh="已发布研究" />}
             count={research.total}

@@ -172,3 +172,16 @@ metadata, full report HTML, valid pagination and 404 behavior. The sitemap still
 contained 207 unique URLs. The Impeccable detector returned no findings for the
 changed UI; the project-wide audit retains the previously documented three
 unrelated settings/scrollbar findings. No deployment was performed.
+
+## Public stock trends
+
+Stock titles include a company name when supplied. The stock directory, ticker pages,
+social page and sitemap link to `/social/trends`. This rolling public view reuses the
+dashboard's New York dates and 600-second reading cache. It compares the last seven
+days of YouTube opinion counts with the preceding seven. Each 30-day sentiment list
+counts only the latest view per creator per ticker (mixed counts as neutral), with
+at least three creators. Consensus requires a directional majority and ranks by its
+share. Disagreement ranks by the smaller directional share, excluding zero. The
+lists can overlap. Ties favor larger samples, then ticker. Each list shows up to five.
+Visitors can copy a dated weekly post with a tagged link or download a PNG locally.
+No account, scheduled publishing, saved daily archive or model call is involved.

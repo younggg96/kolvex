@@ -181,6 +181,7 @@ test("sitemap walks every report batch, adds opinion routes and pagination witho
   assert.equal(urls.filter((url) => /\/research\/[0-9]/.test(url)).length, 205);
   assert.ok(urls.includes("https://kolvex.app/research/page/11"));
   assert.ok(urls.includes("https://kolvex.app/stocks/NVDA/page/3"));
+  assert.ok(urls.includes("https://kolvex.app/social/trends"));
   assert.ok(urls.every((url) => !url.includes("?")));
   for (const path of [
     "/congress",
@@ -288,4 +289,27 @@ test("opinion structured data mirrors each recorded opinion and its source video
   assert.equal(second.author, undefined);
   assert.equal(second.text, undefined);
   assert.equal(second.url, undefined);
+});
+
+test("public trends separate weekly volume from creator votes and exclude small samples", () => {
+  const { publicTrends, stockLabel } = load("lib/publicTrends.ts");
+  assert.equal(stockLabel("NVDA", " NVIDIA "), "NVIDIA (NVDA)");
+  assert.equal(stockLabel("NVDA", "nvda"), "NVDA");
+  const stock = (ticker, bullish, bearish, neutral, recent) => ({
+    ticker,
+    total_opinions: 100,
+    discussion_heat: { recent, previous: 2 },
+    creator_distribution: { bullish, bearish, neutral, total: bullish + bearish + neutral },
+  });
+  const result = publicTrends([
+    stock("A", 3, 0, 1, 1),
+    stock("B", 1, 4, 0, 3),
+    stock("C", 2, 2, 0, 0),
+    stock("D", 2, 0, 0, 6),
+    stock("../E", 5, 0, 0, 20),
+    { ticker: "F", total_opinions: 5 },
+  ]);
+  assert.equal(result.heat.map((s) => s.ticker).join(), "D,B,A");
+  assert.equal(result.consensus.map((s) => s.ticker).join(), "B,A");
+  assert.equal(result.split.map((s) => s.ticker).join(), "C,B");
 });

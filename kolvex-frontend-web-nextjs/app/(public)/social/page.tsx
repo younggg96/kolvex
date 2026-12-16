@@ -53,6 +53,12 @@ export default async function SocialPage() {
     <>
       <ReadingSchema data={breadcrumbData([{ name: "社交媒体", path: "/social" }])} />
       <ReadingHeading title={<ReadingText en="Social media" zh="社交媒体" />} />
+      <Link
+        href="/social/trends"
+        className="mb-6 inline-flex text-sm font-medium text-positive hover:underline"
+      >
+        <ReadingText zh="查看美股热度与多空榜 →" en="Explore stock trends and sentiment →" />
+      </Link>
 
       <section aria-labelledby="social-x" className="mb-10">
         <ReadingSectionHeading

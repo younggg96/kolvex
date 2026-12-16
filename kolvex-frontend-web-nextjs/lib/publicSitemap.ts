@@ -31,6 +31,7 @@ export async function buildPublicSitemap(): Promise<MetadataRoute.Sitemap> {
     "/stocks",
     "/congress",
     "/social",
+    "/social/trends",
     "/social/xiaohongshu",
   ].forEach((path) => add(path));
   const [opinions, first] = await Promise.all([getPublicOpinions(), getPublicResearchList(0, 100)]);
