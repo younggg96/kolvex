@@ -3,6 +3,7 @@ import { SymbolView } from "expo-symbols";
 import { useState } from "react";
 import { View } from "react-native";
 import { BriefArticle } from "../../components/BriefArticle";
+import { useNow } from "../../lib/useNow";
 import { BriefCalendar, BriefIconButton } from "../../components/BriefCalendar";
 import { ShareButton } from "../../components/ContentShare";
 import { AuthGate, Filters, ResourceState } from "../../components/Content";
@@ -46,7 +47,10 @@ function Library() {
   const t = useTheme();
   const text = useText();
   const params = useLocalSearchParams<{ date?: string; type?: string }>();
-  const { date, type, today, id } = briefReadingDate(params);
+  const { date, type, today, id } = briefReadingDate(
+    params,
+    new Date(useNow()),
+  );
   const [calendarOpen, setCalendarOpen] = useState(false);
   const weekend = isWeekendBriefDate(date);
   const desktop = useDesktop();

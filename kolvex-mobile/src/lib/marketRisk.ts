@@ -227,6 +227,33 @@ export function stageSpans(points: Pick<HistoryPoint, "date" | "stage">[]) {
   return spans;
 }
 
+/** Whole calendar days from `from` to `to`, read from their date parts. */
+export function daysBetween(from: string, to: string): number | null {
+  const start = Date.parse(`${from.slice(0, 10)}T00:00:00Z`);
+  const end = Date.parse(`${to.slice(0, 10)}T00:00:00Z`);
+  return Number.isFinite(start) && Number.isFinite(end)
+    ? Math.max(0, Math.round((end - start) / 86_400_000))
+    : null;
+}
+
+/** Stage stretches from the recorded switches up to the evaluation date, oldest first. */
+export function stageStretches(
+  latest: Pick<MarketRiskLatest, "as_of" | "recent_events"> & {
+    stage: Pick<MarketRiskLatest["stage"], "current" | "since">;
+  },
+): { stage: RiskStage; start: string; end: string }[] {
+  const switches = latest.recent_events
+    .filter((event) => event.effective_date <= latest.as_of)
+    .sort((a, b) => a.effective_date.localeCompare(b.effective_date))
+    .map((event) => ({ stage: event.new_stage, start: event.effective_date }));
+  if (switches[switches.length - 1]?.stage !== latest.stage.current)
+    switches.push({ stage: latest.stage.current, start: latest.stage.since });
+  return switches.map((item, index) => ({
+    ...item,
+    end: switches[index + 1]?.start ?? latest.as_of,
+  }));
+}
+
 export function marketRiskLatest(signal: AbortSignal) {
   return apiRequest<MarketRiskLatest>("/market-risk/latest", {
     signal,

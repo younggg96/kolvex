@@ -3,6 +3,7 @@ import { SymbolView } from "expo-symbols";
 import { useMemo, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { CompanyLogo } from "../../components/CompanyLogo";
+import { useNow } from "../../lib/useNow";
 import { Direction } from "../../components/Decision";
 import { Filters, ResourceState } from "../../components/Content";
 import { OptionGroup, OptionSheet } from "../../components/OptionSheet";
@@ -80,6 +81,7 @@ export default function Research() {
   const [tab, setTab] = useState<ResearchMode>("all");
   const [sort, setSort] = useState<Sort>("newest");
   const [showSort, setShowSort] = useState(false);
+  const now = useNow();
   const catalog = useResource(
     `research-catalog:${user}`,
     (signal) =>
@@ -272,6 +274,7 @@ export default function Research() {
                 : sortByDate
                   ? dateSections(
                       analysis.slice(offset, offset + STOCKS_PER_PAGE),
+                      now,
                     ).map(([label, items], index) => (
                       <View key={label}>
                         <View
@@ -358,9 +361,9 @@ export default function Research() {
 }
 
 /** Buckets newest-first items by how long ago they were made. */
-function dateSections(items: AnalysisItem[]) {
+function dateSections(items: AnalysisItem[], now: number) {
   const day = 86_400_000;
-  const today = new Date();
+  const today = new Date(now);
   today.setHours(0, 0, 0, 0);
   const start = today.getTime();
   const label = (value: string) => {

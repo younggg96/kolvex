@@ -6,6 +6,8 @@ export type PriceBar = {
   low: number;
   close: number;
   volume: number | null;
+  /** Set only on bars the backend took from the overnight session. */
+  session?: "overnight" | null;
 };
 export interface AiChartPoint {
   date: string;

@@ -48,7 +48,7 @@ import {
   shareErrorCode,
 } from "../lib/contentShareApi";
 import { useText } from "../lib/i18n";
-import { DEFAULT_SHARE_PALETTE, themedShareId } from "../lib/shareTheme";
+import { themedShareId } from "../lib/shareTheme";
 import { useTheme } from "../lib/theme";
 import { useAuth } from "../state/Auth";
 import { usePreferences } from "../state/Preferences";
@@ -125,7 +125,7 @@ export function ShareButton({
         if (current !== attempt.current) return;
         const routeId = themedShareId(share.id, {
           mode: t.dark ? "dark" : "light",
-          palette: DEFAULT_SHARE_PALETTE,
+          palette: t.palette,
         });
         setCreated({ share, routeId });
         setPhase("ready");
@@ -658,6 +658,7 @@ function ConfirmChat({
             value={includeQuestion}
             onValueChange={onIncludeQuestion}
             trackColor={{ true: t.brand }}
+            thumbColor={includeQuestion ? t.knob : undefined}
           />
         </View>
       )}

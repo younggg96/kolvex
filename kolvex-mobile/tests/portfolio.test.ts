@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   totals,
   openPnl,
+  positionFigures,
   portfolioCSV,
   exportRows,
   periodLabel,
@@ -106,4 +107,28 @@ test("Manual import validates before replacement and CSV neutralizes spreadsheet
   assert.match(portfolioCSV(exportRows([account])), /"'=unsafe"/);
   assert.equal(periodLabel("2026-01-01"), "2026-01-01");
   assert.match(periodLabel("2026-01-02T16:00:00Z"), /11:00 ET/);
+});
+
+test("A table row shows option cost per contract and short sizes unsigned", () => {
+  const short = positionFigures(option);
+  assert.deepEqual(
+    [short.units, short.cost, short.value, short.pnl, short.perShare],
+    [1, 300, 200, 100, 1],
+  );
+  assert.equal(short.short, true);
+  const long = positionFigures({ ...stock, market_value: 1000 });
+  assert.deepEqual(
+    [long.units, long.cost, long.value, long.pnl, long.perShare],
+    [10, 90, 1000, 100, 10],
+  );
+  const unpriced = positionFigures({
+    ...stock,
+    price: undefined,
+    market_value: 900,
+    weight_percent: 5,
+  });
+  assert.deepEqual(
+    [unpriced.value, unpriced.pnl, unpriced.perShare, unpriced.weight],
+    [null, null, null, null],
+  );
 });

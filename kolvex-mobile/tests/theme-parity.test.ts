@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { palette } from "../src/lib/palette";
+import { palette, paletteSwatches, themesByPalette } from "../src/lib/palette";
+import {
+  DEFAULT_PALETTE_SETTINGS,
+  effectivePalette,
+  parsePaletteSettings,
+  THEME_PALETTES,
+} from "../src/lib/themePalettes";
 
 const css = readFileSync(
   new URL("../../kolvex-frontend-web-nextjs/app/globals.css", import.meta.url),
@@ -19,6 +25,7 @@ const roles: Record<Mode, Record<string, string>> = {
     secondaryOnTint: "muted-on-tint",
     border: "border",
     brand: "primary",
+    knob: "primary-foreground",
     accent: "positive",
     tint: "muted",
     negative: "negative",
@@ -35,6 +42,7 @@ const roles: Record<Mode, Record<string, string>> = {
     secondaryOnTint: "muted-foreground",
     border: "border",
     brand: "primary",
+    knob: "primary-foreground",
     accent: "positive",
     tint: "secondary",
     negative: "negative",
@@ -120,3 +128,81 @@ for (const mode of ["light", "dark"] as const) {
     }
   });
 }
+
+for (const mode of ["light", "dark"] as const) {
+  test(`${mode} colour palettes match the Web's palette blocks`, () => {
+    for (const id of THEME_PALETTES[mode]) {
+      const swatch = css.match(
+        new RegExp(
+          `\\.palette-swatch\\[data-mode="${mode}"\\]\\[data-palette="${id}"\\] \\{\\s*--swatch: ([^;]+);`,
+        ),
+      )?.[1];
+      assert.deepEqual(
+        rgb(paletteSwatches[mode][id]),
+        swatch?.split(" ").map(Number),
+        `${id} swatch`,
+      );
+      const theme = themesByPalette[mode][id];
+      assert.equal(theme.palette, id);
+      if (id === "green") continue;
+      const selector =
+        mode === "light"
+          ? `:root:not(.dark)[data-light-palette="${id}"]`
+          : `.dark[data-dark-palette="${id}"]`;
+      // The shared block pins the direction colours for every palette.
+      const shared = selector.replace(/="\w+"/, "");
+      blocks[mode].unshift(block(selector), block(shared));
+      try {
+        for (const [nativeRole, webRole] of Object.entries({
+          ...roles[mode],
+          // Solid fills: the Web's --button-primary with --primary-foreground on it.
+          brand: "button-primary",
+          onBrand: "primary-foreground",
+          knob: "primary-foreground",
+          // The palettes pin the direction colours; the App's accent is --positive.
+          accent: "positive",
+        }))
+          assert.deepEqual(
+            rgb(theme[nativeRole as "brand"]),
+            token(mode, webRole),
+            `${id} ${nativeRole}`,
+          );
+      } finally {
+        blocks[mode].splice(0, 2);
+      }
+      const ratio = (a: string, b: string) => {
+        const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+        return (high + 0.05) / (low + 0.05);
+      };
+      for (const [a, b] of [
+        ["text", "background"],
+        ["text", "surface"],
+        ["secondary", "background"],
+        ["secondary", "surface"],
+        ["onBrand", "brand"],
+      ] as const)
+        assert.ok(ratio(theme[a], theme[b]) >= 4.5, `${id}: ${a} on ${b}`);
+    }
+  });
+}
+test("a saved palette choice is restored, and the market only overrides it while followed", () => {
+  assert.deepEqual(parsePaletteSettings(null), DEFAULT_PALETTE_SETTINGS);
+  assert.deepEqual(parsePaletteSettings("{"), DEFAULT_PALETTE_SETTINGS);
+  const chosen = { light: "slate", dark: "deepsea" };
+  const off = parsePaletteSettings(
+    JSON.stringify({ chosen, followMarket: false, market: "red" }),
+  );
+  assert.equal(off.market, null);
+  assert.equal(effectivePalette(off, "dark"), "deepsea");
+  const on = parsePaletteSettings(
+    JSON.stringify({ chosen, followMarket: true, market: "red" }),
+  );
+  assert.equal(effectivePalette(on, "dark"), "red");
+  // No fresh quote: back to the user's own colour, never a guess.
+  assert.equal(effectivePalette({ ...on, market: null }, "light"), "slate");
+  assert.equal(
+    parsePaletteSettings(JSON.stringify({ chosen: { dark: "pink" } })).chosen
+      .dark,
+    "green",
+  );
+});

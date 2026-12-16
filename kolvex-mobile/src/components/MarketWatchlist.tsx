@@ -9,6 +9,7 @@ import { stockFacts } from "../lib/contentApi";
 import { CORE_STOCKS, STOCK_SECTORS } from "../lib/marketDiscovery";
 import type { Quote } from "../lib/models";
 import { money } from "../lib/paperTrading";
+import { useDesktop } from "../lib/layout";
 import { useTheme } from "../lib/theme";
 import { useResource } from "../lib/useResource";
 import { usePreferences } from "../state/Preferences";
@@ -64,6 +65,28 @@ async function loadPreview(symbols: string[], signal: AbortSignal) {
 }
 
 /** The Web's outline icon link beside a section title (h-11 on desktop, smaller on phones). */
+/** A rail card's heading row (the Web's `min-h-14` header), so columns line up at the top. */
+export function RailHeading({
+  title,
+  label,
+  onPress,
+}: {
+  title: string;
+  /** What the arrow opens, for screen readers. */
+  label: string;
+  onPress: () => void;
+}) {
+  const desktop = useDesktop();
+  return (
+    <View style={[styles.row, desktop && { minHeight: 56 }]}>
+      <Copy size={18} bold>
+        {title}
+      </Copy>
+      <ArrowLink label={label} onPress={onPress} />
+    </View>
+  );
+}
+
 export function ArrowLink({
   label,
   onPress,

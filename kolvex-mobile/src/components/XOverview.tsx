@@ -327,7 +327,7 @@ function Creators({
 }
 
 /** One creator in the Web's AvatarRail: a ringed round avatar, its name, and a bar under the selected one. */
-function RailItem({
+export function RailItem({
   label,
   selected,
   size,

@@ -291,6 +291,38 @@ export function deleteCommunityComment(user: string, commentId: string) {
   );
 }
 
+/** A comment shown outside its page: in Settings, with whose page it is on. */
+export interface ManagedComment {
+  id: string;
+  parent_id: string | null;
+  owner: CommunityCommentAuthor;
+  author: CommunityCommentAuthor;
+  body: string | null;
+  deleted: boolean;
+  created_at: string;
+  can_delete: boolean;
+}
+
+export interface ManagedCommentsPage {
+  comments: ManagedComment[];
+  next_cursor: string | null;
+}
+
+export type MyCommentsScope = "received" | "posted";
+
+export function getMyComments(
+  user: string,
+  scope: MyCommentsScope,
+  before?: string,
+  signal?: AbortSignal,
+) {
+  const cursor = before ? `&before=${encodeURIComponent(before)}` : "";
+  return apiRequest<ManagedCommentsPage>(
+    `/portfolio/community/comments/mine?scope=${scope}${cursor}`,
+    auth(user, signal),
+  );
+}
+
 /** Append a later page, skipping comments already shown (new ones shift the pages). */
 export function mergeCommentPages(
   shown: CommunityComment[],

@@ -135,13 +135,17 @@ const subscribeReduce = (listener: () => void) => {
 // The Mac app draws the Web's own glass (rims, white segment thumb, darkened blurred
 // cards) rather than Liquid Glass, so it looks like the Web's desktop it stands in for.
 const liquidGlass = Platform.OS === "ios" && !isMac && isLiquidGlassAvailable();
-/** True where iOS 26 Liquid Glass can render and the reader has not asked for solid surfaces. */
-export function useLiquidGlass() {
-  const reduce = useSyncExternalStore(
+/** True where the reader asked for solid surfaces, and until the setting is known. */
+export function useReduceTransparency() {
+  return useSyncExternalStore(
     subscribeReduce,
     () => reduceTransparency,
     () => true,
   );
+}
+/** True where iOS 26 Liquid Glass can render and the reader has not asked for solid surfaces. */
+export function useLiquidGlass() {
+  const reduce = useReduceTransparency();
   return liquidGlass && !reduce;
 }
 
@@ -228,6 +232,7 @@ export function GlassIconButton({
   disabled = false,
   selected,
   badge = false,
+  bare = false,
 }: {
   icon: SymbolViewProps["name"];
   label: string;
@@ -237,10 +242,13 @@ export function GlassIconButton({
   selected?: boolean;
   /** A small green dot, e.g. while a filter is applied. */
   badge?: boolean;
+  /** The Web's ghost icon button: no surface until it is hovered or selected. */
+  bare?: boolean;
 }) {
   const t = useTheme();
   const text = useText();
-  const glass = useLiquidGlass();
+  const glass = useLiquidGlass() && !bare;
+  const [hover, setHover] = useState(false);
   const round = {
     width: phone(40),
     height: phone(40),
@@ -278,13 +286,24 @@ export function GlassIconButton({
       disabled={disabled}
       onPress={onPress}
       hitSlop={4}
+      onHoverIn={bare ? () => setHover(true) : undefined}
+      onHoverOut={bare ? () => setHover(false) : undefined}
       // A press only dims the button: no system glass swell, which grows past its
       // neighbours in this tight header row.
       style={({ pressed }) => ({
         opacity: disabled ? 0.5 : pressed ? 0.65 : 1,
       })}
     >
-      {glass ? (
+      {bare ? (
+        <View
+          style={[
+            round,
+            { backgroundColor: hover || selected ? t.wash : "transparent" },
+          ]}
+        >
+          {symbol}
+        </View>
+      ) : glass ? (
         // Liquid Glass without `isInteractive`; selected (notes open, saved) is the Web thumb.
         <GlassView
           glassEffectStyle="regular"
@@ -313,7 +332,7 @@ export function Button({
   label,
   size = "md",
   variant = "neutral",
-  block = variant === "primary",
+  block: wide,
   icon,
   trailingIcon,
 }: PropsWithChildren<{
@@ -334,6 +353,7 @@ export function Button({
   const text = useText();
   const glass = useLiquidGlass();
   const primary = variant === "primary";
+  const block = wide ?? primary;
   const compact =
     size === "sm"
       ? {
@@ -457,8 +477,17 @@ export function Chip({
     </Pressable>
   );
 }
+/** The art is green; like the Web's CSS filters, each palette has it turned to its own hue. */
+const BACKDROPS = {
+  green: require("../../assets/dashboard-backdrop.jpg"),
+  mono: require("../../assets/dashboard-backdrop-mono.jpg"),
+  sunrise: require("../../assets/dashboard-backdrop-sunrise.jpg"),
+  red: require("../../assets/dashboard-backdrop-red.jpg"),
+  deepsea: require("../../assets/dashboard-backdrop-deepsea.jpg"),
+  slate: require("../../assets/dashboard-backdrop-slate.jpg"),
+};
 /**
- * The Web's phone backdrop: the green light behind dark-mode screens, dimmed so
+ * The Web's phone backdrop: the light behind dark-mode screens, dimmed so
  * data text stays readable. Light mode keeps the plain ground, as on the Web.
  */
 export function Backdrop() {
@@ -472,7 +501,7 @@ export function Backdrop() {
       style={[StyleSheet.absoluteFill, { backgroundColor: "rgb(2,6,7)" }]}
     >
       <Image
-        source={require("../../assets/dashboard-backdrop.jpg")}
+        source={BACKDROPS[t.palette]}
         resizeMode="cover"
         style={{ width: "100%", height: "100%" }}
       />
@@ -587,6 +616,7 @@ export function Page({
   floatingHeader,
   actions,
   badge,
+  beta = false,
   scrollKey,
 }: PropsWithChildren<{
   title: string;
@@ -595,6 +625,8 @@ export function Page({
   actions?: React.ReactNode;
   /** A small count pill beside the title, such as the number of saved stocks. */
   badge?: string;
+  /** The Web's amber Beta pill beside the title. */
+  beta?: boolean;
   /** The Web's tab pages show no page heading; `title` still names the screen. */
   hideTitle?: boolean;
   stickyHeader?: React.ReactNode;
@@ -731,6 +763,22 @@ export function Page({
                   >
                     {title}
                   </Copy>
+                  {beta && (
+                    <View
+                      style={{
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: `${t.warning}4D`,
+                        backgroundColor: `${t.warning}1A`,
+                        paddingHorizontal: phone(8),
+                        paddingVertical: phone(2),
+                      }}
+                    >
+                      <Copy size={12} bold color={t.warning} localize={false}>
+                        Beta
+                      </Copy>
+                    </View>
+                  )}
                   {!!badge && (
                     <View
                       style={{

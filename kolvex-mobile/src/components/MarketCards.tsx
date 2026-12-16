@@ -14,13 +14,19 @@ import {
 import { useMarketPolling } from "../lib/useMarketPolling";
 // The Web's Market overview pieces (components/decision/Market.tsx) at phone size:
 // the horizontally scrolling index cards with a sparkline, and the creator-update rows.
-import { Pressable, ScrollView, View } from "react-native";
+import { useState } from "react";
+import { Linking, Pressable, ScrollView, View } from "react-native";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import Svg, { Line, Polyline } from "react-native-svg";
 import { quote } from "../lib/api";
 import { apiRequest } from "../lib/http";
-import type { MarketInstrument } from "../lib/marketBenchmarks";
+import {
+  indexValue,
+  isMarketIndex,
+  type MarketInstrument,
+} from "../lib/marketBenchmarks";
+import { money } from "../lib/paperTrading";
 import {
   COMPARISON_PERIODS,
   comparisonSnapshot,
@@ -39,6 +45,13 @@ import { Copy, Glass, Skeleton, phone, useLiquidGlass } from "./UI";
 import { signedPercent, withSign } from "../lib/format";
 
 export type RangeKey = (typeof MARKET_RANGES)[number]["key"];
+
+/** Yields, futures and spreads have no stock page: like the Web, open their source instead. */
+const openInstrument = ({ sourceUrl, symbol }: MarketInstrument) =>
+  sourceUrl
+    ? void Linking.openURL(sourceUrl).catch(() => undefined)
+    : router.push(`/stock/${encodeURIComponent(symbol)}`);
+
 type Bar = { date: string; close: number | null };
 
 const loadSeries = async (
@@ -360,9 +373,7 @@ export function InstrumentCard({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={name}
-      onPress={() =>
-        router.push(`/stock/${encodeURIComponent(instrument.symbol)}`)
-      }
+      onPress={() => openInstrument(instrument)}
       style={({ pressed }) => ({
         opacity: pressed ? 0.7 : 1,
         ...(fill ? { flex: 1, minWidth: 0 } : null),
@@ -590,9 +601,9 @@ async function loadComparison(
   }
 }
 
-const NAME_COL = 112;
-const VALUE_COL = 96;
-const PERIOD_COL = 76;
+// The Web's column widths: fixed name and close columns, the periods sharing the rest.
+const PHONE_COLS = { name: 112, value: 100, period: 92 };
+const DESKTOP_COLS = { name: 184, value: 132, period: 108 };
 
 /** The Web's list view (MarketComparison): latest close and every period's change. */
 export function ComparisonTable({
@@ -610,138 +621,168 @@ export function ComparisonTable({
       Promise.all(instruments.map((item) => loadComparison(item, signal))),
     60_000,
   );
-  const cell = { paddingHorizontal: 10, justifyContent: "center" } as const;
-  const head = (
-    <View
-      style={{
-        flexDirection: "row",
-        backgroundColor: t.wash,
-        minHeight: 40,
-      }}
-    >
-      <View style={[cell, { width: VALUE_COL, alignItems: "flex-end" }]}>
-        <Copy size={12} muted>
-          最新收盘
-        </Copy>
-      </View>
-      {COMPARISON_PERIODS.map((period) => (
-        <View
-          key={period.key}
-          style={[cell, { width: PERIOD_COL, alignItems: "flex-end" }]}
-        >
-          <Copy size={12} muted localize={false}>
-            {locale === "en" ? period.en : period.zh}
-          </Copy>
-        </View>
-      ))}
-    </View>
+  const desktop = useDesktop();
+  const cols = desktop ? DESKTOP_COLS : PHONE_COLS;
+  const [width, setWidth] = useState(0);
+  const [hover, setHover] = useState<string | null>(null);
+  // The periods share whatever the window leaves; below their minimum the table scrolls.
+  const period = Math.max(
+    cols.period,
+    Math.floor((width - cols.name - cols.value) / COMPARISON_PERIODS.length),
   );
-  const fmt = (n: number) =>
-    new Intl.NumberFormat("en-US", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(n);
+  const cell = {
+    paddingHorizontal: desktop ? 12 : 10,
+    justifyContent: "center",
+  } as const;
+  const end = { alignItems: "flex-end" } as const;
+  const headHeight = desktop ? 48 : 40;
+  const noteOf = (instrument: MarketInstrument) =>
+    desktop && instrument.source !== "fred" ? instrument.note : undefined;
+  const rowStyle = (instrument: MarketInstrument) => ({
+    // Both panes draw the same row, so its height is fixed rather than measured.
+    height: desktop ? (noteOf(instrument) ? 76 : 60) : 52,
+    borderTopWidth: 1,
+    borderColor: t.border,
+    backgroundColor: hover === instrument.symbol ? t.field : "transparent",
+  });
+  const hoverProps = (instrument: MarketInstrument) => ({
+    onHoverIn: () => setHover(instrument.symbol),
+    onHoverOut: () =>
+      setHover((now) => (now === instrument.symbol ? null : now)),
+  });
+  const pending = rows.loading && !rows.data;
+  const closeText = (row: ComparisonRowData | undefined) => {
+    const value = row?.snapshot.value;
+    if (!row || value == null) return "—";
+    const { unit, symbol } = row.instrument;
+    if (unit === "percent") return `${indexValue(value)}%`;
+    return unit === "points" || isMarketIndex(symbol)
+      ? indexValue(value)
+      : money(value);
+  };
   return (
-    <Glass style={{ padding: 0, overflow: "hidden" }}>
-      <View style={{ flexDirection: "row" }}>
+    <Glass clear style={{ padding: 0, overflow: "hidden" }}>
+      <View
+        style={{ flexDirection: "row" }}
+        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      >
         <View
           style={{
-            width: NAME_COL,
+            width: cols.name,
             borderRightWidth: 1,
             borderColor: t.border,
           }}
         >
-          <View style={[cell, { minHeight: 40, backgroundColor: t.wash }]}>
+          <View style={[cell, { height: headHeight, backgroundColor: t.wash }]}>
             <Copy size={12} muted>
               标的 / 日期
             </Copy>
           </View>
           {instruments.map((instrument, index) => {
             const row = rows.data?.[index];
+            const note = noteOf(instrument);
             return (
               <Pressable
                 key={instrument.symbol}
-                accessibilityRole="button"
-                onPress={() =>
-                  router.push(`/stock/${encodeURIComponent(instrument.symbol)}`)
-                }
+                accessibilityRole={instrument.sourceUrl ? "link" : "button"}
+                onPress={() => openInstrument(instrument)}
+                {...hoverProps(instrument)}
                 style={({ pressed }) => [
                   cell,
-                  {
-                    height: 52,
-                    borderTopWidth: 1,
-                    borderColor: t.border,
-                    opacity: pressed ? 0.6 : 1,
-                  },
+                  rowStyle(instrument),
+                  { gap: desktop ? 2 : 0, opacity: pressed ? 0.6 : 1 },
                 ]}
               >
                 <Copy size={13} bold lines={1} localize={false}>
                   {locale === "en" ? instrument.en : instrument.zh}
                 </Copy>
-                <Copy size={11} muted lines={1} localize={false}>
-                  {`${instrument.symbol} · ${row?.snapshot.date ? row.snapshot.date.slice(5) : "—"}`}
-                </Copy>
+                {row?.failed ? (
+                  <Copy size={11} role="link" onPress={rows.refresh}>
+                    暂不可用 · 重试
+                  </Copy>
+                ) : (
+                  <Copy size={11} muted lines={1} localize={false}>
+                    {`${instrument.symbol} · ${row?.snapshot.date ? row.snapshot.date.slice(5) : "—"}`}
+                  </Copy>
+                )}
+                {!!note && (
+                  <Copy size={11} muted lines={1} localize={false}>
+                    {locale === "en" ? note.en : note.zh}
+                  </Copy>
+                )}
               </Pressable>
             );
           })}
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View>
-            {head}
+            <View
+              style={{
+                flexDirection: "row",
+                height: headHeight,
+                backgroundColor: t.wash,
+              }}
+            >
+              <View style={[cell, end, { width: cols.value }]}>
+                <Copy size={12} muted>
+                  最新收盘
+                </Copy>
+              </View>
+              {COMPARISON_PERIODS.map((item) => (
+                <View key={item.key} style={[cell, end, { width: period }]}>
+                  <Copy size={12} muted localize={false}>
+                    {locale === "en" ? item.en : item.zh}
+                  </Copy>
+                </View>
+              ))}
+            </View>
             {instruments.map((instrument, index) => {
               const row = rows.data?.[index];
-              const unit = instrument.unit === "percent" ? "percent" : "";
+              const unit = row?.snapshot.unit;
+              const suffix =
+                unit === "percent"
+                  ? "%"
+                  : unit === "pp"
+                    ? " pp"
+                    : locale === "en"
+                      ? " pts"
+                      : " 点";
               return (
-                <View
+                <Pressable
                   key={instrument.symbol}
-                  style={{
-                    flexDirection: "row",
-                    height: 52,
-                    borderTopWidth: 1,
-                    borderColor: t.border,
-                  }}
+                  // The name column already offers this row to screen readers as a control.
+                  accessible={false}
+                  onPress={() => openInstrument(instrument)}
+                  {...hoverProps(instrument)}
+                  style={[rowStyle(instrument), { flexDirection: "row" }]}
                 >
-                  <View
-                    style={[cell, { width: VALUE_COL, alignItems: "flex-end" }]}
-                  >
-                    {rows.loading && !rows.data ? (
+                  <View style={[cell, end, { width: cols.value }]}>
+                    {pending ? (
                       <Skeleton width={56} height={14} />
                     ) : (
-                      <Copy size={14} bold localize={false}>
-                        {row?.snapshot.value == null
-                          ? "—"
-                          : `${fmt(row.snapshot.value)}${unit ? "%" : ""}`}
+                      <Copy size={14} bold lines={1} localize={false}>
+                        {closeText(row)}
                       </Copy>
                     )}
                   </View>
-                  {COMPARISON_PERIODS.map((period) => {
-                    const value = row?.snapshot.changes[period.key] ?? null;
+                  {COMPARISON_PERIODS.map((item) => {
+                    const value = row?.snapshot.changes[item.key] ?? null;
                     const rounded =
                       value === null
                         ? null
                         : Math.round(Math.abs(value) * 100) / 100;
                     const direction = rounded ? (value! > 0 ? 1 : -1) : 0;
-                    const suffix =
-                      row?.snapshot.unit === "percent"
-                        ? "%"
-                        : row?.snapshot.unit === "pp"
-                          ? " pp"
-                          : locale === "en"
-                            ? " pts"
-                            : " 点";
                     return (
                       <View
-                        key={period.key}
-                        style={[
-                          cell,
-                          { width: PERIOD_COL, alignItems: "flex-end" },
-                        ]}
+                        key={item.key}
+                        style={[cell, end, { width: period }]}
                       >
-                        {rows.loading && !rows.data ? (
+                        {pending ? (
                           <Skeleton width={44} height={12} />
                         ) : (
                           <Copy
                             size={13}
+                            lines={1}
                             localize={false}
                             color={
                               direction > 0
@@ -764,7 +805,7 @@ export function ComparisonTable({
                       </View>
                     );
                   })}
-                </View>
+                </Pressable>
               );
             })}
           </View>

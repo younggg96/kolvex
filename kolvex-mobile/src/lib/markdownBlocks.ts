@@ -1,6 +1,7 @@
 export type TextBlock =
   | { kind: "heading" | "paragraph" | "bullet"; text: string }
   | { kind: "rule" }
+  | { kind: "code"; language: string; text: string }
   | { kind: "table"; header: string[]; rows: string[][] };
 const cells = (line: string) =>
   line
@@ -22,6 +23,16 @@ export function textBlocks(source: string): TextBlock[] {
   const lines = source.split("\n");
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index].trim();
+    // A fenced block; one still being streamed runs to the end of the text.
+    const fence = /^```([\w-]*)$/.exec(line);
+    if (fence) {
+      flush();
+      const body: string[] = [];
+      while (++index < lines.length && lines[index].trim() !== "```")
+        body.push(lines[index]);
+      blocks.push({ kind: "code", language: fence[1], text: body.join("\n") });
+      continue;
+    }
     // A GitHub table: header row, a |---| divider, then body rows.
     if (
       line.startsWith("|") &&

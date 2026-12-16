@@ -8,6 +8,7 @@ import { listShares, revokeShare } from "../lib/contentShareApi";
 import { useTheme } from "../lib/theme";
 import { useResource } from "../lib/useResource";
 import { usePreferences } from "../state/Preferences";
+import { SettingsNote } from "./SettingsRows";
 import { Button, Copy, Failure, Skeleton } from "./UI";
 
 export function ShareLinksSettings({ user }: { user: string }) {
@@ -45,25 +46,27 @@ export function ShareLinksSettings({ user }: { user: string }) {
 
   if (r.loading && !items)
     return (
-      <View style={{ gap: 12, paddingVertical: 16 }}>
-        <Skeleton width="60%" />
-        <Skeleton width="45%" />
-        <Skeleton width="55%" />
-      </View>
+      <SettingsNote>
+        <View style={{ gap: 12 }}>
+          <Skeleton width="60%" />
+          <Skeleton width="45%" />
+          <Skeleton width="55%" />
+        </View>
+      </SettingsNote>
     );
   if (!items)
     return (
-      <View style={{ paddingVertical: 14 }}>
+      <SettingsNote>
         <Failure message="分享链接加载失败。" retry={r.refresh} />
-      </View>
+      </SettingsNote>
     );
   if (items.length === 0)
     return (
-      <View style={{ paddingVertical: 14 }}>
+      <SettingsNote>
         <Copy size={14} muted>
           还没有分享过内容。
         </Copy>
-      </View>
+      </SettingsNote>
     );
   return (
     <View>
@@ -76,8 +79,9 @@ export function ShareLinksSettings({ user }: { user: string }) {
               flexDirection: "row",
               alignItems: "center",
               gap: 12,
+              paddingHorizontal: 16,
               paddingVertical: 12,
-              borderBottomWidth: 1,
+              borderTopWidth: 1,
               borderColor: t.border,
             }}
           >
@@ -94,7 +98,7 @@ export function ShareLinksSettings({ user }: { user: string }) {
               })}
             >
               {/* The shared content's own words; not translated. */}
-              <Copy size={15} bold lines={1} localize={false}>
+              <Copy size={14} bold lines={1} localize={false}>
                 {item.title || item.summary || item.tickers.join(" · ") || kind}
               </Copy>
               <Copy size={12} muted localize={false}>
@@ -124,17 +128,24 @@ export function ShareLinksSettings({ user }: { user: string }) {
                 </Button>
               </View>
             ) : (
-              <Button size="sm" onPress={() => setConfirm(item.id)}>
-                停止分享
-              </Button>
+              <Pressable
+                accessibilityRole="button"
+                hitSlop={12}
+                onPress={() => setConfirm(item.id)}
+                style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+              >
+                <Copy size={12} bold muted>
+                  停止分享
+                </Copy>
+              </Pressable>
             )}
           </View>
         );
       })}
       {failed && (
-        <View style={{ paddingTop: 12 }}>
+        <SettingsNote>
           <Failure message="停止分享失败，请重试。" />
-        </View>
+        </SettingsNote>
       )}
     </View>
   );

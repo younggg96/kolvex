@@ -31,10 +31,9 @@ export function useMutation() {
             ? e.message
             : "操作未确认，请刷新后核对，勿重复提交。",
         );
-    } finally {
-      action.current = null;
-      if (alive.current) setBusy(false);
     }
+    action.current = null;
+    if (alive.current) setBusy(false);
   }
   return { busy, error, message, run };
 }

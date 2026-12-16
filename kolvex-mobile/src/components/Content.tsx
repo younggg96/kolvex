@@ -33,6 +33,9 @@ import {
   useLiquidGlass,
 } from "./UI";
 import { textBlocks } from "../lib/markdownBlocks";
+import { parseChartSpec } from "../lib/markdownChart";
+import { MarkdownChart } from "./MarkdownChart";
+import { MarkdownTable } from "./MarkdownTable";
 import {
   isBareTicker,
   isSymbolShape,
@@ -340,6 +343,19 @@ export function ResourceState({
     </>
   );
 }
+/** A fenced block: `chart` draws its chart, anything else keeps its text as written. */
+function CodeBlock({ language, text }: { language: string; text: string }) {
+  const t = useTheme();
+  const spec = language === "chart" ? parseChartSpec(text) : null;
+  if (spec) return <MarkdownChart spec={spec} />;
+  return (
+    <View style={{ padding: 12, borderRadius: 16, backgroundColor: t.wash }}>
+      <Copy size={13} selectable>
+        {text}
+      </Copy>
+    </View>
+  );
+}
 // Render native text, never execute report HTML or inject it into a WebView.
 /**
  * The small Markdown subset AI answers use. Stock mentions follow the Web's rules
@@ -352,12 +368,15 @@ export function TextBody({
   size = 16,
   lineHeight,
   gap = 12,
+  headingGap = 0,
 }: {
   text: string;
   /** Body size in the Web's desktop px; chat prose uses 15 (text-[0.9375rem]). */
   size?: number;
   lineHeight?: number;
   gap?: number;
+  /** Extra room above a heading that follows other text. */
+  headingGap?: number;
   /** Tickers already identified for this text, such as the ones the reader asked about. */
   symbols?: readonly string[];
 }) {
@@ -427,52 +446,15 @@ export function TextBody({
       {textBlocks(text).map((block, i) =>
         block.kind === "rule" ? (
           <View key={i} style={{ height: 1, backgroundColor: theme.border }} />
+        ) : block.kind === "code" ? (
+          <CodeBlock key={i} language={block.language} text={block.text} />
         ) : block.kind === "table" ? (
-          // The Web's prose table: a hairline card that scrolls sideways when wide.
-          <ScrollView
+          <MarkdownTable
             key={i}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={{
-              borderRadius: 16,
-              borderWidth: 1,
-              borderColor: theme.rim,
-            }}
-          >
-            <View>
-              {[block.header, ...block.rows].map((row, r) => (
-                <View
-                  key={r}
-                  style={{
-                    flexDirection: "row",
-                    borderTopWidth: r ? 1 : 0,
-                    borderColor: theme.border,
-                    backgroundColor: r ? undefined : theme.wash,
-                  }}
-                >
-                  {block.header.map((_, c) => (
-                    <View
-                      key={c}
-                      style={{
-                        width: c === 0 ? 96 : 132,
-                        paddingHorizontal: 10,
-                        paddingVertical: 8,
-                      }}
-                    >
-                      <Copy
-                        size={r ? size - 2 : size - 3}
-                        bold={!r}
-                        muted={!r}
-                        selectable
-                      >
-                        {inline(row[c] ?? "")}
-                      </Copy>
-                    </View>
-                  ))}
-                </View>
-              ))}
-            </View>
-          </ScrollView>
+            header={block.header}
+            rows={block.rows}
+            render={inline}
+          />
         ) : block.kind === "bullet" ? (
           <View key={i} style={{ flexDirection: "row", gap: 8 }}>
             <Copy size={size} localize={false}>
@@ -485,15 +467,21 @@ export function TextBody({
             </View>
           </View>
         ) : (
-          <Copy
+          <View
             key={i}
-            selectable
-            bold={block.kind === "heading"}
-            size={block.kind === "heading" ? size + 2 : size}
-            lineHeight={lineHeight}
+            style={{
+              paddingTop: i && block.kind === "heading" ? headingGap : 0,
+            }}
           >
-            {inline(block.text)}
-          </Copy>
+            <Copy
+              selectable
+              bold={block.kind === "heading"}
+              size={block.kind === "heading" ? size + 2 : size}
+              lineHeight={lineHeight}
+            >
+              {inline(block.text)}
+            </Copy>
+          </View>
         ),
       )}
       {linkError && <Failure message="无法打开来源链接，请稍后重试。" />}

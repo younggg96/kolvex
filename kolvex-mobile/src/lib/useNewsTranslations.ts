@@ -5,6 +5,7 @@ const titles = new Map<string, string>();
 const CACHE_LIMIT = 1000;
 const CONCURRENCY = 3;
 export function useNewsTranslations(sources: string[], locale: string) {
+  "use no memo"; // `title` reads the module cache, so callers need a new one each render.
   const sourceKey = JSON.stringify(sources);
   const active = locale === "zh" && translationAvailable;
   const key = `${locale}:${sourceKey}`;

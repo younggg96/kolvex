@@ -174,3 +174,61 @@ export function buzzSymbols(
     (a, b) => fused(b) - fused(a) || a.localeCompare(b),
   );
 }
+
+/** The Web's stockEntryReason for creator buzz, [English, Chinese]: the chosen source leads. */
+export function buzzReason(
+  data: BuzzData,
+  symbol: string,
+  source: BuzzSource,
+  now = Date.now(),
+): [string, string] {
+  const parts: Record<"youtube" | "reddit" | "x", [string, string] | null> = {
+    youtube: null,
+    reddit: null,
+    x: null,
+  };
+  const stock = data.youtube?.find((row) => row.ticker === symbol);
+  const count = stock ? recentCount(stock, now) : null;
+  if (count) {
+    const previous = stock?.discussion_heat?.previous;
+    const delta =
+      typeof previous === "number" &&
+      Number.isSafeInteger(previous) &&
+      previous >= 0
+        ? count - previous
+        : 0;
+    parts.youtube = [
+      `${count} opinions in 7d${delta > 0 ? ` · ${delta} more than prior 7d` : ""}`,
+      `近7天 ${count}条观点${delta > 0 ? ` · 较前7天多${delta}条` : ""}`,
+    ];
+  } else {
+    const latest = latestOpinion(stock, now);
+    if (latest)
+      parts.youtube = [
+        `Latest opinion · ${opinionDay(latest)}`,
+        `最新观点 · ${opinionDay(latest)}`,
+      ];
+  }
+  const reddit = data.reddit?.find((row) => row.ticker === symbol);
+  if (reddit && reddit.mentions > 0) {
+    const mentions = reddit.mentions.toLocaleString("en-US");
+    parts.reddit = [
+      `Reddit ${mentions} mentions in 24h`,
+      `Reddit 24小时 ${mentions}次提及`,
+    ];
+  }
+  const x = data.x?.find((row) => row.ticker === symbol);
+  if (x)
+    parts.x = [
+      `X ${x.posts} posts · ${x.authors} accounts in 7d`,
+      `X 近7天 ${x.posts}帖 · ${x.authors}位博主`,
+    ];
+  const keys = ["youtube", "reddit", "x"] as const;
+  const shown = (
+    source === "all" ? keys : [source, ...keys.filter((key) => key !== source)]
+  ).flatMap((key) => (parts[key] ? [parts[key]] : []));
+  return [
+    shown.map((part) => part[0]).join("; "),
+    shown.map((part) => part[1]).join("；"),
+  ];
+}

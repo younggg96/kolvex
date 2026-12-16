@@ -2,14 +2,15 @@
 // Watchlist page: per followed stock, this week's published earnings dates and the last seven
 // days of YouTube opinions (with direction changes), for the watchlist or held stocks.
 // Matching is done here, so the public opinion endpoint never sees the account's lists.
-// The scope follows ?activity=holdings, as on the Web. Each stock's
-// opinions expand in place instead of in a <details>.
+// The scope follows ?activity=holdings, as on the Web. Rows follow the Web's two layouts:
+// phones put earnings under the ticker, wide windows use one line with three columns.
 import { useMemo, useState } from "react";
-import { Linking, Pressable, View } from "react-native";
+import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { holdings } from "../lib/contentApi";
 import { apiRequest } from "../lib/http";
+import { useContentDimensions } from "../lib/layout";
 import { safeExternal } from "../lib/links";
 import { calendarDays, eventTime, type MarketEvent } from "../lib/marketEvents";
 import {
@@ -23,10 +24,14 @@ import { portfolioEnabled } from "../lib/productFeatures";
 import { useTheme } from "../lib/theme";
 import { useResource } from "../lib/useResource";
 import { usePreferences } from "../state/Preferences";
+import { CompanyLogo } from "./CompanyLogo";
 import { Filters } from "./Content";
 import { Button, Copy, Glass, LoadingStatus, Skeleton, phone } from "./UI";
 
 const PAGE_SIZE = 4;
+/** The Web's `sm` breakpoint, where a row becomes one line. */
+const WIDE_ROW = 640;
+const LOGO = phone(32);
 
 type Update = ReturnType<typeof recentOpinionUpdates>[number];
 
@@ -78,178 +83,231 @@ function StockActivity({
   ticker,
   events,
   opinions,
-  last,
 }: {
   ticker: string;
   events: MarketEvent[];
   opinions: Update[];
-  last: boolean;
 }) {
   const t = useTheme();
   const { locale } = usePreferences();
   const english = locale === "en";
   const intl = english ? "en-US" : "zh-CN";
+  const wide = useContentDimensions().width >= WIDE_ROW;
   const [open, setOpen] = useState(false);
-  return (
+  const columnGap = phone(wide ? 12 : 8);
+  const identityWidth = phone(128);
+
+  const identity = (
     <View
-      style={{
-        paddingVertical: 10,
-        borderBottomWidth: last ? 0 : 1,
-        borderBottomColor: t.border,
-      }}
-    >
-      <Pressable
-        accessibilityRole="link"
-        onPress={() =>
-          router.push({
-            pathname: "/stock/[symbol]",
-            params: {
-              symbol: ticker,
-              tab: events.length ? "earnings" : "creators",
-              from: "watchlist",
-            },
-          })
-        }
-        style={({ pressed }) => ({
-          alignSelf: "flex-start",
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[
+        {
+          minHeight: 44,
           flexDirection: "row",
           alignItems: "center",
-          gap: 4,
-          minHeight: 32,
-          opacity: pressed ? 0.6 : 1,
-        })}
-      >
-        <Copy size={15} bold localize={false}>
+          gap: columnGap,
+        },
+        wide ? { width: identityWidth } : { flex: 1, minWidth: 0 },
+      ]}
+    >
+      <CompanyLogo symbol={ticker} size={LOGO} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Copy bold lines={1} localize={false}>
           {ticker}
         </Copy>
-        <SymbolView
-          name={{
-            ios: "arrow.up.right",
-            android: "open_in_new",
-            web: "open_in_new",
-          }}
-          size={11}
-          tintColor={t.secondary}
-        />
-      </Pressable>
+      </View>
+    </View>
+  );
+  const schedule = (
+    <View
+      pointerEvents="box-none"
+      style={[
+        { gap: phone(4) },
+        wide
+          ? { flex: 1, minWidth: 0 }
+          : { paddingLeft: LOGO + columnGap, paddingBottom: phone(6) },
+      ]}
+    >
       {events.map((event) => (
         <View
           key={event.id}
-          style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            alignItems: "center",
-            columnGap: 8,
-            paddingVertical: 4,
-          }}
+          pointerEvents="box-none"
+          style={{ flexDirection: "row", gap: phone(8) }}
         >
-          <SymbolView
-            name={{ ios: "calendar", android: "event", web: "event" }}
-            size={13}
-            tintColor={t.secondary}
-          />
-          <Copy
-            size={14}
-            role="link"
-            localize={false}
-            onPress={() => {
-              const url = safeExternal(event.source_url ?? "");
-              if (url) void Linking.openURL(url).catch(() => {});
-            }}
-          >
-            {english ? event.title_en : event.title}
-          </Copy>
-          <Copy size={12} muted localize={false}>
-            {`${formatOpinionDateShort(event.event_date, intl)} · ${eventTime(event, english)} ET`}
-          </Copy>
-        </View>
-      ))}
-      {opinions.length > 0 ? (
-        <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: open }}
-            onPress={() => setOpen((value) => !value)}
-            style={{
-              minHeight: 36,
-              flexDirection: "row",
-              alignItems: "center",
-              flexWrap: "wrap",
-              columnGap: 8,
-            }}
-          >
-            <Copy size={14}>{`近 7 天 ${opinions.length} 条观点`}</Copy>
-            {opinions.some((item) => item.reversalFrom) ? (
-              <Copy size={12} bold color={t.warning}>
-                有观点转向
-              </Copy>
-            ) : null}
+          <View pointerEvents="none" style={{ paddingTop: phone(3) }}>
             <SymbolView
-              name={{
-                ios: open ? "chevron.up" : "chevron.down",
-                android: open ? "expand_less" : "expand_more",
-                web: open ? "expand_less" : "expand_more",
-              }}
-              size={10}
+              name={{ ios: "calendar", android: "event", web: "event" }}
+              size={phone(15)}
               tintColor={t.secondary}
             />
-          </Pressable>
-          {open
-            ? opinions.map(({ opinion, reversalFrom }) => {
-                const source = opinionVideoUrl(opinion);
-                const previous = reversalFrom && opinionVideoUrl(reversalFrom);
-                return (
-                  <View
-                    key={opinion.id}
-                    style={{
-                      borderTopWidth: 1,
-                      borderTopColor: t.border,
-                      paddingTop: 8,
-                      paddingBottom: 4,
-                      gap: 4,
-                    }}
-                  >
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        flexWrap: "wrap",
-                        alignItems: "center",
-                        columnGap: 8,
-                      }}
-                    >
-                      <Copy size={14} bold localize={false}>
-                        {opinion.channel_title || opinion.channel_id}
+          </View>
+          <View pointerEvents="box-none" style={{ flexShrink: 1 }}>
+            <Copy
+              size={14}
+              role="link"
+              localize={false}
+              onPress={() => {
+                const url = safeExternal(event.source_url ?? "");
+                if (url) void Linking.openURL(url).catch(() => {});
+              }}
+            >
+              {english ? event.title_en : event.title}
+              {"  "}
+              <Copy size={12} muted localize={false}>
+                {`${formatOpinionDateShort(event.event_date, intl)} · ${eventTime(event, english)} ET`}
+              </Copy>
+            </Copy>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+  const toggle = opinions.length > 0 && (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      onPress={() => setOpen((value) => !value)}
+      style={({ pressed }) => ({
+        minHeight: 44,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: phone(8),
+        opacity: pressed ? 0.6 : 1,
+      })}
+    >
+      {opinions.some((item) => item.reversalFrom) && (
+        <Copy size={12} bold color={t.warning}>
+          有观点转向
+        </Copy>
+      )}
+      <Copy size={14} muted>{`近 7 天 ${opinions.length} 条观点`}</Copy>
+      <SymbolView
+        name={{
+          ios: open ? "chevron.up" : "chevron.down",
+          android: open ? "expand_less" : "expand_more",
+          web: open ? "expand_less" : "expand_more",
+        }}
+        size={phone(12)}
+        tintColor={t.secondary}
+      />
+    </Pressable>
+  );
+
+  return (
+    <View>
+      <View>
+        {/* The stock link fills the row behind its content, so the source and opinion
+            controls stay separate targets for touch and VoiceOver. */}
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={ticker}
+          onPress={() =>
+            router.push({
+              pathname: "/stock/[symbol]",
+              params: {
+                symbol: ticker,
+                tab: events.length ? "earnings" : "creators",
+                from: "watchlist",
+              },
+            })
+          }
+          style={({ pressed }) => [
+            StyleSheet.absoluteFill,
+            {
+              borderRadius: phone(16),
+              backgroundColor: pressed ? t.wash : undefined,
+            },
+          ]}
+        />
+        <View
+          pointerEvents="box-none"
+          style={{
+            paddingVertical: phone(4),
+            paddingHorizontal: wide ? phone(8) : 0,
+          }}
+        >
+          <View
+            pointerEvents="box-none"
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: phone(12),
+            }}
+          >
+            {identity}
+            {wide && schedule}
+            {toggle}
+          </View>
+          {!wide && events.length > 0 && schedule}
+        </View>
+      </View>
+      {open && (
+        <View
+          style={{
+            paddingLeft: wide
+              ? phone(8) + identityWidth + phone(12)
+              : LOGO + columnGap,
+            paddingRight: wide ? phone(8) : 0,
+            paddingBottom: phone(8),
+          }}
+        >
+          {opinions.map(({ opinion, reversalFrom }) => {
+            const source = opinionVideoUrl(opinion);
+            const previous = reversalFrom && opinionVideoUrl(reversalFrom);
+            return (
+              <View
+                key={opinion.id}
+                style={{
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                  borderTopColor: t.border,
+                  paddingVertical: phone(12),
+                  gap: phone(4),
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    columnGap: phone(8),
+                  }}
+                >
+                  <Copy size={14} bold localize={false}>
+                    {opinion.channel_title || opinion.channel_id}
+                  </Copy>
+                  {reversalFrom ? (
+                    <>
+                      <Direction value={reversalFrom.sentiment} />
+                      <Copy size={13} muted localize={false}>
+                        →
                       </Copy>
-                      {reversalFrom ? (
-                        <>
-                          <Direction value={reversalFrom.sentiment} />
-                          <Copy size={13} muted localize={false}>
-                            →
-                          </Copy>
-                        </>
-                      ) : null}
-                      <Direction value={opinion.sentiment} />
-                      <Copy size={12} muted localize={false}>
-                        {formatOpinionDateShort(opinion.opinion_date, intl)}
-                      </Copy>
-                    </View>
-                    <Copy size={14} muted localize={false}>
-                      {opinion.thesis || opinion.summary || ""}
-                    </Copy>
-                    <View style={{ flexDirection: "row", gap: 12 }}>
-                      {source ? (
-                        <SourceLink url={source} label="原视频" />
-                      ) : null}
-                      {previous ? (
-                        <SourceLink url={previous} label="此前出处" />
-                      ) : null}
-                    </View>
+                    </>
+                  ) : null}
+                  <Direction value={opinion.sentiment} />
+                  <Copy size={12} muted localize={false}>
+                    {formatOpinionDateShort(opinion.opinion_date, intl)}
+                  </Copy>
+                </View>
+                <View style={{ maxWidth: 600 }}>
+                  <Copy size={14} lineHeight={24} muted localize={false}>
+                    {opinion.thesis || opinion.summary || ""}
+                  </Copy>
+                </View>
+                {source || previous ? (
+                  <View style={{ flexDirection: "row", gap: phone(12) }}>
+                    {source ? <SourceLink url={source} label="原视频" /> : null}
+                    {previous ? (
+                      <SourceLink url={previous} label="此前出处" />
+                    ) : null}
                   </View>
-                );
-              })
-            : null}
-        </>
-      ) : null}
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      )}
     </View>
   );
 }
@@ -387,7 +445,7 @@ export function FollowedStockActivity({
           />
         ) : null}
       </View>
-      <Glass style={{ paddingHorizontal: 14, paddingVertical: 6 }}>
+      <Glass style={{ paddingHorizontal: 12, paddingVertical: 8 }}>
         {loading && !entries.length ? (
           <LoadingStatus label="正在加载关注动态">
             {[0, 1].map((index) => (
@@ -440,17 +498,22 @@ export function FollowedStockActivity({
             </Copy>
           </View>
         ) : null}
-        {entries.slice(0, limit).map(([ticker, entry], index) => (
+        {entries.slice(0, limit).map(([ticker, entry]) => (
           <StockActivity
             key={ticker}
             ticker={ticker}
             events={entry.events}
             opinions={entry.opinions}
-            last={index === Math.min(limit, entries.length) - 1}
           />
         ))}
         {entries.length > limit ? (
-          <View style={{ alignItems: "center", paddingVertical: 8 }}>
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "center",
+              paddingVertical: phone(8),
+            }}
+          >
             <Button onPress={() => setLimit((value) => value + PAGE_SIZE)}>
               查看更多股票
             </Button>

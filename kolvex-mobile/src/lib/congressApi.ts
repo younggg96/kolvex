@@ -37,3 +37,24 @@ export const congressTrades = (
     timeout: 15_000,
   });
 };
+
+/**
+ * The Web's cleanAssetName: House disclosures pack the whole filing line into the
+ * asset name ("Coca-Cola Company (KO) [ST] P 10/01/2026 … $1,001 - $15,000").
+ * Keep just the issuer so the row does not repeat the ticker, dates and range.
+ */
+export function cleanAssetName(name: string) {
+  return (
+    name
+      .replace(/^\d{6,}\s+/, "")
+      // Owner codes: spouse, joint, dependent child.
+      .replace(/^(?:SP|JT|DC)\s+/, "")
+      .replace(/\s+\([A-Z0-9.^=-]{1,10}\)[\s\S]*$/, "")
+      .replace(/\s+\[[A-Z]{2}\][\s\S]*$/, "")
+      .replace(
+        /\s+(?:\(partial\)\s+)?[A-Z]{1,2}\s+\d{2}\/\d{2}\/\d{4}[\s\S]*$/,
+        "",
+      )
+      .trim()
+  );
+}

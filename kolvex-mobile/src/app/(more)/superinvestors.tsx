@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
+import { SymbolView } from "expo-symbols";
 import { AuthGate, Filters } from "../../components/Content";
 import FeaturedInvestors from "../../components/FeaturedInvestors";
 import { Note, useFormat } from "../../components/SecResearch";
@@ -37,6 +38,7 @@ import {
   institutionSummary,
   managers,
 } from "../../lib/freeResearchApi";
+import { useContentDimensions, useDesktop } from "../../lib/layout";
 import { useTheme } from "../../lib/theme";
 import { useResource } from "../../lib/useResource";
 
@@ -97,7 +99,12 @@ export default function Superinvestors() {
   );
 }
 function Directory() {
+  const t = useTheme();
   const f = useFormat();
+  const desktop = useDesktop();
+  // The Web's card grid: two columns on desktop, three from `xl`.
+  const contentWidth = useContentDimensions().width;
+  const columns = !desktop ? 1 : contentWidth >= 1032 ? 3 : 2;
   const quarterLabel = useQuarterLabel();
   const [sort, setSort] = useState("latest");
   const resource = useResource(
@@ -164,6 +171,11 @@ function Directory() {
         items,
       }));
   })();
+  const summaryNote = loaded.length
+    ? latestFiled
+      ? `合计申报市值 $${f.number(totalValue)} · 最新申报 ${f.date(latestFiled)}`
+      : `合计申报市值 $${f.number(totalValue)}`
+    : undefined;
   return (
     <Page
       title="超级投资者"
@@ -178,19 +190,65 @@ function Directory() {
       ) : !entries.length ? (
         <Empty title="暂无内容" message="暂无可用的 13F 申报。" />
       ) : (
-        <>
+        <View
+          style={
+            desktop
+              ? {
+                  gap: 24,
+                  marginTop: 16,
+                  paddingTop: 32,
+                  borderTopWidth: 1,
+                  borderColor: t.border,
+                }
+              : { gap: 16 }
+          }
+        >
+          {desktop && (
+            <View
+              style={{ flexDirection: "row", alignItems: "baseline", gap: 12 }}
+            >
+              <SymbolView
+                name={{
+                  ios: "building.columns",
+                  android: "account_balance",
+                  web: "account_balance",
+                }}
+                size={20}
+                tintColor={t.secondary}
+                style={{ alignSelf: "center" }}
+              />
+              <Copy size={20} bold>
+                13F 机构目录
+              </Copy>
+              <Copy size={12} muted>{`${entries.length} 家机构`}</Copy>
+            </View>
+          )}
           {lead && <LeadCard entry={lead} />}
-          <View style={{ gap: 12 }}>
-            <Section
-              title={`${entries.length} 位投资者`}
-              note={
-                loaded.length
-                  ? latestFiled
-                    ? `合计申报市值 $${f.number(totalValue)} · 最新申报 ${f.date(latestFiled)}`
-                    : `合计申报市值 $${f.number(totalValue)}`
-                  : undefined
-              }
-            />
+          <View
+            style={
+              desktop
+                ? {
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                  }
+                : { gap: 12 }
+            }
+          >
+            {desktop ? (
+              !!summaryNote && (
+                <Copy size={12} muted>
+                  {summaryNote}
+                </Copy>
+              )
+            ) : (
+              <Section
+                title={`${entries.length} 位投资者`}
+                note={summaryNote}
+              />
+            )}
             <Filters
               size="sm"
               values={[
@@ -212,9 +270,28 @@ function Directory() {
                   <Copy size={12} muted>{`${group.items.length} 份申报`}</Copy>
                 </View>
               )}
-              {group.items.map((entry) => (
-                <InvestorCard key={entry.manager.id} entry={entry} />
-              ))}
+              {columns > 1 ? (
+                <View
+                  style={{
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    margin: -6,
+                  }}
+                >
+                  {group.items.map((entry) => (
+                    <View
+                      key={entry.manager.id}
+                      style={{ width: `${100 / columns}%`, padding: 6 }}
+                    >
+                      <InvestorCard entry={entry} fill />
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                group.items.map((entry) => (
+                  <InvestorCard key={entry.manager.id} entry={entry} />
+                ))
+              )}
             </View>
           ))}
           {failed.length > 0 && (
@@ -227,7 +304,7 @@ function Directory() {
               </Button>
             </Glass>
           )}
-        </>
+        </View>
       )}
       <Note>
         来源：SEC Form 13F-HR，每位投资者最近一份原始申报。13F
@@ -239,6 +316,7 @@ function Directory() {
 }
 function LeadCard({ entry }: { entry: Loaded }) {
   const t = useTheme();
+  const desktop = useDesktop();
   const f = useFormat();
   const quarterLabel = useQuarterLabel();
   const byline = useInvestorByline()(
@@ -250,120 +328,264 @@ function LeadCard({ entry }: { entry: Loaded }) {
   const topShare = sumWeights(summary.top);
   const changes = changeTotal(summary);
   return (
-    <Glass style={{ padding: 20, gap: 24 }}>
-      <View style={{ flexDirection: "row", gap: 12 }}>
-        <InvestorAvatar
-          id={entry.manager.id}
-          name={entry.manager.name}
-          size={48}
-        />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Copy size={12} muted>
-            申报市值最大
-          </Copy>
-          <Copy size={20} bold localize={false}>
-            {entry.manager.name}
-          </Copy>
-          {!!byline && (
-            <Copy size={14} muted localize={false}>
-              {byline}
-            </Copy>
-          )}
-          <Copy size={12} muted>
-            {`${quarterLabel(summary.filing.period) ?? "—"} · 申报于 ${f.date(summary.filing.filed)}`}
-          </Copy>
-        </View>
-      </View>
-      <View style={{ flexDirection: "row", gap: 16 }}>
-        <Stat label="申报市值">{`$${f.number(summary.value)}`}</Stat>
-        <Stat label="持仓数">{f.number(summary.positions, false)}</Stat>
-        <Stat label="季度变动">
-          {changes < 0 ? "—" : f.number(changes, false)}
-        </Stat>
-      </View>
-      {summary.top.length > 0 && (
-        <View style={{ gap: 8 }}>
-          <View style={styles.row}>
-            <Copy
-              size={12}
-              muted
-            >{`前 ${summary.top.length} 大持仓集中度`}</Copy>
-            <Copy size={12} bold localize={false}>
-              {f.percent(topShare)}
-            </Copy>
+    <Glass
+      style={
+        desktop
+          ? { padding: 24, flexDirection: "row", gap: 32 }
+          : { padding: 20, gap: 24 }
+      }
+    >
+      {desktop ? (
+        <>
+          <View style={{ flex: 2, minWidth: 0, gap: 24 }}>
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <InvestorAvatar
+                id={entry.manager.id}
+                name={entry.manager.name}
+                size={48}
+              />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Copy size={12} muted>
+                  申报市值最大
+                </Copy>
+                <Copy size={20} bold localize={false}>
+                  {entry.manager.name}
+                </Copy>
+                {!!byline && (
+                  <Copy size={14} muted localize={false}>
+                    {byline}
+                  </Copy>
+                )}
+                <Copy size={12} muted>
+                  {`${quarterLabel(summary.filing.period) ?? "—"} · 申报于 ${f.date(summary.filing.filed)}`}
+                </Copy>
+              </View>
+            </View>
+            <View style={{ flexDirection: "row", gap: 16 }}>
+              <Stat label="申报市值">{`$${f.number(summary.value)}`}</Stat>
+              <Stat label="持仓数">{f.number(summary.positions, false)}</Stat>
+              <Stat label="季度变动">
+                {changes < 0 ? "—" : f.number(changes, false)}
+              </Stat>
+            </View>
+            {summary.top.length > 0 && (
+              <View style={{ gap: 8 }}>
+                <View style={styles.row}>
+                  <Copy
+                    size={12}
+                    muted
+                  >{`前 ${summary.top.length} 大持仓集中度`}</Copy>
+                  <Copy size={12} bold localize={false}>
+                    {f.percent(topShare)}
+                  </Copy>
+                </View>
+                <AllocationBar
+                  weights={summary.top.map((row) => row.weight)}
+                  label={`前 ${summary.top.length} 大持仓占申报市值 ${f.percent(topShare)}`}
+                />
+              </View>
+            )}
+            <View
+              style={{
+                gap: 6,
+                paddingTop: 16,
+                borderTopWidth: 1,
+                borderColor: t.border,
+              }}
+            >
+              <Copy size={12} muted>
+                较上季
+              </Copy>
+              <ChangeBreakdown changes={summary.changes} size={14} />
+            </View>
           </View>
-          <AllocationBar
-            weights={summary.top.map((row) => row.weight)}
-            label={`前 ${summary.top.length} 大持仓占申报市值 ${f.percent(topShare)}`}
-          />
-        </View>
-      )}
-      <View
-        style={{
-          gap: 6,
-          paddingTop: 16,
-          borderTopWidth: 1,
-          borderColor: t.border,
-        }}
-      >
-        <Copy size={12} muted>
-          较上季
-        </Copy>
-        <ChangeBreakdown changes={summary.changes} size={14} />
-      </View>
-      <View>
-        <Copy size={12} muted>{`前 ${summary.top.length} 大持仓`}</Copy>
-        {summary.top.map((row, index) => (
           <View
-            key={`${row.cusip}-${row.class}-${row.put_call}`}
             style={{
-              flexDirection: "row",
-              alignItems: "center",
+              flex: 3,
+              minWidth: 0,
               gap: 12,
-              minHeight: 48,
-              paddingVertical: 8,
-              borderTopWidth: index ? 1 : 0,
+              paddingLeft: 32,
+              borderLeftWidth: 1,
               borderColor: t.border,
             }}
           >
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 6,
-                width: 32,
-              }}
-            >
-              <ShadeDot index={index} />
-              <Copy size={12} muted localize={false}>
-                {index + 1}
-              </Copy>
+            <View>
+              <Copy size={12} muted>{`前 ${summary.top.length} 大持仓`}</Copy>
+              {summary.top.map((row, index) => (
+                <View
+                  key={`${row.cusip}-${row.class}-${row.put_call}`}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 12,
+                    minHeight: 48,
+                    paddingVertical: 8,
+                    borderTopWidth: index ? 1 : 0,
+                    borderColor: t.border,
+                  }}
+                >
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 6,
+                      width: 32,
+                    }}
+                  >
+                    <ShadeDot index={index} />
+                    <Copy size={12} muted localize={false}>
+                      {index + 1}
+                    </Copy>
+                  </View>
+                  <View
+                    style={{
+                      flex: 1,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 8,
+                    }}
+                  >
+                    <HoldingName row={row} />
+                    <View style={{ flexShrink: 1 }}>
+                      <Copy size={12} muted lines={1} localize={false}>
+                        {row.ticker ? row.issuer : row.class}
+                      </Copy>
+                    </View>
+                    <ActivityBadge kind={row.activity} />
+                  </View>
+                  <View style={{ alignItems: "flex-end" }}>
+                    <Copy size={14} bold localize={false}>
+                      {f.percent(row.weight)}
+                    </Copy>
+                    <Copy size={12} muted localize={false}>
+                      ${f.number(row.value)}
+                    </Copy>
+                  </View>
+                </View>
+              ))}
             </View>
-            <View
-              style={{
-                flex: 1,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 8,
-              }}
-            >
-              <HoldingName row={row} />
-              <ActivityBadge kind={row.activity} />
-            </View>
-            <View style={{ alignItems: "flex-end" }}>
-              <Copy size={14} bold localize={false}>
-                {f.percent(row.weight)}
+            <Button onPress={() => open(entry.manager.id)}>
+              {`查看全部 ${f.number(summary.positions, false)} 个持仓`}
+            </Button>
+          </View>
+        </>
+      ) : (
+        <>
+          <View style={{ flexDirection: "row", gap: 12 }}>
+            <InvestorAvatar
+              id={entry.manager.id}
+              name={entry.manager.name}
+              size={48}
+            />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Copy size={12} muted>
+                申报市值最大
               </Copy>
-              <Copy size={12} muted localize={false}>
-                ${f.number(row.value)}
+              <Copy size={20} bold localize={false}>
+                {entry.manager.name}
+              </Copy>
+              {!!byline && (
+                <Copy size={14} muted localize={false}>
+                  {byline}
+                </Copy>
+              )}
+              <Copy size={12} muted>
+                {`${quarterLabel(summary.filing.period) ?? "—"} · 申报于 ${f.date(summary.filing.filed)}`}
               </Copy>
             </View>
           </View>
-        ))}
-      </View>
-      <Button onPress={() => open(entry.manager.id)}>
-        {`查看全部 ${f.number(summary.positions, false)} 个持仓`}
-      </Button>
+          <View style={{ flexDirection: "row", gap: 16 }}>
+            <Stat label="申报市值">{`$${f.number(summary.value)}`}</Stat>
+            <Stat label="持仓数">{f.number(summary.positions, false)}</Stat>
+            <Stat label="季度变动">
+              {changes < 0 ? "—" : f.number(changes, false)}
+            </Stat>
+          </View>
+          {summary.top.length > 0 && (
+            <View style={{ gap: 8 }}>
+              <View style={styles.row}>
+                <Copy
+                  size={12}
+                  muted
+                >{`前 ${summary.top.length} 大持仓集中度`}</Copy>
+                <Copy size={12} bold localize={false}>
+                  {f.percent(topShare)}
+                </Copy>
+              </View>
+              <AllocationBar
+                weights={summary.top.map((row) => row.weight)}
+                label={`前 ${summary.top.length} 大持仓占申报市值 ${f.percent(topShare)}`}
+              />
+            </View>
+          )}
+          <View
+            style={{
+              gap: 6,
+              paddingTop: 16,
+              borderTopWidth: 1,
+              borderColor: t.border,
+            }}
+          >
+            <Copy size={12} muted>
+              较上季
+            </Copy>
+            <ChangeBreakdown changes={summary.changes} size={14} />
+          </View>
+          <View>
+            <Copy size={12} muted>{`前 ${summary.top.length} 大持仓`}</Copy>
+            {summary.top.map((row, index) => (
+              <View
+                key={`${row.cusip}-${row.class}-${row.put_call}`}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 12,
+                  minHeight: 48,
+                  paddingVertical: 8,
+                  borderTopWidth: index ? 1 : 0,
+                  borderColor: t.border,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 6,
+                    width: 32,
+                  }}
+                >
+                  <ShadeDot index={index} />
+                  <Copy size={12} muted localize={false}>
+                    {index + 1}
+                  </Copy>
+                </View>
+                <View
+                  style={{
+                    flex: 1,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 8,
+                  }}
+                >
+                  <HoldingName row={row} />
+                  <ActivityBadge kind={row.activity} />
+                </View>
+                <View style={{ alignItems: "flex-end" }}>
+                  <Copy size={14} bold localize={false}>
+                    {f.percent(row.weight)}
+                  </Copy>
+                  <Copy size={12} muted localize={false}>
+                    ${f.number(row.value)}
+                  </Copy>
+                </View>
+              </View>
+            ))}
+          </View>
+          <Button onPress={() => open(entry.manager.id)}>
+            {`查看全部 ${f.number(summary.positions, false)} 个持仓`}
+          </Button>
+        </>
+      )}
     </Glass>
   );
 }
@@ -379,7 +601,8 @@ function Stat({ label, children }: { label: string; children: string }) {
     </View>
   );
 }
-function InvestorCard({ entry }: { entry: Loaded }) {
+/** `fill`: stretch to the grid cell, with the change line at the bottom (the Web's h-full). */
+function InvestorCard({ entry, fill }: { entry: Loaded; fill?: boolean }) {
   const t = useTheme();
   const f = useFormat();
   const byline = useInvestorByline()(
@@ -395,9 +618,12 @@ function InvestorCard({ entry }: { entry: Loaded }) {
       accessibilityRole="button"
       accessibilityLabel={entry.manager.name}
       onPress={() => open(entry.manager.id)}
-      style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}
+      style={({ pressed }) => ({
+        flex: fill ? 1 : undefined,
+        opacity: pressed ? 0.65 : 1,
+      })}
     >
-      <Glass style={{ padding: 16, gap: 16 }}>
+      <Glass style={{ flex: fill ? 1 : undefined, padding: 16, gap: 16 }}>
         <View style={{ flexDirection: "row", gap: 12 }}>
           <InvestorAvatar id={entry.manager.id} name={entry.manager.name} />
           <View style={{ flex: 1, gap: 2 }}>
@@ -467,6 +693,7 @@ function InvestorCard({ entry }: { entry: Loaded }) {
             borderTopWidth: 1,
             borderColor: t.border,
             paddingTop: 12,
+            marginTop: fill ? "auto" : undefined,
           }}
         >
           <ChangeBreakdown changes={summary.changes} compact />

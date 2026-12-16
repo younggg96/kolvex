@@ -52,11 +52,11 @@ same ticker wins. Saved order comes from database timestamps.
 
 ## 我的关注动态
 
-Web 自选股页按股票汇总美东近 7 日的 YouTube 观点和从今天起 7 日内已发布、带出处的财报日程。「我的持仓」切换到现有持仓中的非期权证券，范围记在 `?activity=holdings`。只用自选股也能阅读。点击股票打开个股的博主情报或财报，展开观点可查看原视频。
+Web 自选股页按股票汇总美东近 7 日的 YouTube 观点和从今天起 7 日内已发布、带出处的财报日程。「我的持仓」切换到现有持仓中的非期权证券，范围记在 `?activity=holdings`。只用自选股也能阅读。每只股票占一行：公司标识和代码、财报日程、近 7 日观点数及转向提示；手机上财报日程换到代码下方。点击股票行打开个股的博主情报或财报，点击观点数在行下方展开，可查看原视频。
 
 观点使用 `GET /api/v1/youtube-opinions/activity?date_from=…&date_to=…`，查询最多 35 个自然日的观点，方便用较早的同一位博主、同一只股票的明确看多／看空观点判断转向。日程来自已登录的 `GET /api/v1/market/events`。自选与持仓的交集在客户端计算，公开观点接口无需提供账户、自选股或持仓列表。来源失败时可重试，另一来源的数据仍可阅读。
 
-App 2026-12-09 起在自选股页顶部显示同样的区块（`kolvex-mobile/src/components/FollowedStockActivity.tsx`），直接请求 FastAPI 的同两个接口，匹配同样在本地完成；2026-12-12 起 Mac 和移动 App 也用 `?activity=holdings` 恢复持仓范围，未启用持仓功能时只显示自选股。
+App 2026-12-09 起在自选股页顶部显示同样的区块（`kolvex-mobile/src/components/FollowedStockActivity.tsx`），直接请求 FastAPI 的同两个接口，匹配同样在本地完成；2026-12-12 起 Mac 和移动 App 也用 `?activity=holdings` 恢复持仓范围，未启用持仓功能时只显示自选股。2026-12-15 起 App 的行布局与 Web 一致：窗口宽度不足 640pt 时财报日程在代码下方，更宽时一行三列。
 
 ## Legacy migration
 

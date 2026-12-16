@@ -14,7 +14,7 @@ import { useTheme } from "../lib/theme";
 import { useResource } from "../lib/useResource";
 import { usePreferences } from "../state/Preferences";
 import { Sparkline } from "./MarketCards";
-import { ArrowLink } from "./MarketWatchlist";
+import { RailHeading } from "./MarketWatchlist";
 import {
   Button,
   Copy,
@@ -159,17 +159,11 @@ export function FearGreedCard({ revision }: { revision: number }) {
   );
   return (
     <View style={{ gap: 12 }}>
-      <View style={styles.row}>
-        <Copy size={18} bold>
-          {title}
-        </Copy>
-        <ArrowLink
-          label="查看原始指数"
-          onPress={() =>
-            void Linking.openURL(CNN_SOURCE).catch(() => undefined)
-          }
-        />
-      </View>
+      <RailHeading
+        title={title}
+        label="查看原始指数"
+        onPress={() => void Linking.openURL(CNN_SOURCE).catch(() => undefined)}
+      />
       <Glass clear style={{ padding: 16, gap: 16 }}>
         {r.loading && !r.data ? (
           <CardSkeleton />

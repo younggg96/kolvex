@@ -21,6 +21,7 @@ import {
 } from "../lib/fedwatch";
 import { errorForStatus } from "../lib/http";
 import { useText } from "../lib/i18n";
+import { useDesktop } from "../lib/layout";
 import { useTheme } from "../lib/theme";
 import { useResource } from "../lib/useResource";
 import { useVisiblePolling } from "../lib/useVisiblePolling";
@@ -270,6 +271,70 @@ function OddsGrid({
 }: ReturnType<typeof meetingGrid> & { currentLower?: number }) {
   const t = useTheme();
   const text = useText();
+  const desktop = useDesktop();
+  const rowHeight = desktop ? 28 : ROW_HEIGHT;
+  // Wide windows share the card's width between the ranges, as the Web's table does.
+  const cell = desktop ? { flex: 1 } : { width: CELL_WIDTH };
+  const table = (
+    <View style={desktop ? { flex: 1 } : undefined}>
+      <View style={{ flexDirection: "row", height: HEAD_HEIGHT }}>
+        {columns.map((lower) => (
+          <View
+            key={lower}
+            style={{
+              ...cell,
+              alignItems: "center",
+              justifyContent: "flex-end",
+              paddingBottom: 2,
+            }}
+          >
+            <Copy size={12} muted localize={false}>
+              {`${(lower / 100).toFixed(2)}–`}
+            </Copy>
+            <Copy size={12} muted localize={false}>
+              {`${((lower + 25) / 100).toFixed(2)}%`}
+            </Copy>
+            {lower === currentLower ? (
+              <Copy size={12} muted>
+                当前
+              </Copy>
+            ) : null}
+          </View>
+        ))}
+      </View>
+      {rows.map((row) => (
+        <View
+          key={row.meeting_date}
+          style={{ flexDirection: "row", height: rowHeight }}
+        >
+          {row.cells.map((value, index) => (
+            <View
+              key={columns[index]}
+              style={{
+                ...(desktop ? cell : { width: CELL_WIDTH - 2 }),
+                margin: 1,
+                borderRadius: 6,
+                alignItems: "center",
+                justifyContent: "center",
+                // The Web's compare-1 heat: 8% plus up to 50% with the probability.
+                backgroundColor: value
+                  ? `${t.compare}${alpha(0.08 + (value / 100) * 0.5)}`
+                  : "transparent",
+              }}
+            >
+              <Copy size={12} muted={value === 0} localize={false}>
+                {value === null
+                  ? "—"
+                  : value === 0
+                    ? "0%"
+                    : `${value.toFixed(1)}%`}
+              </Copy>
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
   return (
     <View
       accessible
@@ -285,7 +350,7 @@ function OddsGrid({
         {rows.map((row) => (
           <View
             key={row.meeting_date}
-            style={{ height: ROW_HEIGHT, justifyContent: "center" }}
+            style={{ height: rowHeight, justifyContent: "center" }}
           >
             <Copy size={12} localize={false}>
               {row.meeting_date}
@@ -293,66 +358,13 @@ function OddsGrid({
           </View>
         ))}
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View>
-          <View style={{ flexDirection: "row", height: HEAD_HEIGHT }}>
-            {columns.map((lower) => (
-              <View
-                key={lower}
-                style={{
-                  width: CELL_WIDTH,
-                  alignItems: "center",
-                  justifyContent: "flex-end",
-                  paddingBottom: 2,
-                }}
-              >
-                <Copy size={12} muted localize={false}>
-                  {`${(lower / 100).toFixed(2)}–`}
-                </Copy>
-                <Copy size={12} muted localize={false}>
-                  {`${((lower + 25) / 100).toFixed(2)}%`}
-                </Copy>
-                {lower === currentLower ? (
-                  <Copy size={12} muted>
-                    当前
-                  </Copy>
-                ) : null}
-              </View>
-            ))}
-          </View>
-          {rows.map((row) => (
-            <View
-              key={row.meeting_date}
-              style={{ flexDirection: "row", height: ROW_HEIGHT }}
-            >
-              {row.cells.map((value, index) => (
-                <View
-                  key={columns[index]}
-                  style={{
-                    width: CELL_WIDTH - 2,
-                    margin: 1,
-                    borderRadius: 6,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    // The Web's compare-1 heat: 8% plus up to 50% with the probability.
-                    backgroundColor: value
-                      ? `${t.compare}${alpha(0.08 + (value / 100) * 0.5)}`
-                      : "transparent",
-                  }}
-                >
-                  <Copy size={12} muted={value === 0} localize={false}>
-                    {value === null
-                      ? "—"
-                      : value === 0
-                        ? "0%"
-                        : `${value.toFixed(1)}%`}
-                  </Copy>
-                </View>
-              ))}
-            </View>
-          ))}
-        </View>
-      </ScrollView>
+      {desktop ? (
+        table
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          {table}
+        </ScrollView>
+      )}
     </View>
   );
 }
@@ -380,6 +392,7 @@ function PanelSkeleton() {
 }
 
 export function FedWatchPanel({ user }: { user: string }) {
+  const desktop = useDesktop();
   const t = useTheme();
   const { locale } = usePreferences();
   const intl = locale === "en" ? "en-US" : "zh-CN";
@@ -412,7 +425,7 @@ export function FedWatchPanel({ user }: { user: string }) {
     : [];
   const grid = data ? meetingGrid(data) : { columns: [], rows: [] };
   return (
-    <Glass style={{ paddingHorizontal: 16 }}>
+    <Glass clear={desktop} style={{ paddingHorizontal: 16 }}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
@@ -501,7 +514,7 @@ export function FedWatchPanel({ user }: { user: string }) {
                         <Copy size={12} muted>
                           {label}
                         </Copy>
-                        <Copy size={20} bold localize={false}>
+                        <Copy size={desktop ? 24 : 20} bold localize={false}>
                           {percent(value)}
                         </Copy>
                       </View>

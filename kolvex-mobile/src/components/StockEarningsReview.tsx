@@ -6,6 +6,7 @@ import {
   earningsCloseReaction,
   earningsOpinionPairs,
 } from "../lib/earningsReview";
+import { useNow } from "../lib/useNow";
 import { calendarDays } from "../lib/marketEvents";
 import { opinionDay } from "../lib/opinionDates";
 import {
@@ -27,7 +28,7 @@ export function StockEarningsReview({ symbol, currency, data }: Props) {
   const { earningsReport } = useLocalSearchParams<{
     earningsReport?: string;
   }>();
-  const today = opinionDay(new Date().toISOString());
+  const today = opinionDay(new Date(useNow()).toISOString());
   const reports = datedEarnings(data, today);
   const selected =
     reports.find(([date]) => date === earningsReport) ?? reports[0];

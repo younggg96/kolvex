@@ -1,0 +1,39 @@
+diff --git a/node_modules/react-native-svg/apple/Text/RNSVGGlyphContext.mm b/node_modules/react-native-svg/apple/Text/RNSVGGlyphContext.mm
+index 7e6d475..fc1ffda 100644
+--- a/node_modules/react-native-svg/apple/Text/RNSVGGlyphContext.mm
++++ b/node_modules/react-native-svg/apple/Text/RNSVGGlyphContext.mm
+@@ -111,7 +111,34 @@
+   return mFontContext_;
+ }
+ 
++// Resolving a weighted font reads the variation axes, which takes milliseconds for the
++// system font. Every text asks again on every draw, so keep each resolved font.
+ - (CTFontRef)getGlyphFont
++{
++  static NSCache<NSString *, id> *fonts;
++  static dispatch_once_t once;
++  dispatch_once(&once, ^{
++    fonts = [NSCache new];
++    fonts.countLimit = 256;
++  });
++  NSString *key = [NSString stringWithFormat:@"%@|%f|%ld|%ld|%f",
++                                             topFont_->fontFamily ?: @"",
++                                             topFont_->fontSize,
++                                             (long)topFont_->fontStyle,
++                                             (long)topFont_->fontWeight,
++                                             (double)topFont_->absoluteFontWeight];
++  id cached = [fonts objectForKey:key];
++  if (!cached) {
++    cached = (__bridge id)[self resolveGlyphFont];
++    if (!cached) {
++      return nil;
++    }
++    [fonts setObject:cached forKey:key];
++  }
++  return (CTFontRef)CFAutorelease(CFBridgingRetain(cached));
++}
++
++- (CTFontRef)resolveGlyphFont
+ {
+   CGFloat size = topFont_->fontSize;
+   NSString *fontFamily = topFont_->fontFamily;

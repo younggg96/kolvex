@@ -103,6 +103,12 @@ export function callMarks(
   return merged;
 }
 /** Bearish calls point down above the bar, bullish up below it, others are a dot. */
+/** Where a bar's bearish arrow ends above it and its bullish arrow starts below it. */
+export const callMarkEdges = (high: number, low: number, floor: number) => ({
+  top: Math.max(high - 4, 8),
+  bottom: Math.min(low + 4, floor - 5),
+});
+
 export function CallMarks({
   cx,
   high,
@@ -111,6 +117,8 @@ export function CallMarks({
   up,
   down,
   dot,
+  floor = 241,
+  counts = true,
 }: {
   cx: number;
   high: number;
@@ -119,9 +127,12 @@ export function CallMarks({
   up: string;
   down: string;
   dot: string;
+  /** Bottom edge of the price area; marks never drop below it. */
+  floor?: number;
+  /** False where the caller writes the counts beside the arrows itself. */
+  counts?: boolean;
 }) {
-  const top = Math.max(high - 4, 8);
-  const bottom = Math.min(low + 4, 236);
+  const { top, bottom } = callMarkEdges(high, low, floor);
   return (
     <>
       {entry.bearish > 0 && (
@@ -130,7 +141,7 @@ export function CallMarks({
             points={`${cx - 3},${top - 5} ${cx + 3},${top - 5} ${cx},${top}`}
             fill={down}
           />
-          {entry.bearish > 1 && (
+          {counts && entry.bearish > 1 && (
             <SvgText
               x={cx}
               y={top - 7}
@@ -150,7 +161,7 @@ export function CallMarks({
             points={`${cx},${bottom} ${cx - 3},${bottom + 5} ${cx + 3},${bottom + 5}`}
             fill={up}
           />
-          {entry.bullish > 1 && (
+          {counts && entry.bullish > 1 && (
             <SvgText
               x={cx}
               y={bottom + 12}
@@ -167,7 +178,7 @@ export function CallMarks({
       {entry.other > 0 && (
         <Rect
           x={cx - 1.5}
-          y={Math.min(bottom + (entry.bullish ? 15 : 3), 240)}
+          y={Math.min(bottom + (entry.bullish ? 15 : 3), floor - 1)}
           width={3}
           height={3}
           rx={1.5}

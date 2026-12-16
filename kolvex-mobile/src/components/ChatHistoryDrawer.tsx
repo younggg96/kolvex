@@ -8,12 +8,13 @@ import type { Conversation } from "../lib/contentTypes";
 import { useText } from "../lib/i18n";
 import { useTheme } from "../lib/theme";
 import { peekResource, useResource } from "../lib/useResource";
+import { useNow } from "../lib/useNow";
 import { usePreferences } from "../state/Preferences";
 import { Copy, Failure, LoadingStatus, phone, Skeleton } from "./UI";
 
-function relativeTime(value: string, locale: string) {
+function relativeTime(value: string, locale: string, now: number) {
   const date = new Date(value);
-  const diff = Date.now() - date.getTime();
+  const diff = now - date.getTime();
   const mins = Math.floor(diff / 60000);
   const hours = Math.floor(diff / 3600000);
   const days = Math.floor(diff / 86400000);
@@ -27,8 +28,8 @@ function relativeTime(value: string, locale: string) {
   }).format(date);
 }
 
-function group(rows: Conversation[]) {
-  const now = new Date();
+function group(rows: Conversation[], at: number) {
+  const now = new Date(at);
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const yesterday = today.getTime() - 86400000;
   const week = today.getTime() - 7 * 86400000;
@@ -71,6 +72,7 @@ function Row({
 }) {
   const t = useTheme();
   const { locale } = usePreferences();
+  const now = useNow();
   const text = useText();
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string>();
@@ -138,7 +140,7 @@ function Row({
             {item.title}
           </Copy>
           <Copy size={compact ? 11 : 13} muted lines={1}>
-            {relativeTime(item.updated_at, locale)}
+            {relativeTime(item.updated_at, locale, now)}
           </Copy>
         </View>
       </Pressable>
@@ -269,6 +271,7 @@ export function ChatHistoryList({
     { cache: true },
   );
   const data = resource.data;
+  const now = useNow();
   // The page the reader scrolled on to; refs can't be read during render.
   const [wanted, setWanted] = useState(1);
   // Skeleton rows only for a first load or a next page, never for a background refresh.
@@ -277,7 +280,7 @@ export function ChatHistoryList({
     <SectionList
       style={{ flex: 1 }}
       scrollIndicatorInsets={{ top: topPadding }}
-      sections={group(data?.rows ?? []).map(([title, rows]) => ({
+      sections={group(data?.rows ?? [], now).map(([title, rows]) => ({
         title,
         data: rows,
       }))}

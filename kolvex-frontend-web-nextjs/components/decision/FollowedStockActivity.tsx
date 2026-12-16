@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
-import { ArrowUpRight, CalendarDays } from "lucide-react";
+import { useId, useMemo, useState } from "react";
+import { CalendarDays, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import CompanyLogo from "@/components/ui/company-logo";
 import { ListCard, ListLoadMore, ListRow, ListRows } from "@/components/ui/list-card";
 import { ListRowsSkeleton } from "@/components/ui/content-loading";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -18,9 +19,146 @@ import {
   recentOpinionUpdates,
 } from "@/lib/opinionActivity";
 import { isProductFeatureEnabled } from "@/lib/productFeatures";
+import { cn } from "@/lib/utils";
 import { DirectionBadge, useCopy, useHeldTickers } from "./shared";
 
 const PAGE_SIZE = 4;
+
+type StockActivity = {
+  opinions: ReturnType<typeof recentOpinionUpdates>;
+  events: MarketEvent[];
+};
+
+/** One stock per line: identity, upcoming earnings, then the opinion count that expands below. */
+function ActivityRow({ ticker, opinions, events }: StockActivity & { ticker: string }) {
+  const c = useCopy();
+  const locale = c("en-US", "zh-CN");
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+
+  return (
+    <ListRow className="!block !pr-0">
+      {/* The stock link covers the line, so the hover wash is clickable; other controls sit above it. */}
+      <div className="relative grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-2 py-1.5 sm:grid-cols-[8rem_minmax(0,1fr)_auto]">
+        <Link
+          href={`/dashboard/market/${encodeURIComponent(ticker)}?tab=${events.length ? "earnings" : "creators"}`}
+          className="flex min-h-11 min-w-0 items-center gap-2 rounded-2xl text-base font-semibold after:absolute after:inset-0 after:rounded-2xl sm:gap-3"
+        >
+          <span aria-hidden="true" className="shrink-0">
+            <CompanyLogo symbol={ticker} size="sm" />
+          </span>
+          <span className="truncate">{ticker}</span>
+        </Link>
+        {events.length > 0 && (
+          <ul className="order-last col-span-2 space-y-1 pb-1.5 pl-10 sm:order-none sm:col-span-1 sm:py-1.5 sm:pl-0">
+            {events.map((event) => (
+              <li key={event.id} className="flex items-start gap-2 text-sm">
+                <CalendarDays
+                  className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <span className="min-w-0">
+                  <a
+                    href={event.source_url!}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="relative z-10 mr-2 underline-offset-4 hover:underline"
+                  >
+                    {c(event.title_en, event.title)}
+                  </a>
+                  <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+                    {formatOpinionDateShort(event.event_date, locale)} ·{" "}
+                    {eventTime(event, locale === "en-US")} ET
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {opinions.length > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="relative z-10 min-h-11 gap-2 !px-2 !font-normal tabular-nums sm:col-start-3"
+            aria-expanded={open}
+            aria-controls={panelId}
+            onClick={() => setOpen((value) => !value)}
+          >
+            {opinions.some((item) => item.reversalFrom) && (
+              <span className="text-xs font-medium text-warning">
+                {c("Direction changed", "有观点转向")}
+              </span>
+            )}
+            {c(`${opinions.length} opinions in 7 days`, `近 7 天 ${opinions.length} 条观点`)}
+            <ChevronDown
+              className={cn(
+                "size-4 text-muted-foreground transition-transform motion-reduce:transition-none",
+                open && "rotate-180",
+              )}
+              aria-hidden="true"
+            />
+          </Button>
+        )}
+      </div>
+      {opinions.length > 0 && (
+        <div id={panelId} hidden={!open} className="px-2 pb-2">
+          <ul className="pl-10 sm:pl-[8.75rem]">
+            {opinions.map(({ opinion, reversalFrom }) => {
+              const source = opinionVideoUrl(opinion);
+              const previousSource = reversalFrom && opinionVideoUrl(reversalFrom);
+              return (
+                <li key={opinion.id} className="border-t border-border py-3">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                    <span className="font-medium">
+                      {opinion.channel_title || opinion.channel_id}
+                    </span>
+                    {reversalFrom && (
+                      <>
+                        <DirectionBadge direction={reversalFrom.sentiment} />
+                        <span aria-hidden="true">→</span>
+                      </>
+                    )}
+                    <DirectionBadge direction={opinion.sentiment} />
+                    <span className="text-xs text-muted-foreground">
+                      {formatOpinionDateShort(opinion.opinion_date, locale)}
+                    </span>
+                  </div>
+                  <p className="mt-1 max-w-prose break-words text-sm leading-6 text-muted-foreground">
+                    {opinion.thesis || opinion.summary}
+                  </p>
+                  {(source || previousSource) && (
+                    <div className="flex flex-wrap gap-x-3">
+                      {source && (
+                        <a
+                          className="inline-flex min-h-9 items-center text-xs underline underline-offset-4"
+                          href={source}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {c("Source video", "原视频")}
+                        </a>
+                      )}
+                      {previousSource && (
+                        <a
+                          className="inline-flex min-h-9 items-center text-xs underline underline-offset-4"
+                          href={previousSource}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {c("Earlier source", "此前出处")}
+                        </a>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </ListRow>
+  );
+}
 
 export default function FollowedStockActivity({ watchlist }: { watchlist: readonly string[] }) {
   const c = useCopy();
@@ -54,7 +192,7 @@ export default function FollowedStockActivity({ watchlist }: { watchlist: readon
     [opinions.data, weekStart, today],
   );
   const scopeSymbols = new Set(symbols);
-  const activities = new Map<string, { opinions: typeof updates; events: MarketEvent[] }>();
+  const activities = new Map<string, StockActivity>();
   function group(ticker: string) {
     let entry = activities.get(ticker);
     if (!entry) {
@@ -143,108 +281,12 @@ export default function FollowedStockActivity({ watchlist }: { watchlist: readon
         {activities.size > 0 && (
           <ListRows>
             {[...activities].slice(0, limit).map(([ticker, entry]) => (
-              <ListRow
-                key={ticker}
-                className="!block border-b border-border px-2 py-3 last:border-b-0"
-              >
-                <Link
-                  href={`/dashboard/market/${encodeURIComponent(ticker)}?tab=${entry.events.length ? "earnings" : "creators"}`}
-                  className="inline-flex min-h-9 items-center gap-1 rounded-lg font-semibold"
-                >
-                  {ticker}
-                  <ArrowUpRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                </Link>
-                {entry.events.map((event) => (
-                  <div key={event.id} className="flex flex-wrap items-center gap-x-2 py-1 text-sm">
-                    <CalendarDays
-                      className="size-4 shrink-0 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                    <a
-                      href={event.source_url!}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="underline-offset-4 hover:underline"
-                    >
-                      {c(event.title_en, event.title)}
-                    </a>
-                    <span className="text-xs text-muted-foreground">
-                      {formatOpinionDateShort(event.event_date, locale)} ·{" "}
-                      {eventTime(event, locale === "en-US")} ET
-                    </span>
-                  </div>
-                ))}
-                {entry.opinions.length > 0 && (
-                  <details className="group">
-                    <summary className="min-h-9 cursor-pointer rounded-lg py-2 text-sm">
-                      {c(
-                        `${entry.opinions.length} opinions in 7 days`,
-                        `近 7 天 ${entry.opinions.length} 条观点`,
-                      )}
-                      {entry.opinions.some((item) => item.reversalFrom) && (
-                        <span className="ml-2 text-xs font-medium text-warning">
-                          {c("Direction changed", "有观点转向")}
-                        </span>
-                      )}
-                    </summary>
-                    <ul className="space-y-3 pb-2">
-                      {entry.opinions.map(({ opinion, reversalFrom }) => {
-                        const source = opinionVideoUrl(opinion);
-                        const previousSource = reversalFrom && opinionVideoUrl(reversalFrom);
-                        return (
-                          <li key={opinion.id} className="border-t border-border pt-2">
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                              <span className="font-medium">
-                                {opinion.channel_title || opinion.channel_id}
-                              </span>
-                              {reversalFrom && (
-                                <>
-                                  <DirectionBadge direction={reversalFrom.sentiment} />
-                                  <span aria-hidden="true">→</span>
-                                </>
-                              )}
-                              <DirectionBadge direction={opinion.sentiment} />
-                              <span className="text-xs text-muted-foreground">
-                                {formatOpinionDateShort(opinion.opinion_date, locale)}
-                              </span>
-                            </div>
-                            <p className="mt-1 break-words text-sm text-muted-foreground">
-                              {opinion.thesis || opinion.summary}
-                            </p>
-                            <div className="flex flex-wrap gap-x-3">
-                              {source && (
-                                <a
-                                  className="inline-flex min-h-9 items-center text-xs underline"
-                                  href={source}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                >
-                                  {c("Source video", "原视频")}
-                                </a>
-                              )}
-                              {previousSource && (
-                                <a
-                                  className="inline-flex min-h-9 items-center text-xs underline"
-                                  href={previousSource}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                >
-                                  {c("Earlier source", "此前出处")}
-                                </a>
-                              )}
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </details>
-                )}
-              </ListRow>
+              <ActivityRow key={ticker} ticker={ticker} {...entry} />
             ))}
           </ListRows>
         )}
         {activities.size > limit && (
-          <ListLoadMore onClick={() => setLimit((value) => value + PAGE_SIZE)}>
+          <ListLoadMore className="mt-2" onClick={() => setLimit((value) => value + PAGE_SIZE)}>
             {c("Show more stocks", "查看更多股票")}
           </ListLoadMore>
         )}

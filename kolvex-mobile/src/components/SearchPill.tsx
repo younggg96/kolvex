@@ -15,6 +15,7 @@ export function SearchPill({
   compact = false,
   autoCapitalize = "characters",
   onSubmit,
+  autoFocus = false,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -25,6 +26,7 @@ export function SearchPill({
   autoCapitalize?: "none" | "characters";
   /** Return key: runs a search that is not live (the X ticker filter). */
   onSubmit?: () => void;
+  autoFocus?: boolean;
 }) {
   const t = useTheme();
   const text = useText();
@@ -52,6 +54,7 @@ export function SearchPill({
       />
       <TextInput
         value={value}
+        autoFocus={autoFocus}
         onChangeText={onChange}
         placeholder={text(placeholder)}
         placeholderTextColor={t.secondary}

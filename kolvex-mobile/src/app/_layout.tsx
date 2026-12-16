@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { Platform, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { PreferencesProvider } from "../state/Preferences";
+import { MarketPaletteSync } from "../state/ThemePalette";
 import { AuthProvider, useAuth } from "../state/Auth";
 import { WatchlistProvider } from "../state/Watchlist";
 import { useTheme } from "../lib/theme";
@@ -12,6 +13,7 @@ import {
   DesktopSidebarWidth,
   SIDEBAR_ICON_WIDTH,
   SIDEBAR_WIDTH,
+  useChartFillsWindow,
   useDesktop,
 } from "../lib/layout";
 import { DesktopSidebar } from "../components/DesktopSidebar";
@@ -26,11 +28,13 @@ function AppContent() {
   const text = useText();
   const desktop = useDesktop();
   const [collapsed, setCollapsed] = useState(false);
-  const sidebarWidth = !session
-    ? 0
-    : collapsed
-      ? SIDEBAR_ICON_WIDTH
-      : SIDEBAR_WIDTH;
+  const chartFillsWindow = useChartFillsWindow();
+  const sidebarWidth =
+    !session || chartFillsWindow
+      ? 0
+      : collapsed
+        ? SIDEBAR_ICON_WIDTH
+        : SIDEBAR_WIDTH;
   // Hold the navigator until the stored session is read, so a signed-in launch
   // never flashes sign-in or loses the route a deep link asked for.
   if (!ready)
@@ -38,6 +42,7 @@ function AppContent() {
   return (
     <DesktopSidebarWidth.Provider value={sidebarWidth}>
       <WatchlistProvider key={session?.user.id ?? "guest"}>
+        <MarketPaletteSync />
         <StatusBar style={t.dark ? "light" : "dark"} />
         {/* The Web preview's centred column leaves page background, not bare edges, around it. */}
         <View
@@ -48,7 +53,7 @@ function AppContent() {
           }}
         >
           {/* Wide windows: the Web's desktop sidebar beside the pages, once signed in. */}
-          {desktop && session && (
+          {desktop && session && !chartFillsWindow && (
             <DesktopSidebar
               collapsed={collapsed}
               onToggle={() => setCollapsed((current) => !current)}

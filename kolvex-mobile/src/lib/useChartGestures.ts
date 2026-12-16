@@ -11,6 +11,7 @@ import {
   panWindow,
   pinchWindow,
   normalizedWindow,
+  zoomWindowAt,
   type ChartWindow,
 } from "./chartWindow";
 const distance = (event: GestureResponderEvent) => {
@@ -37,6 +38,29 @@ function createController(axis: number) {
     onChange: (next: ChartWindow) => void;
   } | null = null;
   let width = 320;
+  /** An axis is being dragged: the plot must not pan along with it. */
+  let blocked = false;
+  /** The zoomed window before rounding, so small wheel steps are not lost. */
+  let exact: ChartWindow | null = null;
+  let frame = 0;
+  let scrolled = 0;
+  let held: ChartWindow | null = null;
+  const apply = (next: ChartWindow) => {
+    exact = next;
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (!live || !exact) return;
+      const shown = normalizedWindow(exact);
+      if (
+        shown.count === live.value.count &&
+        shown.offset === live.value.offset
+      )
+        return;
+      live.value = shown;
+      live.onChange(shown);
+    });
+  };
   let start = {
     value: normalizedWindow({ length: 0, count: 0, offset: 0 }),
     distance: 0,
@@ -58,9 +82,10 @@ function createController(axis: number) {
     event: GestureResponderEvent,
     gesture: PanResponderGestureState,
   ) =>
-    event.nativeEvent.touches.length >= 2 ||
-    (Math.abs(gesture.dx) > 8 &&
-      Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5);
+    !blocked &&
+    (event.nativeEvent.touches.length >= 2 ||
+      (Math.abs(gesture.dx) > 8 &&
+        Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5));
   const responder = PanResponder.create({
     onStartShouldSetPanResponder: (event) =>
       event.nativeEvent.touches.length >= 2,
@@ -104,6 +129,61 @@ function createController(axis: number) {
   });
   return {
     shift,
+    /** Wheel or magnify: `index` is the bar under the pointer. */
+    zoom(factor: number, index: number) {
+      if (!live) return;
+      settle();
+      const shown = exact && normalizedWindow(exact);
+      const base =
+        shown &&
+        (frame ||
+          (shown.count === live.value.count &&
+            shown.offset === live.value.offset))
+          ? { ...live.value, count: exact!.count, offset: exact!.offset }
+          : live.value;
+      apply(zoomWindowAt(base, factor, index));
+    },
+    /** Sideways scrolling moves the plot exactly as dragging it does. */
+    scroll(phase: "began" | "changed" | "ended", dx: number) {
+      if (!live) return;
+      if (phase === "ended") return settle();
+      if (phase === "began") {
+        settle();
+        scrolled = 0;
+        start = { value: normalizedWindow(live.value), distance: 0, dx: 0 };
+      }
+      scrolled += dx;
+      if (!start.value.count) return;
+      if (shift) {
+        const pan = bufferedPan(
+          start.value,
+          scrolled,
+          width,
+          live.value.offset,
+        );
+        pending = pan.next;
+        if (pan.rebase) settle();
+        else shift.setValue(pan.translation);
+        return;
+      }
+      const next = panWindow(start.value, scrolled, width);
+      if (next.offset === live.value.offset) return;
+      live.value = next;
+      live.onChange(next);
+    },
+    /** Dragging the time axis stretches the bars from the right edge. */
+    axisStart() {
+      blocked = true;
+      settle();
+      held = live && normalizedWindow(live.value);
+    },
+    axisZoom(factor: number) {
+      if (held) apply(zoomWindowAt(held, factor, held.length - held.offset));
+    },
+    axisEnd() {
+      blocked = false;
+      held = null;
+    },
     update(value: ChartWindow, onChange: (next: ChartWindow) => void) {
       // Reset together with the newly rendered bars, never one frame earlier.
       if (!pending) shift?.setValue(0);
@@ -129,5 +209,10 @@ export function useChartGestures(
     shift: controller.shift,
     panHandlers: controller.panHandlers,
     onLayout: controller.onLayout,
+    zoom: controller.zoom,
+    scroll: controller.scroll,
+    axisStart: controller.axisStart,
+    axisZoom: controller.axisZoom,
+    axisEnd: controller.axisEnd,
   };
 }

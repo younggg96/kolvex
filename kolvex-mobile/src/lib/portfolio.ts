@@ -71,18 +71,54 @@ export function openPnl(p: Position) {
     return (Math.abs(p.price) - Math.abs(cost)) * p.units * OPTION_MULTIPLIER;
   return cost > 0 ? (p.price - cost) * p.units : null;
 }
+/** What one table row shows. Option cost is per contract, and short positions show sizes unsigned. */
+export function positionFigures(p: Position) {
+  const option = p.position_type === "option";
+  const price = typeof p.price === "number" ? p.price : null;
+  const average = p.average_purchase_price || null;
+  const units = typeof p.units === "number" ? Math.abs(p.units) : null;
+  const short = typeof p.units === "number" && p.units < 0;
+  const pnl = openPnl(p);
+  const gain =
+    price === null || average === null
+      ? null
+      : option
+        ? Math.abs(price) - Math.abs(average)
+        : price - average;
+  return {
+    price: price !== null && option ? Math.abs(price) : price,
+    cost:
+      average !== null && option
+        ? Math.abs(average) * OPTION_MULTIPLIER
+        : average,
+    units,
+    value:
+      price === null
+        ? null
+        : option
+          ? Math.abs(price) * (units ?? 0) * OPTION_MULTIPLIER
+          : (p.market_value ?? null),
+    pnl,
+    perShare: gain === null ? null : short ? -gain : gain,
+    weight:
+      price !== null && typeof p.weight_percent === "number"
+        ? Math.abs(p.weight_percent)
+        : null,
+    short,
+  };
+}
 export function totalPnl(positions: Position[]) {
   const values = positions.map(openPnl);
   return !values.length || values.some((v) => v === null)
     ? null
     : values.reduce<number>((a, v) => a + v!, 0);
 }
-export function periodLabel(date: string) {
+export function periodLabel(date: string, locale: "zh" | "en" = "en") {
   if (!date.includes("T")) return date;
   const d = new Date(date);
   if (!Number.isFinite(+d)) return date;
   return (
-    d.toLocaleString("en-US", {
+    d.toLocaleString(locale === "zh" ? "zh-CN" : "en-US", {
       timeZone: "America/New_York",
       month: "short",
       day: "numeric",

@@ -98,6 +98,9 @@ Web 在手机上把根字号设为 14px，所以 **1rem = 14px**，Tailwind 的�
 - **Expo 版本**：写任何 Expo / RN API 前，按 `kolvex-mobile/AGENTS.md` 查 SDK 58 对应版本的文档，不要凭记忆。
 - **裸字符串**：非 `Text` / `Copy` 组件下不能直接放字符串（`native-text-contract` 测试）。可选内容写成 `!!x && <Copy>…</Copy>`。
 - **React Compiler**：不要在 effect 里同步 `setState`（可用 `setTimeout` 或 `useEffectEvent`）。
+  - 开关是 `app.json` 的 `experiments.reactCompiler`，改动后要用 `npx expo start --clear` 重启 Metro。
+  - 编译后，渲染结果在输入不变时不会重算，所以**渲染时不要直接读会变的外部值**：当前时间用 `useNow()`（`src/lib/useNow.ts`，每分钟更新）传进去，不要写 `Date.now()` / `new Date()`；模块级缓存要通过 state 或 `useSyncExternalStore` 读取，做不到时给该 hook 加 `"use no memo"` 并写明原因。
+  - `try/finally`、默认参数里的表达式、关掉 hooks 规则的 eslint 注释会让整个组件被跳过：功能照常，只是没有优化。频繁重画的组件避免这些写法。
 - **Hermes**：不支持 `Intl.NumberFormat` 的 `signDisplay`，正负号手写。
 - **玻璃材质**：只用于外框和系统控件；开启「降低透明度」时用不透明 token。
 - **文案**：中文写字面量（不要包 `c()`），英文加到 `translations/`，优先从 Web 现有英文复制，加完跑 `npm run i18n:generate`。

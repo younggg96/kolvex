@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 /** A small preference that survives restarts, as the Web keeps it in localStorage. */
@@ -8,15 +8,15 @@ export function useStoredState<T>(
   valid: (v: unknown) => v is T,
 ) {
   const [value, setValue] = useState<T>(initial);
+  const accepts = useEffectEvent((v: unknown) => valid(v));
   useEffect(() => {
     void AsyncStorage.getItem(key)
       .then((raw) => {
         if (raw === null) return;
         const parsed = JSON.parse(raw);
-        if (valid(parsed)) setValue(parsed);
+        if (accepts(parsed)) setValue(parsed as T);
       })
       .catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   const set = useCallback(
     (next: T) => {

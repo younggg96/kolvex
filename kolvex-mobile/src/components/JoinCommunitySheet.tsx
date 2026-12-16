@@ -122,6 +122,7 @@ export function JoinCommunitySheet({
           setSettings((prev) => ({ ...prev, [key]: checked }))
         }
         trackColor={{ true: t.brand }}
+        thumbColor={settings[key] ? t.knob : undefined}
       />
     </View>
   );

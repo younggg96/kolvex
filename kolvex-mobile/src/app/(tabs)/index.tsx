@@ -1,6 +1,6 @@
 // The Web's Markets page (components/decision/Market.tsx) on a phone: no page heading,
 // a pill tab bar (overview, trends, calendar, macro), then the overview sections.
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { MenuHeader } from "../../components/AppDrawer";
@@ -15,7 +15,7 @@ import { CompanyLogo } from "../../components/CompanyLogo";
 import { FearGreedCard } from "../../components/FearGreedCard";
 import { KolSentimentCard } from "../../components/SentimentDigest";
 import { MarketRiskCard } from "../../components/MarketRiskCard";
-import { ArrowLink, MarketWatchlist } from "../../components/MarketWatchlist";
+import { MarketWatchlist, RailHeading } from "../../components/MarketWatchlist";
 import { OpinionStrength } from "../../components/OpinionStrength";
 import { StockWatch } from "../../components/StockWatch";
 import {
@@ -49,6 +49,12 @@ export default function Markets() {
   const desktop = useDesktop();
   const [tab, setTab] = useState("overview");
   const [revision, setRevision] = useState(0);
+  // Wide windows: the Web's tab pills at the top of the page, not floating.
+  const tabs = desktop ? (
+    <View style={{ alignSelf: "flex-start" }}>
+      <Filters values={TABS} value={tab} onChange={setTab} />
+    </View>
+  ) : null;
   return (
     <Page
       title="行情"
@@ -69,22 +75,18 @@ export default function Markets() {
         )
       }
     >
-      {/* Wide windows: the Web's tab pills at the top of the page, not floating. */}
-      {desktop && (
-        <View style={{ alignSelf: "flex-start" }}>
-          <Filters values={TABS} value={tab} onChange={setTab} />
-        </View>
-      )}
+      {/* The other tabs put their own controls at the end of the tabs' row. */}
+      {tab === "overview" && tabs}
       {tab === "overview" ? (
         <Overview revision={revision} />
       ) : (
         <EmbeddedPage key={`${tab}:${revision}`}>
           {tab === "trends" ? (
-            <Trends revision={revision} />
+            <Trends revision={revision} lead={tabs} />
           ) : tab === "calendar" ? (
-            <Calendar />
+            <Calendar lead={tabs} />
           ) : (
-            <Macro />
+            <Macro lead={tabs} />
           )}
         </EmbeddedPage>
       )}
@@ -123,6 +125,10 @@ function RangeControls({
             onChange={(value) => setRange(value as RangeKey)}
           />
         </View>
+      ) : desktop ? (
+        <Copy size={14} muted>
+          多区间表现对比
+        </Copy>
       ) : null}
       <ViewToggle value={view} onChange={setView} />
     </View>
@@ -162,8 +168,8 @@ function Overview({ revision }: { revision: number }) {
         <DesktopColumns
           main={
             <>
+              {/* The saved stocks are this list's 自选股 tab, as on the Web. */}
               <StockWatch revision={revision} range={range} />
-              <MarketWatchlist revision={revision} />
             </>
           }
           rail={
@@ -188,14 +194,23 @@ function Overview({ revision }: { revision: number }) {
 }
 
 /** The Web's Market trends tab: sectors, styles and cross-assets as card rows. */
-function Trends({ revision }: { revision: number }) {
+function Trends({ revision, lead }: { revision: number; lead?: ReactNode }) {
   const { locale } = usePreferences();
   const [range, setRange] = useState<RangeKey>("1D");
   const [view, setView] = useState<"card" | "list">("card");
   const groups = MARKET_GROUPS.filter((group) => group.key !== "indices");
   return (
     <>
-      <View style={{ alignItems: "flex-end" }}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: lead ? "space-between" : "flex-end",
+          gap: 12,
+        }}
+      >
+        {lead}
         <RangeControls
           range={range}
           setRange={setRange}
@@ -233,6 +248,7 @@ function Trends({ revision }: { revision: number }) {
 /** The Web's "Creator updates": the five latest opinion shifts, newest first. */
 function CreatorUpdates({ revision }: { revision: number }) {
   const t = useTheme();
+  const desktop = useDesktop();
   const r = useResource(`market-creator-updates:${revision}`, (signal) =>
     catalogue(signal),
   );
@@ -244,16 +260,19 @@ function CreatorUpdates({ revision }: { revision: number }) {
     .slice(0, 5);
   return (
     <View style={{ gap: 12 }}>
-      <View style={styles.row}>
-        <Copy size={18} bold>
-          博主新动态
-        </Copy>
-        <ArrowLink
-          label="查看全部观点"
-          onPress={() => router.navigate("/opinions")}
-        />
-      </View>
-      <Glass clear style={{ paddingHorizontal: 12, paddingVertical: 4 }}>
+      <RailHeading
+        title="博主新动态"
+        label="查看全部观点"
+        onPress={() => router.navigate("/opinions")}
+      />
+      <Glass
+        clear
+        style={
+          desktop
+            ? { padding: 16 }
+            : { paddingHorizontal: 12, paddingVertical: 4 }
+        }
+      >
         {r.loading && !r.data ? (
           <View style={{ gap: 12, paddingVertical: 12 }}>
             {[0, 1, 2].map((i) => (
@@ -284,7 +303,7 @@ function CreatorUpdates({ revision }: { revision: number }) {
                 justifyContent: "space-between",
                 gap: 8,
                 minHeight: 44,
-                borderTopWidth: index ? 1 : 0,
+                borderTopWidth: index && !desktop ? 1 : 0,
                 borderColor: t.border,
                 opacity: pressed ? 0.6 : 1,
               })}
@@ -297,7 +316,10 @@ function CreatorUpdates({ revision }: { revision: number }) {
                   gap: 8,
                 }}
               >
-                <CompanyLogo symbol={shift.ticker} size={phone(24)} />
+                <CompanyLogo
+                  symbol={shift.ticker}
+                  size={desktop ? 20 : phone(24)}
+                />
                 <Copy size={14} bold lines={1} localize={false}>
                   {shift.ticker}
                 </Copy>

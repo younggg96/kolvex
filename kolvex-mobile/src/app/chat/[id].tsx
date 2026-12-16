@@ -56,13 +56,19 @@ import {
   Copy,
   Failure,
   Glass,
+  GlassIconButton,
   phone,
   styles,
 } from "../../components/UI";
-import { canPullToRefresh } from "../../lib/layout";
+import { canPullToRefresh, isMac, useDesktop } from "../../lib/layout";
+import { ChatHistorySheet } from "../../components/ChatHistorySheet";
 
-// Copy applies the app's 0.875 scale, yielding roughly 17pt type on device.
-const MESSAGE_SIZE = 19.5;
+// Copy applies the app's 0.875 scale, yielding roughly 17pt type on device. The Mac app
+// has no such scale and reads like the Web: 15px on a 28px line.
+const prose = isMac
+  ? { size: 15, lineHeight: 28, headingGap: 12 }
+  : { size: 19.5, headingGap: 10 };
+const question = { size: prose.size, lineHeight: isMac ? 24 : undefined };
 
 export default function ChatRoom() {
   return (
@@ -389,6 +395,9 @@ function Room() {
         })
       : "";
   const bottom = keyboard ? keyboard + 8 : Math.max(12, insets.bottom) + 4;
+  const desktop = useDesktop();
+  const title =
+    data?.title && data.title !== "New Chat" ? data.title : text("新对话");
   const newChat = () =>
     router.dismissTo({
       pathname: "/chat",
@@ -400,6 +409,8 @@ function Room() {
       <Stack.Screen
         options={{
           headerTitle: "",
+          // Wide windows use the Web's own bar below instead of the native header.
+          headerShown: !desktop,
           ...(Platform.OS !== "ios" && {
             headerRight: () => (
               <View style={{ flexDirection: "row", gap: 8 }}>
@@ -420,7 +431,7 @@ function Room() {
           }),
         }}
       />
-      {Platform.OS === "ios" && (
+      {Platform.OS === "ios" && !desktop && (
         <Stack.Toolbar placement="right">
           <Stack.Toolbar.Button
             icon="square.and.pencil"
@@ -437,6 +448,49 @@ function Room() {
         </Stack.Toolbar>
       )}
       {workspace.sheet}
+      {desktop && (
+        // The Web's thread bar (ChatDetailContainer): history, title, new chat, workspace.
+        <View
+          style={{
+            zIndex: 2,
+            marginTop: insets.top + 16,
+            height: 56,
+            paddingHorizontal: 24,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+          }}
+        >
+          <ChatHistorySheet user={user} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Copy size={15} bold lines={1} localize={false}>
+              {title}
+            </Copy>
+          </View>
+          <GlassIconButton
+            icon={{ ios: "square.and.pencil", android: "edit", web: "edit" }}
+            label="新对话"
+            onPress={newChat}
+          />
+          {workspace.available && (
+            <GlassIconButton
+              icon={
+                workspace.workspace
+                  ? { ios: "folder.fill", android: "folder", web: "folder" }
+                  : {
+                      ios: "folder",
+                      android: "folder_open",
+                      web: "folder_open",
+                    }
+              }
+              label={workspace.label}
+              selected={!!workspace.workspace}
+              disabled={workspace.loading}
+              onPress={workspace.press}
+            />
+          )}
+        </View>
+      )}
       <ScrollView
         ref={scroll}
         style={{ flex: 1, zIndex: 1 }}
@@ -458,8 +512,14 @@ function Room() {
           ) : undefined
         }
         contentContainerStyle={{
-          paddingLeft: Math.max(14, insets.left),
-          paddingRight: Math.max(14, insets.right),
+          paddingLeft: Math.max(desktop ? 16 : 14, insets.left),
+          paddingRight: Math.max(desktop ? 16 : 14, insets.right),
+          // On the Web the thread reads in a centred max-w-3xl column.
+          ...(desktop && {
+            width: "100%",
+            maxWidth: 768,
+            alignSelf: "center",
+          }),
           paddingTop: phone(8),
           paddingBottom: bottom + composerHeight + 16,
           gap: phone(24),
@@ -590,11 +650,7 @@ function Room() {
         {(busy || !!partial) && (
           <Answer time={busy ? status : "未完成的回复，保存状态未确认"} live>
             {!!partial && (
-              <TextBody
-                text={partial}
-                symbols={knownSymbols}
-                size={MESSAGE_SIZE}
-              />
+              <TextBody text={partial} symbols={knownSymbols} {...prose} />
             )}
           </Answer>
         )}
@@ -627,45 +683,48 @@ function Room() {
           style={{
             position: "absolute",
             zIndex: 2,
-            left: phone(16),
-            right: phone(16),
+            left: desktop ? 0 : phone(16),
+            right: desktop ? 0 : phone(16),
             bottom,
+            ...(desktop && { alignItems: "center", paddingHorizontal: 16 }),
           }}
         >
-          <ChatComposer
-            value={input}
-            onChange={setInput}
-            onSend={() => void send()}
-            onStop={() => action.current?.abort()}
-            busy={busy}
-            disabled={!assistant.ready || !data || recovering || launching}
-            skills={skills}
-            onSkills={setSkills}
-            model={model}
-            onModel={setModel}
-            providersRevision={providersRevision}
-            user={user}
-            note={
-              attach && market.data ? (
-                <View style={[styles.row, { gap: 8 }]}>
-                  <View style={{ flex: 1 }}>
-                    <Copy size={13} muted>{`使用资料 · ${ticker} 报价`}</Copy>
+          <View style={{ width: "100%", maxWidth: desktop ? 768 : undefined }}>
+            <ChatComposer
+              value={input}
+              onChange={setInput}
+              onSend={() => void send()}
+              onStop={() => action.current?.abort()}
+              busy={busy}
+              disabled={!assistant.ready || !data || recovering || launching}
+              skills={skills}
+              onSkills={setSkills}
+              model={model}
+              onModel={setModel}
+              providersRevision={providersRevision}
+              user={user}
+              note={
+                attach && market.data ? (
+                  <View style={[styles.row, { gap: 8 }]}>
+                    <View style={{ flex: 1 }}>
+                      <Copy size={13} muted>{`使用资料 · ${ticker} 报价`}</Copy>
+                    </View>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={text("移除报价资料")}
+                      hitSlop={10}
+                      disabled={busy}
+                      onPress={() => setAttach(false)}
+                    >
+                      <Copy muted localize={false}>
+                        ×
+                      </Copy>
+                    </Pressable>
                   </View>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={text("移除报价资料")}
-                    hitSlop={10}
-                    disabled={busy}
-                    onPress={() => setAttach(false)}
-                  >
-                    <Copy muted localize={false}>
-                      ×
-                    </Copy>
-                  </Pressable>
-                </View>
-              ) : undefined
-            }
-          />
+                ) : undefined
+              }
+            />
+          </View>
         </View>
       )}
     </View>
@@ -808,7 +867,7 @@ function UserBubble({ text, time }: { text: string; time: string }) {
           paddingVertical: 10,
         }}
       >
-        <Copy size={MESSAGE_SIZE} localize={false} selectable>
+        <Copy {...question} localize={false} selectable>
           {text}
         </Copy>
       </Glass>
@@ -912,12 +971,11 @@ function SavedAnswer({
   run?: string;
 }) {
   const link = savedWorkspaceLink(content);
-  if (!link)
-    return <TextBody text={content} symbols={symbols} size={MESSAGE_SIZE} />;
+  if (!link) return <TextBody text={content} symbols={symbols} {...prose} />;
   return (
     <View style={{ gap: 8 }}>
       {!!link.intro && (
-        <Copy size={MESSAGE_SIZE} localize={false}>
+        <Copy {...question} localize={false}>
           {link.intro}
         </Copy>
       )}

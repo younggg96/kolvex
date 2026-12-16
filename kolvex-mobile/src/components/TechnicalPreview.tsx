@@ -245,7 +245,6 @@ export function TechnicalPreview({ symbol }: { symbol: string }) {
             view={{ start: 0, end: bars.length }}
             height={HEIGHT}
             intraday={intraday}
-            autoScale
             indicators={[]}
             drawings={drawingsHidden ? [] : aiDrawings}
             hiddenGroups={drawingsHidden ? NO_GROUPS : hiddenGroups}

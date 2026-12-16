@@ -6,6 +6,7 @@ import { Image, Linking, Pressable, ScrollView, View } from "react-native";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { apiRequest } from "../lib/http";
+import { useNow } from "../lib/useNow";
 import { useTheme } from "../lib/theme";
 import { useResource } from "../lib/useResource";
 import { usePreferences } from "../state/Preferences";
@@ -41,7 +42,7 @@ const sideOf = (o: StockOpinion): Side =>
       : "neutral";
 
 /** The Web's latestCreatorOpinions: each creator's newest call in the past 30 days. */
-function latestCreatorOpinions(opinions: StockOpinion[], now = Date.now()) {
+function latestCreatorOpinions(opinions: StockOpinion[], now: number) {
   const latest = new Map<string, StockOpinion>();
   for (const opinion of opinions) {
     const date = Date.parse(opinion.opinion_date);
@@ -111,7 +112,7 @@ export function StockOpinions({ symbol }: { symbol: string }) {
   const history = [...(r.data?.opinions ?? [])].sort((a, b) =>
     b.opinion_date.localeCompare(a.opinion_date),
   );
-  const latest = latestCreatorOpinions(history);
+  const latest = latestCreatorOpinions(history, useNow());
   const selected =
     history.find((o) => o.id === selectedId) ?? history[0] ?? null;
   const selectedDay = selected?.opinion_date.slice(0, 10);

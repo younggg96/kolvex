@@ -139,7 +139,10 @@ test("native chat questions drop old page context as the Web does", () => {
   }
 });
 for (const [file, names] of [
-  ["economicIndicators.ts", ["indicatorPeriod", "indicatorValue"]],
+  [
+    "economicIndicators.ts",
+    ["indicatorPeriod", "indicatorValue", "MACRO_RANGES", "macroHistory"],
+  ],
   ["marketEvents.ts", ["eventTime", "EVENT_CATEGORIES"]],
   ["fedwatch.ts", ["mostLikely", "meetingGrid"]],
   [
@@ -228,6 +231,16 @@ for (const [file, names] of [
   ],
   ["shareTheme.ts", ["themedShareId"]],
   [
+    "themePalettes.ts",
+    [
+      "THEME_PALETTES",
+      "DEFAULT_PALETTE",
+      "MARKET_PALETTE_INDEX",
+      "marketPalette",
+      "isThemePalette",
+    ],
+  ],
+  [
     "xhsSentiment.ts",
     [
       "XHS_STANCES",
@@ -263,6 +276,30 @@ for (const [file, names] of [
     ],
   ],
   ["searchStocks.ts", ["rankStockResults", "stockMatchScore"]],
+  [
+    "chart/settings.ts",
+    [
+      "CHART_COLOR_TOKENS",
+      "CANDLE_PARTS",
+      "DEFAULT_CHART_SETTINGS",
+      "parseChartSettings",
+      "tokenColor",
+      "candlePaint",
+      "intervalMinutes",
+      "barSession",
+      "extendedRuns",
+      "snapCrosshair",
+    ],
+  ],
+  [
+    "chart/graph.ts",
+    [
+      "dateTickIndices",
+      "priceTickValues",
+      "advancedPriceTickValues",
+      "zoomPriceDomain",
+    ],
+  ],
   [
     "chart/replay.ts",
     ["REPLAY_SPEEDS", "defaultReplayStart", "replayPosition", "replayWindow"],

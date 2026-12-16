@@ -26,6 +26,22 @@ import { useResource } from "../../lib/useResource";
 import { useAuth } from "../../state/Auth";
 import { useDesktop } from "../../lib/layout";
 import { usePreferences, type Appearance } from "../../state/Preferences";
+import {
+  choosePalette,
+  setFollowMarket,
+  usePaletteSettings,
+} from "../../state/ThemePalette";
+import { paletteSwatches } from "../../lib/palette";
+import { THEME_PALETTES, type ThemePalette } from "../../lib/themePalettes";
+import { CommunityCommentsSettings } from "../../components/CommunityCommentsSettings";
+import { SelectMenu } from "../../components/DesktopControls";
+import {
+  SettingsGroup,
+  SettingsNote,
+  SettingsRow,
+  SettingsSegments,
+  SettingsSwitch,
+} from "../../components/SettingsRows";
 
 const TABS = [
   ["account", "账户"],
@@ -83,71 +99,19 @@ const PROVIDERS: Record<
   },
 };
 
-/** The Web's SettingsSection: a bold title with an underline, then its rows. */
+/** The Web's SettingsSection: a bold title, then its grouped cards. */
 function SettingsSection({
   title,
-  action,
   children,
 }: {
   title: string;
-  action?: ReactNode;
   children: ReactNode;
 }) {
-  const t = useTheme();
   return (
-    <View>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "flex-start",
-          justifyContent: "space-between",
-          gap: 16,
-          paddingTop: 8,
-          paddingBottom: 14,
-          borderBottomWidth: 1,
-          borderColor: t.border,
-        }}
-      >
-        <Copy size={22} bold>
-          {title}
-        </Copy>
-        {action}
-      </View>
-      {children}
-    </View>
-  );
-}
-
-/** The Web's FieldRow: a muted label with its icon above the value on phones. */
-function FieldRow({
-  icon,
-  label,
-  children,
-}: {
-  icon: { ios: string; android: string };
-  label: string;
-  children: ReactNode;
-}) {
-  const t = useTheme();
-  return (
-    <View
-      style={{
-        gap: 6,
-        paddingVertical: 14,
-        borderBottomWidth: 1,
-        borderColor: t.border,
-      }}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <SymbolView
-          name={{ ...icon, web: icon.android } as never}
-          size={12}
-          tintColor={t.secondary}
-        />
-        <Copy size={14} bold muted>
-          {label}
-        </Copy>
-      </View>
+    <View style={{ paddingTop: 8, gap: 20 }}>
+      <Copy size={22} bold>
+        {title}
+      </Copy>
       {children}
     </View>
   );
@@ -155,30 +119,10 @@ function FieldRow({
 
 type Icon = { ios: string; android: string };
 
-/** The Web's desktop rounded group: hairline-divided rows in one bordered card. */
-function SettingsGroup({ children }: { children: ReactNode }) {
-  const t = useTheme();
-  return (
-    <View
-      style={{
-        borderRadius: 16,
-        borderWidth: 1,
-        borderColor: t.border,
-        backgroundColor: t.card,
-        overflow: "hidden",
-      }}
-    >
-      {children}
-    </View>
-  );
-}
-
 function GroupRow({
-  first,
   children,
   onPress,
 }: {
-  first: boolean;
   children: ReactNode;
   onPress?: () => void;
 }) {
@@ -196,7 +140,7 @@ function GroupRow({
         minHeight: 52,
         paddingHorizontal: 16,
         paddingVertical: 10,
-        borderTopWidth: first ? 0 : 1,
+        borderTopWidth: 1,
         borderColor: t.border,
         backgroundColor: pressed ? t.wash : "transparent",
       })}
@@ -285,8 +229,8 @@ function DesktopAccount({
       </View>
       <View style={{ gap: 24 }}>
         <SettingsGroup>
-          {rows.map(([name, label, value], index) => (
-            <GroupRow key={label} first={!index}>
+          {rows.map(([name, label, value]) => (
+            <GroupRow key={label}>
               <View
                 style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
               >
@@ -305,7 +249,7 @@ function DesktopAccount({
         </SettingsGroup>
         <SettingsGroup>
           {admin && (
-            <GroupRow first onPress={() => router.push("/admin")}>
+            <GroupRow onPress={() => router.push("/admin")}>
               <View
                 style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
               >
@@ -317,7 +261,7 @@ function DesktopAccount({
               {icon({ ios: "chevron.right", android: "chevron_right" })}
             </GroupRow>
           )}
-          <GroupRow first={!admin} onPress={onSignOut}>
+          <GroupRow onPress={onSignOut}>
             <View
               style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
             >
@@ -523,13 +467,11 @@ function ProviderRow({
   masked,
   user,
   onChanged,
-  last,
 }: {
   provider: string;
   masked?: string;
   user: string;
   onChanged: () => void;
-  last: boolean;
 }) {
   const t = useTheme();
   const text = useText();
@@ -577,8 +519,9 @@ function ProviderRow({
     <View
       style={{
         gap: 10,
-        paddingVertical: 18,
-        borderBottomWidth: last ? 0 : 1,
+        paddingHorizontal: 16,
+        paddingVertical: 20,
+        borderTopWidth: 1,
         borderColor: t.border,
       }}
     >
@@ -769,7 +712,7 @@ function ApiKeys() {
   return (
     <SettingsSection title="API 密钥">
       {r.loading && !r.data ? (
-        <View style={{ gap: 16, paddingVertical: 16 }}>
+        <View style={{ gap: 16 }}>
           <FormSkeleton fields={3} />
         </View>
       ) : (
@@ -779,7 +722,6 @@ function ApiKeys() {
             style={{
               paddingHorizontal: 14,
               paddingVertical: 12,
-              marginTop: 14,
             }}
           >
             <Copy size={13} muted>
@@ -787,19 +729,20 @@ function ApiKeys() {
               密钥已安全存储并加密保存。仅在您发送消息时使用——如果设置了某个提供商的密钥，将使用它替代默认服务器密钥。
             </Copy>
           </Glass>
-          {providers.map((provider, index) => (
-            <ProviderRow
-              key={provider}
-              provider={provider}
-              user={user}
-              masked={
-                r.data?.keys.find((k) => k.provider === provider)
-                  ?.api_key_masked
-              }
-              onChanged={r.refresh}
-              last={index === providers.length - 1}
-            />
-          ))}
+          <SettingsGroup>
+            {providers.map((provider) => (
+              <ProviderRow
+                key={provider}
+                provider={provider}
+                user={user}
+                masked={
+                  r.data?.keys.find((k) => k.provider === provider)
+                    ?.api_key_masked
+                }
+                onChanged={r.refresh}
+              />
+            ))}
+          </SettingsGroup>
         </>
       )}
     </SettingsSection>
@@ -821,40 +764,101 @@ function Preferences() {
       setBusy(false);
     }
   }
+  const { followMarket, chosen } = usePaletteSettings();
+  // Only the palettes of the theme in effect; "跟随系统" follows the system's.
+  const mode = useTheme().dark ? "dark" : "light";
+  const paletteLabel = mode === "dark" ? "深色配色" : "浅色配色";
   return (
-    <SettingsSection title="显示偏好">
-      <FieldRow icon={{ ios: "globe", android: "language" }} label="语言">
-        <Filters
-          size="sm"
-          disabled={busy}
-          values={[
-            ["zh", "简体中文"],
-            ["en", "English"],
-          ]}
+    <SettingsGroup>
+      <SettingsRow icon={{ ios: "globe", android: "language" }} label="语言">
+        <SelectMenu
+          label="语言"
           value={p.locale}
-          onChange={(v) => void save({ locale: v as "zh" | "en" })}
+          disabled={busy}
+          options={[
+            ["en", "English (English)"],
+            ["zh", "中文 (Chinese)"],
+          ]}
+          onChange={(locale) => {
+            if (locale !== p.locale) void save({ locale });
+          }}
         />
-      </FieldRow>
-      <FieldRow
-        icon={{ ios: "circle.lefthalf.filled", android: "contrast" }}
+      </SettingsRow>
+      <SettingsRow
+        icon={{ ios: "sun.max", android: "brightness_6" }}
         label="主题"
       >
-        <Filters
-          size="sm"
-          disabled={busy}
-          values={[
-            ["LIGHT", "浅色"],
-            ["DARK", "深色"],
-            ["SYSTEM", "跟随系统"],
-          ]}
+        <SettingsSegments<Appearance>
+          label="主题"
           value={p.theme}
-          onChange={(v) => void save({ theme: v as Appearance })}
+          disabled={busy}
+          onChange={(theme) => void save({ theme })}
+          options={[
+            {
+              value: "LIGHT",
+              label: "浅色",
+              icon: { ios: "sun.max", android: "light_mode" },
+            },
+            {
+              value: "DARK",
+              label: "深色",
+              icon: { ios: "moon", android: "dark_mode" },
+            },
+            {
+              value: "SYSTEM",
+              label: "跟随系统",
+              icon: { ios: "display", android: "desktop_windows" },
+            },
+          ]}
         />
-      </FieldRow>
-      {!!(error || p.error) && <Failure message={error || p.error!} />}
-    </SettingsSection>
+      </SettingsRow>
+      <SettingsRow
+        icon={{ ios: "chart.line.uptrend.xyaxis", android: "trending_up" }}
+        label="跟随大盘"
+        note="美股常规交易时段内按标普 500 当日涨跌换色：上涨或持平用翠绿，下跌用赤红；非交易时间用黑白。关闭后恢复你选的配色。"
+      >
+        <SettingsSwitch
+          label="跟随大盘"
+          value={followMarket}
+          onChange={setFollowMarket}
+        />
+      </SettingsRow>
+      {/* Hidden while the market picks the colour. */}
+      {!followMarket && (
+        <SettingsRow
+          icon={{ ios: "paintpalette", android: "palette" }}
+          label={paletteLabel}
+        >
+          <SettingsSegments
+            key={mode}
+            label={paletteLabel}
+            value={chosen[mode]}
+            onChange={(id) => choosePalette(mode, id)}
+            options={THEME_PALETTES[mode].map((id) => ({
+              value: id,
+              label: PALETTE_LABELS[id],
+              swatch: paletteSwatches[mode][id],
+            }))}
+          />
+        </SettingsRow>
+      )}
+      {!!(error || p.error) && (
+        <SettingsNote>
+          <Failure message={error || p.error!} />
+        </SettingsNote>
+      )}
+    </SettingsGroup>
   );
 }
+
+const PALETTE_LABELS: Record<ThemePalette, string> = {
+  green: "翠绿",
+  mono: "黑白",
+  sunrise: "日出",
+  red: "赤红",
+  deepsea: "深海",
+  slate: "雾岩",
+};
 
 const PREFERENCE_LABELS: Record<string, string> = {
   "answer_length.short": "回答简短",
@@ -906,102 +910,138 @@ function ChatMemory({ user }: { user: string }) {
     !data.language &&
     data.tickers.length === 0 &&
     preferences.length === 0;
+  const value = (words: string) => (
+    <Copy size={14} muted>
+      {words}
+    </Copy>
+  );
   return (
-    <View style={{ marginTop: 28 }}>
-      <SettingsSection
-        title="AI 聊天记忆"
-        action={
-          data && !empty ? (
+    <SettingsGroup
+      label="AI 聊天记忆"
+      action={
+        data && !empty ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: busy }}
+            disabled={busy}
+            hitSlop={10}
+            onPress={() => (confirming ? void clear() : setConfirming(true))}
+            style={({ pressed }) => ({
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
+              opacity: busy || pressed ? 0.6 : 1,
+            })}
+          >
+            <SymbolView
+              name={{ ios: "trash", android: "delete", web: "delete" }}
+              size={14}
+              tintColor={t.negative}
+            />
+            <Copy size={13} bold color={t.negative}>
+              {confirming ? "再点一次清除" : "清除记忆"}
+            </Copy>
+          </Pressable>
+        ) : undefined
+      }
+    >
+      <SettingsNote>
+        <Copy size={13} muted>
+          AI
+          聊天会跨对话记住你常用的语言、它帮你查过的股票，以及你在聊天里明确说过的偏好（比如「回答短一点」「我做长线」），这样简短的问题也能看懂。它不会记住价格或其他数字，这些每次都会重新查。
+        </Copy>
+      </SettingsNote>
+      {confirming && (
+        <SettingsNote>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+            }}
+          >
+            <View style={{ flexShrink: 1 }}>
+              <Copy size={13}>你的对话不会被删除。此操作无法撤销。</Copy>
+            </View>
             <Button
               size="sm"
               disabled={busy}
-              onPress={() => (confirming ? void clear() : setConfirming(true))}
+              onPress={() => setConfirming(false)}
             >
-              {confirming ? "再点一次清除" : "清除记忆"}
+              取消
             </Button>
-          ) : undefined
-        }
-      >
-        <View
-          style={{
-            paddingVertical: 14,
-            borderBottomWidth: 1,
-            borderColor: t.border,
-          }}
-        >
-          <Copy size={13} muted>
-            AI
-            聊天会跨对话记住你常用的语言、它帮你查过的股票，以及你在聊天里明确说过的偏好（比如「回答短一点」「我做长线」），这样简短的问题也能看懂。它不会记住价格或其他数字，这些每次都会重新查。
-          </Copy>
-        </View>
-        {r.loading && !data ? (
-          <View style={{ gap: 12, paddingVertical: 16 }}>
-            <Skeleton width="40%" />
-            <Skeleton width="70%" />
           </View>
-        ) : r.error && !data ? (
-          <Failure message="无法加载 AI 聊天记忆" retry={r.refresh} />
-        ) : (
-          <>
-            <FieldRow
-              icon={{ ios: "character.bubble", android: "translate" }}
-              label="常用语言"
-            >
-              <Copy size={15}>
-                {data?.language === "zh"
-                  ? "中文"
-                  : data?.language === "en"
-                    ? "英文"
-                    : "暂无"}
-              </Copy>
-            </FieldRow>
-            <FieldRow
-              icon={{ ios: "slider.horizontal.3", android: "tune" }}
-              label="回答偏好"
-            >
-              <Copy size={15}>
-                {preferences.length ? preferences.join(" · ") : "暂无"}
-              </Copy>
-            </FieldRow>
-            <FieldRow
-              icon={{ ios: "chart.line.uptrend.xyaxis", android: "show_chart" }}
-              label="查得最多的股票"
-            >
-              {data?.tickers.length ? (
-                <View
-                  style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}
-                >
-                  {data.tickers.map((ticker) => (
-                    <View
-                      key={ticker}
-                      style={{
-                        paddingHorizontal: 8,
-                        paddingVertical: 3,
-                        borderRadius: 6,
-                        borderWidth: 1,
-                        borderColor: t.border,
-                      }}
-                    >
-                      <Copy size={13} localize={false}>
-                        {ticker}
-                      </Copy>
-                    </View>
-                  ))}
-                </View>
-              ) : (
-                <Copy size={15}>暂无</Copy>
-              )}
-            </FieldRow>
-          </>
-        )}
-        {confirming && !busy && (
-          <Copy size={13} muted>
-            你的对话不会被删除。此操作无法撤销。
-          </Copy>
-        )}
-        {!!error && <Failure message={error} />}
-      </SettingsSection>
-    </View>
+        </SettingsNote>
+      )}
+      {!!error && (
+        <SettingsNote>
+          <Failure message={error} />
+        </SettingsNote>
+      )}
+      {!data ? (
+        <SettingsNote>
+          {r.error ? (
+            <Failure message="无法加载 AI 聊天记忆" retry={r.refresh} />
+          ) : (
+            <View style={{ gap: 12 }}>
+              <Skeleton width="40%" />
+              <Skeleton width="70%" />
+            </View>
+          )}
+        </SettingsNote>
+      ) : (
+        <>
+          <SettingsRow
+            icon={{ ios: "character.bubble", android: "translate" }}
+            label="常用语言"
+          >
+            {value(
+              data.language === "zh"
+                ? "中文"
+                : data.language === "en"
+                  ? "英文"
+                  : "暂无",
+            )}
+          </SettingsRow>
+          <SettingsRow
+            icon={{ ios: "slider.horizontal.3", android: "tune" }}
+            label="回答偏好"
+          >
+            {value(preferences.length ? preferences.join(" · ") : "暂无")}
+          </SettingsRow>
+          <SettingsRow
+            icon={{ ios: "brain", android: "psychology" }}
+            label="查得最多的股票"
+            stacked={data.tickers.length > 0}
+          >
+            {data.tickers.length ? (
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                {data.tickers.map((ticker) => (
+                  <View
+                    key={ticker}
+                    style={{
+                      paddingHorizontal: 8,
+                      paddingVertical: 3,
+                      borderRadius: 6,
+                      borderWidth: 1,
+                      borderColor: t.border,
+                      backgroundColor: t.tint,
+                    }}
+                  >
+                    <Copy size={13} localize={false}>
+                      {ticker}
+                    </Copy>
+                  </View>
+                ))}
+              </View>
+            ) : (
+              value("暂无")
+            )}
+          </SettingsRow>
+        </>
+      )}
+    </SettingsGroup>
   );
 }
 
@@ -1020,20 +1060,21 @@ function SettingsTabs({ initial }: { initial: string }) {
   const desktop = useDesktop();
   const body =
     tab === "preferences" ? (
-      <>
-        <Preferences />
-        <AssistantPreferences />
-        {!!signedInUser && (
-          <>
-            <ChatMemory user={signedInUser} />
-            <View style={{ marginTop: 28 }}>
-              <SettingsSection title="我的分享">
+      <SettingsSection title="显示偏好">
+        <View style={{ gap: 24 }}>
+          <Preferences />
+          <AssistantPreferences />
+          {!!signedInUser && (
+            <>
+              <ChatMemory user={signedInUser} />
+              <SettingsGroup label="我的分享">
                 <ShareLinksSettings user={signedInUser} />
-              </SettingsSection>
-            </View>
-          </>
-        )}
-      </>
+              </SettingsGroup>
+              <CommunityCommentsSettings user={signedInUser} />
+            </>
+          )}
+        </View>
+      </SettingsSection>
     ) : (
       <AuthGate inline title="设置" skeleton={<FormSkeleton fields={3} />}>
         {tab === "account" ? <Account /> : <ApiKeys />}

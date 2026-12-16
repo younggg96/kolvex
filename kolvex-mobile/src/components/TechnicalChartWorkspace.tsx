@@ -10,6 +10,7 @@ import {
   latestQuote,
   positive,
   quoteSessionLabel,
+  shortSessionLabels,
   type ChartQuote,
 } from "../lib/chartQuote";
 import { useMarketPolling } from "../lib/useMarketPolling";
@@ -23,17 +24,18 @@ import {
   Pressable,
   ScrollView,
   Switch,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { router } from "expo-router";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChartCardSkeleton } from "./Skeletons";
 import { useChartGestures } from "../lib/useChartGestures";
 import { apiRequest } from "../lib/http";
 import { useResource } from "../lib/useResource";
+import { useStoredState } from "../lib/useStoredState";
 import { validBars } from "../lib/technicalData";
 import { useText } from "../lib/i18n";
 import { useTheme } from "../lib/theme";
@@ -80,38 +82,44 @@ import {
   OscillatorPane,
   formatPrice,
   oscillatorLabels,
+  priceDomain,
   useChartColors,
   type Oscillator,
+  type PriceDomain,
 } from "./AdvancedChart";
+import {
+  ChartControlStrip,
+  ChartHeader,
+  ChartToolbar,
+  RangeTrack,
+  ToolButton,
+  TOOLS,
+} from "./ChartToolbar";
+import { ChartSettingsDialog } from "./ChartSettings";
+import { Popover, SelectMenu } from "./DesktopControls";
+import {
+  DEFAULT_CHART_SETTINGS,
+  parseChartSettings,
+  type ChartSettings,
+} from "../lib/chart/settings";
 import { useAuth } from "../state/Auth";
+import { usePreferences } from "../state/Preferences";
 import { ChartAiPanel } from "./TechnicalAI";
 import { signedPercent } from "../lib/format";
-import { isMac, useContentDimensions, useDesktop } from "../lib/layout";
+import {
+  isMac,
+  useChartFillsWindow,
+  useContentDimensions,
+  useDesktop,
+} from "../lib/layout";
+import { pinchWindow } from "../lib/chartWindow";
+import { canFullscreen, setChartFullscreen } from "../lib/chartFullscreen";
+import type { ChartKey } from "../../modules/kolvex-desktop";
 import { ChartTerminalRail } from "./ChartTerminalRail";
 import type { SidePanelLayout } from "../lib/chartSidePanels";
 import { SearchPill } from "./SearchPill";
 import { isSymbol } from "../lib/models";
 
-const TOOLS: {
-  value: DrawingTool;
-  icon: SymbolViewProps["name"];
-  label: string;
-}[] = [
-  { value: "cursor", icon: "cursorarrow", label: "光标（选择、拖动画线）" },
-  { value: "trend", icon: "line.diagonal", label: "趋势线" },
-  { value: "ray", icon: "arrow.up.right", label: "射线" },
-  { value: "extended", icon: "arrow.left.and.right", label: "双向延长线" },
-  { value: "vline", icon: "arrow.up.and.down", label: "垂直时间线" },
-  {
-    value: "fibext",
-    icon: "chart.line.uptrend.xyaxis",
-    label: "斐波那契扩展（两点投射）",
-  },
-  { value: "hline", icon: "minus", label: "水平线" },
-  { value: "rect", icon: "rectangle", label: "矩形区域" },
-  { value: "fib", icon: "chart.bar.doc.horizontal", label: "斐波那契回撤" },
-  { value: "measure", icon: "ruler", label: "测量涨跌幅" },
-];
 const DEFAULT_INDICATORS: IndicatorKey[] = [
   "volume",
   "vwap",
@@ -122,6 +130,7 @@ const DEFAULT_INDICATORS: IndicatorKey[] = [
 const MIN_BARS = 8;
 /** The oscillator's plot height; its tab row adds 28pt. */
 const OSC_HEIGHT = 64;
+const DESKTOP_OSC_HEIGHT = 80;
 const fixedPrice = (v: number) =>
   v.toLocaleString("en-US", {
     minimumFractionDigits: 2,
@@ -136,33 +145,6 @@ const formatVolume = (v: number) =>
       : v >= 1e3
         ? `${(v / 1e3).toFixed(1)}K`
         : String(v);
-
-/** Small preference that survives restarts, as the Web keeps it in localStorage. */
-function useStoredState<T>(
-  key: string,
-  initial: T,
-  valid: (v: unknown) => v is T,
-) {
-  const [value, setValue] = useState<T>(initial);
-  useEffect(() => {
-    void AsyncStorage.getItem(key)
-      .then((raw) => {
-        if (raw === null) return;
-        const parsed = JSON.parse(raw);
-        if (valid(parsed)) setValue(parsed);
-      })
-      .catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  const set = useCallback(
-    (next: T) => {
-      setValue(next);
-      void AsyncStorage.setItem(key, JSON.stringify(next)).catch(() => {});
-    },
-    [key],
-  );
-  return [value, set] as const;
-}
 
 function IconButton({
   icon,
@@ -324,10 +306,13 @@ function ToggleRow({
         value={value}
         onValueChange={onChange}
         trackColor={{ true: t.brand }}
+        thumbColor={value ? t.knob : undefined}
       />
     </View>
   );
 }
+
+const anySettings = (v: unknown): v is ChartSettings => !!v;
 
 function CallsLegend() {
   const t = useTheme();
@@ -358,23 +343,39 @@ export function TechnicalChartWorkspace({
 }) {
   const t = useTheme();
   const text = useText();
+  const { locale } = usePreferences();
   const insets = useSafeAreaInsets();
   const screen = useContentDimensions();
   const desktop = useDesktop();
   const terminal = !!onSelectSymbol && !!panelLayout && !!onPanelChange;
   const [replay, setReplay] = useState<ReplaySession | null>(null);
   const withRail = terminal && desktop && !replay;
-  const railWidth = panelLayout?.open.length ? 320 : 44;
+  const windowWidth = useWindowDimensions().width;
+  // The Web's clamp(19rem, 24vw, 26rem) column beside its 44px icon rail.
+  const railWidth = panelLayout?.open.length
+    ? Math.min(Math.max(windowWidth * 0.24, 304), 416) + 44
+    : 44;
+  const fillsWindow = useChartFillsWindow();
+  const [savedSettings, setSettings] = useStoredState<ChartSettings>(
+    "kolvex:chart-settings",
+    DEFAULT_CHART_SETTINGS,
+    anySettings,
+  );
+  const settings = useMemo(
+    () => parseChartSettings(savedSettings),
+    [savedSettings],
+  );
   const [ticker, setTicker] = useState(symbol);
   const [invalidTicker, setInvalidTicker] = useState(false);
   const submitTicker = () => {
     const candidate = ticker.trim().replace(/^\$/, "").toUpperCase();
     if (!isSymbol(candidate)) {
       setInvalidTicker(true);
-      return;
+      return false;
     }
     setTicker(candidate);
     onSelectSymbol?.(candidate);
+    return true;
   };
   const { resolve } = useChartColors();
   const session = useAuth().session;
@@ -388,7 +389,8 @@ export function TechnicalChartWorkspace({
   const query = advancedHistoryQuery(range, interval);
   const intraday = isIntraday(interval);
   const wholeSession = range === "1D" && intraday;
-  const displayQuery = intraday ? `${query}&prepost=true` : query;
+  const extendedHours = intraday && settings.extendedHours;
+  const displayQuery = extendedHours ? `${query}&prepost=true` : query;
   const history = useResource(
     `advanced:${symbol}:${displayQuery}`,
     async (signal) => {
@@ -425,7 +427,9 @@ export function TechnicalChartWorkspace({
   const defaultCount = useMemo(() => {
     if (!count) return 0;
     const extendedStart =
-      wholeSession && quote.data?.exchange_timezone_name === "America/New_York"
+      wholeSession &&
+      extendedHours &&
+      quote.data?.exchange_timezone_name === "America/New_York"
         ? extendedDayStart(
             bars.map((bar) => bar.date),
             interval,
@@ -445,6 +449,7 @@ export function TechnicalChartWorkspace({
     range,
     interval,
     wholeSession,
+    extendedHours,
     quote.data?.exchange_timezone_name,
   ]);
   const windowCount = replay
@@ -454,15 +459,19 @@ export function TechnicalChartWorkspace({
     0,
     Math.min(replay?.offset ?? win?.offset ?? 0, count - windowCount),
   );
-  const [autoScale, setAutoScale] = useState(true);
+  /** Auto-scale off holds the price scale that was on screen, as the Web does. */
+  const [domain, setDomain] = useState<PriceDomain | null>(null);
+  const autoScale = !domain;
   const [panMode, setPanMode] = useState(false);
   const resetView = () => {
     if (replay) {
       setReplay({ ...replay, span: defaultCount, offset: 0 });
+      setDomain(null);
       return;
     }
     setWin(null);
-    setAutoScale(true);
+    setDomain(null);
+    setActive(null);
   };
   const gestureWindow = useMemo(
     () => ({
@@ -488,7 +497,7 @@ export function TechnicalChartWorkspace({
         );
       else setWin({ count: next.count, offset: next.offset });
     },
-    [replay],
+    [replay, setWin],
   );
 
   // --- preferences -------------------------------------------------------------------
@@ -526,9 +535,8 @@ export function TechnicalChartWorkspace({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [liveActive, setActive] = useState<number | null>(null);
   const active = replay
-    ? replay.choosing
-      ? replay.position
-      : null
+    ? ((desktop ? liveActive : null) ??
+      (replay.choosing ? replay.position : null))
     : liveActive;
   const inspect = (index: number | null) => {
     if (!replay) setActive(index);
@@ -600,6 +608,15 @@ export function TechnicalChartWorkspace({
   const start = Math.max(0, end - windowCount);
   const extra = forecast && offset === 0 ? forecast.points.length + 2 : 0;
   const view = { start, end: end + extra };
+  const setAutoScale = (on: boolean) =>
+    setDomain(on ? null : priceDomain(bars, start, end - 1));
+  /** Below 1 zooms in. The right-anchored setting keeps the newest shown bar in place. */
+  const zoomBy = (factor: number) => {
+    const next = pinchWindow(gestureWindow, 1 / factor);
+    onGesture(
+      settings.zoomAnchor === "right" ? { count: next.count, offset } : next,
+    );
+  };
   const gestures = useChartGestures(
     gestureWindow,
     onGesture,
@@ -673,9 +690,14 @@ export function TechnicalChartWorkspace({
     "ai" | "settings" | "tools" | "colors" | "interval" | null
   >(null);
   const [areaHeight, setAreaHeight] = useState(0);
+  /** Desktop: the control strip and the replay bar sit between the plot and the oscillator. */
+  const [stripHeight, setStripHeight] = useState(0);
+  const oscHeight = desktop ? DESKTOP_OSC_HEIGHT : OSC_HEIGHT;
   const plotHeight = Math.max(
     200,
-    areaHeight - (oscillator ? OSC_HEIGHT + 28 : 0),
+    areaHeight -
+      (oscillator ? oscHeight + 28 : 0) -
+      (desktop ? stripHeight : 0),
   );
   const barLabel = (bar: PriceBar) =>
     `${bar.date.slice(0, 10).replaceAll("-", "/")}${intraday ? ` ${bar.date.slice(11, 16)}` : ""}`;
@@ -685,12 +707,14 @@ export function TechnicalChartWorkspace({
     if (!rangeIntervals[next].includes(interval))
       setChartInterval(defaultInterval[next]);
     setWin(null);
+    setDomain(null);
     setActive(null);
   };
   const chooseInterval = (next: ChartInterval) => {
     if (!rangeIntervals[range].includes(next)) setRange(rangeForInterval[next]);
     setChartInterval(next);
     setWin(null);
+    setDomain(null);
     setActive(null);
     setSheet(null);
   };
@@ -730,6 +754,43 @@ export function TechnicalChartWorkspace({
     setDrawings(allDrawings.filter((d) => d.id !== selectedId));
     setSelectedId(null);
   };
+  /** The Web chart's keys, plus stepping and playing while a replay is open. */
+  const onKey = (key: ChartKey) => {
+    if (sheet) return;
+    if (key === "in") zoomBy(0.8);
+    else if (key === "out") zoomBy(1.25);
+    else if (key === "reset") resetView();
+    else if (replay) {
+      const last = replay.bars.length - 1;
+      if (key === "left" || key === "right") {
+        setActive(null);
+        setReplay(
+          (s) => s && seekReplay(s, s.position + (key === "left" ? -1 : 1)),
+        );
+      } else if (key === "space") {
+        if (replay.choosing) setReplay(seekReplay(replay, replay.position));
+        else if (replay.position < last)
+          setReplay({ ...replay, playing: !replay.playing });
+      } else if (key === "escape") {
+        setActive(null);
+        setDomain(null);
+        setReplay(null);
+      }
+    } else if (key === "left" || key === "right") {
+      const from = active ?? lastVisible;
+      const next = from + (key === "left" ? -1 : 1);
+      setActive(Math.max(0, Math.min(next, count - 1)));
+    } else if (key === "undo") {
+      if (synced.canUndo) synced.undo();
+    } else if (key === "delete") {
+      if (selected && selected.source !== "ai") removeSelected();
+    } else if (key === "escape") {
+      if (tool !== "cursor") setTool("cursor");
+      else if (selectedId) setSelectedId(null);
+      else if (fillsWindow) void setChartFullscreen(false);
+      else setActive(null);
+    }
+  };
   const toolMeta = TOOLS.find((x) => x.value === tool) ?? TOOLS[0];
   const syncIcon: SymbolViewProps["name"] =
     synced.status === "offline"
@@ -761,17 +822,315 @@ export function TechnicalChartWorkspace({
     />
   );
 
-  const chart = (
-    <View
-      style={{
-        flex: 1,
-        minWidth: 0,
-        backgroundColor: t.background,
-        paddingTop: insets.top + 2,
-        paddingBottom: Math.max(insets.bottom - 8, 8),
-        paddingHorizontal: 16,
-      }}
-    >
+  const pickTool = (next: DrawingTool) => {
+    setTool(next);
+    if (next !== "cursor") setSelectedId(null);
+  };
+  const clearDrawings = () => {
+    setDrawings([]);
+    setSelectedId(null);
+  };
+  const callsLegend = showCalls && callsByBar.size > 0 && <CallsLegend />;
+  const sessionTag =
+    showExtended &&
+    extended &&
+    extended.session !== "regular" &&
+    count > 0 &&
+    Math.abs(extended.price - bars[count - 1].close) >= 0.005
+      ? {
+          label: text(shortSessionLabels[extended.session]),
+          price: extended.price,
+        }
+      : null;
+  const quoteTime = (seconds: number) =>
+    new Date(seconds * 1000).toLocaleString(
+      locale === "en" ? "en-US" : "zh-CN",
+      {
+        timeZone: quote.data?.exchange_timezone_name || "America/New_York",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        timeZoneName: "short",
+      },
+    );
+
+  /** The Web's desktop rows over the plot: bar header, drawing toolbar, price line. */
+  const desktopTop = (
+    <>
+      <ChartHeader
+        symbol={symbol}
+        bar={shownBar}
+        barLabel={shownBar ? barLabel(shownBar) : ""}
+        calls={activeCalls}
+        price={formatPrice}
+        volume={formatVolume}
+        search={
+          terminal &&
+          !replay && (
+            <Popover
+              width={240}
+              trigger={(open) => (
+                <ToolButton
+                  icon="magnifyingglass"
+                  label="输入股票代码"
+                  onPress={open}
+                />
+              )}
+            >
+              {(close) => (
+                <View style={{ padding: 6, gap: 6 }}>
+                  <SearchPill
+                    value={ticker}
+                    onChange={(value) => {
+                      setTicker(value);
+                      setInvalidTicker(false);
+                    }}
+                    placeholder="输入股票代码"
+                    width="100%"
+                    compact
+                    autoFocus
+                    onSubmit={() => {
+                      if (submitTicker()) close();
+                    }}
+                  />
+                  {invalidTicker && (
+                    <Copy size={12} color={t.negative}>
+                      股票代码无效。
+                    </Copy>
+                  )}
+                </View>
+              )}
+            </Popover>
+          )
+        }
+        actions={
+          <>
+            <ToolButton
+              icon={replay ? "xmark" : "arrow.counterclockwise"}
+              label={replay ? "退出回放" : "K 线回放"}
+              caption={replay ? "退出回放" : "K 线回放"}
+              selected={!!replay}
+              disabled={!replay && count < 2}
+              onPress={() => {
+                setActive(null);
+                setDomain(null);
+                setReplay(replay ? null : beginReplay(bars, { start, end }));
+              }}
+            />
+            {!!session && !withRail && !replay && (
+              <ToolButton
+                icon="sparkles"
+                label="AI 分析"
+                caption="AI 分析"
+                onPress={() => setSheet("ai")}
+              />
+            )}
+            {terminal ? (
+              <ToolButton
+                icon={
+                  fillsWindow
+                    ? "arrow.down.right.and.arrow.up.left"
+                    : "arrow.up.left.and.arrow.down.right"
+                }
+                label={
+                  canFullscreen
+                    ? fillsWindow
+                      ? "退出全屏"
+                      : "全屏显示"
+                    : fillsWindow
+                      ? "退出占满窗口"
+                      : "图表占满窗口"
+                }
+                selected={fillsWindow}
+                onPress={() => void setChartFullscreen(!fillsWindow)}
+              />
+            ) : (
+              <ToolButton icon="xmark" label="关闭" onPress={close} />
+            )}
+          </>
+        }
+      />
+      <ChartToolbar
+        locked={!!replay}
+        tool={tool}
+        onTool={pickTool}
+        color={selected?.color ?? color}
+        onColor={pickColor}
+        magnet={magnet}
+        onMagnet={setMagnet}
+        showCalls={showCalls}
+        onShowCalls={setShowCalls}
+        indicators={indicators}
+        onToggleIndicator={toggleIndicator}
+        oscillator={oscillator}
+        onOscillator={setOscillator}
+        onSettings={() => setSheet("settings")}
+        sync={{
+          icon:
+            synced.status === "local"
+              ? "internaldrive"
+              : synced.status === "synced"
+                ? "checkmark.icloud"
+                : syncIcon,
+          label: syncLabels[synced.status],
+          busy: synced.status === "loading" || synced.status === "syncing",
+          failed: synced.status === "offline",
+        }}
+        canUndo={synced.canUndo}
+        onUndo={synced.undo}
+        canDelete={!!selectedId && selected?.source !== "ai"}
+        onDelete={removeSelected}
+        canClear={manual.length > 0}
+        onClear={clearDrawings}
+      />
+      <View
+        style={{
+          // The padding plus a 28pt button: the quote's info button leaves while a bar is
+          // inspected, and the chart below must not move with it.
+          minHeight: 32,
+          paddingTop: 4,
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          alignContent: "center",
+          columnGap: 8,
+        }}
+      >
+        {displayedPrice !== undefined && (
+          <Copy size={16} bold localize={false}>
+            {formatPrice(displayedPrice)}
+          </Copy>
+        )}
+        {displayedChange !== null && (
+          <Copy
+            size={14}
+            bold
+            localize={false}
+            color={
+              displayedChange > 0
+                ? t.chartUp
+                : displayedChange < 0
+                  ? t.chartDown
+                  : t.secondary
+            }
+          >
+            {signedPercent(displayedChange)}
+          </Copy>
+        )}
+        {displayedChange !== null && (
+          <Copy size={12} muted>
+            {vsPrevious ? "常规交易 · 较昨收" : "所选区间"}
+          </Copy>
+        )}
+        {showQuote && (
+          <Popover
+            width={280}
+            trigger={(open) => (
+              <ToolButton
+                icon="info.circle"
+                label="报价来源和时间"
+                onPress={open}
+              />
+            )}
+          >
+            {() => (
+              <View style={{ padding: 8, gap: 4 }}>
+                <Copy size={12} localize={false}>
+                  {`${quote.data?.source || "Yahoo Finance"}${latest!.time ? ` · ${quoteTime(latest!.time)}` : ""}`}
+                </Copy>
+                {showExtended && !!extended?.time && (
+                  <Copy size={12} localize={false}>
+                    {`${text(quoteSessionLabel(extended, true))} · ${extended.session === "overnight" && quote.data?.overnight_market_source ? `${quote.data.overnight_market_source} · ` : ""}${quoteTime(extended.time)}`}
+                  </Copy>
+                )}
+                {showExtended && !extendedHours && (
+                  <Copy size={12} muted>
+                    图表为常规交易时段
+                  </Copy>
+                )}
+              </View>
+            )}
+          </Popover>
+        )}
+        {showExtended && extended && (
+          <Copy size={12} muted localize={false}>
+            {`${text(quoteSessionLabel(extended, true))} ${formatPrice(extended.price)}${extended.changePercent !== null ? ` (${signedPercent(extended.changePercent)})` : ""}`}
+          </Copy>
+        )}
+        {!replay && !!quote.error && (
+          <>
+            <Copy size={12} muted>
+              {latest ? "报价更新失败" : "报价暂不可用"}
+            </Copy>
+            <ToolButton label="重试" caption="重试" onPress={quote.refresh} />
+          </>
+        )}
+        {tool !== "cursor" && !replay && (
+          <Copy size={12} muted>
+            {tool === "hline" || tool === "vline"
+              ? "点击图表放置水平线或时间线"
+              : "拖动或依次点击两个点完成绘制"}
+          </Copy>
+        )}
+      </View>
+    </>
+  );
+
+  const desktopStrip = (
+    <View onLayout={(e) => setStripHeight(e.nativeEvent.layout.height)}>
+      <ChartControlStrip
+        left={
+          <>
+            <RangeTrack
+              values={advancedRanges.map((r) => [r, rangeLabels[r]] as const)}
+              value={range}
+              disabled={!!replay}
+              onChange={changeRange}
+            />
+            <SelectMenu
+              compact
+              label="K线周期"
+              value={interval}
+              disabled={!!replay}
+              options={chartIntervals.map(
+                (option) => [option, intervalLabels[option]] as const,
+              )}
+              onChange={chooseInterval}
+            />
+          </>
+        }
+        replaying={!!replay}
+        groups={presentGroups}
+        layerOn={layerOn}
+        onLayer={(g) => setLayerPrefs({ ...layerPrefs, [g]: !layerOn(g) })}
+        drawingsHidden={drawingsHidden}
+        onHideDrawings={aiDrawingsResult ? setDrawingsHidden : undefined}
+        legend={callsLegend}
+        autoScale={autoScale}
+        onAutoScale={() => setAutoScale(!autoScale)}
+        forecast={
+          forecastable
+            ? {
+                on: showForecast,
+                loading: forecastOn && !forecast && !forecastError && !!user,
+                onToggle: () => setShowForecast(!showForecast),
+              }
+            : undefined
+        }
+        onZoom={zoomBy}
+        modified={!!win || !autoScale || active !== null || !!replay}
+        onReset={resetView}
+      />
+      {replay && (
+        <ReplayControls session={replay} update={setReplay} hideExit />
+      )}
+    </View>
+  );
+
+  const phoneTop = (
+    <>
       {/* Header: symbol and price on the left, AI actions and close on the right. */}
       <View
         style={{
@@ -998,10 +1357,7 @@ export function TechnicalChartWorkspace({
             icon="trash"
             label="清除全部画线"
             disabled={!manual.length}
-            onPress={() => {
-              setDrawings([]);
-              setSelectedId(null);
-            }}
+            onPress={clearDrawings}
           />
           <IconButton
             icon="slider.horizontal.3"
@@ -1010,6 +1366,21 @@ export function TechnicalChartWorkspace({
           />
         </View>
       )}
+    </>
+  );
+
+  const chart = (
+    <View
+      style={{
+        flex: 1,
+        minWidth: 0,
+        backgroundColor: t.background,
+        paddingTop: insets.top + 2,
+        paddingBottom: Math.max(insets.bottom - 8, 8),
+        paddingHorizontal: 16,
+      }}
+    >
+      {desktop ? desktopTop : phoneTop}
       {/* The plot and the oscillator share whatever height is left. */}
       <View
         style={{ flex: 1, marginTop: 4 }}
@@ -1051,7 +1422,44 @@ export function TechnicalChartWorkspace({
                   view={view}
                   height={plotHeight}
                   intraday={intraday}
-                  autoScale={autoScale}
+                  domain={domain}
+                  interval={interval}
+                  dense={desktop}
+                  symbol={symbol}
+                  sessionTag={sessionTag}
+                  shadeSessions={
+                    extendedHours &&
+                    settings.highlightSession &&
+                    quote.data?.exchange_timezone_name === "America/New_York" &&
+                    /^[A-Z][A-Z0-9]*(?:-[A-Z])?$/.test(symbol)
+                  }
+                  settings={settings}
+                  controls={
+                    desktop
+                      ? {
+                          onHover: setActive,
+                          zoom: (factor, index) =>
+                            gestures.zoom(
+                              factor,
+                              settings.zoomAnchor === "right" ? end : index,
+                            ),
+                          scroll: gestures.scroll,
+                          axisStart: gestures.axisStart,
+                          axisZoom: gestures.axisZoom,
+                          axisEnd: gestures.axisEnd,
+                          onDomain: setDomain,
+                          onResetTime: () =>
+                            replay
+                              ? setReplay({
+                                  ...replay,
+                                  span: defaultCount,
+                                  offset: 0,
+                                })
+                              : setWin(null),
+                          onKey,
+                        }
+                      : undefined
+                  }
                   indicators={indicators}
                   drawings={replay ? [] : allDrawings}
                   hiddenGroups={hiddenGroups}
@@ -1098,6 +1506,7 @@ export function TechnicalChartWorkspace({
                   }
                 />
               </View>
+              {desktop && desktopStrip}
               {oscillator && (
                 <OscillatorPane
                   bars={bars}
@@ -1107,7 +1516,8 @@ export function TechnicalChartWorkspace({
                   shift={gestures.shift}
                   active={active}
                   onActive={inspect}
-                  height={OSC_HEIGHT}
+                  height={oscHeight}
+                  dense={desktop}
                 />
               )}
             </>
@@ -1116,7 +1526,7 @@ export function TechnicalChartWorkspace({
       </View>
 
       {/* Range bar with the interval menu. */}
-      {!replay && (
+      {!replay && !desktop && (
         <View
           style={{
             height: 44,
@@ -1128,7 +1538,7 @@ export function TechnicalChartWorkspace({
           <View style={{ flex: 1 }}>
             <Filters
               size="sm"
-              maxWidth={screen.width - 32 - 86 - (withRail ? railWidth : 0)}
+              maxWidth={screen.width - 32 - 86}
               values={advancedRanges.map((r) => [r, rangeLabels[r]] as const)}
               value={range}
               onChange={(v) => changeRange(v as AdvancedRange)}
@@ -1182,8 +1592,15 @@ export function TechnicalChartWorkspace({
           ))}
         </View>
       </Sheet>
+      <ChartSettingsDialog
+        visible={desktop && sheet === "settings"}
+        onClose={() => setSheet(null)}
+        settings={settings}
+        onChange={setSettings}
+        intraday={intraday}
+      />
       <Sheet
-        visible={sheet === "settings"}
+        visible={!desktop && sheet === "settings"}
         title="图表设置"
         onClose={() => setSheet(null)}
       >
@@ -1243,7 +1660,7 @@ export function TechnicalChartWorkspace({
             />
             <Copy size={15}>重置缩放</Copy>
           </Pressable>
-          {showCalls && callsByBar.size > 0 && <CallsLegend />}
+          {callsLegend}
         </View>
         {(presentGroups.length > 0 ||
           (drawingsHidden && !!aiDrawingsResult)) && (
@@ -1362,8 +1779,7 @@ export function TechnicalChartWorkspace({
               accessibilityRole="button"
               accessibilityState={{ selected: tool === item.value }}
               onPress={() => {
-                setTool(item.value);
-                if (item.value !== "cursor") setSelectedId(null);
+                pickTool(item.value);
                 setSheet(null);
               }}
               style={{

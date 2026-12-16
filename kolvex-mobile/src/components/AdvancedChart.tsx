@@ -1,6 +1,17 @@
 // The Web's fullscreen chart for phones, ported from components/youtube/chart/ChartView.tsx
 // (advanced plot), ChartDrawingLayer.tsx (shapes, labels and axis tags) and OscillatorPane.tsx.
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  Fragment,
+  memo,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import Svg, {
   Circle,
   ClipPath,
@@ -19,8 +30,10 @@ import { PAN_BUFFER } from "../lib/chartWindow";
 import {
   Animated,
   Pressable,
+  Text,
   View,
   type GestureResponderEvent,
+  type ViewStyle,
 } from "react-native";
 import { SymbolView } from "expo-symbols";
 import { useText } from "../lib/i18n";
@@ -46,7 +59,29 @@ import {
   type Series,
 } from "../lib/technicalIndicators";
 import type { KlineForecast } from "../lib/stockExtrasApi";
-import { callMarks, CallMarks, type CallEvent } from "./CandleGraph";
+import {
+  advancedPriceTickValues,
+  dateTickIndices,
+  zoomPriceDomain,
+} from "../lib/chart/graph";
+import {
+  ChartPointerView,
+  type ChartKey,
+  type ChartPointerProps,
+} from "../../modules/kolvex-desktop";
+import {
+  candlePaint,
+  DEFAULT_CHART_SETTINGS,
+  extendedRuns,
+  snapCrosshair,
+  type ChartSettings,
+} from "../lib/chart/settings";
+import {
+  callMarkEdges,
+  callMarks,
+  CallMarks,
+  type CallEvent,
+} from "./CandleGraph";
 import { Copy } from "./UI";
 import { signedPercent } from "../lib/format";
 
@@ -218,15 +253,19 @@ function placeLabels(
     width,
     height,
     compact,
-    lastY,
-  }: { width: number; height: number; compact: boolean; lastY?: number },
+    fixedYs,
+  }: {
+    width: number;
+    height: number;
+    compact: boolean;
+    /** Centres of the last-price and session tags, which never move for a drawing's tag. */
+    fixedYs: number[];
+  },
 ) {
-  const tagBoxes: { y1: number; y2: number }[] = [];
-  if (lastY !== undefined)
-    tagBoxes.push({
-      y1: lastY - LAST_TAG_HEIGHT / 2 - TAG_GAP,
-      y2: lastY + LAST_TAG_HEIGHT / 2 + TAG_GAP,
-    });
+  const tagBoxes = fixedYs.map((y) => ({
+    y1: y - LAST_TAG_HEIGHT / 2 - TAG_GAP,
+    y2: y + LAST_TAG_HEIGHT / 2 + TAG_GAP,
+  }));
   const placedTags: AxisRequest[] = [];
   const tagged = new Set<string>();
   for (const tag of [...tags].sort((a, b) => b.priority - a.priority)) {
@@ -322,25 +361,75 @@ function visibleDrawings(
 
 // Move the cached native plot independently of the price scale and grid.
 // The two panes share one translation, including between candle boundaries.
-function PlotSurface({
+// A hovering pointer re-renders the chart on every bar; `stamp` lists what the canvases
+// depend on, so they are redrawn only when one of those values changed.
+const sameStamp = (a: readonly unknown[], b: readonly unknown[]): boolean =>
+  a.length === b.length &&
+  a.every((value, i) => {
+    const other = b[i];
+    return (
+      Object.is(value, other) ||
+      (Array.isArray(value) &&
+        Array.isArray(other) &&
+        value.length === other.length &&
+        value.every((item, k) => Object.is(item, other[k])))
+    );
+  });
+const PlotSurface = memo(
+  PlotCanvases,
+  (a, b) =>
+    a.width === b.width &&
+    a.height === b.height &&
+    a.shift === b.shift &&
+    sameStamp(a.stamp, b.stamp),
+);
+
+function PlotCanvases({
   width,
   height,
   shift,
   grid,
+  axisTexts,
+  overlay,
+  texts,
   children,
 }: {
   width: number;
   height: number;
   shift?: Animated.Value;
+  /** Every value the canvases are drawn from; arrays compare by their items. */
+  stamp: readonly unknown[];
   grid: ReactNode;
+  /** `ChartText` over the grid, such as the price axis. */
+  axisTexts?: ReactNode;
+  /** `ChartText` over the plot; it pans with it. */
+  texts?: ReactNode;
+  /** Tags drawn over the plot; they stay put while it pans. */
+  overlay?: ReactNode;
   children: ReactNode;
 }) {
   if (!shift)
     return (
-      <Svg width={width} height={height}>
-        {grid}
-        {children}
-      </Svg>
+      <>
+        <Svg width={width} height={height}>
+          {grid}
+          {children}
+        </Svg>
+        <TextLayer width={width} height={height}>
+          {axisTexts}
+          {texts}
+        </TextLayer>
+        {!!overlay && (
+          <View
+            pointerEvents="none"
+            style={{ position: "absolute", top: 0, left: 0 }}
+          >
+            <Svg width={width} height={height}>
+              {overlay}
+            </Svg>
+          </View>
+        )}
+      </>
     );
   const plot = Math.max(1, width - AXIS);
   const pad = plot * PAN_BUFFER;
@@ -349,6 +438,9 @@ function PlotSurface({
       <Svg width={width} height={height}>
         {grid}
       </Svg>
+      <TextLayer width={width} height={height}>
+        {axisTexts}
+      </TextLayer>
       <View
         pointerEvents="none"
         style={{
@@ -371,10 +463,279 @@ function PlotSurface({
           <Svg width={plot + 2 * pad} height={height}>
             <G x={pad}>{children}</G>
           </Svg>
+          <TextLayer left={pad} width={plot} height={height}>
+            {texts}
+          </TextLayer>
         </Animated.View>
       </View>
+      {!!overlay && (
+        <View
+          pointerEvents="none"
+          style={{ position: "absolute", top: 0, left: 0 }}
+        >
+          <Svg width={width} height={height}>
+            {overlay}
+          </Svg>
+        </View>
+      )}
     </>
   );
+}
+
+function TextLayer({
+  left = 0,
+  width,
+  height,
+  children,
+}: {
+  left?: number;
+  width: number;
+  height: number;
+  children: ReactNode;
+}) {
+  return (
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ position: "absolute", top: 0, left, width, height }}
+    >
+      {children}
+    </View>
+  );
+}
+
+/**
+ * SVG text is laid out and drawn again whenever its canvas changes, which took most of every
+ * zoom step. A text view keeps its pixels and only moves. `y` is the baseline, as in SVG.
+ */
+const ChartText = memo(function ChartText({
+  x,
+  y,
+  anchor = "start",
+  size = FONT_SIZE,
+  weight = "400",
+  color,
+  halo,
+  opacity = 1,
+  children,
+}: {
+  x: number;
+  y: number;
+  anchor?: "start" | "middle" | "end";
+  size?: number;
+  weight?: "400" | "500" | "600" | "700";
+  color: string;
+  /** Background colour glowing around the glyphs, legible over candles. */
+  halo?: string;
+  opacity?: number;
+  children: string;
+}) {
+  // Wider than the estimate, so a system font never truncates a label.
+  const width = Math.ceil((textWidth(children) / FONT_SIZE) * size * 1.3) + 12;
+  const line = Math.ceil(size * 1.4);
+  const left =
+    anchor === "start" ? x : anchor === "end" ? x - width : x - width / 2;
+  const top = y - line / 2 - size * 0.36;
+  return (
+    <Text
+      allowFontScaling={false}
+      numberOfLines={1}
+      style={{
+        position: "absolute",
+        left: 0,
+        top: 0,
+        width,
+        transform: [
+          { translateX: Math.round(left * 2) / 2 },
+          { translateY: Math.round(top * 2) / 2 },
+        ],
+        textAlign:
+          anchor === "start" ? "left" : anchor === "end" ? "right" : "center",
+        fontSize: size,
+        lineHeight: line,
+        fontWeight: weight,
+        color,
+        opacity,
+        ...(halo && {
+          textShadowColor: halo,
+          textShadowRadius: 3,
+          textShadowOffset: { width: 0, height: 0 },
+        }),
+      }}
+    >
+      {children}
+    </Text>
+  );
+});
+
+type PointerSpot = { index: number; x: number; y: number; hover?: boolean };
+
+/** Pointer moves reach only the crosshair; the rest of the chart redraws once per bar. */
+function createPointer() {
+  let spot: PointerSpot | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => spot,
+    set(next: PointerSpot | null) {
+      spot = next;
+      for (const listener of listeners) listener();
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+function Crosshair({
+  pointer,
+  index,
+  bar,
+  snap,
+  yOf,
+  priceAt,
+  plotW,
+  plotH,
+}: {
+  pointer: ReturnType<typeof createPointer>;
+  index: number;
+  bar: PriceBar;
+  snap: ChartSettings["crosshairSnap"];
+  yOf: (price: number) => number;
+  priceAt: (y: number) => number;
+  plotW: number;
+  plotH: number;
+}) {
+  const t = useTheme();
+  const spot = useSyncExternalStore(pointer.subscribe, pointer.get);
+  if (!spot || spot.index !== index) return null;
+  const snapped = snapCrosshair(snap, bar, spot.y, yOf);
+  const y = snapped === null ? spot.y : yOf(snapped);
+  if (y < 0 || y > plotH) return null;
+  const tagY = Math.min(Math.max(y, 10), plotH - 10);
+  return (
+    <>
+      <DashedLine length={plotW} color={t.secondary} x={0} y={y} />
+      <CrosshairTag
+        x={plotW + 1}
+        y={tagY - 10}
+        width={AXIS - 2}
+        label={fixed(snapped ?? priceAt(y))}
+      />
+    </>
+  );
+}
+
+/** Its own small canvas: following the pointer moves it without drawing anything again. */
+function DashedLine({
+  length,
+  color,
+  x,
+  y,
+  vertical = false,
+}: {
+  length: number;
+  color: string;
+  x: number;
+  y: number;
+  vertical?: boolean;
+}) {
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        left: 0,
+        top: 0,
+        transform: [{ translateX: x }, { translateY: y }],
+      }}
+    >
+      <Svg width={vertical ? 1 : length} height={vertical ? length : 1}>
+        <Line
+          x1={vertical ? 0.5 : 0}
+          x2={vertical ? 0.5 : length}
+          y1={vertical ? 0 : 0.5}
+          y2={vertical ? length : 0.5}
+          stroke={color}
+          strokeDasharray="3,3"
+        />
+      </Svg>
+    </View>
+  );
+}
+
+function CrosshairTag({
+  x,
+  y,
+  width,
+  label,
+}: {
+  x: number;
+  y: number;
+  width: number;
+  label: string;
+}) {
+  const t = useTheme();
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        left: 0,
+        top: 0,
+        transform: [{ translateX: x }, { translateY: y }],
+        width,
+        height: LAST_TAG_HEIGHT,
+        borderRadius: 5,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: t.text,
+      }}
+    >
+      <Copy size={11} bold localize={false} lines={1} color={t.background}>
+        {label}
+      </Copy>
+    </View>
+  );
+}
+
+// The Web's PriceGraph.tsx wheel and axis-drag speeds.
+const ZOOM_PER_PX = 0.0015;
+const AXIS_DRAG_ZOOM_PER_PX = 0.006;
+
+/** What a mouse, trackpad or keyboard can do to the chart's window. */
+export type ChartPointerControls = {
+  onHover: (index: number | null) => void;
+  zoom: (factor: number, index: number) => void;
+  scroll: (phase: "began" | "changed" | "ended", dx: number) => void;
+  axisStart: () => void;
+  axisZoom: (factor: number) => void;
+  axisEnd: () => void;
+  onDomain: (domain: PriceDomain | null) => void;
+  onResetTime: () => void;
+  onKey: (key: ChartKey) => void;
+};
+
+export type PriceDomain = { lo: number; hi: number };
+
+/** The padded price scale that fits the bars in `[from, to]`. */
+export function priceDomain(
+  bars: PriceBar[],
+  from: number,
+  to: number,
+): PriceDomain | null {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let i = Math.max(from, 0); i <= Math.min(to, bars.length - 1); i++) {
+    lo = Math.min(lo, bars[i].low);
+    hi = Math.max(hi, bars[i].high);
+  }
+  if (!Number.isFinite(lo)) return null;
+  const pad = (hi - lo || hi * 0.01 || 1) * 0.06;
+  return { lo: lo - pad, hi: hi + pad };
 }
 
 export function AdvancedChart({
@@ -382,7 +743,14 @@ export function AdvancedChart({
   view,
   height: totalHeight,
   intraday,
-  autoScale,
+  domain,
+  interval,
+  dense = false,
+  symbol,
+  sessionTag,
+  shadeSessions = false,
+  settings = DEFAULT_CHART_SETTINGS,
+  controls,
   indicators,
   drawings,
   hiddenGroups,
@@ -413,7 +781,17 @@ export function AdvancedChart({
   view: ChartWindowView;
   height: number;
   intraday: boolean;
-  autoScale: boolean;
+  /** A held price scale; without one the scale follows the visible bars. */
+  domain?: PriceDomain | null;
+  interval?: string;
+  /** Wide windows: the Web desktop chart's finer grid, named price tag and crosshair. */
+  dense?: boolean;
+  /** Names the last-price tag on a dense chart. */
+  symbol?: string;
+  /** A newer pre-market, after-hours or overnight price, on its own line and axis tag. */
+  sessionTag?: { label: string; price: number } | null;
+  shadeSessions?: boolean;
+  settings?: ChartSettings;
   indicators: IndicatorKey[];
   drawings: Drawing[];
   hiddenGroups: ReadonlySet<DrawingGroup>;
@@ -431,6 +809,8 @@ export function AdvancedChart({
   shift?: Animated.Value;
   active: number | null;
   onActive: (index: number | null) => void;
+  /** Wide windows: hover, wheel, axis dragging and keys, as on the Web. */
+  controls?: ChartPointerControls;
   forecast: KlineForecast | null;
   forecastNote?: ReactNode;
   onDoubleTap: () => void;
@@ -460,6 +840,8 @@ export function AdvancedChart({
     mode: "draw" | "edit" | "tap";
   } | null>(null);
   const lastTap = useRef(0);
+  /** Where the pointer last was, for the dense chart's horizontal crosshair. */
+  const [pointer] = useState(createPointer);
 
   const count = bars.length;
   const times = useMemo(() => bars.map((b) => Date.parse(b.date)), [bars]);
@@ -502,22 +884,34 @@ export function AdvancedChart({
   const toBar = Math.min(count - 1, lastVisible + buffer);
   const xOf = (index: number) => (index - view.start + 0.5) * slot;
 
+  const { start: viewStart, end: viewEnd } = view;
   const yRange = useMemo(() => {
     if (!count) return { lo: 0, hi: 1, maxVolume: 1 };
-    const from = autoScale ? firstVisible : 0;
-    const to = autoScale ? lastVisible : count - 1;
+    // Scale volume to the typical bar: one opening or closing auction would flatten the rest.
+    const volumes: number[] = [];
+    for (let i = Math.max(firstVisible, 0); i <= lastVisible; i++)
+      if (bars[i].volume && bars[i].volume! > 0) volumes.push(bars[i].volume!);
+    volumes.sort((x, y) => x - y);
+    const maxVolume = volumes.length
+      ? Math.max(
+          Math.min(
+            volumes[volumes.length - 1],
+            volumes[Math.floor((volumes.length - 1) * 0.95)] * 3,
+          ),
+          1,
+        )
+      : 1;
+    if (domain) return { ...domain, maxVolume };
     let lo = Infinity;
     let hi = -Infinity;
-    let maxVolume = 1;
-    for (let i = Math.max(from, 0); i <= Math.min(to, count - 1); i++) {
+    for (let i = Math.max(firstVisible, 0); i <= lastVisible; i++) {
       lo = Math.min(lo, bars[i].low);
       hi = Math.max(hi, bars[i].high);
-      maxVolume = Math.max(maxVolume, bars[i].volume || 0);
     }
     if (forecast && forecastBase >= 0)
       forecast.points.forEach((p, k) => {
         const i = forecastBase + 1 + k;
-        if (i >= view.start && i < view.end) {
+        if (i >= viewStart && i < viewEnd) {
           lo = Math.min(lo, p.close_p10, p.low);
           hi = Math.max(hi, p.close_p90, p.high);
         }
@@ -528,13 +922,13 @@ export function AdvancedChart({
   }, [
     bars,
     count,
-    autoScale,
+    domain,
     firstVisible,
     lastVisible,
     forecast,
     forecastBase,
-    view.start,
-    view.end,
+    viewStart,
+    viewEnd,
   ]);
   const yOf = (price: number) =>
     priceTop +
@@ -551,6 +945,22 @@ export function AdvancedChart({
   const last = bars[count - 1];
   const lastUp = !!last && last.close >= (bars[count - 2]?.close ?? last.open);
   const compact = plotW < COMPACT_WIDTH;
+  // A held scale can leave the last price outside the plot; its tag stays at the edge.
+  const clampTag = (price: number) =>
+    Math.min(Math.max(yOf(price), 10), plotH - 10);
+  const lastY = last ? clampTag(last.close) : undefined;
+  let sessionY = sessionTag ? clampTag(sessionTag.price) : undefined;
+  // The session tag steps away from the close so the two never overlap.
+  if (
+    sessionY !== undefined &&
+    lastY !== undefined &&
+    Math.abs(sessionY - lastY) < LAST_TAG_HEIGHT + TAG_GAP
+  )
+    sessionY =
+      sessionY >= lastY
+        ? lastY + LAST_TAG_HEIGHT + TAG_GAP
+        : lastY - LAST_TAG_HEIGHT - TAG_GAP;
+  const fixedYs = [lastY, sessionY].filter((y) => y !== undefined);
   const visible = visibleDrawings(
     drawings,
     selectedId,
@@ -579,7 +989,7 @@ export function AdvancedChart({
     price: number,
     c: string,
     priority: number,
-    x = plotW - 4,
+    x?: number,
     anchor: "start" | "end" = "end",
   ) => {
     if (y < 0 || y > plotH) return;
@@ -588,7 +998,7 @@ export function AdvancedChart({
       labels.push({
         key,
         drawingId: d.id,
-        x,
+        x: x ?? plotW - 4,
         y: y - 4,
         anchor,
         text: text(label),
@@ -600,7 +1010,7 @@ export function AdvancedChart({
   };
   const far = (plotW + plotH) * 2;
 
-  function render(d: Drawing, preview: boolean) {
+  function render(d: Drawing, preview: boolean, index = 0) {
     const id = d.id;
     const c = displayColor(d);
     const pts = d.points.map(toPx);
@@ -910,7 +1320,7 @@ export function AdvancedChart({
           ? tier.opacity
           : 1;
     return (
-      <G key={preview ? "draft" : id} opacity={opacity}>
+      <G key={preview ? "draft" : `${id}:${index}`} opacity={opacity}>
         {body}
         {(selected || preview) &&
           pts.map((p, i) => (
@@ -928,18 +1338,15 @@ export function AdvancedChart({
     );
   }
 
-  const bodies = width ? visible.map((d) => render(d, false)) : null;
+  const bodies = width ? visible.map((d, i) => render(d, false, i)) : null;
   const draftBody = draft && width ? render(draft.drawing, true) : null;
   const { placedTags, placedLabels } = placeLabels(labels, axisTags, {
     width: plotW,
     height: plotH,
     compact,
-    lastY: last ? yOf(last.close) : undefined,
+    fixedYs,
   });
-  const tagYs = [
-    ...placedTags.map((tag) => tag.y),
-    ...(last ? [yOf(last.close)] : []),
-  ];
+  const tagYs = [...placedTags.map((tag) => tag.y), ...fixedYs];
   const dimmed = (id: string) =>
     focused && id !== selectedId && id !== draft?.drawing.id;
 
@@ -1104,7 +1511,10 @@ export function AdvancedChart({
           points: [draft.drawing.points[0], locate(x, y)],
         },
       });
-    else if (state?.mode === "tap" && !drawing) onActive(barAt(x));
+    else if (state?.mode === "tap" && !drawing) {
+      pointer.set({ index: barAt(x), x, y });
+      onActive(barAt(x));
+    }
   };
   const onRelease = (event: GestureResponderEvent) => {
     const { locationX: x, locationY: y } = event.nativeEvent;
@@ -1131,7 +1541,12 @@ export function AdvancedChart({
       }
       lastTap.current = now;
       onSelectDrawing(null);
-      onActive(barAt(x));
+      // On a wide window a second click on the inspected bar puts the live quote back.
+      // Under a hovering pointer every bar is already inspected, so there the click keeps it.
+      const index = barAt(x);
+      const hovering = pointer.get()?.hover === true;
+      pointer.set({ index, x, y, hover: hovering });
+      onActive(dense && !hovering && index === active ? null : index);
     }
   };
   const onTerminate = () => {
@@ -1140,6 +1555,81 @@ export function AdvancedChart({
     touch.current = null;
     if (e?.moved) onDrawingsChange(e.before, null);
     if (draft && !draft.awaitingSecond) setDraft(null);
+  };
+
+  // --- pointer, wheel and keys (wide windows) ------------------------------------------
+  const hoverAt = (x: number, y: number) => {
+    if (!controls || !count) return;
+    // Over an axis or past the last bar nothing is inspected.
+    const inside = x >= 0 && x <= plotW && y >= 0 && y <= plotH;
+    const index = Math.floor(view.start + x / slot);
+    if (!inside || index < 0 || index >= count) return leave();
+    pointer.set({ index, x, y, hover: true });
+    if (index !== active) controls.onHover(index);
+  };
+  const leave = () => {
+    // A bar picked by click on a build without hover stays picked.
+    if (!pointer.get()?.hover) return;
+    pointer.set(null);
+    controls?.onHover(null);
+  };
+  // The crosshair stays under a resting pointer while the view moves beneath it.
+  const followPointer = useEffectEvent(() => {
+    const spot = pointer.get();
+    if (spot?.hover) hoverAt(spot.x, spot.y);
+  });
+  useEffect(() => followPointer(), [view.start, view.end, plotW]);
+
+  // Several wheel events can arrive before the new scale is drawn; each builds on the last.
+  const pendingDomain = useRef<PriceDomain | null>(null);
+  useLayoutEffect(() => {
+    pendingDomain.current = null;
+  }, [yRange]);
+  const fitted = priceDomain(bars, firstVisible, lastVisible);
+  const referenceSpan = fitted ? fitted.hi - fitted.lo : yRange.hi - yRange.lo;
+  const zoomPrice = (base: PriceDomain, factor: number, ratio: number) => {
+    const next = zoomPriceDomain(base, factor, ratio, referenceSpan);
+    pendingDomain.current = next;
+    controls?.onDomain(next);
+  };
+  const zoomAt = (x: number, y: number, factor: number) => {
+    if (x > plotW)
+      zoomPrice(
+        pendingDomain.current ?? yRange,
+        factor,
+        Math.min(Math.max((y - priceTop) / (priceBottom - priceTop), 0), 1),
+      );
+    else controls?.zoom(factor, view.start + x / slot);
+  };
+  /** A scroll keeps the direction it started in, so a pan never turns into a zoom. */
+  const scrollMode = useRef<"pan" | "zoom" | null>(null);
+  const onScroll: ChartPointerProps["onScroll"] = ({ nativeEvent: e }) => {
+    if (e.phase === "ended") {
+      if (scrollMode.current === "pan") controls?.scroll("ended", 0);
+      scrollMode.current = null;
+      return;
+    }
+    if (!e.dx && !e.dy) return;
+    const onAxis = e.x > plotW || e.y > plotH;
+    if (!scrollMode.current) {
+      scrollMode.current =
+        !onAxis && Math.abs(e.dx) > Math.abs(e.dy) ? "pan" : "zoom";
+      if (scrollMode.current === "pan") controls?.scroll("began", 0);
+    }
+    if (scrollMode.current === "pan") controls?.scroll("changed", e.dx);
+    else {
+      // Content moving up is the Web's positive deltaY: zoom out.
+      const delta = -(e.dy || e.dx);
+      zoomAt(
+        e.x,
+        e.y,
+        Math.exp(Math.min(Math.max(delta * ZOOM_PER_PX, -2), 2)),
+      );
+    }
+  };
+  const onKey = (key: ChartKey) => {
+    if (key === "escape" && draft) setDraft(null);
+    else controls?.onKey(key);
   };
 
   // --- marks -------------------------------------------------------------------------
@@ -1192,6 +1682,7 @@ export function AdvancedChart({
     return upper.length ? `M${upper.join("L")}L${lower.join("L")}Z` : "";
   };
   const ticks = (() => {
+    if (dense) return advancedPriceTickValues(priceAt, plotH);
     const lo = priceAt(priceBottom);
     const hi = priceAt(priceTop);
     const raw = (hi - lo) / 4;
@@ -1205,6 +1696,14 @@ export function AdvancedChart({
   const dateLabel = (i: number) => {
     const bar = bars[i];
     if (!bar) return "";
+    if (dense && intraday) return bar.date.slice(11, 16);
+    if (dense && (interval === "1wk" || interval === "1mo")) {
+      const [year, month] = bar.date.split("-").map(Number);
+      return new Date(year, month - 1, 1).toLocaleDateString(
+        locale === "en" ? "en-US" : "zh-CN",
+        { year: "2-digit", month: "short" },
+      );
+    }
     const date = new Date(bar.date);
     if (intraday && view.end - view.start < 120)
       return (
@@ -1220,8 +1719,13 @@ export function AdvancedChart({
       day: "numeric",
     });
   };
-  const timeLabels =
-    lastVisible > firstVisible
+  const timeLabels = dense
+    ? dateTickIndices(
+        view,
+        count,
+        Math.max(Math.min(Math.floor(plotW / 110), 12), 2),
+      ).filter((i) => xOf(i) > 20 && xOf(i) < plotW - 14)
+    : lastVisible > firstVisible
       ? [0.12, 0.45, 0.78].map((p) =>
           Math.round(firstVisible + (lastVisible - firstVisible) * p),
         )
@@ -1236,6 +1740,245 @@ export function AdvancedChart({
     return v === null || v === undefined ? "—" : v.toFixed(2);
   };
   const legendColor = (k: IndicatorKey) => resolve(indicatorMeta[k].color);
+
+  const extendedColor = t.chartSeries["compare-4"];
+  const lastColor = lastUp ? t.chartUp : t.chartDown;
+  /** A filled name box ending at the axis, beside its price tag. */
+  const nameTag = (name: string, y: number, fill: string) => {
+    const w = textWidth(name) + 12;
+    return (
+      <G>
+        <Rect
+          x={plotW + 1 - w}
+          y={y - LAST_TAG_HEIGHT / 2}
+          width={w + 4}
+          height={LAST_TAG_HEIGHT}
+          rx={5}
+          fill={fill}
+        />
+        <SvgText
+          x={plotW + 1 - w / 2}
+          y={y + 4}
+          textAnchor="middle"
+          fontSize={11}
+          fontWeight="600"
+          fill="#FFFFFF"
+        >
+          {name}
+        </SvgText>
+      </G>
+    );
+  };
+  const inspected =
+    dense && active !== null && active >= firstVisible && active <= lastVisible
+      ? bars[active]
+      : undefined;
+  const inspectedLabel = inspected
+    ? `${inspected.date.slice(0, 10).replaceAll("-", "/")}${intraday ? ` ${inspected.date.slice(11, 16)}` : ""}`
+    : "";
+  const inspectedWidth = textWidth(inspectedLabel) + 14;
+  const overlay = dense ? (
+    <>
+      {!!symbol && lastY !== undefined && nameTag(symbol, lastY, lastColor)}
+      {sessionTag &&
+        sessionY !== undefined &&
+        nameTag(sessionTag.label, sessionY, extendedColor)}
+    </>
+  ) : undefined;
+  const axisTexts = (
+    <>
+      {ticks.map(
+        (v) =>
+          // An axis number under a price tag would show through it; the tag wins.
+          !tagYs.some((y) => Math.abs(y - yOf(v)) < TAG_HEIGHT) && (
+            <ChartText key={v} x={plotW + 8} y={yOf(v) + 4} color={t.secondary}>
+              {fixed(v)}
+            </ChartText>
+          ),
+      )}
+      {placedTags.map((tag, i) => (
+        <ChartText
+          key={`${tag.key}:${i}`}
+          x={plotW + AXIS / 2}
+          y={tag.y + 3.75}
+          anchor="middle"
+          size={10.5}
+          weight="600"
+          color="#FFFFFF"
+          opacity={dimmed(tag.drawingId) ? 0.35 : 1}
+        >
+          {tag.price.toFixed(Math.abs(tag.price) >= 1000 ? 0 : 2)}
+        </ChartText>
+      ))}
+      {last && lastY !== undefined && (
+        <ChartText
+          x={plotW + AXIS / 2}
+          y={lastY + 4}
+          anchor="middle"
+          weight="700"
+          color="#FFFFFF"
+        >
+          {last.close.toFixed(!dense && Math.abs(last.close) >= 1000 ? 0 : 2)}
+        </ChartText>
+      )}
+      {sessionTag && sessionY !== undefined && (
+        <ChartText
+          x={plotW + AXIS / 2}
+          y={sessionY + 4}
+          anchor="middle"
+          weight="700"
+          color="#FFFFFF"
+        >
+          {sessionTag.price.toFixed(2)}
+        </ChartText>
+      )}
+    </>
+  );
+  const plotTexts = (
+    <>
+      {marks.map(({ index, entry }) => {
+        const bar = visibleBars[index];
+        const x = xOf(fromBar + index);
+        const { top, bottom } = callMarkEdges(
+          yOf(bar.high),
+          yOf(bar.low),
+          priceBottom,
+        );
+        return (
+          <Fragment key={`call${index}`}>
+            {entry.bearish > 1 && (
+              <ChartText
+                x={x}
+                y={top - 7}
+                anchor="middle"
+                size={7}
+                weight="600"
+                color={t.chartDown}
+              >
+                {String(entry.bearish)}
+              </ChartText>
+            )}
+            {entry.bullish > 1 && (
+              <ChartText
+                x={x}
+                y={bottom + 12}
+                anchor="middle"
+                size={7}
+                weight="600"
+                color={t.chartUp}
+              >
+                {String(entry.bullish)}
+              </ChartText>
+            )}
+          </Fragment>
+        );
+      })}
+      {/* Saved drawings can share an id, so the position is part of every key. */}
+      {placedLabels.map((label, i) => (
+        <ChartText
+          key={`${label.key}:${i}`}
+          x={label.x}
+          y={label.y}
+          anchor={label.anchor}
+          weight={label.bold ? "600" : "500"}
+          color={label.color}
+          halo={t.background}
+          opacity={dimmed(label.drawingId) ? 0.35 : 1}
+        >
+          {label.text}
+        </ChartText>
+      ))}
+      {extremes &&
+        (variant === "line"
+          ? (["high"] as const)
+          : (["high", "low"] as const)
+        ).map((side) => {
+          const i = side === "high" ? extremes.high : extremes.low;
+          const value = side === "high" ? bars[i].high : bars[i].low;
+          const label = fixed(value);
+          const w = textWidth(label) + 12;
+          const cx = Math.min(Math.max(xOf(i), w / 2 + 2), plotW - w / 2 - 2);
+          const y =
+            side === "high"
+              ? Math.max(yOf(value) - 6, 1) - 18
+              : Math.min(yOf(value) + 6, plotH - 18);
+          return (
+            <Fragment key={side}>
+              <View
+                style={{
+                  position: "absolute",
+                  left: cx - w / 2,
+                  top: y,
+                  width: w,
+                  height: 18,
+                  borderRadius: 6,
+                  borderWidth: 1,
+                  borderColor: t.border,
+                  backgroundColor: t.background,
+                  opacity: 0.9,
+                }}
+              />
+              <ChartText
+                x={cx}
+                y={y + 13}
+                anchor="middle"
+                color={t.text}
+                opacity={0.8}
+              >
+                {label}
+              </ChartText>
+            </Fragment>
+          );
+        })}
+      {timeLabels.map((i) => (
+        <ChartText
+          key={`d${i}`}
+          x={xOf(i)}
+          y={height - 8}
+          anchor="middle"
+          color={t.secondary}
+        >
+          {dateLabel(i)}
+        </ChartText>
+      ))}
+    </>
+  );
+  const crosshair = active !== null &&
+    active >= firstVisible &&
+    active <= lastVisible && (
+      <>
+        <DashedLine
+          vertical
+          length={plotH}
+          color={t.secondary}
+          x={xOf(active) - 0.5}
+          y={0}
+        />
+        {inspected && (
+          <>
+            <Crosshair
+              pointer={pointer}
+              index={active}
+              bar={inspected}
+              snap={settings.crosshairSnap}
+              yOf={yOf}
+              priceAt={priceAt}
+              plotW={plotW}
+              plotH={plotH}
+            />
+            <CrosshairTag
+              x={Math.min(
+                Math.max(xOf(active) - inspectedWidth / 2, 0),
+                plotW - inspectedWidth,
+              )}
+              y={height - 22}
+              width={inspectedWidth}
+              label={inspectedLabel}
+            />
+          </>
+        )}
+      </>
+    );
 
   return (
     <View
@@ -1292,12 +2035,52 @@ export function AdvancedChart({
           )}
         </View>
       )}
-      <View style={{ height }}>
+      <PointerArea
+        style={{ height }}
+        enabled={!!controls}
+        onPointer={({ nativeEvent: e }) =>
+          e.inside ? hoverAt(e.x, e.y) : leave()
+        }
+        onScroll={onScroll}
+        onMagnify={({ nativeEvent: e }) => zoomAt(e.x, e.y, 1 / e.scale)}
+        onKey={({ nativeEvent: e }) => onKey(e.key)}
+      >
         {!!width && (
           <PlotSurface
             width={width}
             height={height}
             shift={shift}
+            stamp={[
+              bars,
+              view.start,
+              view.end,
+              yRange,
+              plotH,
+              intraday,
+              interval,
+              dense,
+              symbol,
+              sessionTag?.label,
+              sessionTag?.price,
+              shadeSessions,
+              settings,
+              indicators,
+              drawings,
+              [...hiddenGroups],
+              selectedId,
+              draft,
+              events,
+              showCalls,
+              containing,
+              forecast,
+              variant,
+              locale,
+              t,
+              level,
+            ]}
+            overlay={overlay}
+            axisTexts={axisTexts}
+            texts={plotTexts}
             grid={
               <>
                 {ticks.map((v) => (
@@ -1310,21 +2093,13 @@ export function AdvancedChart({
                       stroke={t.border}
                       strokeOpacity={0.6}
                     />
-                    {/* An axis number under a price tag would show through it; the tag wins. */}
-                    {!tagYs.some((y) => Math.abs(y - yOf(v)) < TAG_HEIGHT) && (
-                      <SvgText
-                        x={plotW + 8}
-                        y={yOf(v) + 4}
-                        fontSize={FONT_SIZE}
-                        fill={t.secondary}
-                      >
-                        {fixed(v)}
-                      </SvgText>
-                    )}
                   </G>
                 ))}
-                {placedTags.map((tag) => (
-                  <G key={tag.key} opacity={dimmed(tag.drawingId) ? 0.35 : 1}>
+                {placedTags.map((tag, i) => (
+                  <G
+                    key={`${tag.key}:${i}`}
+                    opacity={dimmed(tag.drawingId) ? 0.35 : 1}
+                  >
                     <Rect
                       x={plotW + 1}
                       y={tag.y - TAG_HEIGHT / 2}
@@ -1333,38 +2108,30 @@ export function AdvancedChart({
                       rx={5}
                       fill={tag.color}
                     />
-                    <SvgText
-                      x={plotW + AXIS / 2}
-                      y={tag.y + 3.75}
-                      textAnchor="middle"
-                      fontSize={10.5}
-                      fontWeight="600"
-                      fill="#FFFFFF"
-                    >
-                      {tag.price.toFixed(Math.abs(tag.price) >= 1000 ? 0 : 2)}
-                    </SvgText>
                   </G>
                 ))}
-                {last && (
+                {last && lastY !== undefined && (
                   <G>
                     <Rect
                       x={plotW + 1}
-                      y={yOf(last.close) - LAST_TAG_HEIGHT / 2}
+                      y={lastY - LAST_TAG_HEIGHT / 2}
                       width={AXIS - 2}
                       height={LAST_TAG_HEIGHT}
                       rx={6}
-                      fill={lastUp ? t.chartUp : t.chartDown}
+                      fill={lastColor}
                     />
-                    <SvgText
-                      x={plotW + AXIS / 2}
-                      y={yOf(last.close) + 4}
-                      textAnchor="middle"
-                      fontSize={11}
-                      fontWeight="700"
-                      fill="#FFFFFF"
-                    >
-                      {last.close.toFixed(Math.abs(last.close) >= 1000 ? 0 : 2)}
-                    </SvgText>
+                  </G>
+                )}
+                {sessionTag && sessionY !== undefined && (
+                  <G>
+                    <Rect
+                      x={plotW + 1}
+                      y={sessionY - LAST_TAG_HEIGHT / 2}
+                      width={AXIS - 2}
+                      height={LAST_TAG_HEIGHT}
+                      rx={6}
+                      fill={extendedColor}
+                    />
                   </G>
                 )}
               </>
@@ -1376,6 +2143,43 @@ export function AdvancedChart({
               </ClipPath>
             </Defs>
             <G clipPath="url(#plot)">
+              {shadeSessions &&
+                !!interval &&
+                extendedRuns(
+                  bars.map((bar) => bar.date),
+                  interval,
+                  fromBar,
+                  toBar,
+                  bars.map((bar) => bar.session),
+                ).map((run) => (
+                  <Rect
+                    key={`s${run.start}`}
+                    x={xOf(run.start) - slot / 2}
+                    y={0}
+                    width={(run.end - run.start + 1) * slot}
+                    height={plotH}
+                    fill={t.text}
+                    fillOpacity={
+                      run.session === "overnight"
+                        ? 0.09
+                        : run.session === "pre"
+                          ? 0.045
+                          : 0.06
+                    }
+                  />
+                ))}
+              {dense &&
+                timeLabels.map((i) => (
+                  <Line
+                    key={`v${i}`}
+                    x1={xOf(i)}
+                    x2={xOf(i)}
+                    y1={0}
+                    y2={plotH}
+                    stroke={t.border}
+                    strokeOpacity={0.6}
+                  />
+                ))}
               {indicators.includes("bb") && (
                 <>
                   <Path
@@ -1463,42 +2267,70 @@ export function AdvancedChart({
                 })()}
               {variant === "candles" &&
                 (() => {
-                  // Batch by colour so a window change updates at most six native paths,
+                  // Batch by direction so a window change updates a handful of native paths,
                   // even when the user has zoomed out to several years of candles.
-                  const groups = [t.chartUp, t.chartDown].map((fill) => ({
-                    fill,
-                    bodies: "",
-                    wicks: "",
-                    volume: "",
-                  }));
+                  const groups = [true, false].map((up) => {
+                    const paint = candlePaint(settings, up);
+                    return {
+                      volumeFill: up ? t.chartUp : t.chartDown,
+                      fill: resolve(paint.fill),
+                      stroke: resolve(paint.stroke),
+                      wick: resolve(paint.wick),
+                      bodies: "",
+                      outlines: "",
+                      wicks: "",
+                      volume: "",
+                    };
+                  });
                   const w = Math.max(slot * 0.62, 1);
                   const widthText = w.toFixed(2);
+                  const inner = Math.max(w - 1, 1).toFixed(2);
                   visibleBars.forEach((bar, k) => {
                     const group = groups[bar.close >= bar.open ? 0 : 1];
                     const cx = xOf(fromBar + k);
                     const left = (cx - w / 2).toFixed(2);
                     const top = yOf(Math.max(bar.open, bar.close));
                     const bottom = yOf(Math.min(bar.open, bar.close));
-                    group.wicks += `M${cx.toFixed(2)},${yOf(bar.high).toFixed(2)}V${yOf(bar.low).toFixed(2)}`;
-                    group.bodies += `M${left},${top.toFixed(2)}h${widthText}v${Math.max(bottom - top, 1).toFixed(2)}h-${widthText}Z`;
+                    const tall = Math.max(bottom - top, 1);
+                    // The wick stops at the body, so a hollow candle stays empty.
+                    group.wicks += `M${cx.toFixed(2)},${yOf(bar.high).toFixed(2)}V${top.toFixed(2)}M${cx.toFixed(2)},${bottom.toFixed(2)}V${yOf(bar.low).toFixed(2)}`;
+                    group.bodies += `M${left},${top.toFixed(2)}h${widthText}v${tall.toFixed(2)}h-${widthText}Z`;
+                    group.outlines += `M${(cx - w / 2 + 0.5).toFixed(2)},${(top + 0.5).toFixed(2)}h${inner}v${Math.max(tall - 1, 1).toFixed(2)}h-${inner}Z`;
                     if (volumeH > 0 && bar.volume && bar.volume > 0) {
-                      const vol = (bar.volume / yRange.maxVolume) * volumeH;
+                      const vol =
+                        Math.min(bar.volume / yRange.maxVolume, 1) * volumeH;
                       group.volume += `M${left},${plotH}h${widthText}v-${vol.toFixed(2)}h-${widthText}Z`;
                     }
                   });
-                  return groups.map(({ fill, bodies, wicks, volume }, index) =>
-                    bodies ? (
+                  return groups.map((group, index) =>
+                    group.bodies ? (
                       <G key={index}>
-                        {!!volume && (
-                          <Path d={volume} fill={fill} opacity={0.28} />
+                        {!!group.volume && (
+                          <Path
+                            d={group.volume}
+                            fill={group.volumeFill}
+                            opacity={0.28}
+                          />
                         )}
                         <Path
-                          d={wicks}
-                          stroke={fill}
+                          d={group.wicks}
+                          stroke={group.wick}
                           strokeWidth={1}
                           fill="none"
                         />
-                        <Path d={bodies} fill={fill} />
+                        {group.fill !== "none" && (
+                          <Path d={group.bodies} fill={group.fill} />
+                        )}
+                        {/* A border in the body's own colour would change nothing. */}
+                        {group.stroke !== "none" &&
+                          group.stroke !== group.fill && (
+                            <Path
+                              d={group.outlines}
+                              fill="none"
+                              stroke={group.stroke}
+                              strokeWidth={1}
+                            />
+                          )}
                       </G>
                     ) : null,
                   );
@@ -1598,6 +2430,17 @@ export function AdvancedChart({
                   strokeOpacity={0.45}
                 />
               )}
+              {sessionTag && (
+                <Line
+                  x1={-padX}
+                  x2={plotW + padX}
+                  y1={yOf(sessionTag.price)}
+                  y2={yOf(sessionTag.price)}
+                  stroke={extendedColor}
+                  strokeOpacity={0.8}
+                  strokeDasharray="1,3"
+                />
+              )}
               {bodies}
               {draftBody}
               {marks.map(({ index, entry }) => {
@@ -1612,108 +2455,15 @@ export function AdvancedChart({
                     up={t.chartUp}
                     down={t.chartDown}
                     dot={t.secondary}
+                    floor={priceBottom}
+                    counts={false}
                   />
                 );
               })}
-              {active !== null &&
-                active >= firstVisible &&
-                active <= lastVisible && (
-                  <Line
-                    x1={xOf(active)}
-                    x2={xOf(active)}
-                    y1={0}
-                    y2={plotH}
-                    stroke={t.secondary}
-                    strokeDasharray="3,3"
-                  />
-                )}
             </G>
-            {placedLabels.map((label) => (
-              // A background-coloured halo under each label keeps it legible over candles.
-              <G key={label.key} opacity={dimmed(label.drawingId) ? 0.35 : 1}>
-                <SvgText
-                  x={label.x}
-                  y={label.y}
-                  textAnchor={label.anchor}
-                  fill={t.background}
-                  fontSize={FONT_SIZE}
-                  fontWeight={label.bold ? "600" : "500"}
-                  stroke={t.background}
-                  strokeWidth={3}
-                >
-                  {label.text}
-                </SvgText>
-                <SvgText
-                  x={label.x}
-                  y={label.y}
-                  textAnchor={label.anchor}
-                  fill={label.color}
-                  fontSize={FONT_SIZE}
-                  fontWeight={label.bold ? "600" : "500"}
-                >
-                  {label.text}
-                </SvgText>
-              </G>
-            ))}
-            {extremes && (
-              <>
-                {(variant === "line"
-                  ? (["high"] as const)
-                  : (["high", "low"] as const)
-                ).map((side) => {
-                  const i = side === "high" ? extremes.high : extremes.low;
-                  const value = side === "high" ? bars[i].high : bars[i].low;
-                  const label = fixed(value);
-                  const w = textWidth(label) + 12;
-                  const cx = Math.min(
-                    Math.max(xOf(i), w / 2 + 2),
-                    plotW - w / 2 - 2,
-                  );
-                  const y =
-                    side === "high"
-                      ? Math.max(yOf(value) - 6, 1) - 18
-                      : Math.min(yOf(value) + 6, plotH - 18);
-                  return (
-                    <G key={side}>
-                      <Rect
-                        x={cx - w / 2}
-                        y={y}
-                        width={w}
-                        height={18}
-                        rx={6}
-                        fill={t.background}
-                        fillOpacity={0.9}
-                        stroke={t.border}
-                      />
-                      <SvgText
-                        x={cx}
-                        y={y + 13}
-                        fontSize={FONT_SIZE}
-                        textAnchor="middle"
-                        fill={t.text}
-                        opacity={0.8}
-                      >
-                        {label}
-                      </SvgText>
-                    </G>
-                  );
-                })}
-              </>
-            )}
-            {timeLabels.map((i) => (
-              <SvgText
-                key={`d${i}`}
-                x={xOf(i)}
-                y={height - 8}
-                fontSize={FONT_SIZE}
-                textAnchor="middle"
-                fill={t.secondary}
-              >
-                {dateLabel(i)}
-              </SvgText>
-            ))}
           </PlotSurface>
         )}
+        {!!width && crosshair}
         {/* Touch surface over the plot: draw, select and drag drawings, tap to inspect a bar. */}
         <View
           accessibilityLabel={text(drawing ? "在图表上绘制画线" : "价格图表")}
@@ -1732,6 +2482,34 @@ export function AdvancedChart({
           onResponderRelease={onRelease}
           onResponderTerminate={onTerminate}
         />
+        {!!controls && (
+          <>
+            <AxisStrip
+              axis="price"
+              domain={yRange}
+              style={{ left: plotW, top: 0, width: AXIS, height: plotH }}
+              onStart={() => {
+                controls.axisStart();
+                leave();
+              }}
+              onDrag={(factor, from) => zoomPrice(from, factor, 0.5)}
+              onEnd={controls.axisEnd}
+              onReset={() => controls.onDomain(null)}
+            />
+            <AxisStrip
+              axis="time"
+              domain={yRange}
+              style={{ left: 0, top: plotH, width: plotW, height: TIME_AXIS }}
+              onStart={() => {
+                controls.axisStart();
+                leave();
+              }}
+              onDrag={(factor) => controls.axisZoom(1 / factor)}
+              onEnd={controls.axisEnd}
+              onReset={controls.onResetTime}
+            />
+          </>
+        )}
         {forecastNote && (
           <View
             pointerEvents="box-none"
@@ -1745,8 +2523,91 @@ export function AdvancedChart({
             {forecastNote}
           </View>
         )}
-      </View>
+      </PointerArea>
     </View>
+  );
+}
+
+/** An axis to drag: the price scale or the bars stretch. A double click puts it back. */
+function AxisStrip({
+  axis,
+  domain,
+  style,
+  onStart,
+  onDrag,
+  onEnd,
+  onReset,
+}: {
+  axis: "time" | "price";
+  /** The price scale on screen; a drag works from the one it started on. */
+  domain: PriceDomain;
+  style: ViewStyle;
+  onStart: () => void;
+  onDrag: (factor: number, from: PriceDomain) => void;
+  onEnd: () => void;
+  onReset: () => void;
+}) {
+  const drag = useRef<{
+    origin: number;
+    domain: PriceDomain;
+    moved: boolean;
+  } | null>(null);
+  const tapped = useRef(0);
+  const at = (e: GestureResponderEvent) =>
+    axis === "time" ? e.nativeEvent.pageX : e.nativeEvent.pageY;
+  return (
+    <View
+      style={[{ position: "absolute" }, style]}
+      onStartShouldSetResponder={() => true}
+      onResponderTerminationRequest={() => false}
+      onResponderGrant={(e) => {
+        drag.current = { origin: at(e), domain, moved: false };
+        onStart();
+      }}
+      onResponderMove={(e) => {
+        const from = drag.current;
+        if (!from) return;
+        const distance = at(e) - from.origin;
+        if (!from.moved && Math.abs(distance) < 4) return;
+        from.moved = true;
+        onDrag(
+          Math.exp(Math.min(Math.max(distance * AXIS_DRAG_ZOOM_PER_PX, -8), 8)),
+          from.domain,
+        );
+      }}
+      onResponderRelease={(e) => {
+        const moved = drag.current?.moved;
+        drag.current = null;
+        onEnd();
+        if (moved) return;
+        const now = e.nativeEvent.timestamp;
+        // macOS's default double-click interval.
+        if (now - tapped.current < 500) {
+          tapped.current = 0;
+          onReset();
+        } else tapped.current = now;
+      }}
+      onResponderTerminate={() => {
+        drag.current = null;
+        onEnd();
+      }}
+    />
+  );
+}
+
+/** The native pointer view where the build has one, otherwise a plain view. */
+function PointerArea({
+  enabled,
+  children,
+  style,
+  ...events
+}: ChartPointerProps & { enabled: boolean }) {
+  return enabled && ChartPointerView ? (
+    <ChartPointerView style={style} {...events}>
+      {children}
+    </ChartPointerView>
+  ) : (
+    <View style={style}>{children}</View>
   );
 }
 
@@ -1760,6 +2621,7 @@ export function OscillatorPane({
   active,
   onActive,
   height: HEIGHT = 92,
+  dense = false,
 }: {
   bars: PriceBar[];
   kind: Oscillator;
@@ -1770,6 +2632,8 @@ export function OscillatorPane({
   onActive: (index: number | null) => void;
   /** Plot height; the tab row above it adds 28pt. */
   height?: number;
+  /** Wide windows name the parameters beside the tabs. */
+  dense?: boolean;
 }) {
   const t = useTheme();
   const text = useText();
@@ -1895,6 +2759,11 @@ export function OscillatorPane({
             paddingLeft: 4,
           }}
         >
+          {dense && (
+            <Copy size={11} muted localize={false}>
+              {oscillatorLabels[kind]}
+            </Copy>
+          )}
           {data.lines.map((l) => (
             <Copy key={l.name} size={11} localize={false} color={l.color}>
               {`${l.name} ${l.values[selected]?.toFixed(2) ?? "—"}`}
@@ -1949,6 +2818,7 @@ export function OscillatorPane({
             width={width}
             height={HEIGHT}
             shift={shift}
+            stamp={[bars, kind, view.start, view.end, t, level]}
             grid={thresholds.map((v) => (
               <G key={v}>
                 <Line
@@ -1998,17 +2868,16 @@ export function OscillatorPane({
                 fill="none"
               />
             ))}
-            {active !== null && active >= first && active <= last && (
-              <Line
-                x1={x(active)}
-                x2={x(active)}
-                y1={0}
-                y2={HEIGHT}
-                stroke={t.secondary}
-                strokeDasharray="3,3"
-              />
-            )}
           </PlotSurface>
+        )}
+        {active !== null && active >= first && active <= last && (
+          <DashedLine
+            vertical
+            length={HEIGHT}
+            color={t.secondary}
+            x={x(active) - 0.5}
+            y={0}
+          />
         )}
       </View>
     </View>

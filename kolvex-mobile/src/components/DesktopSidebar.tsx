@@ -25,6 +25,9 @@ const WORDMARK = {
   icon: require("../../assets/brand/kolvex-icon-small.png"),
 };
 
+/** Pages the Web's navItems.ts marks with a Beta tag. */
+const BETA = new Set<string>(["/market-risk", "/trade-os"]);
+
 /** The tab pages: reached by switching tabs, never pushed. */
 const TABS = new Set(["/", "/chat", "/opinions", "/search"]);
 
@@ -58,7 +61,7 @@ const CHART: Item = {
 };
 const MARKET_RISK: Item = {
   href: "/market-risk",
-  label: "市场风险指标",
+  label: "市场风险",
   icon: {
     ios: "gauge.with.dots.needle.50percent",
     android: "speed",
@@ -510,6 +513,27 @@ function Row({
         <View style={{ flex: 1, minWidth: 0 }}>
           <Copy size={14} bold={on} lines={1} color={on ? t.text : t.secondary}>
             {item.label}
+          </Copy>
+        </View>
+      )}
+      {!collapsed && BETA.has(String(item.href)) && (
+        <View
+          style={{
+            borderRadius: 4,
+            borderWidth: 1,
+            borderColor: `${t.warning}40`,
+            backgroundColor: `${t.warning}26`,
+            paddingHorizontal: 5,
+          }}
+        >
+          <Copy
+            size={10}
+            lineHeight={16}
+            bold
+            color={t.warning}
+            localize={false}
+          >
+            BETA
           </Copy>
         </View>
       )}

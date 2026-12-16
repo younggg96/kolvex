@@ -257,6 +257,7 @@ export type Holdings = {
     id: string;
     account_name?: string;
     brokerage_name?: string;
+    account_number?: string | null;
     source?: string;
     cash_balance?: number;
     portfolio_positions?: Position[];

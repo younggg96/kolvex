@@ -46,6 +46,7 @@ import { readXDay, readXDays } from "../lib/xSentiment";
 import { usePreferences } from "../state/Preferences";
 import { Filters } from "./Content";
 import { StockBadge } from "./StockBadge";
+import { RailHeading } from "./MarketWatchlist";
 import {
   Button,
   Copy,
@@ -658,23 +659,8 @@ export function KolSentimentCard({ revision }: { revision: number }) {
 
   return (
     <View style={{ gap: 12 }}>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-        }}
-      >
-        <Copy size={18} bold>
-          KOL 指标
-        </Copy>
-        <GlassIconButton
-          icon="arrow.up.right"
-          label="查看情绪详情"
-          onPress={open}
-        />
-      </View>
-      <Glass clear style={{ padding: 16, gap: 12 }}>
+      <RailHeading title="KOL 指标" label="查看情绪详情" onPress={open} />
+      <Glass clear style={{ padding: 16, gap: 16 }}>
         <Filters
           size="sm"
           stretch
@@ -701,7 +687,7 @@ export function KolSentimentCard({ revision }: { revision: number }) {
           </LoadingStatus>
         )}
         {day && counts && shares ? (
-          <>
+          <View style={{ gap: 12 }}>
             <View
               style={{
                 flexDirection: "row",
@@ -730,46 +716,51 @@ export function KolSentimentCard({ revision }: { revision: number }) {
               </Copy>
             </View>
             <Copy
-              size={13}
+              size={14}
               muted
             >{`恐慌 + 看空 ${bearish}% · 共 ${new Intl.NumberFormat(lang === "en" ? "en-US" : "zh-CN").format(total)} 条`}</Copy>
             <StanceBar counts={counts} />
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            <View
+              style={{
+                flexDirection: "row",
+                flexWrap: "wrap",
+                columnGap: 16,
+                rowGap: 6,
+              }}
+            >
               {XHS_STANCES.map(({ key }) => (
                 <View
                   key={key}
                   style={{
-                    flexBasis: "46%",
+                    flexBasis: "40%",
                     flexGrow: 1,
                     flexDirection: "row",
-                    gap: 5,
+                    gap: 8,
                     alignItems: "center",
                   }}
                 >
                   <View
                     style={{
-                      width: 7,
-                      height: 7,
+                      width: 8,
+                      height: 8,
                       borderRadius: 4,
                       backgroundColor: colors.fill[key],
                     }}
                   />
-                  <Copy size={11} localize={false}>
-                    {stanceLabel(key, lang)}
-                  </Copy>
-                  <Copy
-                    size={11}
-                    muted
-                    localize={false}
-                  >{`${shares[key]}%`}</Copy>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Copy size={12} lines={1} localize={false}>
+                      {stanceLabel(key, lang)}
+                    </Copy>
+                  </View>
+                  <Copy size={12} localize={false}>{`${shares[key]}%`}</Copy>
                 </View>
               ))}
             </View>
-          </>
+          </View>
         ) : (
           !resource.loading &&
           !resource.error && (
-            <Copy size={13} color={t.secondary}>
+            <Copy size={14} color={t.secondary}>
               暂无情绪数据。
             </Copy>
           )

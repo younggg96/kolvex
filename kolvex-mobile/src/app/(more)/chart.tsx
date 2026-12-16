@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import {
   DEFAULT_SIDE_PANELS,
@@ -10,6 +10,7 @@ import {
 } from "../../lib/chartSidePanels";
 import { TechnicalChartWorkspace } from "../../components/TechnicalChartWorkspace";
 import { Backdrop, LoadingStatus, Skeleton } from "../../components/UI";
+import { setChartFullscreen, watchFullscreen } from "../../lib/chartFullscreen";
 import { isSymbol } from "../../lib/models";
 import { useAuth } from "../../state/Auth";
 
@@ -23,6 +24,17 @@ export default function ChartTerminal() {
   const [lastSymbol, setLastSymbol] = useState<string | null>(null);
   const [layout, setLayout] = useState<SidePanelLayout | null>(null);
   const symbol = isSymbol(fromRoute) ? fromRoute : lastSymbol;
+
+  // Leaving the page always gives the sidebar and the display back.
+  useFocusEffect(
+    useCallback(() => {
+      const stop = watchFullscreen();
+      return () => {
+        stop();
+        void setChartFullscreen(false);
+      };
+    }, []),
+  );
 
   useEffect(() => {
     let active = true;
@@ -57,6 +69,11 @@ export default function ChartTerminal() {
       () => {},
     );
   };
+  // Stable, so the side panels skip the chart's re-renders.
+  const selectSymbol = useCallback(
+    (next: string) => router.setParams({ symbol: next }),
+    [router],
+  );
 
   useEffect(() => {
     if (!symbol) return;
@@ -73,7 +90,7 @@ export default function ChartTerminal() {
           symbol={symbol}
           panelLayout={layout}
           onPanelChange={changeLayout}
-          onSelectSymbol={(next) => router.setParams({ symbol: next })}
+          onSelectSymbol={selectSymbol}
         />
       ) : (
         <View style={{ padding: 16 }}>

@@ -57,6 +57,9 @@
       ],
       "./plugins/withMacCatalyst"
     ],
-    "scheme": "kolvex"
+    "scheme": "kolvex",
+    "experiments": {
+      "reactCompiler": true
+    }
   }
 }

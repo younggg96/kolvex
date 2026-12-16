@@ -1,6 +1,13 @@
 import { useState } from "react";
+import { View } from "react-native";
 import { MarketRiskDashboard } from "../../components/MarketRiskDashboard";
-import { Page, Failure, LoadingStatus, Skeleton } from "../../components/UI";
+import {
+  Page,
+  Failure,
+  LoadingStatus,
+  Skeleton,
+  phone,
+} from "../../components/UI";
 import {
   marketRiskLatest,
   marketRiskHistory,
@@ -21,8 +28,8 @@ export default function MarketRiskScreen() {
   );
   return (
     <Page
-      title="市场风险指标"
-      badge="Beta"
+      title="市场风险"
+      beta
       refreshing={latest.loading}
       onRefresh={() => {
         latest.refresh();
@@ -34,7 +41,11 @@ export default function MarketRiskScreen() {
       )}
       {latest.loading && !latest.data && (
         <LoadingStatus label="正在加载市场风险">
-          <Skeleton height={180} />
+          <View style={{ gap: phone(32) }}>
+            <Skeleton height={320} />
+            <Skeleton height={180} />
+            <Skeleton height={420} />
+          </View>
         </LoadingStatus>
       )}
       {latest.data && (

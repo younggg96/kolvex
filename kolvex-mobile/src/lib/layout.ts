@@ -1,8 +1,8 @@
 // Wide windows (the Mac app, a large iPad in landscape) get the Web's desktop shell: a
 // persistent sidebar in place of the tab bar and the ≡ drawer. Narrow windows keep the
 // phone layout, so shrinking the Mac window falls back to it, as the Web does.
-import { createContext, useContext } from "react";
-import { Platform, useWindowDimensions } from "react-native";
+import { createContext, useContext, useSyncExternalStore } from "react";
+import { Dimensions, Platform, useWindowDimensions } from "react-native";
 
 /** The Mac app (Mac Catalyst). React Native reads it at launch; it never changes. */
 export const isMac =
@@ -25,6 +25,25 @@ export const DESKTOP_MIN_WIDTH = 960;
 export const SIDEBAR_WIDTH = 248;
 export const SIDEBAR_ICON_WIDTH = 56;
 export const DesktopSidebarWidth = createContext(SIDEBAR_WIDTH);
+
+/** 看盘 can take the whole window: the sidebar leaves until the chart gives it back. */
+let chartFillsWindow = false;
+const listeners = new Set<() => void>();
+export function setChartFillsWindow(next: boolean) {
+  if (next === chartFillsWindow) return;
+  chartFillsWindow = next;
+  for (const listener of listeners) listener();
+}
+export function useChartFillsWindow() {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => chartFillsWindow,
+    () => false,
+  );
+}
 
 /** The Expo Web preview keeps its phone column; the real Web app is the Next.js site. */
 export function isDesktopWidth(width: number) {
@@ -61,4 +80,27 @@ export function useRail() {
   const desktop = useDesktop();
   const { width } = useContentDimensions();
   return desktop && width >= 1024;
+}
+
+/** Where the iPad's window buttons end, with a gap: 14pt in, three dots, about 62pt. */
+const WINDOW_CONTROLS_END = 76;
+
+/**
+ * How far from the window's left edge a header drawn by the page must start. An iPad
+ * window smaller than the screen has the system's close / minimise / zoom buttons in its
+ * top left corner (iPadOS 26). Native bars step aside for them, but the safe area does
+ * not include them. 0 in a full-screen window, on iPhone and on the Mac (a title bar).
+ */
+export function useWindowControlsInset() {
+  const window = useWindowDimensions();
+  if (Platform.OS !== "ios" || !Platform.isPad) return 0;
+  if (parseInt(String(Platform.Version), 10) < 26) return 0;
+  const screen = Dimensions.get("screen");
+  // The two sizes can turn at different moments, so compare them without orientation.
+  const windowed =
+    Math.min(window.width, window.height) <
+      Math.min(screen.width, screen.height) - 1 ||
+    Math.max(window.width, window.height) <
+      Math.max(screen.width, screen.height) - 1;
+  return windowed ? WINDOW_CONTROLS_END : 0;
 }

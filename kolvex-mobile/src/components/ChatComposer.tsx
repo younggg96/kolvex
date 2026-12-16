@@ -1,7 +1,15 @@
 // A compact glass composer that grows with the message. The footer holds skills,
 // the model picker, and the send or stop button.
 import { useEffect, useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, View } from "react-native";
+import {
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { BlurView } from "expo-blur";
 import { GlassView } from "expo-glass-effect";
 import { SymbolView } from "expo-symbols";
 import { router } from "expo-router";
@@ -17,7 +25,7 @@ import { useText } from "../lib/i18n";
 import { useTheme } from "../lib/theme";
 import NativeField from "./native/NativeField";
 import { ModelSheet, useModelProviders } from "./ModelSheet";
-import { Copy, phone, useLiquidGlass } from "./UI";
+import { Copy, phone, useLiquidGlass, useReduceTransparency } from "./UI";
 import { useContentDimensions } from "../lib/layout";
 
 type Anchor = { x: number; bottom: number };
@@ -176,6 +184,10 @@ export function ChatComposer({
   const t = useTheme();
   const text = useText();
   const glass = useLiquidGlass();
+  // The Web's composer surface: the thread blurs away beneath it in dark mode; light
+  // mode, Android and Reduce Transparency get the solid muted fill.
+  const blurred =
+    !useReduceTransparency() && !glass && t.dark && Platform.OS === "ios";
   const host = useRef<React.ComponentRef<typeof View>>(null);
   const [skillsOpen, setSkillsOpen] = useState(false);
   const [modelDraft, setModelDraft] = useState<string | null>(null);
@@ -254,13 +266,22 @@ export function ChatComposer({
           borderRadius: phone(26),
           borderWidth: glass ? 0 : 1,
           borderColor: t.rim,
-          backgroundColor: glass ? undefined : t.card,
+          backgroundColor: glass || blurred ? undefined : t.tint,
+          overflow: blurred ? "hidden" : undefined,
           paddingTop: phone(14),
           paddingBottom: phone(8),
           paddingHorizontal: phone(10),
           gap: 4,
         }}
       >
+        {blurred && (
+          <BlurView
+            pointerEvents="none"
+            tint="dark"
+            intensity={80}
+            style={[StyleSheet.absoluteFill, { backgroundColor: t.card }]}
+          />
+        )}
         {!!note && <View style={{ paddingHorizontal: phone(8) }}>{note}</View>}
         <View style={{ paddingHorizontal: phone(8) }}>
           <NativeField
@@ -352,7 +373,9 @@ export function ChatComposer({
                       ? current.name
                       : providers.loading || anyModel
                         ? "选择模型"
-                        : "添加 API 密钥"}
+                        : providers.data
+                          ? "添加 API 密钥"
+                          : "模型加载失败"}
                   </Copy>
                 </View>
                 <SymbolView

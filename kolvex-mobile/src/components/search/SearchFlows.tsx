@@ -1,5 +1,4 @@
 import { type ReactNode } from "react";
-import { View } from "react-native";
 import { usePreferences } from "../../state/Preferences";
 import { useTheme } from "../../lib/theme";
 import { useText } from "../../lib/i18n";
@@ -22,7 +21,7 @@ import { SESSION_LABELS } from "../OptionsActivity";
 import { Copy, Failure, Glass } from "../UI";
 import { ResultRowsSkeleton } from "../Skeletons";
 import { DiscoverySection, LatestRows, type Pick } from "./DiscoveryCards";
-import { ResultRow, SearchGroup } from "./SearchSections";
+import { ResultList, ResultRow, SearchGroup } from "./SearchSections";
 
 const sides = { buy: "买入", sell: "卖出", exchange: "交换", other: "其他" };
 type Row = Pick & { leading?: ReactNode; trailing?: ReactNode };
@@ -87,7 +86,9 @@ export function useSearchFlows(
     options.data,
     people.data ?? [],
   );
+  // Money flows and person updates apart: wide windows give them separate columns.
   const sections: ReactNode[] = [];
+  const updateSections: ReactNode[] = [];
   const size = query ? 32 : 26;
   let pending = false,
     failed = false,
@@ -97,26 +98,27 @@ export function useSearchFlows(
     href: string,
     rows: Row[],
     source: { loading: boolean; error?: string; refresh: () => void },
+    into = sections,
   ) {
     if (query) {
       pending ||= source.loading;
       failed ||= !!source.error;
       matched ||= !!rows.length;
       if (!rows.length && !source.error) return;
-      sections.push(
+      into.push(
         <SearchGroup key={href} title={title}>
-          <View>
+          <ResultList>
             {rows.map(({ key, ...row }) => (
               <ResultRow key={key} {...row} />
             ))}
-            {source.error && (
+            {!!source.error && (
               <Failure message={source.error} retry={source.refresh} />
             )}
-          </View>
+          </ResultList>
         </SearchGroup>,
       );
     } else if (rows.length)
-      sections.push(
+      into.push(
         <LatestRows
           key={href}
           title={title}
@@ -125,7 +127,7 @@ export function useSearchFlows(
         />,
       );
     else
-      sections.push(
+      into.push(
         <DiscoverySection key={href} title={title} onViewAll={() => go(href)}>
           <Glass style={{ padding: 12 }}>
             {source.loading ? (
@@ -175,13 +177,27 @@ export function useSearchFlows(
         members.map(({ trade, href }) => ({
           key: String(trade.id),
           title: trade.member_name,
-          detail: [
-            text(sides[trade.direction]),
-            trade.ticker || trade.asset_name,
-            trade.amount_range,
-          ]
-            .filter(Boolean)
-            .join(" · "),
+          detail: (
+            <>
+              <Copy
+                size={query ? 14 : 12}
+                bold
+                color={
+                  trade.direction === "buy"
+                    ? t.accent
+                    : trade.direction === "sell"
+                      ? t.negative
+                      : t.secondary
+                }
+              >
+                {sides[trade.direction]}
+              </Copy>
+              {[trade.ticker || trade.asset_name, trade.amount_range]
+                .filter(Boolean)
+                .map((part) => ` · ${part}`)
+                .join("")}
+            </>
+          ),
           leading: trade.ticker ? (
             <CompanyLogo symbol={trade.ticker} size={size} />
           ) : undefined,
@@ -274,7 +290,8 @@ export function useSearchFlows(
         };
       }),
       people,
+      updateSections,
     );
   }
-  return { sections, pending, failed, matched };
+  return { sections, updateSections, pending, failed, matched };
 }

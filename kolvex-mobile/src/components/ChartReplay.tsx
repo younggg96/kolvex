@@ -20,9 +20,12 @@ type Update = Dispatch<SetStateAction<ReplaySession | null>>;
 export function ReplayControls({
   session,
   update,
+  hideExit = false,
 }: {
   session: ReplaySession;
   update: Update;
+  /** The desktop header already carries the exit button. */
+  hideExit?: boolean;
 }) {
   const { position, playing, speed, choosing, bars } = session;
   const last = bars.length - 1;
@@ -54,9 +57,11 @@ export function ReplayControls({
             {position + 1} / {bars.length}
           </Copy>
         </View>
-        <Button size="sm" onPress={() => update(null)}>
-          退出回放
-        </Button>
+        {!hideExit && (
+          <Button size="sm" onPress={() => update(null)}>
+            退出回放
+          </Button>
+        )}
       </View>
       <View
         accessibilityRole="adjustable"

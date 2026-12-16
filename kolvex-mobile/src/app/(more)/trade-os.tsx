@@ -64,7 +64,7 @@ function Workspace({ params }: { params: Signal & { view?: string } }) {
   return (
     <Page
       title="Trade OS"
-      badge="Beta"
+      beta
       scrollKey={view + tab}
       actions={
         <Button size="sm" selected={view === "settings"} onPress={settings}>

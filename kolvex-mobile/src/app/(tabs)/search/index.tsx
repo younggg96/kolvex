@@ -25,6 +25,8 @@ import {
 import { Filters } from "../../../components/Content";
 import {
   Pill,
+  ResultColumns,
+  ResultList,
   ResultRow,
   SearchGroup,
 } from "../../../components/search/SearchSections";
@@ -461,11 +463,11 @@ export default function Search() {
   // blocks (most specific first) so the primary content sits closest to the hand.
   let lists: ReactNode[];
   if (query) {
-    const groups: ReactNode[] = [];
+    let groups: ReactNode[] = [];
     if (showStocks)
       groups.push(
         <SearchGroup title="股票" key="stocks">
-          <View>
+          <ResultList>
             {stockResults.map((stock) => (
               <ResultRow
                 key={stock.ticker}
@@ -480,13 +482,13 @@ export default function Search() {
                 trailing={<WatchToggle ticker={stock.ticker} />}
               />
             ))}
-          </View>
+          </ResultList>
         </SearchGroup>,
       );
     if (showCreators)
       groups.push(
         <SearchGroup title="创作者" key="creators">
-          <View>
+          <ResultList>
             {creatorResults.map(({ key, ...creator }) => (
               <ResultRow
                 key={key}
@@ -495,26 +497,39 @@ export default function Search() {
                 onPress={() => open(creator)}
               />
             ))}
-          </View>
+          </ResultList>
         </SearchGroup>,
       );
     if (showResearch)
       groups.push(
         <SearchGroup title="AI 研究" key="research">
-          <ResearchFold
-            ticker={topTicker!}
-            reports={researchResults}
-            onOpen={open}
-          />
+          <ResultList>
+            <ResearchFold
+              ticker={topTicker!}
+              reports={researchResults}
+              onOpen={open}
+            />
+          </ResultList>
         </SearchGroup>,
       );
-    groups.push(...flows.sections);
+    if (desktop)
+      groups = [
+        <ResultColumns
+          key="results"
+          main={[...groups, ...flows.updateSections]}
+          flows={flows.sections}
+          wide={wide}
+        />,
+      ];
+    else groups.push(...flows.sections, ...flows.updateSections);
     if (catalogueLoading && !hasResults)
       groups.push(
         <LoadingStatus key="loading">
           <View style={{ gap: 12 }}>
             <TextLine size={16} width={48} />
-            <ResultRowsSkeleton count={5} trailing />
+            <ResultList>
+              <ResultRowsSkeleton count={5} trailing />
+            </ResultList>
           </View>
         </LoadingStatus>,
       );
@@ -600,7 +615,7 @@ export default function Search() {
         onViewAll={() => go("/creators")}
       />,
     );
-    blocks.push(...flows.sections);
+    blocks.push(...flows.sections, ...flows.updateSections);
     if (reportPicks.length > 0)
       blocks.push(
         <LatestRows
@@ -891,18 +906,19 @@ export default function Search() {
           }}
         >
           {desktop && (
-            <View style={{ maxWidth: 896, gap: 16 }}>
-              <Copy size={28} bold>
+            // The Web's desktop header: a 30pt title, then a 56pt field across the page.
+            <View style={{ gap: 20 }}>
+              <Copy size={30} bold>
                 探索
               </Copy>
               <View
                 style={{
-                  height: 44,
-                  borderRadius: 22,
+                  height: 56,
+                  borderRadius: 24,
                   borderWidth: 1,
                   borderColor: t.rim,
                   backgroundColor: t.field,
-                  paddingLeft: 14,
+                  paddingLeft: 20,
                   flexDirection: "row",
                   alignItems: "center",
                 }}
@@ -910,12 +926,14 @@ export default function Search() {
                 {fieldContents}
               </View>
               {!!query && (
-                <Filters
-                  size="sm"
-                  values={FILTERS}
-                  value={filter}
-                  onChange={(key) => setFilter(key as Filter)}
-                />
+                <View style={{ maxWidth: 896 }}>
+                  <Filters
+                    size="sm"
+                    values={FILTERS}
+                    value={filter}
+                    onChange={(key) => setFilter(key as Filter)}
+                  />
+                </View>
               )}
             </View>
           )}
@@ -929,11 +947,7 @@ export default function Search() {
                 </Copy>
               </View>
             )}
-          {desktop && query ? (
-            <View style={{ maxWidth: 896, gap: 24 }}>{lists}</View>
-          ) : (
-            lists
-          )}
+          {lists}
         </ScrollView>
       </TabScrollMarker>
       {pinnedSearch ? (

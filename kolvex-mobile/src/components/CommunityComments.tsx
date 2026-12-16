@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Image, Modal, Pressable, View } from "react-native";
 import { SymbolView } from "expo-symbols";
 import { useText } from "../lib/i18n";
+import { useNow } from "../lib/useNow";
 import { safeExternal } from "../lib/links";
 import {
   COMMENT_MAX_LENGTH,
@@ -72,12 +73,13 @@ export function MemberAvatar({
 }
 
 function useRelativeTime() {
+  const now = useNow();
   const text = useText();
   const { locale } = usePreferences();
   return (stamp: string) => {
     const at = new Date(stamp);
     if (Number.isNaN(at.getTime())) return "";
-    const minutes = Math.floor((Date.now() - at.getTime()) / 60000);
+    const minutes = Math.floor((now - at.getTime()) / 60000);
     if (minutes < 1) return text("刚刚");
     if (minutes < 60) return text(`${minutes} 分钟前`);
     const hours = Math.floor(minutes / 60);

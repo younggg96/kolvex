@@ -45,6 +45,33 @@ export function pinchWindow(value: ChartWindow, ratio: number): ChartWindow {
   });
 }
 
+/**
+ * Zoom around the bar index under the pointer. Works on fractions of a bar, so many small
+ * trackpad steps add up; `normalizedWindow` rounds the result for display.
+ */
+export function zoomWindowAt(
+  value: ChartWindow,
+  factor: number,
+  index: number,
+): ChartWindow {
+  const { length, count, offset } = value;
+  if (!Number.isFinite(factor) || factor <= 0 || !Number.isFinite(index))
+    return value;
+  const start = length - offset - count;
+  const ratio = count > 0 ? clamp((index - start) / count, 0, 1) : 1;
+  const next = clamp(
+    count * factor,
+    Math.min(value.min ?? 15, length),
+    Math.min(value.max ?? 240, length),
+  );
+  const nextStart = start + (count - next) * ratio;
+  return {
+    ...value,
+    count: next,
+    offset: clamp(length - nextStart - next, 0, Math.max(0, length - next)),
+  };
+}
+
 // Keep some extra candles on both sides of the Mac viewport. Rebase before
 // reaching the edge so the pointer can keep moving while React commits.
 export const PAN_BUFFER = 0.2;

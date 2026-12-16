@@ -13,8 +13,10 @@ import {
   type SymbolSource,
 } from "../lib/optionsActivity";
 import { useText } from "../lib/i18n";
+import { useDesktop } from "../lib/layout";
 import { useTheme } from "../lib/theme";
 import { usePreferences } from "../state/Preferences";
+import { CompanyLogo } from "./CompanyLogo";
 import { Filters } from "./Content";
 import { ShareButton } from "./ContentShare";
 import { Button, Copy, Glass, styles } from "./UI";
@@ -129,7 +131,16 @@ function useSourcesBySymbol(run?: ActivityRun) {
     [run],
   );
 }
-function SymbolLink({ symbol, size = 15 }: { symbol: string; size?: number }) {
+function SymbolLink({
+  symbol,
+  size = 15,
+  logo = false,
+}: {
+  symbol: string;
+  size?: number;
+  /** Lead with the company logo, as the Web's candidate cards do. */
+  logo?: boolean;
+}) {
   const text = useText();
   return (
     <Pressable
@@ -137,8 +148,14 @@ function SymbolLink({ symbol, size = 15 }: { symbol: string; size?: number }) {
       accessibilityLabel={`${text("查看期权链")} ${symbol}`}
       hitSlop={10}
       onPress={() => openOptions(symbol)}
-      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        opacity: pressed ? 0.6 : 1,
+      })}
     >
+      {logo && <CompanyLogo symbol={symbol} size={28} />}
       <Copy size={size} bold localize={false}>
         {symbol}
       </Copy>
@@ -706,11 +723,14 @@ function CandidateCard({
   item,
   sources,
   runId,
+  fill,
 }: {
   item: ActivityCandidate;
   sources?: SymbolSource[];
   /** Shareable only within a run: the share names `${runId}:${symbol}`. */
   runId?: string;
+  /** Stretch to the grid cell (the Web's two-column desktop grid). */
+  fill?: boolean;
 }) {
   const t = useTheme();
   const { locale } = usePreferences();
@@ -723,10 +743,10 @@ function CandidateCard({
     ["失效条件", zh ? item.invalidation_zh : item.invalidation_en],
   ];
   return (
-    <Glass style={{ padding: 16, gap: 8 }}>
+    <Glass style={{ flex: fill ? 1 : undefined, padding: 16, gap: 8 }}>
       <View style={styles.row}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <SymbolLink symbol={item.underlying} />
+          <SymbolLink symbol={item.underlying} logo />
           <SourceTags sources={sources} />
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
@@ -805,6 +825,7 @@ export function ResearchCandidates({
   run?: ActivityRun;
 }) {
   const sourcesOf = useSourcesBySymbol(run);
+  const desktop = useDesktop();
   if (!candidates) return null;
   return (
     <View style={{ gap: 12 }}>
@@ -812,7 +833,20 @@ export function ResearchCandidates({
         title="AI 研究候选"
         note="由 AI 从本轮实际成交的合约中挑选，到期日至少在 7 天后。所有用户看到的内容相同，不基于你的持仓，是值得进一步研究的合约，而不是下单指令。数据源未提供主动买卖方向，成交额不代表买入信号，大额 Put 常常是对冲。"
       />
-      {candidates.status === "ok" && candidates.items.length > 0 ? (
+      {candidates.status === "ok" && candidates.items.length > 0 && desktop ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", margin: -8 }}>
+          {candidates.items.map((item) => (
+            <View key={item.symbol} style={{ width: "50%", padding: 8 }}>
+              <CandidateCard
+                item={item}
+                sources={sourcesOf.get(item.underlying)}
+                runId={run?.id}
+                fill
+              />
+            </View>
+          ))}
+        </View>
+      ) : candidates.status === "ok" && candidates.items.length > 0 ? (
         candidates.items.map((item) => (
           <CandidateCard
             key={item.symbol}

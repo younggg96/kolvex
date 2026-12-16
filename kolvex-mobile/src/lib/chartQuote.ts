@@ -7,6 +7,7 @@ import type { AiTechnicalAnalysis, ChartVersion } from "./technicalTypes";
 export type ChartQuote = {
   current_price: number | null;
   change_percent: number | null;
+  change?: number | null;
   previous_close?: number | null;
   market_time?: number | null;
   pre_market_price?: number | null;
@@ -29,6 +30,7 @@ const sessionLabels = {
 } as const;
 
 export const shortSessionLabels = {
+  regular: "盘中",
   pre: "盘前",
   post: "盘后",
   overnight: "夜盘",
@@ -71,6 +73,12 @@ export function latestQuote(
       }
   const baseline =
     session === "regular" ? quote.previous_close : quote.current_price;
+  const change =
+    session === "regular"
+      ? quote.change
+      : baseline
+        ? price - baseline
+        : undefined;
   const changePercent =
     session === "regular" && Number.isFinite(quote.change_percent)
       ? quote.change_percent
@@ -81,6 +89,7 @@ export function latestQuote(
     price,
     time,
     session,
+    change,
     changePercent,
     delayMinutes:
       session === "overnight" ? quote.overnight_market_delay_minutes : null,
@@ -98,7 +107,10 @@ export function quoteSessionLabel(
 
 export function withChartQuote(
   points: { date: string; close: number }[],
-  quote: ReturnType<typeof latestQuote>,
+  quote: Pick<
+    NonNullable<ReturnType<typeof latestQuote>>,
+    "time" | "price"
+  > | null,
 ) {
   const last = points.at(-1);
   if (!quote?.time || !last) return points;

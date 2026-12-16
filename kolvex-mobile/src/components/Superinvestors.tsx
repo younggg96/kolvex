@@ -9,6 +9,7 @@ import {
 import { INVESTOR_PROFILES } from "../lib/searchFlows";
 import { useTheme } from "../lib/theme";
 import { usePreferences } from "../state/Preferences";
+import { CompanyLogo } from "./CompanyLogo";
 import { useFormat } from "./SecResearch";
 import { Copy } from "./UI";
 
@@ -301,33 +302,64 @@ export function HoldingName({
   const subtitle = ticker
     ? [row.issuer, row.class].filter(Boolean).join(" · ")
     : row.class;
+  // The Web's HoldingName leads with the company logo, or the issuer's initial.
+  const mark = size < 14 ? 20 : 32;
   const body = (
-    <View style={{ flexShrink: 1, gap: 2 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <View style={{ flexShrink: 1 }}>
-          <Copy size={size} bold={!!ticker} lines={1} localize={false}>
-            {ticker ?? row.issuer}
+    <View
+      style={{
+        flexShrink: 1,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 10,
+      }}
+    >
+      {ticker ? (
+        <CompanyLogo symbol={ticker} size={mark} />
+      ) : (
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{
+            width: mark,
+            height: mark,
+            borderRadius: mark / 2,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: t.wash,
+          }}
+        >
+          <Copy size={mark < 32 ? 10 : 12} bold muted localize={false}>
+            {row.issuer.trim().charAt(0) || "·"}
           </Copy>
         </View>
-        {!!row.put_call && (
-          <View
-            style={{
-              paddingHorizontal: 6,
-              borderRadius: 999,
-              backgroundColor: t.tint,
-            }}
-          >
-            <Copy size={11} bold>
-              {row.put_call.toUpperCase() === "PUT" ? "看跌" : "看涨"}
+      )}
+      <View style={{ flexShrink: 1, gap: 2 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <View style={{ flexShrink: 1 }}>
+            <Copy size={size} bold={!!ticker} lines={1} localize={false}>
+              {ticker ?? row.issuer}
             </Copy>
           </View>
+          {!!row.put_call && (
+            <View
+              style={{
+                paddingHorizontal: 6,
+                borderRadius: 999,
+                backgroundColor: t.tint,
+              }}
+            >
+              <Copy size={11} bold>
+                {row.put_call.toUpperCase() === "PUT" ? "看跌" : "看涨"}
+              </Copy>
+            </View>
+          )}
+        </View>
+        {detail && !!subtitle && (
+          <Copy size={12} muted lines={1} localize={false}>
+            {subtitle}
+          </Copy>
         )}
       </View>
-      {detail && !!subtitle && (
-        <Copy size={12} muted lines={1} localize={false}>
-          {subtitle}
-        </Copy>
-      )}
     </View>
   );
   if (!ticker || !link) return body;

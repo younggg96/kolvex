@@ -11,7 +11,7 @@ import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
-import { useDesktop } from "../lib/layout";
+import { useDesktop, useWindowControlsInset } from "../lib/layout";
 import { supabase } from "../lib/supabase";
 import { authConfigured } from "../lib/config";
 import { oauth } from "../lib/authFlow";
@@ -109,6 +109,8 @@ export default function SignIn() {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const desktop = useDesktop();
+  const side = desktop ? 32 : 16;
+  const controls = useWindowControlsInset();
   const oauthAction = useMutation();
   const [mode, setMode] = useState("login");
   const [fieldError, setFieldError] = useState<{
@@ -229,15 +231,22 @@ export default function SignIn() {
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={{
-          paddingTop: insets.top + 12,
+          // In an iPad window the logo lines up with the window buttons' centre.
+          paddingTop: insets.top + (controls ? 8 : 12),
           paddingBottom: insets.bottom + 32,
-          paddingHorizontal: desktop ? 32 : 16,
+          paddingHorizontal: side,
           gap: desktop ? 40 : 28,
         }}
       >
         <View
           accessibilityRole="header"
-          style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+            // Beside an iPad window's close / minimise / zoom buttons, not under them.
+            marginLeft: Math.max(0, controls - side),
+          }}
         >
           <Logo />
           <Copy size={22} bold localize={false}>
@@ -252,16 +261,15 @@ export default function SignIn() {
         ) : (
           <Glass
             clear
-            style={[
-              { padding: 24, gap: 20 },
-              // The Web's desktop card: 27.5rem wide and centred, with sm:p-8.
-              desktop && {
-                width: "100%",
-                maxWidth: 440,
-                alignSelf: "center",
-                padding: 32,
-              },
-            ]}
+            style={{
+              // The Web's card: never wider than 27.5rem, so the fields keep their size in
+              // any window (an iPad window narrower than the desktop layout too); sm:p-8.
+              width: "100%",
+              maxWidth: 440,
+              alignSelf: "center",
+              padding: desktop ? 32 : 24,
+              gap: 20,
+            }}
           >
             <Copy size={30} bold>
               欢迎回来

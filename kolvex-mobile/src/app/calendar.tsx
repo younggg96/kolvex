@@ -1,11 +1,32 @@
-import { useState } from "react";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  useRef,
+  useState,
+  type ComponentRef,
+  type PropsWithChildren,
+  type ReactNode,
+} from "react";
+import {
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SymbolView } from "expo-symbols";
 import { CardsSkeleton } from "../components/Skeletons";
 import { useAuth } from "../state/Auth";
 import { apiRequest } from "../lib/http";
 import { useResource } from "../lib/useResource";
-import { Copy, Glass, Page, phone } from "../components/UI";
+import {
+  Button,
+  Copy,
+  Glass,
+  GlassIconButton,
+  Page,
+  phone,
+} from "../components/UI";
+import { useDesktop } from "../lib/layout";
 import { StockBadge } from "../components/StockBadge";
 import { AuthGate, Filters, ResourceState } from "../components/Content";
 import {
@@ -39,11 +60,24 @@ const skeleton = (
   />
 );
 
-export default function Calendar() {
+/** The Web's board: seven day columns in a 168rem grid with 16px gaps. */
+const DAY_WIDTH = 370;
+const DAY_GAP = 16;
+
+export default function Calendar({
+  lead,
+}: {
+  /** Wide windows: the Markets tabs, which share their row with this page's controls. */
+  lead?: ReactNode;
+}) {
+  const auth = useAuth();
   return (
-    <AuthGate title="市场日历" skeleton={skeleton}>
-      <Events />
-    </AuthGate>
+    <>
+      {!(auth.ready && auth.session) && lead}
+      <AuthGate title="市场日历" skeleton={skeleton}>
+        <Events lead={lead} />
+      </AuthGate>
+    </>
   );
 }
 
@@ -56,7 +90,9 @@ function dayLabel(day: string, english: boolean) {
   }).format(new Date(`${day}T12:00:00Z`));
 }
 
-function Events() {
+function Events({ lead }: { lead?: ReactNode }) {
+  const desktop = useDesktop();
+  const [view, setView] = useState("calendar");
   const user = useAuth().session!.user.id;
   const t = useTheme();
   const english = usePreferences().locale === "en";
@@ -74,12 +110,101 @@ function Events() {
   const weekEvents = data
     ? data.events.filter((event) => days.includes(event.event_date))
     : [];
+  const itemsOn = (day: string) =>
+    weekEvents
+      .filter((event) => event.event_date === day)
+      .sort(
+        (a, b) => eventOrder(a) - eventOrder(b) || a.id.localeCompare(b.id),
+      );
   const activeDay =
     data && pickedDay && days.includes(pickedDay)
       ? pickedDay
       : data && days.includes(data.today)
         ? data.today
         : (weekEvents.map((event) => event.event_date).sort()[0] ?? days[0]);
+  if (desktop)
+    return (
+      <Page
+        floatingHeader={lead ? undefined : <BackHeader />}
+        title="市场日历"
+        onRefresh={r.refresh}
+        refreshing={r.loading}
+      >
+        <View style={[styles.row, { flexWrap: "wrap", gap: 12 }]}>
+          {lead}
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 12,
+              marginLeft: "auto",
+            }}
+          >
+            <Filters
+              values={[
+                ["calendar", "日历"],
+                ["list", "列表"],
+              ]}
+              value={view}
+              onChange={setView}
+            />
+            <Button
+              label="刷新日历"
+              onPress={r.refresh}
+              disabled={r.loading}
+              icon={
+                <SymbolView
+                  name={{
+                    ios: "arrow.clockwise",
+                    android: "refresh",
+                    web: "refresh",
+                  }}
+                  size={14}
+                  tintColor={t.text}
+                />
+              }
+            >
+              刷新
+            </Button>
+          </View>
+        </View>
+        <ResourceState resource={r} skeleton={skeleton} />
+        {data && (
+          <Board
+            // A new week starts at its first day, as on the Web.
+            key={`${week}:${view}`}
+            calendar={view === "calendar"}
+            week={week}
+            onWeek={setWeek}
+            summary={`${days[0]} ~ ${days[6]} · ${weekEvents.length} 个事件`}
+            empty={!weekEvents.length}
+          >
+            {days.map((day) => {
+              const items = itemsOn(day);
+              if (view === "list" && !items.length) return null;
+              const card = (
+                <DayCard
+                  key={day}
+                  day={day}
+                  items={items}
+                  today={data.today}
+                  english={english}
+                  fill={view === "calendar"}
+                  collapsible={view === "calendar"}
+                />
+              );
+              return view === "calendar" ? (
+                <View key={day} style={{ width: DAY_WIDTH }}>
+                  {card}
+                </View>
+              ) : (
+                card
+              );
+            })}
+          </Board>
+        )}
+      </Page>
+    );
   return (
     <Page
       floatingHeader={<BackHeader />}
@@ -174,12 +299,7 @@ function Events() {
           </View>
           <DayCard
             day={activeDay}
-            items={weekEvents
-              .filter((event) => event.event_date === activeDay)
-              .sort(
-                (a, b) =>
-                  eventOrder(a) - eventOrder(b) || a.id.localeCompare(b.id),
-              )}
+            items={itemsOn(activeDay)}
             today={data.today}
             english={english}
           />
@@ -189,24 +309,142 @@ function Events() {
   );
 }
 
+/**
+ * The Web's calendar card on wide windows: the week tabs, a note and the day arrows over
+ * either the seven day columns, scrolled sideways, or the days listed down the page.
+ */
+function Board({
+  calendar,
+  week,
+  onWeek,
+  summary,
+  empty,
+  children,
+}: PropsWithChildren<{
+  calendar: boolean;
+  week: string;
+  onWeek: (week: string) => void;
+  summary: string;
+  empty: boolean;
+}>) {
+  const t = useTheme();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [offset, setOffset] = useState(0);
+  const [viewport, setViewport] = useState(0);
+  const [notes, setNotes] = useState(false);
+  const end = Math.max(0, DAY_WIDTH * 7 + DAY_GAP * 6 - viewport);
+  const move = (direction: -1 | 1) =>
+    scroll.current?.scrollTo({
+      x: Math.min(end, Math.max(0, offset + direction * (DAY_WIDTH + DAY_GAP))),
+      animated: true,
+    });
+  return (
+    <Glass clear style={{ padding: 16, gap: 12 }}>
+      <View style={styles.row}>
+        <Filters
+          values={[
+            ["0", "上周"],
+            ["1", "本周"],
+            ["2", "下周"],
+          ]}
+          value={week}
+          onChange={onWeek}
+        />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <GlassIconButton
+            bare
+            icon="info.circle"
+            label="日历说明"
+            tint={t.secondary}
+            selected={notes}
+            onPress={() => setNotes((value) => !value)}
+          />
+          {calendar && (
+            <>
+              <GlassIconButton
+                icon="chevron.left"
+                label="向左滚动一天"
+                disabled={offset <= 1}
+                onPress={() => move(-1)}
+              />
+              <GlassIconButton
+                icon="chevron.right"
+                label="向右滚动一天"
+                disabled={!viewport || offset >= end - 1}
+                onPress={() => move(1)}
+              />
+            </>
+          )}
+        </View>
+      </View>
+      {notes && (
+        <View
+          style={{
+            gap: 4,
+            padding: 12,
+            borderRadius: 16,
+            backgroundColor: t.wash,
+          }}
+        >
+          <Copy size={12}>{summary}</Copy>
+          {calendar && (
+            <Copy size={12} muted>
+              左右滑动查看全部日期
+            </Copy>
+          )}
+        </View>
+      )}
+      {calendar ? (
+        <ScrollView
+          ref={scroll}
+          horizontal
+          scrollEventThrottle={32}
+          onLayout={(event) => setViewport(event.nativeEvent.layout.width)}
+          onScroll={(event) => setOffset(event.nativeEvent.contentOffset.x)}
+          contentContainerStyle={{ gap: DAY_GAP, paddingBottom: 8 }}
+        >
+          {children}
+        </ScrollView>
+      ) : empty ? (
+        <View style={{ padding: 8 }}>
+          <Copy size={14} muted>
+            该周暂无已发布的重点事件，管理员更新后会显示在这里。
+          </Copy>
+        </View>
+      ) : (
+        <View style={{ gap: 16 }}>{children}</View>
+      )}
+    </Glass>
+  );
+}
+
 function DayCard({
   day,
   items,
   today,
   english,
+  fill = false,
+  collapsible = true,
 }: {
   day: string;
   items: MarketEvent[];
   today: string;
   english: boolean;
+  /** Stretch to the tallest day of the board. */
+  fill?: boolean;
+  /** Long summaries fold after four lines; the Web's list view shows them whole. */
+  collapsible?: boolean;
 }) {
   const t = useTheme();
+  const desktop = useDesktop();
   const isToday = day === today;
   return (
     <Glass
+      clear={desktop}
       style={{
-        padding: 16,
+        padding: desktop && !fill ? 20 : 16,
         gap: 12,
+        flexGrow: fill ? 1 : 0,
         borderWidth: 1,
         borderColor: isToday ? t.accent : t.border,
       }}
@@ -260,6 +498,7 @@ function DayCard({
               event={event}
               english={english}
               first={index === 0}
+              collapsible={collapsible}
             />
           ))}
         </View>
@@ -272,26 +511,47 @@ function EventItem({
   event,
   english,
   first,
+  collapsible,
 }: {
   event: MarketEvent;
   english: boolean;
   first: boolean;
+  collapsible: boolean;
 }) {
   const t = useTheme();
+  const desktop = useDesktop();
+  const [hover, setHover] = useState(false);
   const [open, setOpen] = useState(false);
   const title = english ? event.title_en || event.title : event.title;
   const summary = english ? event.summary_en || event.summary : event.summary;
-  const clamp = summary.length > 160;
+  const clamp = collapsible && summary.length > 160;
   return (
-    <View
+    <Pressable
+      // Only for the hover wash: the links and badges inside are the controls.
+      accessible={false}
+      focusable={false}
+      onHoverIn={desktop ? () => setHover(true) : undefined}
+      onHoverOut={desktop ? () => setHover(false) : undefined}
       style={{
         paddingVertical: phone(12),
         borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
         borderTopColor: t.border,
+        // The Web's hover wash reaches 8px past the text on each side.
+        marginHorizontal: desktop ? -8 : 0,
+        paddingHorizontal: desktop ? 8 : 0,
+        borderRadius: desktop ? 16 : 0,
+        backgroundColor: hover ? t.field : "transparent",
       }}
     >
       <View style={{ gap: phone(8) }}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: 8,
+          }}
+        >
           <Copy size={12} bold localize={false}>
             {`${eventTime(event, english)} ET`}
           </Copy>
@@ -314,7 +574,7 @@ function EventItem({
             <View
               style={{
                 borderRadius: 999,
-                backgroundColor: "rgba(255,80,0,0.12)",
+                backgroundColor: `${t.negative}1A`,
                 paddingHorizontal: phone(8),
                 paddingVertical: phone(2),
               }}
@@ -370,7 +630,7 @@ function EventItem({
           />
         )}
       </View>
-    </View>
+    </Pressable>
   );
 }
 

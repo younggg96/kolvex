@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import { useState, type ReactNode } from "react";
+import { memo, useState, type ReactNode } from "react";
 import { Linking, Pressable, ScrollView, View } from "react-native";
 import { quote } from "../lib/api";
 import {
@@ -10,12 +10,15 @@ import {
   type SidePanelId,
   type SidePanelLayout,
 } from "../lib/chartSidePanels";
-import { latestQuote, quoteSessionLabel } from "../lib/chartQuote";
+import { latestQuote, shortSessionLabels } from "../lib/chartQuote";
 import { holdings, news } from "../lib/contentApi";
-import { signedPercent } from "../lib/format";
+import { compactNumber } from "../lib/financialFormat";
+import { signedPercent, withSign } from "../lib/format";
+import { apiRequest } from "../lib/http";
 import { useText } from "../lib/i18n";
 import { safeExternal } from "../lib/links";
-import { isSymbol, number } from "../lib/models";
+import { isSymbol, type Quote } from "../lib/models";
+import { earningsRows, finite, type EarningsData } from "../lib/stockResearch";
 import {
   groupBySector,
   sectorLabel,
@@ -28,40 +31,29 @@ import { useAuth } from "../state/Auth";
 import { usePreferences } from "../state/Preferences";
 import { useWatchlist } from "../state/Watchlist";
 import { CompanyLogo } from "./CompanyLogo";
-import { Earnings } from "./StockResearch";
-import { Button, Copy, Failure, Skeleton, LoadingStatus } from "./UI";
+import { Popover } from "./DesktopControls";
+import { Copy, Failure, LoadingStatus, Skeleton } from "./UI";
 
 const PANELS: {
   id: SidePanelId;
   label: string;
   icon: SymbolViewProps["name"];
 }[] = [
-  {
-    id: "watchlist",
-    label: "自选股",
-    icon: { ios: "star", android: "star", web: "star" },
-  },
-  {
-    id: "ai",
-    label: "AI 图表操作",
-    icon: { ios: "sparkles", android: "auto_awesome", web: "auto_awesome" },
-  },
-  {
-    id: "news",
-    label: "新闻",
-    icon: { ios: "newspaper", android: "newspaper", web: "newspaper" },
-  },
-  {
-    id: "earnings",
-    label: "财报",
-    icon: {
-      ios: "list.bullet.rectangle",
-      android: "receipt_long",
-      web: "receipt_long",
-    },
-  },
+  { id: "watchlist", label: "自选", icon: "list.bullet" },
+  { id: "ai", label: "AI 分析", icon: "sparkles" },
+  { id: "news", label: "新闻", icon: "newspaper" },
+  { id: "earnings", label: "财报", icon: "calendar" },
 ];
+/** The Web's `min-h-[14rem]`: below it the column scrolls instead of squeezing a panel. */
+const PANEL_MIN_HEIGHT = 224;
+const PANEL_HEADER_HEIGHT = 36;
+/** Earnings is as tall as its table, up to this; the others share what is left. */
+const EARNINGS_MAX_HEIGHT = 340;
 
+/**
+ * The Web's AdvancedSidePanels.tsx: a stack of flat panels beside the chart, each scrolling
+ * on its own, plus the icon rail that shows, hides and orders them.
+ */
 export function ChartTerminalRail({
   symbol,
   layout,
@@ -78,212 +70,408 @@ export function ChartTerminalRail({
   ai: ReactNode;
 }) {
   const t = useTheme();
-  const [arranging, setArranging] = useState(false);
+  // Once shown, the AI panel stays mounted so a running analysis keeps its state.
   const [keepAi, setKeepAi] = useState(false);
+  const [height, setHeight] = useState(0);
   const open = layout.open.length > 0;
+  const needed = layout.open.reduce(
+    (sum, id) =>
+      sum +
+      (layout.collapsed.includes(id)
+        ? PANEL_HEADER_HEIGHT
+        : id === "earnings"
+          ? EARNINGS_MAX_HEIGHT
+          : PANEL_MIN_HEIGHT),
+    0,
+  );
   const aiVisible =
     layout.open.includes("ai") && !layout.collapsed.includes("ai");
-  const panels: Record<SidePanelId, ReactNode> = {
-    watchlist: (
-      <ChartWatchlist symbol={symbol} onSelectSymbol={onSelectSymbol} />
-    ),
-    ai,
-    news: <ChartNews symbol={symbol} />,
-    earnings: <Earnings symbol={symbol} />,
-  };
 
   function update(next: SidePanelLayout) {
     setKeepAi(keepAi || aiVisible);
     onChange(next);
-    if (!next.open.length) setArranging(false);
   }
 
   return (
-    <View
-      style={{
-        width,
-        minWidth: 0,
-        flexDirection: "row",
-        borderLeftWidth: 1,
-        borderColor: t.border,
-      }}
-    >
+    <View style={{ width, minWidth: 0, flexDirection: "row" }}>
       <ScrollView
-        style={{ flex: 1, display: open ? "flex" : "none" }}
+        style={{
+          flex: 1,
+          display: open ? "flex" : "none",
+          borderLeftWidth: 1,
+          borderColor: t.border,
+        }}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: 16 }}
+        onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
+        // A definite height, or the first long list would take the whole column.
+        contentContainerStyle={{ height: Math.max(height, needed) }}
       >
         {(keepAi && !layout.open.includes("ai")
           ? [...layout.open, "ai" as const]
           : layout.open
         ).map((id, index) => {
           const visible = index < layout.open.length;
-          const label = PANELS.find((item) => item.id === id)!.label;
           const expanded = !layout.collapsed.includes(id);
           return (
-            <View
+            <SidePanel
               key={id}
-              style={{
-                display: visible ? "flex" : "none",
-                borderBottomWidth: 1,
-                borderColor: t.border,
-              }}
+              title={PANELS.find((item) => item.id === id)!.label}
+              visible={visible}
+              expanded={expanded}
+              grow={id !== "earnings"}
+              last={index === layout.open.length - 1}
+              action={
+                id === "watchlist" ? <WatchButton symbol={symbol} /> : null
+              }
+              onToggle={() => update(toggleSidePanelCollapsed(layout, id))}
+              onClose={() => update(toggleSidePanel(layout, id))}
             >
-              <View
-                style={{
-                  minHeight: 36,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  paddingHorizontal: 8,
-                  gap: 2,
-                }}
-              >
-                <RailButton
-                  icon={
-                    expanded
-                      ? {
-                          ios: "chevron.down",
-                          android: "expand_more",
-                          web: "expand_more",
-                        }
-                      : {
-                          ios: "chevron.right",
-                          android: "chevron_right",
-                          web: "chevron_right",
-                        }
+              {id === "watchlist" ? (
+                expanded && (
+                  <ChartWatchlist
+                    symbol={symbol}
+                    onSelectSymbol={onSelectSymbol}
+                  />
+                )
+              ) : (
+                <ScrollView
+                  nestedScrollEnabled
+                  style={
+                    id === "earnings"
+                      ? { flexGrow: 0, flexShrink: 1 }
+                      : { flex: 1 }
                   }
-                  label={expanded ? "折叠面板" : "展开面板"}
-                  selected={!expanded}
-                  onPress={() => update(toggleSidePanelCollapsed(layout, id))}
-                />
-                <View style={{ flex: 1 }}>
-                  <Copy size={13} bold>
-                    {label}
-                  </Copy>
-                </View>
-                {arranging && (
-                  <>
-                    <RailButton
-                      icon={{
-                        ios: "chevron.up",
-                        android: "expand_less",
-                        web: "expand_less",
-                      }}
-                      label="上移"
-                      disabled={index === 0}
-                      onPress={() => update(moveSidePanel(layout, id, -1))}
-                    />
-                    <RailButton
-                      icon={{
-                        ios: "chevron.down",
-                        android: "expand_more",
-                        web: "expand_more",
-                      }}
-                      label="下移"
-                      disabled={index === layout.open.length - 1}
-                      onPress={() => update(moveSidePanel(layout, id, 1))}
-                    />
-                  </>
-                )}
-                <RailButton
-                  icon={{ ios: "xmark", android: "close", web: "close" }}
-                  label="关闭面板"
-                  onPress={() => update(toggleSidePanel(layout, id))}
-                />
-              </View>
-              {id === "ai" ? (
-                <View
-                  style={{ display: expanded ? "flex" : "none", padding: 12 }}
+                  contentContainerStyle={{
+                    paddingHorizontal: 12,
+                    paddingBottom: 8,
+                  }}
                 >
-                  {panels.ai}
-                </View>
-              ) : expanded ? (
-                <View style={{ padding: 12 }}>{panels[id]}</View>
-              ) : null}
-            </View>
+                  {id === "ai"
+                    ? ai
+                    : expanded &&
+                      (id === "news" ? (
+                        <ChartNews symbol={symbol} />
+                      ) : (
+                        <ChartEarnings symbol={symbol} />
+                      ))}
+                </ScrollView>
+              )}
+            </SidePanel>
           );
         })}
       </ScrollView>
       <View
         style={{
-          width: 43,
+          width: 44,
           alignItems: "center",
           gap: 4,
           paddingTop: 8,
-          borderLeftWidth: open ? 1 : 0,
+          borderLeftWidth: 1,
           borderColor: t.border,
         }}
       >
-        {PANELS.map(({ id, label, icon }) => (
-          <RailButton
-            key={id}
-            icon={icon}
-            label={label}
-            selected={layout.open.includes(id)}
-            onPress={() => update(toggleSidePanel(layout, id))}
-          />
-        ))}
-        {open && (
-          <RailButton
-            icon={{
-              ios: "line.3.horizontal",
-              android: "reorder",
-              web: "reorder",
-            }}
-            label="排列面板"
-            selected={arranging}
-            onPress={() => setArranging(!arranging)}
-          />
-        )}
+        {PANELS.map(({ id, label, icon }) => {
+          const selected = layout.open.includes(id);
+          return (
+            <View key={id}>
+              <RailButton
+                icon={icon}
+                label={label}
+                size={34}
+                selected={selected}
+                onPress={() => update(toggleSidePanel(layout, id))}
+              />
+              {selected && (
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: "absolute",
+                    right: -5,
+                    top: 5,
+                    width: 2,
+                    height: 24,
+                    borderRadius: 1,
+                    backgroundColor: t.accent,
+                  }}
+                />
+              )}
+            </View>
+          );
+        })}
+        <View
+          style={{
+            width: 24,
+            height: 1,
+            marginVertical: 4,
+            backgroundColor: t.border,
+          }}
+        />
+        <Popover
+          side="left"
+          width={240}
+          trigger={(show) => (
+            <RailButton
+              icon="rectangle.leadinghalf.inset.filled"
+              label="排列面板"
+              size={34}
+              onPress={show}
+            />
+          )}
+        >
+          {() => <ArrangeMenu layout={layout} onChange={update} />}
+        </Popover>
       </View>
     </View>
   );
 }
 
+function ArrangeMenu({
+  layout,
+  onChange,
+}: {
+  layout: SidePanelLayout;
+  onChange: (layout: SidePanelLayout) => void;
+}) {
+  const t = useTheme();
+  return (
+    <View>
+      {PANELS.map(({ id, label }) => {
+        const index = layout.open.indexOf(id);
+        const shown = index >= 0;
+        return (
+          <View key={id} style={{ flexDirection: "row", alignItems: "center" }}>
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: shown }}
+              onPress={() => onChange(toggleSidePanel(layout, id))}
+              style={({ pressed }) => ({
+                flex: 1,
+                minHeight: 36,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 10,
+                paddingHorizontal: 8,
+                borderRadius: 8,
+                backgroundColor: pressed ? t.wash : "transparent",
+              })}
+            >
+              <SymbolView
+                name={shown ? "checkmark.square.fill" : "square"}
+                size={16}
+                tintColor={shown ? t.accent : t.secondary}
+              />
+              <Copy size={14}>{label}</Copy>
+            </Pressable>
+            {shown && (
+              <>
+                <RailButton
+                  icon="arrow.up"
+                  label="上移"
+                  disabled={index === 0}
+                  onPress={() => onChange(moveSidePanel(layout, id, -1))}
+                />
+                <RailButton
+                  icon="arrow.down"
+                  label="下移"
+                  disabled={index === layout.open.length - 1}
+                  onPress={() => onChange(moveSidePanel(layout, id, 1))}
+                />
+              </>
+            )}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function SidePanel({
+  title,
+  visible,
+  expanded,
+  grow,
+  last,
+  action,
+  onToggle,
+  onClose,
+  children,
+}: {
+  title: string;
+  visible: boolean;
+  expanded: boolean;
+  /** Shares the column's height; the others take what their content needs. */
+  grow: boolean;
+  last: boolean;
+  action: ReactNode;
+  onToggle: () => void;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const t = useTheme();
+  return (
+    <View
+      style={{
+        display: visible ? "flex" : "none",
+        minHeight: expanded ? PANEL_MIN_HEIGHT : undefined,
+        maxHeight: expanded && !grow ? EARNINGS_MAX_HEIGHT : undefined,
+        // A zero basis, so a long list scrolls inside its panel instead of growing it.
+        ...(expanded && grow
+          ? { flexGrow: 1, flexShrink: 0, flexBasis: 0 }
+          : { flexShrink: 0 }),
+        borderBottomWidth: last ? 0 : 1,
+        borderColor: t.border,
+      }}
+    >
+      <View
+        style={{
+          height: PANEL_HEADER_HEIGHT,
+          flexDirection: "row",
+          alignItems: "center",
+          paddingHorizontal: 6,
+          gap: 2,
+        }}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          onPress={onToggle}
+          style={({ pressed }) => ({
+            flex: 1,
+            height: 28,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 5,
+            paddingHorizontal: 4,
+            borderRadius: 6,
+            backgroundColor: pressed ? t.wash : "transparent",
+          })}
+        >
+          <SymbolView
+            name={expanded ? "chevron.down" : "chevron.right"}
+            size={10}
+            tintColor={t.secondary}
+          />
+          <Copy size={13} bold>
+            {title}
+          </Copy>
+        </Pressable>
+        {action}
+        <RailButton icon="xmark" label="关闭面板" onPress={onClose} />
+      </View>
+      <View
+        style={{
+          display: expanded ? "flex" : "none",
+          ...(grow
+            ? { flexGrow: 1, flexShrink: 1, flexBasis: 0 }
+            : { flexShrink: 1 }),
+        }}
+      >
+        {children}
+      </View>
+    </View>
+  );
+}
+
+// The chart beside the rail re-renders with every hovered bar; the panels must not.
+const WatchButton = memo(function WatchButton({ symbol }: { symbol: string }) {
+  const list = useWatchlist();
+  const saved = list.symbols.includes(symbol);
+  return (
+    <RailButton
+      icon={saved ? "star.fill" : "star"}
+      label={saved ? `将 ${symbol} 移出自选股` : `将 ${symbol} 加入自选股`}
+      strong={saved}
+      disabled={!list.ready || list.pending}
+      onPress={() => list.toggle(symbol)}
+    />
+  );
+});
+
 function RailButton({
   icon,
   label,
   onPress,
+  size = 28,
   selected,
+  strong,
   disabled,
 }: {
   icon: SymbolViewProps["name"];
   label: string;
   onPress: () => void;
+  size?: number;
   selected?: boolean;
+  /** Full-strength icon without the selected background. */
+  strong?: boolean;
   disabled?: boolean;
 }) {
   const t = useTheme();
   const text = useText();
+  const [hover, setHover] = useState(false);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={text(label)}
-      accessibilityState={{ selected, disabled }}
+      accessibilityState={{ selected: selected || strong, disabled }}
       disabled={disabled}
       onPress={onPress}
+      onHoverIn={() => setHover(true)}
+      onHoverOut={() => setHover(false)}
       style={({ pressed }) => ({
-        width: 34,
-        height: 34,
-        borderRadius: 17,
+        width: size,
+        height: size,
+        borderRadius: 8,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: selected ? t.tint : pressed ? t.wash : "transparent",
+        backgroundColor: selected || hover || pressed ? t.wash : "transparent",
         opacity: disabled ? 0.4 : 1,
       })}
     >
       <SymbolView
         name={icon}
-        size={14}
-        tintColor={selected ? t.text : t.secondary}
+        size={size > 30 ? 16 : 12}
+        tintColor={selected ? t.accent : strong ? t.text : t.secondary}
       />
     </Pressable>
   );
 }
 
-const QUOTE_PAGE = 12;
+const QUOTE_BATCH = 12;
+/** Wide enough for the Web's fourth column, the absolute change. */
+const CHANGE_MIN_WIDTH = 300;
+type SortKey = "ticker" | "price" | "change" | "percent";
+type Sort = { key: SortKey; direction: 1 | -1 };
 
-function ChartWatchlist({
+/** A column cycles: descending, ascending, then list order (symbols start ascending). */
+function nextSort(sort: Sort | undefined, key: SortKey): Sort | undefined {
+  const first = key === "ticker" ? 1 : -1;
+  if (sort?.key !== key) return { key, direction: first };
+  return sort.direction === first
+    ? { key, direction: first === 1 ? -1 : 1 }
+    : undefined;
+}
+
+const signedPrice = (value: number | null | undefined) =>
+  typeof value === "number" && Number.isFinite(value)
+    ? withSign(value, (magnitude) => magnitude.toFixed(2), { digits: 2 })
+    : "—";
+/** Hermes has no compact Intl notation, so the units are written here. */
+const shortNumber = (value: number | null | undefined) =>
+  typeof value === "number" && Number.isFinite(value)
+    ? compactNumber(value, "en")
+    : "—";
+
+function useTone() {
+  const t = useTheme();
+  return (value: number | null | undefined) =>
+    !value || !Number.isFinite(value)
+      ? t.secondary
+      : value > 0
+        ? t.chartUp
+        : t.chartDown;
+}
+
+const ChartWatchlist = memo(function ChartWatchlist({
   symbol,
   onSelectSymbol,
 }: {
@@ -295,12 +483,9 @@ function ChartWatchlist({
   const { locale } = usePreferences();
   const user = useAuth().session?.user.id;
   const list = useWatchlist();
-  const [visible, setVisible] = useState(QUOTE_PAGE);
+  const [width, setWidth] = useState(0);
   const [folded, setFolded] = useState<Record<string, boolean>>({});
-  const [sort, setSort] = useState<{
-    key: "ticker" | "price" | "change";
-    direction: -1 | 1;
-  }>();
+  const [sort, setSort] = useState<Sort>();
   const held = useResource(
     `chart-held:${user}`,
     async (signal) => {
@@ -319,21 +504,21 @@ function ChartWatchlist({
     20_000,
     { cache: true },
   );
-  const watchSymbols = list.symbols.slice().reverse().slice(0, visible);
+  const watchSymbols = list.symbols.slice().reverse();
   const heldSymbols = held.data ?? [];
-  const symbols = [...new Set([symbol, ...watchSymbols, ...heldSymbols])];
+  const symbols = [...new Set([...heldSymbols, ...watchSymbols])];
   const prices = useResource(
     `chart-watchlist:${user}:${[...symbols].sort().join(",")}`,
     async (signal) => {
-      const quotes = new Map<string, Awaited<ReturnType<typeof quote>>>();
+      const quotes = new Map<string, Quote>();
       for (
         let offset = 0;
         offset < symbols.length && !signal.aborted;
-        offset += QUOTE_PAGE
+        offset += QUOTE_BATCH
       ) {
         const batch = await Promise.allSettled(
           symbols
-            .slice(offset, offset + QUOTE_PAGE)
+            .slice(offset, offset + QUOTE_BATCH)
             .map((ticker) => quote(ticker, signal)),
         );
         for (const result of batch)
@@ -343,18 +528,11 @@ function ChartWatchlist({
       if (symbols.length && !quotes.size) throw new Error("暂时无法加载行情。");
       return quotes;
     },
-    20_000,
+    60_000,
+    { cache: true },
   );
   useMarketPolling(prices.refresh, 30_000, !prices.loading);
   const { sectors } = useStockSectors(watchSymbols, list.ready);
-  const groups = groupBySector(watchSymbols, sectors);
-  if (heldSymbols.length) groups.unshift(["holdings", heldSymbols]);
-  const chosen = latestQuote(prices.data?.get(symbol));
-  const cols = [
-    { key: "ticker", label: "代码", flex: 1 },
-    { key: "price", label: "最新价", flex: 0.65 },
-    { key: "change", label: "涨跌幅", flex: 0.65 },
-  ] as const;
 
   function sorted(tickers: string[]) {
     if (!sort) return tickers;
@@ -363,200 +541,395 @@ function ChartWatchlist({
       if (key === "ticker") return direction * a.localeCompare(b);
       const select = (ticker: string) => {
         const value = latestQuote(prices.data?.get(ticker));
-        return key === "price" ? value?.price : value?.changePercent;
+        return key === "price"
+          ? value?.price
+          : key === "change"
+            ? value?.change
+            : value?.changePercent;
       };
       const left = select(a);
       const right = select(b);
+      // Missing quotes sink to the bottom instead of pretending to be zero.
       if (left == null) return right == null ? 0 : 1;
       if (right == null) return -1;
       return direction * (left - right);
     });
   }
+  const groups = groupBySector(watchSymbols, sectors);
+  if (heldSymbols.length) groups.unshift(["@holdings", heldSymbols]);
+  const showChange = width >= CHANGE_MIN_WIDTH;
+  const columns = [
+    { key: "ticker", label: "代码", width: undefined },
+    { key: "price", label: "最新价", width: 68 },
+    ...(showChange
+      ? [{ key: "change", label: "涨跌", width: 58 } as const]
+      : []),
+    { key: "percent", label: "涨跌幅", width: 66 },
+  ] as const;
 
   return (
-    <View style={{ gap: 7 }}>
-      {!!list.error && <Failure message={list.error} retry={list.refresh} />}
-      {!!held.error && <Failure message={held.error} retry={held.refresh} />}
-      {!list.ready && !list.error && <RailLoading />}
-      {list.ready && !watchSymbols.length && <Copy muted>还没有自选股</Copy>}
-      {!!prices.error && (
-        <Failure message={prices.error} retry={prices.refresh} />
-      )}
+    <View
+      style={{ flex: 1 }}
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+    >
       {!!groups.length && (
-        <View style={{ flexDirection: "row", paddingHorizontal: 6 }}>
-          {cols.map(({ key, label, flex }) => {
-            const active = sort?.key === key;
+        <View
+          style={{
+            flexDirection: "row",
+            gap: 8,
+            paddingHorizontal: 12,
+            borderBottomWidth: 1,
+            borderColor: t.border,
+          }}
+        >
+          {columns.map((column) => {
+            const active = sort?.key === column.key;
             return (
               <Pressable
-                key={key}
+                key={column.key}
                 accessibilityRole="button"
+                accessibilityLabel={text(`按${text(column.label)}排序`)}
                 accessibilityState={{ selected: active }}
-                onPress={() =>
-                  setSort(
-                    active
-                      ? sort.direction === -1
-                        ? { key, direction: 1 }
-                        : undefined
-                      : { key, direction: -1 },
-                  )
-                }
+                onPress={() => setSort(nextSort(sort, column.key))}
                 style={{
-                  flex,
-                  minHeight: 28,
-                  justifyContent: "center",
-                  alignItems: key === "ticker" ? "flex-start" : "flex-end",
+                  ...(column.width ? { width: column.width } : { flex: 1 }),
+                  minHeight: 32,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 2,
+                  justifyContent:
+                    column.key === "ticker" ? "flex-start" : "flex-end",
                 }}
               >
-                <Copy
-                  size={11}
-                  muted
-                  localize={false}
-                >{`${text(label)}${active ? (sort.direction === -1 ? " ↓" : " ↑") : ""}`}</Copy>
+                <Copy size={11} muted={!active} lines={1}>
+                  {column.label}
+                </Copy>
+                {active && (
+                  <SymbolView
+                    name={sort.direction === 1 ? "arrow.up" : "arrow.down"}
+                    size={9}
+                    tintColor={t.text}
+                  />
+                )}
               </Pressable>
             );
           })}
         </View>
       )}
-      {groups.map(([group, tickers]) => {
-        const label =
-          group === "holdings"
-            ? text("我的持仓")
-            : group === "pending"
-              ? text("加载行业中")
-              : sectorLabel(group)[locale];
-        return (
-          <View key={group} style={{ gap: 2 }}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: !folded[group] }}
-              onPress={() => setFolded({ ...folded, [group]: !folded[group] })}
-              style={{
-                minHeight: 28,
-                borderRadius: 8,
-                paddingHorizontal: 6,
-                alignItems: "center",
-                flexDirection: "row",
-                gap: 5,
-                backgroundColor: t.tint,
-              }}
-            >
-              <SymbolView
-                name={folded[group] ? "chevron.right" : "chevron.down"}
-                size={9}
-                tintColor={t.secondary}
-              />
-              <Copy size={11} bold localize={false}>
-                {label}
-              </Copy>
-            </Pressable>
-            {!folded[group] &&
-              sorted(tickers).map((ticker) => {
-                const data = latestQuote(prices.data?.get(ticker));
-                const change = data?.changePercent;
-                const selected = ticker === symbol;
-                return (
-                  <Pressable
-                    key={ticker}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    onPress={() => onSelectSymbol(ticker)}
-                    style={({ pressed }) => ({
-                      minHeight: 34,
-                      paddingHorizontal: 6,
-                      flexDirection: "row",
-                      alignItems: "center",
-                      borderRadius: 8,
-                      backgroundColor: selected
-                        ? t.tint
-                        : pressed
-                          ? t.wash
-                          : "transparent",
-                    })}
-                  >
-                    <View
-                      style={{
-                        flex: 1,
-                        minWidth: 0,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 5,
-                      }}
-                    >
-                      <CompanyLogo symbol={ticker} size={20} />
-                      <Copy size={12} bold lines={1} localize={false}>
-                        {ticker}
-                      </Copy>
-                    </View>
-                    <View style={{ flex: 0.65, alignItems: "flex-end" }}>
-                      <Copy size={12} localize={false}>
-                        {number(data?.price)}
-                      </Copy>
-                    </View>
-                    <View style={{ flex: 0.65, alignItems: "flex-end" }}>
-                      <Copy
-                        size={12}
-                        localize={false}
-                        color={
-                          change == null
-                            ? t.secondary
-                            : change > 0
-                              ? t.chartUp
-                              : change < 0
-                                ? t.chartDown
-                                : t.secondary
-                        }
-                      >
-                        {change == null ? "—" : signedPercent(change)}
-                      </Copy>
-                    </View>
-                  </Pressable>
-                );
-              })}
+      <ScrollView
+        nestedScrollEnabled
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingVertical: 4 }}
+      >
+        {!!list.error && (
+          <View style={{ padding: 12 }}>
+            <Failure message={list.error} retry={list.refresh} />
           </View>
-        );
+        )}
+        {!!held.error && (
+          <View style={{ padding: 12 }}>
+            <Failure message={held.error} retry={held.refresh} />
+          </View>
+        )}
+        {!list.ready && !list.error && <RailLoading />}
+        {list.ready && !groups.length && !held.loading && (
+          <View style={{ padding: 20, alignItems: "center" }}>
+            <Copy size={13} muted>
+              还没有自选股
+            </Copy>
+          </View>
+        )}
+        {groups.map(([group, tickers]) => (
+          <View key={group}>
+            {group !== "pending" && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: !folded[group] }}
+                onPress={() =>
+                  setFolded({ ...folded, [group]: !folded[group] })
+                }
+                style={({ pressed }) => ({
+                  minHeight: 32,
+                  paddingLeft: 10,
+                  paddingRight: 12,
+                  alignItems: "center",
+                  flexDirection: "row",
+                  gap: 6,
+                  backgroundColor: pressed ? t.wash : "transparent",
+                })}
+              >
+                <SymbolView
+                  name={folded[group] ? "chevron.right" : "chevron.down"}
+                  size={9}
+                  tintColor={t.secondary}
+                />
+                <View style={{ flex: 1 }}>
+                  <Copy size={11} bold muted localize={false}>
+                    {group === "@holdings"
+                      ? text("我的持仓")
+                      : sectorLabel(group)[locale]}
+                  </Copy>
+                </View>
+                <Copy size={11} muted localize={false}>
+                  {tickers.length}
+                </Copy>
+              </Pressable>
+            )}
+            {!folded[group] &&
+              sorted(tickers).map((ticker) => (
+                <WatchlistRow
+                  key={ticker}
+                  symbol={ticker}
+                  quote={prices.data?.get(ticker)}
+                  active={ticker === symbol}
+                  showChange={showChange}
+                  onPress={() => onSelectSymbol(ticker)}
+                />
+              ))}
+          </View>
+        ))}
+        {!!prices.error && (
+          <View style={{ padding: 12 }}>
+            <Failure message={prices.error} retry={prices.refresh} />
+          </View>
+        )}
+        {!prices.error &&
+          !!prices.data &&
+          symbols.some((ticker) => !prices.data!.has(ticker)) && (
+            <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
+              <Copy size={12} muted>
+                部分报价暂不可用。
+              </Copy>
+            </View>
+          )}
+      </ScrollView>
+      <SymbolDetails symbol={symbol} />
+    </View>
+  );
+});
+
+function WatchlistRow({
+  symbol,
+  quote: data,
+  active,
+  showChange,
+  onPress,
+}: {
+  symbol: string;
+  quote: Quote | undefined;
+  active: boolean;
+  showChange: boolean;
+  onPress: () => void;
+}) {
+  const t = useTheme();
+  const text = useText();
+  const tone = useTone();
+  const [hover, setHover] = useState(false);
+  const live = latestQuote(data);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={text(`在图表中查看 ${symbol}`)}
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      onHoverIn={() => setHover(true)}
+      onHoverOut={() => setHover(false)}
+      style={({ pressed }) => ({
+        height: 32,
+        paddingHorizontal: 12,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        backgroundColor: active || hover || pressed ? t.wash : "transparent",
       })}
-      {visible < list.symbols.length && (
-        <Button
-          size="sm"
-          onPress={() => setVisible((count) => count + QUOTE_PAGE)}
-        >
-          加载更多
-        </Button>
+    >
+      {active && (
+        <View
+          style={{
+            position: "absolute",
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 2,
+            backgroundColor: t.accent,
+          }}
+        />
       )}
       <View
         style={{
-          borderTopWidth: 1,
-          borderColor: t.border,
-          gap: 5,
-          paddingTop: 8,
-          alignItems: "flex-start",
+          flex: 1,
+          minWidth: 0,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
         }}
       >
-        <Copy size={13} bold localize={false}>
+        <CompanyLogo symbol={symbol} size={20} />
+        <Copy size={13} bold lines={1} localize={false}>
           {symbol}
         </Copy>
-        <Copy size={12} localize={false}>
-          {`${number(chosen?.price)}${chosen?.changePercent != null ? ` · ${signedPercent(chosen.changePercent)}` : ""}`}
-        </Copy>
-        {chosen && (
-          <Copy size={11} muted>
-            {quoteSessionLabel(chosen)}
-          </Copy>
+        {live && live.session !== "regular" && (
+          <View
+            style={{
+              flexShrink: 1,
+              paddingHorizontal: 4,
+              borderRadius: 3,
+              backgroundColor: t.wash,
+            }}
+          >
+            <Copy size={9} muted lines={1}>
+              {shortSessionLabels[live.session]}
+            </Copy>
+          </View>
         )}
-        <Button
-          size="sm"
+      </View>
+      <Cell width={68}>
+        <Copy size={13} lines={1} localize={false}>
+          {live ? live.price.toFixed(2) : "—"}
+        </Copy>
+      </Cell>
+      {showChange && (
+        <Cell width={58}>
+          <Copy size={13} lines={1} localize={false} color={tone(live?.change)}>
+            {signedPrice(live?.change)}
+          </Copy>
+        </Cell>
+      )}
+      <Cell width={66}>
+        <Copy
+          size={13}
+          lines={1}
+          localize={false}
+          color={tone(live?.changePercent)}
+        >
+          {signedPercent(live?.changePercent)}
+        </Copy>
+      </Cell>
+    </Pressable>
+  );
+}
+
+function Cell({ width, children }: { width: number; children: ReactNode }) {
+  return <View style={{ width, alignItems: "flex-end" }}>{children}</View>;
+}
+
+/** The charted symbol's price and day statistics, pinned under the list. */
+function SymbolDetails({ symbol }: { symbol: string }) {
+  const t = useTheme();
+  const text = useText();
+  const tone = useTone();
+  // Its own request: the list can hold dozens of symbols, and this price should not wait.
+  const details = useResource(`chart-details:${symbol}`, (signal) =>
+    quote(symbol, signal),
+  );
+  useMarketPolling(details.refresh, 15_000);
+  const data = details.data;
+  const live = latestQuote(data);
+  const money = (value: number | null | undefined) =>
+    typeof value === "number" && Number.isFinite(value)
+      ? `$${value.toFixed(2)}`
+      : "—";
+  const stats = [
+    ["开盘", money(data?.open)],
+    ["昨收", money(data?.previous_close)],
+    ["最高", money(data?.day_high)],
+    ["最低", money(data?.day_low)],
+    ["成交量", shortNumber(data?.volume)],
+    ["市值", data?.market_cap ? `$${shortNumber(data.market_cap)}` : "—"],
+  ];
+  return (
+    <View
+      style={{
+        borderTopWidth: 1,
+        borderColor: t.border,
+        paddingHorizontal: 12,
+        paddingTop: 8,
+        paddingBottom: 12,
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <CompanyLogo symbol={symbol} size={20} />
+        <Copy size={14} bold localize={false}>
+          {symbol}
+        </Copy>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          {!!data?.name && (
+            <Copy size={12} muted lines={1} localize={false}>
+              {data.name}
+            </Copy>
+          )}
+        </View>
+        <RailButton
+          icon="arrow.up.right.square"
+          label={`打开 ${symbol} 行情页`}
           onPress={() =>
             router.push({ pathname: "/stock/[symbol]", params: { symbol } })
           }
-        >
-          股票详情
-        </Button>
+        />
       </View>
+      {details.error && !data ? (
+        <Failure message={details.error} retry={details.refresh} />
+      ) : (
+        <>
+          <View
+            style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              alignItems: "baseline",
+              columnGap: 8,
+            }}
+          >
+            <Copy size={24} bold localize={false}>
+              {live ? live.price.toFixed(2) : "—"}
+            </Copy>
+            <Copy size={11} muted localize={false}>
+              {data?.currency || "USD"}
+            </Copy>
+            <Copy size={14} bold localize={false} color={tone(live?.change)}>
+              {`${signedPrice(live?.change)}${live?.changePercent == null ? "" : ` (${signedPercent(live.changePercent)})`}`}
+            </Copy>
+            {live && (
+              <Copy size={11} muted>
+                {shortSessionLabels[live.session]}
+              </Copy>
+            )}
+          </View>
+          <View
+            style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              marginTop: 6,
+              marginHorizontal: -8,
+            }}
+          >
+            {stats.map(([label, value]) => (
+              <View
+                key={label}
+                style={{
+                  width: "50%",
+                  paddingHorizontal: 8,
+                  minHeight: 20,
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  gap: 8,
+                }}
+              >
+                <Copy size={12} muted localize={false}>
+                  {text(label)}
+                </Copy>
+                <Copy size={12} localize={false}>
+                  {value}
+                </Copy>
+              </View>
+            ))}
+          </View>
+        </>
+      )}
     </View>
   );
 }
 
-function ChartNews({ symbol }: { symbol: string }) {
+const ChartNews = memo(function ChartNews({ symbol }: { symbol: string }) {
   const t = useTheme();
   const { locale } = usePreferences();
   const articles = useResource(`chart-news:${symbol}`, (signal) =>
@@ -567,11 +940,22 @@ function ChartNews({ symbol }: { symbol: string }) {
   if (!articles.data) return <RailLoading />;
   if (!articles.data.articles.length) return <Copy muted>暂无新闻。</Copy>;
   return (
-    <View style={{ gap: 4 }}>
-      {articles.data.articles.map((item, index) => {
+    <View>
+      {articles.data.articles.slice(0, 20).map((item, index) => {
         const href = safeExternal(item.link);
         const headline =
           locale === "zh" ? item.title_zh || item.title : item.title;
+        const published = item.publish_time
+          ? new Date(item.publish_time * 1000).toLocaleString(
+              locale === "zh" ? "zh-CN" : "en-US",
+              {
+                month: "short",
+                day: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+              },
+            )
+          : "";
         return (
           <Pressable
             key={`${item.id ?? item.uuid ?? item.link}:${index}`}
@@ -581,31 +965,153 @@ function ChartNews({ symbol }: { symbol: string }) {
               if (href) void Linking.openURL(href).catch(() => {});
             }}
             style={({ pressed }) => ({
-              padding: 8,
-              gap: 4,
-              borderRadius: 12,
-              backgroundColor: pressed ? t.wash : "transparent",
+              paddingVertical: 8,
+              gap: 2,
+              borderTopWidth: index ? 1 : 0,
+              borderColor: t.border,
+              opacity: pressed ? 0.6 : 1,
             })}
           >
-            <Copy size={13} bold localize={false}>
+            <Copy size={12} muted lines={1} localize={false}>
+              {[item.publisher, published].filter(Boolean).join(" · ")}
+            </Copy>
+            <Copy size={14} bold lines={3} localize={false}>
               {headline}
             </Copy>
-            {!!item.publisher && (
-              <Copy size={11} muted localize={false}>
-                {item.publisher}
-              </Copy>
-            )}
           </Pressable>
         );
       })}
     </View>
   );
-}
+});
+
+/** The next report and the last eight, as the Web's compact EPS table. */
+const ChartEarnings = memo(function ChartEarnings({
+  symbol,
+}: {
+  symbol: string;
+}) {
+  const t = useTheme();
+  const text = useText();
+  const tone = useTone();
+  const { locale } = usePreferences();
+  const resource = useResource(`chart-earnings:${symbol}`, (signal) =>
+    apiRequest<EarningsData>(`/market/earnings/${encodeURIComponent(symbol)}`, {
+      signal,
+    }),
+  );
+  const [now] = useState(Date.now);
+  if (resource.error && !resource.data)
+    return <Failure message={resource.error} retry={resource.refresh} />;
+  if (!resource.data) return <RailLoading />;
+  const rows = earningsRows(resource.data);
+  // The source's own date for the next report, never a guess.
+  const upcoming = rows.find(
+    (row) => Date.parse(row.period) > now && !finite(row.actual),
+  );
+  const reported = rows
+    .filter((row) => finite(row.actual))
+    .reverse()
+    .slice(0, 8);
+  if (!upcoming && !reported.length)
+    return (
+      <Copy size={13} muted>
+        数据源暂无财报数据。
+      </Copy>
+    );
+  const eps = (value: number | null) =>
+    finite(value) ? value.toFixed(2) : "—";
+  const date = (value: string) => {
+    const [year, month, day] = value.slice(0, 10).split("-").map(Number);
+    return new Date(year, month - 1, day).toLocaleDateString(
+      locale === "zh" ? "zh-CN" : "en-US",
+      { year: "numeric", month: "short", day: "numeric" },
+    );
+  };
+  return (
+    <View style={{ gap: 8 }}>
+      {upcoming && (
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
+            columnGap: 8,
+          }}
+        >
+          <Copy size={13} muted>
+            下次财报
+          </Copy>
+          <Copy size={13} bold localize={false}>
+            {`${date(upcoming.period)}${finite(upcoming.estimate) ? `  ${text("预期 EPS")} ${eps(upcoming.estimate)}` : ""}`}
+          </Copy>
+        </View>
+      )}
+      {reported.length > 0 && (
+        <View>
+          <View style={{ flexDirection: "row", paddingBottom: 4 }}>
+            <View style={{ flex: 1.5 }}>
+              <Copy size={12} muted>
+                日期
+              </Copy>
+            </View>
+            {["预期", "实际", "超预期"].map((label) => (
+              <View key={label} style={{ flex: 1, alignItems: "flex-end" }}>
+                <Copy size={12} muted>
+                  {label}
+                </Copy>
+              </View>
+            ))}
+          </View>
+          {reported.map((row) => (
+            <View
+              key={row.period}
+              style={{
+                flexDirection: "row",
+                paddingVertical: 6,
+                borderTopWidth: 1,
+                borderColor: t.border,
+              }}
+            >
+              <View style={{ flex: 1.5 }}>
+                <Copy size={13} lines={1} localize={false}>
+                  {date(row.period)}
+                </Copy>
+              </View>
+              <View style={{ flex: 1, alignItems: "flex-end" }}>
+                <Copy size={13} muted localize={false}>
+                  {eps(row.estimate)}
+                </Copy>
+              </View>
+              <View style={{ flex: 1, alignItems: "flex-end" }}>
+                <Copy size={13} bold localize={false}>
+                  {eps(row.actual)}
+                </Copy>
+              </View>
+              <View style={{ flex: 1, alignItems: "flex-end" }}>
+                <Copy size={13} localize={false} color={tone(row.surprise)}>
+                  {signedPercent(row.surprise)}
+                </Copy>
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
+      <Copy size={12} muted>
+        EPS 来源：Yahoo Finance
+      </Copy>
+    </View>
+  );
+});
 
 function RailLoading() {
   return (
     <LoadingStatus>
-      <Skeleton height={40} />
+      <View style={{ padding: 12, gap: 10 }}>
+        <Skeleton height={20} />
+        <Skeleton height={20} />
+        <Skeleton height={20} />
+      </View>
     </LoadingStatus>
   );
 }

@@ -1,3 +1,8 @@
+import {
+  THEME_PALETTES,
+  type PaletteMode,
+  type ThemePalette,
+} from "./themePalettes";
 // Native adapter of kolvex-frontend-web-nextjs/app/globals.css.
 // Keep semantic roles distinct; tests/theme-parity.test.ts checks the source contract.
 // These sector tokens have the same values in both Web themes.
@@ -33,8 +38,10 @@ export const palette = {
     compare: "#2A78D6",
     chartSeries: {
       ...chartSectors,
+      "compare-1": "rgb(42,120,214)",
       "compare-2": "rgb(237,161,0)",
       "compare-3": "rgb(232,123,164)",
+      "compare-4": "rgb(98,80,214)",
       "compare-5": "rgb(27,175,122)",
       "compare-6": "rgb(235,104,52)",
     },
@@ -45,6 +52,8 @@ export const palette = {
     washStrong: "rgba(15,23,42,0.14)",
     field: "rgba(15,23,42,0.06)",
     onBrand: "#000000",
+    // A switched-on switch's knob (Web --primary-foreground).
+    knob: "#FFFFFF",
     // Selected segment: the Web's glass thumb, a near-white pill with near-black text in both modes.
     thumb: "rgba(255,255,255,0.97)",
     onThumb: "#111111",
@@ -67,8 +76,10 @@ export const palette = {
     compare: "#3987E5",
     chartSeries: {
       ...chartSectors,
+      "compare-1": "rgb(57,135,229)",
       "compare-2": "rgb(201,133,0)",
       "compare-3": "rgb(213,81,129)",
+      "compare-4": "rgb(144,133,233)",
       "compare-5": "rgb(25,158,112)",
       "compare-6": "rgb(217,89,38)",
     },
@@ -78,8 +89,165 @@ export const palette = {
     washStrong: "rgba(255,255,255,0.14)",
     field: "rgba(255,255,255,0.06)",
     onBrand: "#000000",
+    // A switched-on switch's knob (Web --primary-foreground).
+    knob: "#FFFFFF",
     // Selected segment: the Web's glass thumb, a near-white pill with near-black text in both modes.
     thumb: "rgba(255,255,255,0.97)",
     onThumb: "#111111",
   },
 } as const;
+
+type Widen<T> = T extends string
+  ? string
+  : T extends boolean
+    ? boolean
+    : { [K in keyof T]: Widen<T[K]> };
+/** The colours a screen reads from useTheme. */
+export type Theme = Widen<(typeof palette)["light"]> & {
+  /** The colour palette in effect; the backdrop and share links follow it. */
+  palette: ThemePalette;
+};
+
+/**
+ * The Web's `[data-light-palette]` / `[data-dark-palette]` blocks. They recolour brand,
+ * surfaces and controls; market direction colours never change. `brand` is the Web's solid
+ * fill (--button-primary) here, so `onBrand` (--primary-foreground) always reads on it.
+ */
+export const paletteOverrides: Record<
+  PaletteMode,
+  Record<
+    Exclude<ThemePalette, "green">,
+    Partial<Widen<(typeof palette)["light"]>>
+  >
+> = {
+  light: {
+    mono: {
+      background: "#FAFAFA",
+      border: "#E4E5E7",
+      brand: "#1E2022",
+      onBrand: "#FFFFFF",
+      knob: "#FFFFFF",
+      tint: "#F2F3F4",
+    },
+    sunrise: {
+      background: "#FCFAF7",
+      border: "#EEE4DC",
+      brand: "#B23E24",
+      onBrand: "#FFFFFF",
+      knob: "#FFFFFF",
+      tint: "#F8F2ED",
+    },
+    red: {
+      background: "#FCFAFA",
+      border: "#EEE3E3",
+      brand: "#C8242C",
+      onBrand: "#FFFFFF",
+      knob: "#FFFFFF",
+      tint: "#F8F1F1",
+    },
+    deepsea: {
+      background: "#F8FBFC",
+      border: "#DEE9EF",
+      brand: "#026A98",
+      onBrand: "#FFFFFF",
+      knob: "#FFFFFF",
+      tint: "#EFF6FA",
+    },
+    slate: {
+      background: "#F8F9FB",
+      border: "#E2E6EC",
+      brand: "#4F6687",
+      onBrand: "#FFFFFF",
+      knob: "#FFFFFF",
+      tint: "#F1F3F6",
+    },
+  },
+  dark: {
+    mono: {
+      background: "#000000",
+      surface: "#0E0E0E",
+      border: "#2C2C2C",
+      brand: "#F5F5F5",
+      onBrand: "#0A0A0A",
+      knob: "#0A0A0A",
+      tint: "#1E1E1E",
+    },
+    sunrise: {
+      background: "#0B0507",
+      surface: "#160F0F",
+      border: "#382B28",
+      brand: "#B23E24",
+      onBrand: "#FFFFFF",
+      knob: "#FFFFFF",
+      tint: "#241B19",
+    },
+    red: {
+      background: "#070304",
+      surface: "#120D0E",
+      border: "#342829",
+      brand: "#C8242C",
+      onBrand: "#FFFFFF",
+      knob: "#FFFFFF",
+      tint: "#201819",
+    },
+    deepsea: {
+      background: "#020617",
+      surface: "#0A1022",
+      border: "#212B44",
+      brand: "#0369A1",
+      onBrand: "#FFFFFF",
+      knob: "#FFFFFF",
+      tint: "#151D33",
+    },
+    slate: {
+      background: "#06080C",
+      surface: "#0F1116",
+      border: "#292D36",
+      brand: "#4F6687",
+      onBrand: "#FFFFFF",
+      knob: "#FFFFFF",
+      tint: "#1B1E25",
+    },
+  },
+};
+
+/** The settings swatches (Web .palette-swatch): one solid dot of each palette's colour. */
+export const paletteSwatches: Record<
+  PaletteMode,
+  Record<ThemePalette, string>
+> = {
+  light: {
+    green: "#15803D",
+    mono: "#1E2022",
+    sunrise: "#FF7A45",
+    red: "#E5484D",
+    deepsea: "#0EA5E9",
+    slate: "#6F86A8",
+  },
+  dark: {
+    green: "#00C805",
+    mono: "#F5F5F5",
+    sunrise: "#FF8A5C",
+    red: "#F23645",
+    deepsea: "#0EA5E9",
+    slate: "#8FA8C8",
+  },
+};
+
+function themes(mode: PaletteMode) {
+  return Object.fromEntries(
+    THEME_PALETTES[mode].map((id) => [
+      id,
+      {
+        ...palette[mode],
+        ...(id === "green" ? {} : paletteOverrides[mode][id]),
+        palette: id,
+      },
+    ]),
+  ) as Record<ThemePalette, Theme>;
+}
+/** Every theme, built once so a screen always gets the same object for the same choice. */
+export const themesByPalette = {
+  light: themes("light"),
+  dark: themes("dark"),
+};

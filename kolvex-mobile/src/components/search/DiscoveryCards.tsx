@@ -12,7 +12,7 @@ import { Copy, Failure, Glass, Skeleton, phone } from "../UI";
 export type Pick = {
   key: string;
   title: string;
-  detail: string;
+  detail: ReactNode;
   onPress: () => void;
 };
 

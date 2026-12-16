@@ -10,6 +10,7 @@ import {
 } from "../lib/marketRisk";
 import { useTheme } from "../lib/theme";
 import { useResource } from "../lib/useResource";
+import { RailHeading } from "./MarketWatchlist";
 import { Button, Copy, Glass, Skeleton, styles } from "./UI";
 
 export function MarketRiskCard({ revision }: { revision: number }) {
@@ -45,14 +46,11 @@ export function MarketRiskCard({ revision }: { revision: number }) {
       : null;
   return (
     <View style={{ gap: 12 }}>
-      <View style={[styles.row, { minHeight: 36 }]}>
-        <Copy size={18} bold>
-          市场风险指标
-        </Copy>
-        <Button size="sm" onPress={() => router.push("/market-risk")}>
-          查看详情
-        </Button>
-      </View>
+      <RailHeading
+        title="市场风险指标"
+        label="查看市场风险"
+        onPress={() => router.push("/market-risk")}
+      />
       <Glass clear style={{ padding: 16, gap: 12 }}>
         {r.loading && !data ? (
           <View style={{ gap: 12 }}>
