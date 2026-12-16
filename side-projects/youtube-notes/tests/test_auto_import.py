@@ -1,24 +1,39 @@
+import io
 import json
 from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import auto_import  # noqa: E402
 
 
 class FakeClient:
-    def __init__(self, gone_on=None):
+    def __init__(self, gone_on=None, results=()):
         self.calls = []
         self.gone_on = gone_on
+        self.results = list(results)  # Answers to /videos submits and polls, in order.
 
-    def post(self, path, body, timeout=60):
+    def answer(self):
+        result = self.results.pop(0)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    def get(self, path):
+        self.calls.append((path, None))
+        return self.answer()
+
+    def post(self, path, body):
         self.calls.append((path, body))
         if self.gone_on and path.endswith(self.gone_on):
             raise auto_import.RunGone('run_not_running')
         if path.endswith('/videos'):
+            if self.results:
+                return self.answer()
             return {'status': 'imported', 'tickers': ['NVDA']}
         return {}
 
@@ -89,6 +104,52 @@ class ProcessTests(unittest.TestCase):
     def test_stops_quietly_when_backend_ended_run(self):
         client, _ = self.run_process([video('aaaaaaaaaaa', output_dir=self.folder)], client=FakeClient(gone_on='/videos'))
         self.assertFalse([path for path, _ in client.calls if path.endswith('/finish')])
+
+
+    def test_waits_for_background_analysis_through_a_deploy(self):
+        down = auto_import.Unavailable('502')
+        client = FakeClient(results=[down, {'status': 'processing'}, down, {'status': 'processing'},
+                                     {'status': 'imported', 'tickers': ['NVDA']}])
+        with patch.object(auto_import.time, 'sleep'):
+            self.run_process([video('aaaaaaaaaaa', output_dir=self.folder)], client=client)
+        self.assertEqual(client.results, [])
+        self.assertIn(('runs/r1/videos/aaaaaaaaaaa', None), client.calls)
+        self.assertEqual(client.calls[-1], ('runs/r1/finish', {'transcript_failures': []}))
+
+    def test_interrupted_video_does_not_stop_the_rest(self):
+        client = FakeClient(results=[{'status': 'processing'}, {'status': 'interrupted'}, {'status': 'imported'}])
+        with patch.object(auto_import.time, 'sleep'):
+            self.run_process([video('aaaaaaaaaaa', output_dir=self.folder),
+                              video('bbbbbbbbbbb', output_dir=self.folder)], client=client)
+        submitted = [body['video_id'] for path, body in client.calls if path.endswith('/videos')]
+        self.assertEqual(submitted, ['aaaaaaaaaaa', 'bbbbbbbbbbb'])
+        failure, = client.calls[-1][1]['transcript_failures']
+        self.assertEqual((failure['video_id'], failure['status']), ('aaaaaaaaaaa', 'failed'))
+
+
+class ClientTests(unittest.TestCase):
+    def error_for(self, error):
+        with patch.object(auto_import, 'urlopen', side_effect=error):
+            try:
+                auto_import.Client('https://api.test', 't').get('runs/r1/videos/aaaaaaaaaaa')
+            except Exception as raised:
+                return type(raised)
+
+    def test_only_gateway_and_network_errors_are_retryable(self):
+        def http(code):
+            return HTTPError('https://api.test', code, '', {}, io.BytesIO(b'{}'))
+        self.assertIs(self.error_for(http(502)), auto_import.Unavailable)
+        self.assertIs(self.error_for(ConnectionResetError()), auto_import.Unavailable)
+        self.assertIs(self.error_for(http(500)), RuntimeError)
+        self.assertIs(self.error_for(http(409)), auto_import.RunGone)
+
+    def test_gives_up_when_backend_stays_down(self):
+        call = Mock(side_effect=auto_import.Unavailable('502'))
+        with patch.object(auto_import.time, 'sleep'), \
+             patch.object(auto_import.time, 'monotonic', side_effect=[0, 10, 301]):
+            with self.assertRaises(auto_import.Unavailable):
+                auto_import.retrying(call)
+        self.assertEqual(call.call_count, 2)
 
 
 class CookieTests(unittest.TestCase):

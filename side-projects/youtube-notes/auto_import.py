@@ -6,8 +6,9 @@ Polls the Kolvex backend once a minute. When a run is waiting (an admin clicked
 
 1. lists the website's untracked videos (same as ``./start.sh batch untracked``),
 2. fetches their transcripts locally (same as ``batch run --transcript-only``),
-3. posts each transcript to the backend, which analyzes it with DeepSeek and
-   imports the opinions. The DeepSeek key stays on the backend.
+3. posts each transcript to the backend, which analyzes it with DeepSeek in the
+   background and imports the opinions, and polls until that video is finished.
+   The DeepSeek key stays on the backend.
 
 Configuration comes from the environment or ``.env.worker`` next to this file:
 KOLVEX_API_URL (backend origin, e.g. https://api.example.com) and
@@ -21,7 +22,7 @@ import socket
 import sys
 import threading
 import time
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from batch import discover_untracked, run_batch
@@ -30,13 +31,21 @@ from pipeline import DEFAULT_MODEL
 ROOT = Path(__file__).parent
 MANIFEST = ROOT / 'batches/kolvex-untracked.json'
 OUTPUT = ROOT / 'output'
-VERSION = '1'
+VERSION = '2'
 POLL_SECONDS = 60
 HEARTBEAT_SECONDS = 60
+RESULT_POLL_SECONDS = 5
+# Each backend deploy drops connections and answers 502 for a moment; keep trying this long.
+RETRY_FOR_SECONDS = 300
+RETRY_EVERY_SECONDS = 10
 
 
 class RunGone(Exception):
     """The backend no longer considers this run active (finished, failed as stale, or deleted)."""
+
+
+class Unavailable(RuntimeError):
+    """The backend could not be reached or its gateway answered for it, e.g. during a deploy."""
 
 
 def log(message):
@@ -67,8 +76,15 @@ class Client:
         self.base = base_url + '/api/v1/youtube-auto-import/worker/'
         self.token = token
 
-    def post(self, path, body, timeout=60):
-        request = Request(self.base + path, data=json.dumps(body, ensure_ascii=False).encode(), method='POST',
+    def get(self, path):
+        return self._request('GET', path)
+
+    def post(self, path, body):
+        return self._request('POST', path, body)
+
+    def _request(self, method, path, body=None, timeout=60):
+        data = None if body is None else json.dumps(body, ensure_ascii=False).encode()
+        request = Request(self.base + path, data=data, method=method,
                           headers={'Content-Type': 'application/json', 'X-Worker-Token': self.token,
                                    'User-Agent': 'Kolvex-youtube-worker/' + VERSION})
         try:
@@ -82,7 +98,36 @@ class Client:
                 pass
             if error.code in (404, 409) and path.startswith('runs/'):
                 raise RunGone(detail or str(error.code)) from error
-            raise RuntimeError(f'Kolvex 接口 {path} 返回 {error.code} {detail}'.strip()) from error
+            kind = Unavailable if error.code in (502, 503, 504) else RuntimeError
+            raise kind(f'Kolvex 接口 {path} 返回 {error.code} {detail}'.strip()) from error
+        except OSError as error:  # URLError, timeouts and dropped connections
+            raise Unavailable(f'Kolvex 接口 {path} 无法连接：{error}') from error
+
+
+def retrying(call, *args):
+    """Repeat a call that is safe to repeat until the backend is reachable again."""
+    deadline = time.monotonic() + RETRY_FOR_SECONDS
+    while True:
+        try:
+            return call(*args)
+        except Unavailable as error:
+            if time.monotonic() >= deadline:
+                raise
+            log(f'{error}，{RETRY_EVERY_SECONDS} 秒后重试')
+            time.sleep(RETRY_EVERY_SECONDS)
+
+
+def analyze(client, run_id, body):
+    """Submit one transcript and wait for its result.
+
+    Submitting is safe to repeat: the backend does not analyze a video twice at the same time,
+    nor again once it was imported in this run.
+    """
+    result = retrying(client.post, f'runs/{run_id}/videos', body)
+    while result.get('status') == 'processing':
+        time.sleep(RESULT_POLL_SECONDS)
+        result = retrying(client.get, f'runs/{run_id}/videos/{body["video_id"]}')
+    return result
 
 
 def transcript_text(output_dir):
@@ -135,7 +180,7 @@ def process(client, run):
         manifest = discover_untracked(MANIFEST)
         log(f'网站未追踪视频 {len(manifest["videos"])} 个')
         state.update(stage='transcribe', total=len(manifest['videos']))
-        client.post(f'runs/{run_id}/heartbeat', state)
+        retrying(client.post, f'runs/{run_id}/heartbeat', state)
         if manifest['videos']:
             # Retry earlier failures too: a daily run should pick up videos that failed yesterday.
             manifest, _ = run_batch(MANIFEST, OUTPUT, DEFAULT_MODEL, transcript_only=True, retry_failed=True)
@@ -146,7 +191,7 @@ def process(client, run):
                 log(f'{item["id"]} 暂不处理：{item.get("error")}')
         pending = [item for item in manifest['videos'] if item['id'] not in imported and item.get('status') != 'waiting']
         state.update(stage='analyze', done=0, total=len(pending), current=None)
-        client.post(f'runs/{run_id}/heartbeat', state)
+        retrying(client.post, f'runs/{run_id}/heartbeat', state)
         for index, item in enumerate(pending):
             text, meta = transcript_text(item.get('output_dir')) if item.get('status') == 'done' else ('', {})
             if not text:
@@ -161,18 +206,21 @@ def process(client, run):
                 'channel_handle': meta.get('channel_handle'), 'channel_url': item.get('channel_url') or meta.get('channel_url'),
                 'transcript': text,
             }
-            # DeepSeek reasoning on a long transcript can take several minutes.
-            result = client.post(f'runs/{run_id}/videos', body, timeout=900)
+            result = analyze(client, run_id, body)
+            if result.get('status') == 'interrupted':
+                # A deploy replaced the backend mid-analysis. Go on; the next run retries this video.
+                failures.append({'video_id': item['id'], 'title': item.get('title'), 'channel_title': item.get('channel'),
+                                 'status': 'failed', 'error': '后端重启，分析中断；下次运行会重新处理。'})
             log(f'{item["id"]} {result.get("status")} {result.get("tickers") or result.get("error") or ""}')
         stop.set()
-        client.post(f'runs/{run_id}/finish', {'transcript_failures': failures})
+        retrying(client.post, f'runs/{run_id}/finish', {'transcript_failures': failures})
         log(f'运行 {run_id} 结束')
     except RunGone as gone:
         log(f'运行 {run_id} 已在后台结束：{gone}')
     except Exception as error:
         log(f'运行 {run_id} 失败：{error}')
         try:
-            client.post(f'runs/{run_id}/finish', {'error': str(error)[:1000]})
+            retrying(client.post, f'runs/{run_id}/finish', {'error': str(error)[:1000]})
         except Exception as report:
             log(f'无法上报失败：{report}')
     finally:
@@ -192,7 +240,7 @@ def main(argv=None):
             if run:
                 process(client, run)
                 continue  # Check again right away in case another run was queued meanwhile.
-        except (URLError, RuntimeError, OSError) as error:
+        except (RuntimeError, OSError) as error:
             log(f'无法连接 Kolvex：{error}')
         if args.once:
             return 0

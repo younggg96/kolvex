@@ -162,6 +162,80 @@ class ImportVideoTests(unittest.TestCase):
         opinions.upload_import.assert_not_awaited()
 
 
+class BackgroundImportTests(unittest.IsolatedAsyncioTestCase):
+    """A request may not outlive Railway's 5-minute limit, so the analysis runs behind it."""
+
+    def setUp(self):
+        self.run_row = {"id": "r", "status": "running", "videos": []}
+        self.store = FakeStore(self.run_row)
+        self.store.append_video = lambda run, result, now: self.run_row["videos"].append(result)
+        self.opinions = Mock()
+        self.opinions.upload_import = AsyncMock(return_value={"videos": [{"tickers": ["NVDA"]}]})
+        self.release = asyncio.Event()
+        self.calls = 0
+
+        async def slow_analysis(*args):
+            self.calls += 1
+            await self.release.wait()
+            return {"summary": "s", "opinions": []}
+
+        patcher = patch.object(auto, "analyze_transcript", slow_analysis)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(auto._video_jobs.clear)
+
+    def submit(self):
+        return auto.start_video_import(self.store, self.opinions, self.run_row, VIDEO, "字幕" * 20)
+
+    async def result(self):
+        return await auto.video_import_result(self.store, "r", VIDEO["video_id"])
+
+    async def finish_job(self):
+        task = auto._video_jobs[("r", VIDEO["video_id"])]
+        self.release.set()
+        await task
+        await asyncio.sleep(0)
+
+    async def test_returns_before_analysis_finishes_then_reports_result(self):
+        self.assertEqual(self.submit()["status"], "processing")
+        self.assertEqual((await self.result())["status"], "processing")
+        await self.finish_job()
+        result = await self.result()
+        self.assertEqual((result["status"], result["tickers"]), ("imported", ["NVDA"]))
+        self.assertEqual(auto._video_jobs, {})
+
+    async def test_resubmitting_does_not_pay_for_a_second_analysis(self):
+        self.submit()
+        await asyncio.sleep(0)
+        self.assertEqual(self.submit()["status"], "processing")
+        await self.finish_job()
+        self.assertEqual(self.submit()["status"], "imported")
+        self.assertEqual(self.calls, 1)
+
+    async def test_result_lost_in_a_restart_is_interrupted(self):
+        self.assertEqual((await self.result())["status"], "interrupted")
+        self.assertIsNone(await auto.video_import_result(self.store, "other", VIDEO["video_id"]))
+
+    async def test_analysis_that_never_ends_is_given_up(self):
+        with patch.object(auto, "ANALYSIS_TIMEOUT_SECONDS", 0.01):
+            result = await auto.import_video(
+                self.store, self.opinions, self.run_row, VIDEO, "字幕" * 20
+            )
+        self.assertEqual(result["status"], "failed")
+        self.assertIn("已放弃", result["error"])
+
+
+class AppendVideoTests(unittest.TestCase):
+    def test_keeps_results_recorded_since_the_video_was_submitted(self):
+        store = auto.YouTubeAutoImportStore(Mock())
+        store.get_run = Mock(return_value={"id": "r", "videos": [{"video_id": "a"}]})
+        store._update = Mock()
+        store.append_video({"id": "r", "videos": []}, {"video_id": "b"}, utc("2026-12-16T09:00:00"))
+        self.assertEqual(
+            store._update.call_args.args[1]["videos"], [{"video_id": "a"}, {"video_id": "b"}]
+        )
+
+
 class PublicationFallbackTests(unittest.TestCase):
     def correct(self, verified, known):
         from app.services import youtube_stock_opinions as opinions_module
@@ -208,6 +282,14 @@ class FinishTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "partial")
         self.assertEqual(result["videos"][1]["status"], "transcript_failed")
+
+    def test_interrupted_analysis_is_not_labelled_a_transcript_failure(self):
+        result = self.finish(
+            [{"video_id": "a", "status": "imported"}],
+            failures=[{"video_id": "b", "status": "failed", "error": "后端重启"}],
+        )
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(result["videos"][1]["status"], "failed")
 
     def test_empty_run_succeeds_and_worker_error_fails(self):
         self.assertEqual(self.finish([])["status"], "succeeded")
@@ -258,6 +340,24 @@ class RouteTests(unittest.TestCase):
             response = self.client.get("/admin/youtube-auto-import/status")
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["detail"], "tables_missing")
+
+    def test_video_submit_returns_at_once_and_result_is_polled(self):
+        headers = {"X-Worker-Token": "secret-token"}
+        path = "/youtube-auto-import/worker/runs/run-1/videos"
+        processing = {"video_id": VIDEO["video_id"], "status": "processing"}
+        with patch.object(auto, "start_video_import", return_value=processing):
+            response = self.client.post(
+                path, json={**VIDEO, "transcript": "字幕" * 20}, headers=headers
+            )
+        self.assertEqual((response.status_code, response.json()), (202, processing))
+
+        result_path = f"{path}/{VIDEO['video_id']}"
+        self.assertEqual(self.client.get(result_path).status_code, 401)
+        self.assertEqual(
+            self.client.get(result_path, headers=headers).json()["status"], "interrupted"
+        )
+        missing = result_path.replace("run-1", "run-2")
+        self.assertEqual(self.client.get(missing, headers=headers).status_code, 404)
 
     def test_video_upload_rejects_finished_run(self):
         self.store.run["status"] = "succeeded"

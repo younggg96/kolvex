@@ -144,7 +144,7 @@ export default function AdvancedSidePanels({
               collapsed={layout.collapsed.includes(id)}
               grow={id !== "earnings"}
               flush={id === "watchlist"}
-              action={id === "watchlist" ? <WatchlistButton ticker={symbol} /> : null}
+              action={id === "watchlist" ? <WatchlistButton ticker={symbol} bare /> : null}
               onToggle={() => update((current) => toggleSidePanelCollapsed(current, id))}
               onClose={() => update((current) => toggleSidePanel(current, id))}
             >
@@ -1173,7 +1173,7 @@ export function MobileChartSheet({
                 </h2>
                 {panel === "watchlist" && (
                   <div className="[&_button]:h-9 [&_button]:min-h-9 [&_button]:w-9 [&_button]:min-w-9">
-                    <WatchlistButton ticker={symbol} />
+                    <WatchlistButton ticker={symbol} bare />
                   </div>
                 )}
                 <Button

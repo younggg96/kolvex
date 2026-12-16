@@ -2,9 +2,9 @@
 
 import asyncio
 import hmac
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Path, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.dependencies.auth import verify_admin
@@ -96,18 +96,20 @@ class VideoBody(BaseModel):
     transcript: str = Field(min_length=20, max_length=400_000)
 
 
-class TranscriptFailure(BaseModel):
+class WorkerFailure(BaseModel):
     model_config = ConfigDict(extra="ignore")
     video_id: str = Field(pattern=r"^[A-Za-z0-9_-]{11}$")
     title: Optional[str] = Field(default=None, max_length=500)
     channel_title: Optional[str] = Field(default=None, max_length=200)
     error: Optional[str] = Field(default=None, max_length=500)
+    # "failed": the transcript was fine but its analysis was interrupted.
+    status: Literal["transcript_failed", "failed"] = "transcript_failed"
 
 
 class FinishBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     error: Optional[str] = Field(default=None, max_length=1000)
-    transcript_failures: List[TranscriptFailure] = Field(default_factory=list, max_length=500)
+    transcript_failures: List[WorkerFailure] = Field(default_factory=list, max_length=500)
 
 
 async def _running_run(store: auto.YouTubeAutoImportStore, run_id: str) -> Dict[str, Any]:
@@ -136,16 +138,33 @@ async def heartbeat(
     return {"ok": True}
 
 
-@worker_router.post("/runs/{run_id}/videos", dependencies=[Depends(verify_worker)])
-async def import_video(
+@worker_router.post(
+    "/runs/{run_id}/videos",
+    dependencies=[Depends(verify_worker)],
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def submit_video(
     run_id: str,
     body: VideoBody,
     store: auto.YouTubeAutoImportStore = Depends(get_store),
     opinions: YouTubeStockOpinionService = Depends(get_opinions),
 ) -> Dict[str, Any]:
+    """Start the analysis and return at once; the worker polls the route below for the result."""
     run = await _running_run(store, run_id)
     video = body.model_dump(exclude={"transcript"})
-    return await auto.import_video(store, opinions, run, video, body.transcript)
+    return auto.start_video_import(store, opinions, run, video, body.transcript)
+
+
+@worker_router.get("/runs/{run_id}/videos/{video_id}", dependencies=[Depends(verify_worker)])
+async def video_result(
+    run_id: str,
+    video_id: str = Path(pattern=r"^[A-Za-z0-9_-]{11}$"),
+    store: auto.YouTubeAutoImportStore = Depends(get_store),
+) -> Dict[str, Any]:
+    result = await auto.video_import_result(store, run_id, video_id)
+    if result is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "run_not_found")
+    return result
 
 
 @worker_router.post("/runs/{run_id}/finish", dependencies=[Depends(verify_worker)])

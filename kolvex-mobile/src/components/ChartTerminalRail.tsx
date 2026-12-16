@@ -1,5 +1,4 @@
 import { router } from "expo-router";
-import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { memo, useState, type ReactNode } from "react";
 import { Linking, Pressable, ScrollView, View } from "react-native";
 import { quote } from "../lib/api";
@@ -32,14 +31,15 @@ import { usePreferences } from "../state/Preferences";
 import { useWatchlist } from "../state/Watchlist";
 import { CompanyLogo } from "./CompanyLogo";
 import { Popover } from "./DesktopControls";
+import { LineIcon, type LineIconName } from "./LineIcon";
 import { Copy, Failure, LoadingStatus, Skeleton } from "./UI";
 
 const PANELS: {
   id: SidePanelId;
   label: string;
-  icon: SymbolViewProps["name"];
+  icon: LineIconName;
 }[] = [
-  { id: "watchlist", label: "自选", icon: "list.bullet" },
+  { id: "watchlist", label: "自选", icon: "list" },
   { id: "ai", label: "AI 分析", icon: "sparkles" },
   { id: "news", label: "新闻", icon: "newspaper" },
   { id: "earnings", label: "财报", icon: "calendar" },
@@ -177,7 +177,7 @@ export function ChartTerminalRail({
               <RailButton
                 icon={icon}
                 label={label}
-                size={34}
+                size={36}
                 selected={selected}
                 onPress={() => update(toggleSidePanel(layout, id))}
               />
@@ -186,12 +186,12 @@ export function ChartTerminalRail({
                   pointerEvents="none"
                   style={{
                     position: "absolute",
-                    right: -5,
-                    top: 5,
+                    right: -4,
+                    top: 6,
                     width: 2,
                     height: 24,
                     borderRadius: 1,
-                    backgroundColor: t.accent,
+                    backgroundColor: t.primary,
                   }}
                 />
               )}
@@ -211,9 +211,9 @@ export function ChartTerminalRail({
           width={240}
           trigger={(show) => (
             <RailButton
-              icon="rectangle.leadinghalf.inset.filled"
+              icon="panels"
               label="排列面板"
-              size={34}
+              size={36}
               onPress={show}
             />
           )}
@@ -255,23 +255,32 @@ function ArrangeMenu({
                 backgroundColor: pressed ? t.wash : "transparent",
               })}
             >
-              <SymbolView
-                name={shown ? "checkmark.square.fill" : "square"}
-                size={16}
-                tintColor={shown ? t.accent : t.secondary}
-              />
+              <View
+                style={{
+                  width: 16,
+                  height: 16,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: 4,
+                  borderWidth: 1,
+                  borderColor: shown ? t.brand : t.border,
+                  backgroundColor: shown ? t.brand : "transparent",
+                }}
+              >
+                {shown && <LineIcon name="check" size={12} color={t.onBrand} />}
+              </View>
               <Copy size={14}>{label}</Copy>
             </Pressable>
             {shown && (
               <>
                 <RailButton
-                  icon="arrow.up"
+                  icon="arrowUp"
                   label="上移"
                   disabled={index === 0}
                   onPress={() => onChange(moveSidePanel(layout, id, -1))}
                 />
                 <RailButton
-                  icon="arrow.down"
+                  icon="arrowDown"
                   label="下移"
                   disabled={index === layout.open.length - 1}
                   onPress={() => onChange(moveSidePanel(layout, id, 1))}
@@ -346,17 +355,17 @@ function SidePanel({
             backgroundColor: pressed ? t.wash : "transparent",
           })}
         >
-          <SymbolView
-            name={expanded ? "chevron.down" : "chevron.right"}
-            size={10}
-            tintColor={t.secondary}
+          <LineIcon
+            name={expanded ? "chevronDown" : "chevronRight"}
+            size={14}
+            color={t.secondary}
           />
           <Copy size={13} bold>
             {title}
           </Copy>
         </Pressable>
         {action}
-        <RailButton icon="xmark" label="关闭面板" onPress={onClose} />
+        <RailButton icon="close" label="关闭面板" onPress={onClose} />
       </View>
       <View
         style={{
@@ -378,7 +387,7 @@ const WatchButton = memo(function WatchButton({ symbol }: { symbol: string }) {
   const saved = list.symbols.includes(symbol);
   return (
     <RailButton
-      icon={saved ? "star.fill" : "star"}
+      icon={saved ? "starFilled" : "star"}
       label={saved ? `将 ${symbol} 移出自选股` : `将 ${symbol} 加入自选股`}
       strong={saved}
       disabled={!list.ready || list.pending}
@@ -386,6 +395,9 @@ const WatchButton = memo(function WatchButton({ symbol }: { symbol: string }) {
     />
   );
 });
+
+/** The Web's `bg-primary/10` behind a selected icon or row. */
+const selectedFill = (primary: string) => `${primary}1A`;
 
 function RailButton({
   icon,
@@ -396,7 +408,7 @@ function RailButton({
   strong,
   disabled,
 }: {
-  icon: SymbolViewProps["name"];
+  icon: LineIconName;
   label: string;
   onPress: () => void;
   size?: number;
@@ -420,17 +432,23 @@ function RailButton({
       style={({ pressed }) => ({
         width: size,
         height: size,
-        borderRadius: 8,
+        borderRadius: 6,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: selected || hover || pressed ? t.wash : "transparent",
+        backgroundColor: selected
+          ? selectedFill(t.primary)
+          : pressed
+            ? t.wash
+            : hover
+              ? t.field
+              : "transparent",
         opacity: disabled ? 0.4 : 1,
       })}
     >
-      <SymbolView
+      <LineIcon
         name={icon}
-        size={size > 30 ? 16 : 12}
-        tintColor={selected ? t.accent : strong ? t.text : t.secondary}
+        size={size > 30 ? 18 : 14}
+        color={selected ? t.primary : strong || hover ? t.text : t.secondary}
       />
     </Pressable>
   );
@@ -605,10 +623,10 @@ const ChartWatchlist = memo(function ChartWatchlist({
                   {column.label}
                 </Copy>
                 {active && (
-                  <SymbolView
-                    name={sort.direction === 1 ? "arrow.up" : "arrow.down"}
-                    size={9}
-                    tintColor={t.text}
+                  <LineIcon
+                    name={sort.direction === 1 ? "arrowUp" : "arrowDown"}
+                    size={12}
+                    color={t.text}
                   />
                 )}
               </Pressable>
@@ -658,10 +676,10 @@ const ChartWatchlist = memo(function ChartWatchlist({
                   backgroundColor: pressed ? t.wash : "transparent",
                 })}
               >
-                <SymbolView
-                  name={folded[group] ? "chevron.right" : "chevron.down"}
-                  size={9}
-                  tintColor={t.secondary}
+                <LineIcon
+                  name={folded[group] ? "chevronRight" : "chevronDown"}
+                  size={14}
+                  color={t.secondary}
                 />
                 <View style={{ flex: 1 }}>
                   <Copy size={11} bold muted localize={false}>
@@ -740,7 +758,13 @@ function WatchlistRow({
         flexDirection: "row",
         alignItems: "center",
         gap: 8,
-        backgroundColor: active || hover || pressed ? t.wash : "transparent",
+        backgroundColor: active
+          ? selectedFill(t.primary)
+          : pressed
+            ? t.wash
+            : hover
+              ? t.field
+              : "transparent",
       })}
     >
       {active && (
@@ -751,7 +775,7 @@ function WatchlistRow({
             top: 0,
             bottom: 0,
             width: 2,
-            backgroundColor: t.accent,
+            backgroundColor: t.primary,
           }}
         />
       )}
@@ -860,7 +884,7 @@ function SymbolDetails({ symbol }: { symbol: string }) {
           )}
         </View>
         <RailButton
-          icon="arrow.up.right.square"
+          icon="external"
           label={`打开 ${symbol} 行情页`}
           onPress={() =>
             router.push({ pathname: "/stock/[symbol]", params: { symbol } })

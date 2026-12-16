@@ -34,6 +34,8 @@ STALE_AFTER = timedelta(minutes=30)
 # The worker polls every minute; older than this it is shown as offline.
 WORKER_ONLINE_WITHIN = timedelta(minutes=3)
 MAX_TRANSCRIPT_CHARS = 150_000
+# DeepSeek keeps a slow request alive with blank lines, so the HTTP read timeout alone never ends it.
+ANALYSIS_TIMEOUT_SECONDS = 900
 DEEPSEEK_URL = "https://api.deepseek.com/v1/chat/completions"
 
 _TEMPLATE = {
@@ -371,9 +373,13 @@ class YouTubeAutoImportStore:
     def append_video(
         self, run: Dict[str, Any], result: Dict[str, Any], now: datetime
     ) -> Optional[Dict[str, Any]]:
+        # The analysis took minutes, so start from the run as it is now, not as it was submitted.
         # Only the single worker writes a run, one video at a time, so read-modify-write is safe.
+        current = self.get_run(run["id"]) or run
         videos = [
-            item for item in run.get("videos") or [] if item.get("video_id") != result["video_id"]
+            item
+            for item in current.get("videos") or []
+            if item.get("video_id") != result["video_id"]
         ]
         return self._update(
             run["id"], {"videos": [*videos, result], "heartbeat_at": _iso(now)}, status="running"
@@ -384,13 +390,13 @@ class YouTubeAutoImportStore:
         run: Dict[str, Any],
         now: datetime,
         worker_error: Optional[str],
-        transcript_failures: List[Dict[str, Any]],
+        worker_failures: List[Dict[str, Any]],
     ) -> Optional[Dict[str, Any]]:
         videos = list(run.get("videos") or [])
         known = {item["video_id"] for item in videos}
         videos += [
-            {**item, "status": "transcript_failed"}
-            for item in transcript_failures
+            {"status": "transcript_failed", **item}
+            for item in worker_failures
             if item["video_id"] not in known
         ]
         imported = sum(item.get("status") == "imported" for item in videos)
@@ -421,7 +427,9 @@ async def import_video(
         "channel_title": video["channel_title"],
     }
     try:
-        analysis = await analyze_transcript(video, transcript, model)
+        analysis = await asyncio.wait_for(
+            analyze_transcript(video, transcript, model), ANALYSIS_TIMEOUT_SECONDS
+        )
         payload = build_payload(video, analysis, model, _now())
         # The worker's publish time comes from Kolvex's verified upload coverage; it is the
         # fallback when this server cannot reach YouTube to verify the video itself.
@@ -432,6 +440,9 @@ async def import_video(
         )
         tickers = uploaded["videos"][0]["tickers"] if uploaded.get("videos") else []
         result.update(status="imported", tickers=tickers)
+    except asyncio.TimeoutError:
+        minutes = ANALYSIS_TIMEOUT_SECONDS // 60
+        result.update(status="failed", error=f"DeepSeek 分析超过 {minutes} 分钟，已放弃。")
     except (AnalysisError, ValueError) as e:
         result.update(status="failed", error=str(e)[:500])
     except Exception:
@@ -439,6 +450,66 @@ async def import_video(
         result.update(status="failed", error="导入时出现未知错误，详见后端日志。")
     await asyncio.to_thread(store.append_video, run, result, _now())
     return result
+
+
+# Analyses running in this process, by (run id, video id). Railway's edge ends any request after
+# 5 minutes and a long transcript takes longer, so the worker submits a video and polls for it.
+_video_jobs: Dict[tuple[str, str], asyncio.Task] = {}
+
+
+def _recorded_result(run: Dict[str, Any], video_id: str) -> Optional[Dict[str, Any]]:
+    return next(
+        (item for item in run.get("videos") or [] if item.get("video_id") == video_id), None
+    )
+
+
+def start_video_import(
+    store: YouTubeAutoImportStore,
+    opinions: YouTubeStockOpinionService,
+    run: Dict[str, Any],
+    video: Dict[str, Any],
+    transcript: str,
+) -> Dict[str, Any]:
+    """Start analyzing a video in the background.
+
+    Submitting the same video again (the worker retries after a lost response) never starts a
+    second paid analysis while one is running or after it was imported.
+    """
+    video_id = video["video_id"]
+    key = (run["id"], video_id)
+    if key not in _video_jobs:
+        recorded = _recorded_result(run, video_id)
+        if recorded and recorded.get("status") == "imported":
+            return recorded
+        task = asyncio.create_task(import_video(store, opinions, run, video, transcript))
+        _video_jobs[key] = task
+
+        def finished(done: asyncio.Task) -> None:
+            _video_jobs.pop(key, None)
+            if not done.cancelled() and done.exception():
+                logger.error(
+                    "Could not record YouTube auto import of %s",
+                    video_id,
+                    exc_info=done.exception(),
+                )
+
+        task.add_done_callback(finished)
+    return {"video_id": video_id, "status": "processing"}
+
+
+async def video_import_result(
+    store: YouTubeAutoImportStore, run_id: str, video_id: str
+) -> Optional[Dict[str, Any]]:
+    """The video's recorded result, or status "processing" / "interrupted". None without a run."""
+    if (run_id, video_id) in _video_jobs:
+        return {"video_id": video_id, "status": "processing"}
+    # Read after the job check: a job records its result before it leaves _video_jobs.
+    run = await asyncio.to_thread(store.get_run, run_id)
+    if not run:
+        return None
+    # No job and no result: the process analyzing it was replaced (a deploy). The paid analysis is
+    # not restarted; the worker reports the video as failed and the next run picks it up.
+    return _recorded_result(run, video_id) or {"video_id": video_id, "status": "interrupted"}
 
 
 def admin_status(store: YouTubeAutoImportStore, now: Optional[datetime] = None) -> Dict[str, Any]:
