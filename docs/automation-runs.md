@@ -9,7 +9,7 @@ Web 设置 → 管理后台 →「系统」→「自动任务」（管理后台�
 - X、小红书、恐慌与贪婪：后端在 Redis 记下请求（15 分钟内有效），本机上报器下次上报时领取并用 `launchctl kickstart` 启动对应 LaunchAgent，再补报一次状态。本机快照超过 20 分钟没更新时返回「本机上报器离线」。小红书手动请求启动专用 LaunchAgent，任何时段都可开始，占用当天一次尝试。当天已完成、因登录或风控停止、或用完两次尝试时会跳过。更新时先安装小红书 worker，再更新本机上报器。
 - X、小红书、YouTube、期权异动的运行会调用 AI 模型，按钮旁 ⓘ 有费用提示。
 
-接口：`POST /api/v1/admin/automation-runs/{job}/run`（`job` 为 `x`、`xhs`、`fear-greed`、`youtube`、`options`），由管理员鉴权；上报器的 `PUT /automation-reports/mac` 返回 `{"run_requests": [...]}`。
+接口：`POST /api/v1/admin/automation-runs/{job}/run`（`job` 为 `x`、`x-sentiment`（补最近 7 天缺失的 X 每日情绪，见 [x-sentiment.md](x-sentiment.md)）、`xhs`、`fear-greed`、`youtube`、`options`），由管理员鉴权；上报器的 `PUT /automation-reports/mac` 返回 `{"run_requests": [...]}`。
 
 | 任务 | 数据来源 |
 | --- | --- |

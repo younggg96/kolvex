@@ -22,13 +22,16 @@ logger = logging.getLogger(__name__)
 admin_router = APIRouter(prefix="/automation-runs")
 reporter_router = APIRouter(prefix="/automation-reports", tags=["Automation Reports"])
 MachineJob = Literal["x", "xhs", "fear-greed"]
-RunnableJob = Literal["x", "xhs", "fear-greed", "youtube", "options"]
+RunnableJob = Literal["x", "x-sentiment", "xhs", "fear-greed", "youtube", "options"]
 Code = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,39}$")]
 Identifier = Annotated[str, Field(pattern=r"^[a-zA-Z0-9_.:+-]{1,80}$")]
 ClockTime = Annotated[str, Field(pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")]
 RunStatus = Literal["running", "complete", "partial", "failed", "skipped", "test", "queued"]
 REPORT_TTL = 30 * 86400
 MACHINE_JOBS = ("x", "xhs", "fear-greed")
+# Request name -> the reported job it runs as. x-sentiment builds missing X sentiment
+# digests; it shares the X worker's lock, so it never runs next to a collection.
+MACHINE_RUNS = {"x": "x", "x-sentiment": "x", "xhs": "xhs", "fear-greed": "fear-greed"}
 MAX_RUNS = 12
 MAC_REPORT = "automation-runs:v1:mac"
 PERSON_REPORT = "automation-runs:v1:person-updates"
@@ -89,7 +92,7 @@ async def claim_run_requests() -> list[str]:
     """Hand pending admin "run now" requests to the reporter, at most once each."""
     redis = get_redis()
     claimed = []
-    for job in MACHINE_JOBS:
+    for job in MACHINE_RUNS:
         key = RUN_REQUEST + job
         if await redis.get_json(key) is not None and await redis.delete(key):
             claimed.append(job)
@@ -130,17 +133,25 @@ async def read_reported_jobs(now: datetime) -> dict:
     missing_state = "waiting"
     if (mac is None or person is None) and (await redis.health_check())["status"] != "healthy":
         missing_state = "unavailable"
-    requests = await asyncio.gather(*(redis.get_json(RUN_REQUEST + job) for job in MACHINE_JOBS))
+    requests = dict(
+        zip(
+            MACHINE_RUNS,
+            await asyncio.gather(*(redis.get_json(RUN_REQUEST + run) for run in MACHINE_RUNS)),
+            strict=True,
+        )
+    )
     jobs = {}
-    for job, request in zip(MACHINE_JOBS, requests, strict=True):
+    for job in MACHINE_JOBS:
         if not mac:
             jobs[job] = {"state": missing_state, "runs": []}
         else:
             reported_at = mac["reported_at"]
             stale = now - datetime.fromisoformat(reported_at) > REPORT_STALE_AFTER
             jobs[job] = {**mac["jobs"][job], "reported_at": reported_at, "stale": stale}
-        if request:
+        if request := requests[job]:
             jobs[job]["run_requested_at"] = request["requested_at"]
+    if request := requests["x-sentiment"]:
+        jobs["x"]["sentiment_requested_at"] = request["requested_at"]
     jobs["person-updates"] = person or {"state": missing_state, "runs": []}
     return jobs
 
@@ -264,8 +275,13 @@ async def request_machine_run(job: str, admin_id: str, now: datetime) -> dict:
     mac = await redis.get_json(MAC_REPORT)
     if not mac or now - datetime.fromisoformat(mac["reported_at"]) > REPORT_STALE_AFTER:
         raise HTTPException(status.HTTP_409_CONFLICT, "reporter_offline")
-    if mac["jobs"][job]["state"] == "running":
+    reported_as = MACHINE_RUNS[job]
+    if mac["jobs"][reported_as]["state"] == "running":
         raise HTTPException(status.HTTP_409_CONFLICT, "run_in_progress")
+    for other, shared in MACHINE_RUNS.items():
+        # Two requests for one worker would start together and one would find it locked.
+        if other != job and shared == reported_as and await redis.exists(RUN_REQUEST + other):
+            raise HTTPException(status.HTTP_409_CONFLICT, "run_requested")
     request = {"requested_at": now.isoformat(), "requested_by": admin_id}
     if not await redis.set_if_absent(RUN_REQUEST + job, json.dumps(request), RUN_REQUEST_TTL):
         if await redis.exists(RUN_REQUEST + job):

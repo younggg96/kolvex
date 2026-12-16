@@ -110,6 +110,12 @@ export async function readXDays(signal: AbortSignal): Promise<XhsDaySummary[]> {
   return data.days;
 }
 
+/** For admins: skips the CDN copy, so a digest shows as soon as it is written. */
+export async function readFreshXDays(signal: AbortSignal): Promise<XhsDaySummary[]> {
+  const path = `${X_DAYS_PATH}?at=${Date.now()}`;
+  return (await readJson<{ days: XhsDaySummary[] }>(path, signal)).days;
+}
+
 export function readXDay(date: string) {
   return async (signal: AbortSignal) => toDayView(await readJson<XDay>(xDayPath(date), signal));
 }

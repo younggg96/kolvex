@@ -202,6 +202,25 @@ def test_mac_run_now_is_claimed_once_by_reporter(api):
     assert second.json() == {"run_requests": []}
 
 
+def test_missing_x_sentiment_is_requested_apart_from_a_collection(api):
+    api.client.put("/automation-reports/mac", headers=MAC_HEADERS, json=MAC_SNAPSHOT)
+    assert api.client.post("/admin/automation-runs/x-sentiment/run").status_code == 401
+    response = api.client.post("/admin/automation-runs/x-sentiment/run", headers=ADMIN)
+    assert response.status_code == 202
+    x = api.client.get("/admin/automation-runs", headers=ADMIN).json()["jobs"]["x"]
+    assert x["sentiment_requested_at"] and "run_requested_at" not in x
+    # Same worker: a collection cannot be requested until this one has been claimed.
+    blocked = api.client.post("/admin/automation-runs/x/run", headers=ADMIN)
+    assert blocked.status_code == 409 and blocked.json()["detail"] == "run_requested"
+    claimed = api.client.put("/automation-reports/mac", headers=MAC_HEADERS, json=MAC_SNAPSHOT)
+    assert claimed.json() == {"run_requests": ["x-sentiment"]}
+
+    running = {**MAC_SNAPSHOT, "x": {"state": "running"}}
+    api.client.put("/automation-reports/mac", headers=MAC_HEADERS, json=running)
+    busy = api.client.post("/admin/automation-runs/x-sentiment/run", headers=ADMIN)
+    assert busy.status_code == 409 and busy.json()["detail"] == "run_in_progress"
+
+
 def test_run_now_requires_admin_and_known_job(api):
     assert api.client.post("/admin/automation-runs/x/run").status_code == 401
     assert api.client.post("/admin/automation-runs/x/run", headers=MAC_HEADERS).status_code == 401

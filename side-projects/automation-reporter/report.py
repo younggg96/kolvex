@@ -350,6 +350,8 @@ def machine_snapshot():
     result = command("/bin/launchctl", "print-disabled", f"gui/{os.getuid()}")
     disabled = result.stdout if result and result.returncode == 0 else ""
     x = scheduler("x-posts", disabled)
+    if scheduler("x-posts-sentiment", disabled)["state"] == "running":
+        x["state"] = "running"
     xhs = scheduler("xhs-daily", disabled)
     if scheduler("xhs-daily-manual", disabled)["state"] == "running":
         xhs["state"] = "running"
@@ -395,7 +397,12 @@ def report(origin, endpoint, token, payload):
 
 
 # Admin "run now" requests name these jobs; each maps to its launchd label.
-RUN_LABELS = {"x": "x-posts", "xhs": "xhs-daily-manual", "fear-greed": "fear-greed"}
+RUN_LABELS = {
+    "x": "x-posts",
+    "x-sentiment": "x-posts-sentiment",
+    "xhs": "xhs-daily-manual",
+    "fear-greed": "fear-greed",
+}
 
 
 def start_requested(jobs):

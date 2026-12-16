@@ -35,7 +35,7 @@
 
 定时采集每一轮的日报结果（已写入几天、按原因汇总的跳过天数、AI 无法分析的推文数）由 Mac 上报器报到管理后台「博主内容 → X 内容 → 自动采集」，展开某一轮即可看到；逐帖分析失败时同时显示原因，例如「DeepSeek 余额不足」。
 
-同一页签的「每日情绪」区块（`components/admin/XSentimentStatus.tsx`）列出最近 7 个已结束日期：已生成的显示多数情绪和推文数，缺口显示「未生成」，「查看日报」打开情绪页。超出最近 3 天的缺口按 2.1 手动补。
+同一页签的「每日情绪」区块（`components/admin/XSentimentStatus.tsx`）列出最近 7 个已结束日期：已生成的显示多数情绪和推文数，缺口显示「未生成」，「查看日报」打开情绪页。有缺口时显示「生成缺失日期」：后端记下请求（`POST /admin/automation-runs/x-sentiment/run`），本机上报器一分钟内启动 LaunchAgent `app.kolvex.x-posts-sentiment`，执行 `run.sh sentiment --recent 7`，先分析排队中的推文再补缺失日期，已有日期不重写，会产生模型费用。它和采集共用一个 worker，采集运行中或已请求时按钮不可用。超过 7 天的缺口按 2.1 手动补。
 
 ### 2.1 补历史日期
 
@@ -44,6 +44,7 @@
 ```bash
 ./side-projects/x-posts/run.sh sentiment --from 2026-10-26            # 到最新一个已结束的日期
 ./side-projects/x-posts/run.sh sentiment --from 2026-11-01 --to 2026-11-15
+./side-projects/x-posts/run.sh sentiment --recent 7                   # 最近 7 个已结束的日期
 ./side-projects/x-posts/run.sh sentiment --from 2026-11-20 --overwrite  # 重新生成已有的日期
 ```
 

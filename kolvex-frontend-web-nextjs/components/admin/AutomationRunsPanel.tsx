@@ -53,6 +53,8 @@ export type Job = {
   state: Status;
   stale?: boolean;
   run_requested_at?: string | null;
+  /** X only: building missing daily sentiment was requested and not yet picked up. */
+  sentiment_requested_at?: string | null;
   reported_at?: string | null;
   exit_code?: number | null;
   schedule?: {
@@ -205,7 +207,7 @@ const runnable = new Set<string>(["x", "xhs", "fear-greed", "youtube", "options"
 /** Jobs whose run calls a paid model. */
 const usesModel = new Set<string>(["x", "xhs", "youtube", "options"]);
 
-const runErrors: Record<string, [string, string]> = {
+export const runErrors: Record<string, [string, string]> = {
   reporter_offline: [
     "The Mac reporter is offline, so this Mac job cannot be started.",
     "本机上报器离线，无法启动这台 Mac 上的任务。",
@@ -222,7 +224,7 @@ const runErrors: Record<string, [string, string]> = {
   options_data_not_configured: ["Options data is not configured.", "后端没有配置期权数据源。"],
 };
 
-async function startRun(job: string): Promise<void> {
+export async function startRun(job: string): Promise<void> {
   const response = await fetch(`/api/admin/automation-runs/${job}/run`, { method: "POST" });
   if (response.ok) return;
   const data = await response.json().catch(() => ({}));
@@ -247,7 +249,7 @@ export function RunNowButton({
 }) {
   const [starting, setStarting] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
-  const requested = Boolean(job.run_requested_at);
+  const requested = Boolean(job.run_requested_at || job.sentiment_requested_at);
   const machine = id === "x" || id === "xhs" || id === "fear-greed";
 
   const run = async () => {
@@ -289,7 +291,7 @@ export function RunNowButton({
         ) : (
           <Play className="h-4 w-4" aria-hidden />
         )}
-        {requested ? c("Requested", "已请求运行") : c("Run now", "立即运行")}
+        {job.run_requested_at ? c("Requested", "已请求运行") : c("Run now", "立即运行")}
       </Button>
       {(usesModel.has(id) || id === "xhs") && (
         <InfoTip label={c("About running now", "立即运行说明")}>

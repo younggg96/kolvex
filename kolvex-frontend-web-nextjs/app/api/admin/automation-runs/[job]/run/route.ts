@@ -3,7 +3,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store" };
-const JOBS = new Set(["x", "xhs", "fear-greed", "youtube", "options"]);
+const JOBS = new Set(["x", "x-sentiment", "xhs", "fear-greed", "youtube", "options"]);
 
 /** POST → start one automation job now. Admin rights are checked by the backend. */
 export async function POST(_request: Request, { params }: { params: { job: string } }) {

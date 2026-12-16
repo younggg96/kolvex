@@ -95,7 +95,9 @@ export default function AutomationJobPanel({
     { ttl: 15_000, maxAge: 120_000, enabled: active },
   );
   const job = data?.jobs[id];
-  const busy = Boolean(job && (job.state === "running" || job.run_requested_at));
+  const busy = Boolean(
+    job && (job.state === "running" || job.run_requested_at || job.sentiment_requested_at),
+  );
 
   useEffect(() => {
     if (!active || !busy) return;

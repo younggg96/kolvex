@@ -115,6 +115,8 @@ def deploy_runtime():
 
 
 DEFAULT_INTERVAL_MINUTES = 120
+SENTIMENT_LABEL = f"{LABEL}-sentiment"
+SENTIMENT_RECENT_DAYS = 7  # The days listed on the admin page (XSentimentStatus.tsx).
 def load_agent(path, config, target):
     """Write a LaunchAgent and (re)load it."""
     label = config["Label"]
@@ -151,11 +153,16 @@ def schedule(action, interval_minutes=DEFAULT_INTERVAL_MINUTES):
     agents = Path.home() / "Library" / "LaunchAgents"
     path = agents / f"{LABEL}.plist"
     legacy_path = agents / f"{LEGACY_DAEMON_LABEL}.plist"
+    sentiment_path = agents / f"{SENTIMENT_LABEL}.plist"
     target = f"gui/{os.getuid()}"
     if action == "schedule-status":
         return subprocess.call(["launchctl", "print", f"{target}/{LABEL}"])
     if action in ("pause", "uninstall"):
-        for label, agent in ((LABEL, path), (LEGACY_DAEMON_LABEL, legacy_path)):
+        for label, agent in (
+            (LABEL, path),
+            (SENTIMENT_LABEL, sentiment_path),
+            (LEGACY_DAEMON_LABEL, legacy_path),
+        ):
             subprocess.run(["launchctl", "bootout", f"{target}/{label}"], check=False)
             if action == "uninstall":
                 agent.unlink(missing_ok=True)
@@ -177,16 +184,32 @@ def schedule(action, interval_minutes=DEFAULT_INTERVAL_MINUTES):
         "PATH": os.environ.get("PATH", "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"),
         "NODE_BIN": node_binary(),
     }
+    script = ["/bin/bash", str(runtime_root / "run.sh")]
+    shared = {
+        "WorkingDirectory": str(runtime_root.parents[1]),
+        "RunAtLoad": False,
+        "ProcessType": "Background",
+        "EnvironmentVariables": environment,
+    }
+    # No schedule: the reporter starts it when an admin asks for the missing digests.
+    load_agent(
+        sentiment_path,
+        {
+            **shared,
+            "Label": SENTIMENT_LABEL,
+            "ProgramArguments": [*script, "sentiment", "--recent", str(SENTIMENT_RECENT_DAYS)],
+            "StandardOutPath": str(log_dir / "sentiment.log"),
+            "StandardErrorPath": str(log_dir / "sentiment-error.log"),
+        },
+        target,
+    )
     load_agent(
         path,
         {
+            **shared,
             "Label": LABEL,
-            "ProgramArguments": ["/bin/bash", str(runtime_root / "run.sh"), "run"],
-            "WorkingDirectory": str(runtime_root.parents[1]),
+            "ProgramArguments": [*script, "run"],
             "StartInterval": interval_minutes * 60,
-            "RunAtLoad": False,
-            "ProcessType": "Background",
-            "EnvironmentVariables": environment,
             "StandardOutPath": str(log_dir / "scheduler.log"),
             "StandardErrorPath": str(log_dir / "scheduler-error.log"),
         },
@@ -342,6 +365,13 @@ def progress_line(result):
     )
 
 
+def recent_start(days):
+    """First of the last `days` finished Pacific days."""
+    from app.services.x_daily_sentiment import settled_days
+
+    return settled_days(datetime.now(timezone.utc), days)[-1]
+
+
 def backfill_with_log(service, start, end, overwrite, root=ROOT):
     """Run a sentiment backfill and keep a run record the automation reporter picks up.
 
@@ -418,7 +448,9 @@ def main():
     sentiment = commands.add_parser(
         "sentiment", help="Build daily sentiment for past days from posts already imported"
     )
-    sentiment.add_argument("--from", dest="start", type=date.fromisoformat, required=True)
+    days = sentiment.add_mutually_exclusive_group(required=True)
+    days.add_argument("--from", dest="start", type=date.fromisoformat)
+    days.add_argument("--recent", type=int, help="The last N finished days instead of --from")
     sentiment.add_argument(
         "--to", dest="end", type=date.fromisoformat, help="Last day (default: newest finished day)"
     )
@@ -427,6 +459,10 @@ def main():
     )
     args = parser.parse_args()
     if args.command == "sentiment":
+        if args.recent is not None:
+            if args.recent < 1 or args.end:
+                parser.error("--recent takes a positive number of days and no --to")
+            args.start = recent_start(args.recent)
         # Same locks as a scheduled run, so the two never analyse the same queue at once.
         try:
             with workflow_lock(ROOT), sync.locked(ROOT):

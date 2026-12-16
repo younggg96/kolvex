@@ -395,7 +395,7 @@ export default function AdminPageClient({ initialTab }: { initialTab?: string })
           </TabsContent>
           <TabsContent value="x" className="mt-6 space-y-10">
             <AutomationJobPanel adminId={profile.id} job="x" />
-            <XSentimentStatus />
+            <XSentimentStatus adminId={profile.id} />
             <XCrawlerSettingsPanel />
             <XContentManager onSaved={() => void refresh()} />
           </TabsContent>

@@ -2,6 +2,7 @@ import json
 import plistlib
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -179,6 +180,18 @@ class WorkflowTests(unittest.TestCase):
         self.assertFalse(config["RunAtLoad"])
         commands = [call.args[0][1] for call in run.call_args_list]
         self.assertEqual(commands[-2:], ["enable", "bootstrap"])
+        manual = plistlib.loads(
+            (path.parent / f"{workflow.SENTIMENT_LABEL}.plist").read_bytes()
+        )
+        self.assertEqual(manual["ProgramArguments"][2:], ["sentiment", "--recent", "7"])
+        self.assertNotIn("StartInterval", manual)
+        self.assertFalse(manual["RunAtLoad"])
+
+    def test_recent_days_end_at_the_newest_finished_day(self):
+        days = [date(2026, 12, 14), date(2026, 12, 13)]
+        with patch("app.services.x_daily_sentiment.settled_days", return_value=days) as settled:
+            self.assertEqual(workflow.recent_start(2), date(2026, 12, 13))
+        self.assertEqual(settled.call_args.args[1], 2)
 
 
 
