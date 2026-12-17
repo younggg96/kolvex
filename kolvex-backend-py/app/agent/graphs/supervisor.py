@@ -101,6 +101,7 @@ AGENT_TOOL_NAMES: Dict[str, set] = {
     "earnings": _NEWS_TOOLS
     | {
         "get_market_events",
+        "get_earnings_release",
         "get_reported_revenue",
         "get_analyst_recommendations",
         "get_earnings_estimates",
@@ -286,9 +287,15 @@ def _create_agent_for_request(
         "1 million = 100万 (NT$3,809.05 billion = 新台币 3.81 万亿 = 38,090.5 亿). "
         'Never replace the unit word alone: "3,809.05 billion" is not "3,809.05 亿".'
     )
+    if "get_earnings_release" in available_tools:
+        source_hint += (
+            "\n\nFor latest earnings, always check get_earnings_release. A matching issuer release "
+            "takes priority over older historical evidence. Cite the exhibit URL. Never treat "
+            "an absent Company Facts period as proof that results have not been released."
+        )
     if "get_reported_revenue" in available_tools:
         source_hint += (
-            "\n\nUse get_reported_revenue for reported quarterly or annual revenue amounts. "
+            "\n\nUse get_reported_revenue for historical quarterly or annual revenue amounts. "
             'Match the period and currency in the returned evidence. With source "sec", identify the date as the SEC filing date; '
             'with source "yahoo", name Yahoo Finance as the source and give no filing date. '
             "Name a period by its returned fiscal_label (for example FY2027 Q2) together with its end date. "

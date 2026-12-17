@@ -35,7 +35,7 @@ TOOL_CACHE_SECONDS: dict[str, float] = {
     "get_person_updates": 10 * 60,
     "get_saved_technical_analysis": 10 * 60,
     "get_polymarket_tech": 5 * 60,
-    "get_earnings_estimates": 6 * 3600,
+    "get_earnings_estimates": 5 * 60,
     "get_valuation": 3600,
     "get_superinvestor_portfolio": 6 * 3600,
     "get_institutional_holders": 6 * 3600,

@@ -12,7 +12,7 @@
   - `research`：深度分析、多空、「该不该买」，提示词要求多步取数、写结构化报告。
   - `portfolio`：用户自己的持仓 / 自选股整体情况。先读持仓（Portfolio 数据源关着就用自选股），按权重取最多 8 只，对上事件日历、近 30 天博主观点和快讯；不给买卖、调仓建议，不给组合打分。
   - `creators`：博主说了什么（YouTube 博主，以及被追踪的 X 账号：`get_x_creator_posts`，两个平台分开写，`get_creator_record` 只覆盖 YouTube）。按博主（`get_creator_recent_opinions`）、按股票（`get_creator_opinions`）、按主题（`search_creator_opinions`）查；每条观点带博主、日期、视频链接；不显示数字分数，不排名、不判对错。
-  - `earnings`：财报前后（一致预期来自 `get_earnings_estimates`，Yahoo Finance，带获取时间；仍不预测超预期或不及预期；有 Polymarket 盘口时只作市场价格）。日期来自事件日历，配已申报营收、分析师、财报前博主观点；没有一致预期工具，不编预期，不预测超预期或不及预期。
+  - `earnings`：财报前后（一致预期来自 `get_earnings_estimates`，Yahoo Finance，带获取时间；仍不预测超预期或不及预期；有 Polymarket 盘口时只作市场价格）。日期来自事件日历，配已申报营收、分析师、财报前博主观点；查询最新业绩时优先核对 SEC 公告原文和报告期，缺失时按联网设置查公司 IR 与新闻。
   - `macro`：利率、通胀、就业、GDP、美联储。数字来自 `get_macro_indicators`，标明数据期间和是否过期；降息 / 加息概率和利率路径来自 `get_fedwatch`（CME FedWatch，期货价格隐含的概率，带 `as_of`）；解释只作背景，不预测美联储和点位，FedWatch 概率只能说成「市场定价」。市场整体风险和波动率（VIX、期限结构）来自 `get_market_risk`（实验性的市场风险监控）：评分衡量波动和回撤风险，不能说成看跌或卖出理由。
   - `smart_money`：超级投资者 13F、国会议员交易、期权异动。每条事实带日期（13F 的季度末和申报日、国会的交易日和申报日、期权的数据日和时段）；只描述，不揣测动机，不建议跟单，不把期权权利金说成「聪明钱在买」。
   - `valuation`：「贵不贵」。用估值 Tab 的数据：SEC 摊薄 EPS、当前 PE 在公司自身五年 PE 中的分位、三档参考值；明确说是模型参考值，不是合理价或目标价。估值目前只覆盖少数股票（`valuation/releases.py` 的 `PILOTS`），其他股票只用 `get_stock_financials` 的倍数回答。
@@ -79,6 +79,7 @@ Web 和原生工作区里，已有综合结论的已完成或部分完成轮次�
 | `get_stock_history` | stock_tools.py | yfinance | market | 历史 K 线（最多 60 根） |
 | `get_technical_indicators` | technical_tools.py | yfinance 日线（2 年） | market | EMA 20/50/200、RSI14、ATR14、相对成交量、一年高低点、支撑 / 阻力，见下 |
 | `get_stock_financials` | stock_tools.py | yfinance | fundamentals | PE、利润率、增长等指标 |
+| `get_earnings_release` | earnings_release.py | SEC / 公司 IR / Yahoo | fundamentals | 按公告日（未知时近 110 天）检查最多 12 份 8-K Item 2.02 或 6-K 候选申报，读 EX-99 或 6-K 正文。Web 开启时从 Yahoo 公司资料发现官网和 IR 链接。支持 HTML 和文字 PDF 前 8 页，返回节选与出处。明确季末相差 14 天以内视为同季，优先 SEC、IR、Yahoo，旧季标记 older_quarter。指定公告日时，早于公告日超过 90 天的季末只作历史参考。日期一致不保证数值一致，财季、口径与每股单位由 Agent 核对。扫描件、动态站点、受限网站可能读不到，附件缺失不代表未发布 |
 | `get_reported_revenue` | stock_tools.py | SEC XBRL，退回 Yahoo | fundamentals | 直接申报的季度 / 年度营收、同比 |
 | `get_analyst_recommendations` | stock_tools.py | yfinance | fundamentals | 分析师评级、目标价 |
 | `get_company_info` | stock_tools.py | yfinance | fundamentals | 公司概况、行业 |
@@ -207,7 +208,7 @@ Web 和原生工作区里，已有综合结论的已完成或部分完成轮次�
 
 ## 8. 缓存和日志
 
-- **工具缓存**（`tool_cache.py`）：报价 15 秒，宏观 15 分钟，估值 1 小时，财务、分析师、营收、13F 6 小时，公司概况 1 天。每个进程各自一份，按工具名和参数存；带 `error` 或 `gap` 的结果不缓存。在 `tools/__init__.py` 里套上，工具文件本身不变。测试在 `tests/conftest.py` 里每个用例前后清空。
+- **工具缓存**（`tool_cache.py`）：最新业绩工具不缓存结果（SEC 申报列表缓存 30 秒，固定附件可复用），一致预期 5 分钟，报价 15 秒，宏观 15 分钟，估值 1 小时，财务、分析师、营收、13F 6 小时，公司概况 1 天。每个进程各自一份，按工具名和参数存；带 `error` 或 `gap` 的结果不缓存。在 `tools/__init__.py` 里套上，工具文件本身不变。测试在 `tests/conftest.py` 里每个用例前后清空。
 - **每轮一行日志**：回复保存后（流式 `/stream` 和非流式 `/send` 都写），`routes.log_turn` 写一行 `chat_turn {...}`：路由到的子 Agent、模型、按顺序调用的工具、耗时、模型调用次数和 token、数字核对的 matched / mismatch / unverified、单位修正次数、数据缺口来自哪些工具。不写用户 ID、问题或答案原文。token 来自 `stream_agent` 的 `done` 事件里的 `usage`，或 `run_agent` 的 `turn_stats`。
 
 - **相关问题**（`follow_ups.py`）：只在流式聊天（`stream_agent`）里，提示词末尾加 `FOLLOW_UP_PROMPT`，让回答模型在最终回答后写 `<follow_ups>` 块（3～5 个追问，用户语言，能用工具回答；回答以提问结尾时附一两个可能的回答）。`FollowUpStream` 把块挡在 `token` 事件之外（标签被切在两个 chunk 之间也挡得住），`token_reset` / 工具调用轮次会清空；问题放进 `done.follow_ups`，`routes.py` 存进 `chat_messages.follow_ups`（迁移 `20261123090000_chat_follow_ups.sql`，没跑时照常保存、不带这列）。不额外调用模型；模型没写块就没有相关问题。

@@ -19,6 +19,7 @@ from app.agent.tools.creator_tools import (
     get_creator_record,
     search_creator_opinions,
 )
+from app.agent.tools.earnings_release import get_earnings_release, release_without_web
 from app.agent.tools.estimates_tools import get_earnings_estimates
 from app.agent.tools.macro_tools import get_fedwatch, get_macro_indicators
 from app.agent.tools.market_risk_tools import get_market_risk
@@ -102,6 +103,7 @@ AGENT_TOOLS = [
     get_person_updates,
     get_saved_technical_analysis,
     get_polymarket_tech,
+    get_earnings_release,
     get_earnings_estimates,
     get_daily_brief,
     search_news_flashes,
@@ -138,6 +140,7 @@ _CHAT_TOOL_SKILLS = {
     "get_person_updates": "news",
     "get_saved_technical_analysis": "market",
     "get_polymarket_tech": "news",
+    "get_earnings_release": "fundamentals",
     "get_earnings_estimates": "fundamentals",
     "get_market_events": "news",
     "get_macro_indicators": "news",
@@ -207,6 +210,9 @@ def get_tools_for_sources(
         active_sources = list(source_tool_map.keys())
     else:
         active_sources = [s for s in sources if s in source_tool_map]
+
+    if "web" not in active_sources:
+        tools[tools.index(get_earnings_release)] = release_without_web
 
     # 组装工具列表
     for source in active_sources:
