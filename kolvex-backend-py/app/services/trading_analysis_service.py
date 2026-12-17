@@ -592,6 +592,22 @@ def _extract_risk_debate(state: Optional[dict]) -> Optional[dict]:
     }
 
 
+def publishable_research(result: dict) -> bool:
+    fields = (
+        "market_report",
+        "sentiment_report",
+        "news_report",
+        "fundamentals_report",
+        "investment_plan",
+        "trader_plan",
+        "final_decision",
+        "full_signal",
+    )
+    return all(isinstance(result.get(k), str) and result[k].strip() for k in fields) and (
+        getattr(result.get("signal_extraction"), "status", None) in {"structured", "rating_only"}
+    )
+
+
 class TradingAnalysisService:
     def __init__(self):
         self._supabase = get_supabase_service()
@@ -608,10 +624,14 @@ class TradingAnalysisService:
         max_debate_rounds: int = 1,
         max_risk_discuss_rounds: int = 1,
         user_api_keys: Optional[dict[str, str]] = None,
+        *,
+        editorial_day: Optional[date] = None,
     ) -> dict[str, Any]:
         """Create an analysis record and launch background execution."""
         analysts = selected_analysts or ["market", "social", "news", "fundamentals"]
-        analysis_id = str(uuid.uuid4())
+        from app.services.daily_public_research import daily_id
+
+        analysis_id = daily_id(editorial_day) if editorial_day else str(uuid.uuid4())
 
         logger.info(
             f"[TradingAnalysis] start_analysis: {analysis_id} "
@@ -630,9 +650,6 @@ class TradingAnalysisService:
             "quick_think_model": quick_think_model,
         }
 
-        result = await asyncio.to_thread(self._supabase.table(TABLE).insert(row).execute)
-        record = result.data[0] if result.data else row
-
         config = build_ta_config(
             provider=provider,
             deep_think_model=deep_think_model,
@@ -641,6 +658,9 @@ class TradingAnalysisService:
             max_risk_discuss_rounds=max_risk_discuss_rounds,
             user_api_keys=user_api_keys,
         )
+
+        result = await asyncio.to_thread(self._supabase.table(TABLE).insert(row).execute)
+        record = result.data[0] if result.data else row
 
         loop = asyncio.get_running_loop()
         loop.run_in_executor(
@@ -652,13 +672,19 @@ class TradingAnalysisService:
             analysts,
             ticker.upper(),
             trade_date,
+            editorial_day is not None,
         )
 
         logger.info(f"[TradingAnalysis] {analysis_id}: background thread submitted")
         return record
 
     def cleanup_stale_analyses(self) -> int:
-        """Mark any 'running' analyses as failed on startup (orphaned from previous server)."""
+        """Keep fresh scheduled work owned by another process during web restarts."""
+        from app.services.daily_public_research import ET, daily_id
+
+        today = datetime.now(ET).date()
+        protected = ",".join(daily_id(today - timedelta(days=i)) for i in (0, 1))
+        cutoff = (datetime.utcnow() - timedelta(hours=1)).isoformat()
         try:
             result = (
                 self._supabase.table(TABLE)
@@ -670,6 +696,7 @@ class TradingAnalysisService:
                     }
                 )
                 .eq("status", "running")
+                .or_(f"id.not.in.({protected}),created_at.lt.{cutoff}")
                 .execute()
             )
             count = len(result.data) if result.data else 0
@@ -690,6 +717,7 @@ class TradingAnalysisService:
         analysts: list[str],
         ticker: str,
         trade_date: str,
+        editorial: bool = False,
     ):
         """Wrapper to run the sync graph and persist results."""
         provider = config.get("llm_provider", "openai")
@@ -726,9 +754,13 @@ class TradingAnalysisService:
                 analysis_id=analysis_id,
                 redis_progress_key=progress_key,
                 timeout_seconds=timeout,
-                portfolio=_load_portfolio(analysis_id, user_id, ticker, trade_date),
+                portfolio=None
+                if editorial
+                else _load_portfolio(analysis_id, user_id, ticker, trade_date),
             )
 
+            if editorial and not publishable_research(result):
+                raise ValueError("Incomplete editorial report or fallback signal")
             translations = self._translate_result(analysis_id, progress_key, config, result)
             completed.set()
             duration = time.time() - start_time
@@ -762,6 +794,22 @@ class TradingAnalysisService:
                     logger.warning(
                         f"[TradingAnalysis] {analysis_id}: saving translations failed: {error}"
                     )
+            if editorial:
+                # Publish only the newly completed job. Never republish a withdrawn report.
+                update.update(is_published=True, published_at=update["completed_at"])
+                saved = (
+                    supabase.table(TABLE)
+                    .update(update)
+                    .eq("id", analysis_id)
+                    .eq("status", "running")
+                    .eq("user_id", user_id)
+                    .execute()
+                )
+                if not saved.data:
+                    logger.warning("Editorial report %s no longer running", analysis_id)
+                    return
+                logger.info("Published daily research %s (%s)", analysis_id, ticker)
+                return
             supabase.table(TABLE).update(update).eq("id", analysis_id).execute()
             # After the analysis row is final: agent_signals.analysis_id references it.
             _save_signal(
@@ -953,7 +1001,7 @@ class TradingAnalysisService:
                     "duration_seconds": round(duration, 2),
                     "completed_at": datetime.utcnow().isoformat(),
                 }
-            ).eq("id", analysis_id).execute()
+            ).eq("id", analysis_id).eq("status", "running").execute()
         except Exception as db_err:
             logger.error(f"Failed to update error status for {analysis_id}: {db_err}")
 

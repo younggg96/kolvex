@@ -775,7 +775,8 @@
       "transactions": "Transactions",
       "analytics": "Analytics",
       "aiInsights": "AI Insights",
-      "positionManagement": "Position sizing"
+      "positionManagement": "Position sizing",
+      "valuation": "Valuation"
     },
     "transactions": {
       "emptyTitle": "No synced transactions",

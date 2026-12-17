@@ -10,6 +10,7 @@ import {
   calculateTotalValue,
   calculateTotalPnL,
 } from "@/lib/portfolioApi";
+import { heldStocks } from "@/lib/holdingValuation";
 import { useTranslation } from "@/lib/i18n";
 import { PortfolioSkeleton } from "./PortfolioSkeleton";
 import { PortfolioStatsGrid } from "./PortfolioStatsGrid";
@@ -23,6 +24,7 @@ import { RemoveAccountDialog } from "./RemoveAccountDialog";
 import { ManualImportDialog } from "./ManualImportDialog";
 import { PortfolioAIAnalysis } from "./PortfolioAIAnalysis";
 import { PositionManagement } from "./PositionManagement";
+import { ValuationTable } from "./ValuationTable";
 import { InvestmentTransactionsTable } from "./InvestmentTransactionsTable";
 import { usePortfolioData } from "./hooks/usePortfolioData";
 import { useEquitySort, useOptionSort } from "./hooks/usePortfolioSort";
@@ -32,7 +34,8 @@ import type { PortfolioHoldingsProps } from "./types";
 
 export type { PortfolioHeaderActionsProps } from "./PortfolioHeaderActions";
 
-type HoldingsTab = "holdings" | "position-management" | "transactions" | "ai-insights";
+type HoldingsTab =
+  "holdings" | "valuation" | "position-management" | "transactions" | "ai-insights";
 
 export default function PortfolioHoldings({
   userId,
@@ -89,9 +92,14 @@ export default function PortfolioHoldings({
   const { fetchSparklines, lastRefreshTime } = useStockDataCache();
   const portfolioSymbols = usePortfolioSymbols(holdings?.accounts);
 
+  const valuationStocks = useMemo(() => heldStocks(holdings?.accounts ?? []), [holdings?.accounts]);
+
   const tabOptions = useMemo(
     () => [
       { value: "holdings", label: t("portfolio.tabs.holdings") },
+      ...(isOwner && valuationStocks.length
+        ? [{ value: "valuation", label: t("portfolio.tabs.valuation") }]
+        : []),
       ...(isOwner
         ? [{ value: "position-management", label: t("portfolio.tabs.positionManagement") }]
         : []),
@@ -100,7 +108,7 @@ export default function PortfolioHoldings({
         : []),
       { value: "ai-insights", label: t("portfolio.tabs.aiInsights") },
     ],
-    [hasPlaid, isOwner, t],
+    [hasPlaid, isOwner, t, valuationStocks.length],
   );
 
   const handleDownload = useCallback(
@@ -359,6 +367,10 @@ export default function PortfolioHoldings({
                 />
               ))}
             </div>
+          )}
+
+          {activeTab === "valuation" && isOwner && valuationStocks.length > 0 && (
+            <ValuationTable stocks={valuationStocks} />
           )}
 
           {activeTab === "position-management" && isOwner && (

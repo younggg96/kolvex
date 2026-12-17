@@ -758,7 +758,8 @@
       "transactions": "交易记录",
       "analytics": "分析",
       "aiInsights": "AI 洞察",
-      "positionManagement": "仓位管理"
+      "positionManagement": "仓位管理",
+      "valuation": "估值"
     },
     "transactions": {
       "emptyTitle": "暂无已同步交易记录",

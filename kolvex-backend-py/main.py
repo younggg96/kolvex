@@ -102,6 +102,7 @@ async def lifespan(app: FastAPI):
         from app.services.agent_signal_evaluation import run_signal_evaluation_worker
         from app.services.congress_trades import run_congress_trades_worker
         from app.services.content_translation import run_content_translation_worker
+        from app.services.daily_public_research import run_daily_public_research
         from app.services.economic_indicators import run_economic_indicators_worker
         from app.services.email_service import run_email_worker
         from app.services.fedwatch import run_fedwatch_worker
@@ -128,6 +129,7 @@ async def lifespan(app: FastAPI):
         start(performance_store.run_worker, _env_on("SEC_13F_PERFORMANCE_ENABLED", "true"))
         start(run_options_activity_worker, settings.OPTIONS_ACTIVITY_WORKER_ENABLED)
         start(run_signal_evaluation_worker)
+        start(run_daily_public_research, _env_on("DAILY_PUBLIC_RESEARCH_ENABLED", "false"))
         start(run_congress_trades_worker, _env_on("CONGRESS_TRADES_SYNC_ENABLED", ""))
         start(run_email_worker)
         start(run_plaid_snapshot_worker, worker_enabled())

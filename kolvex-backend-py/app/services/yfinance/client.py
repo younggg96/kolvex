@@ -22,6 +22,7 @@ import yfinance as yf
 from yfinance.exceptions import YFRateLimitError
 
 from app.services.yfinance import overnight
+from app.services.yfinance.valuation_metrics import consistent_multiples
 
 # Yahoo calls take 0.5-1.5 s each and the stock page used to repeat the same
 # `ticker.info` download in every endpoint, for every visitor. Successful
@@ -746,6 +747,7 @@ class YFinanceService:
         包含: 收入、利润、资产负债等关键指标
         """
         info = self.get_info(symbol)
+        multiples = consistent_multiples(self, symbol, info)
 
         return {
             "symbol": symbol.upper(),
@@ -754,11 +756,11 @@ class YFinanceService:
             "pe_ratio": info.get("trailingPE"),
             "forward_pe": info.get("forwardPE"),
             "peg_ratio": info.get("pegRatio"),
-            "price_to_book": info.get("priceToBook"),
-            "price_to_sales": info.get("priceToSalesTrailing12Months"),
-            "enterprise_value": info.get("enterpriseValue"),
-            "ev_to_revenue": info.get("enterpriseToRevenue"),
-            "ev_to_ebitda": info.get("enterpriseToEbitda"),
+            "price_to_book": multiples["price_to_book"],
+            "price_to_sales": multiples["price_to_sales"],
+            "enterprise_value": multiples["enterprise_value"],
+            "ev_to_revenue": multiples["ev_to_revenue"],
+            "ev_to_ebitda": multiples["ev_to_ebitda"],
             # 盈利指标
             "profit_margins": info.get("profitMargins"),
             "operating_margins": info.get("operatingMargins"),

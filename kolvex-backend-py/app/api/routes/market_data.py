@@ -25,6 +25,8 @@ from app.services.technical_focus import TechnicalFocus
 from app.services.user_api_keys_service import UserApiKeysService, get_user_api_keys_service
 from app.services.yfinance.client import HistoryRateLimited, get_yfinance_service
 from app.services.yfinance.overview_metrics import get_overview_metrics
+from app.services.yfinance.valuation_metrics import TooManySymbolsError as ValuationTooManySymbols
+from app.services.yfinance.valuation_metrics import get_valuations
 
 logger = logging.getLogger(__name__)
 
@@ -1091,6 +1093,23 @@ def get_stock_overview(symbol: str = Path(..., description="股票代码")):
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"获取综合概览失败: {str(e)}")
+
+
+@router.get(
+    "/valuations",
+    summary="批量获取估值指标",
+    description="一次返回多只股票的估值倍数、利润率和均线，用于持仓估值表；最多 60 个代码，取不到的列在 unavailable",
+)
+def get_market_valuations(
+    symbols: List[str] = Query(..., description="股票代码，支持逗号分隔或重复参数"),
+):
+    try:
+        data = get_valuations(get_yfinance_service(), symbols)
+    except ValuationTooManySymbols as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    if data["unavailable"] and not data["stocks"]:
+        raise HTTPException(status_code=503, detail="Valuations unavailable")
+    return data
 
 
 @router.get("/overview-metrics/{symbol}", summary="获取个股概览补充指标")

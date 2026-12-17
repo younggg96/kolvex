@@ -17,7 +17,7 @@ frame. Desktop reduced motion also holds that frame.
   `public/list` and `public/{id}`, plus youtube-opinions `dashboard` and
   `creators/{channelId}/latest-video`.
 - No auth cookie, user access token, service key or private analysis endpoint is
-  used. Publishing remains an explicit existing author action. The frontend
+  used. Manual reports require explicit author publication. The optional scheduled job below publishes only its own reports. The frontend
   additionally checks `is_published === true` and `status === completed`.
 - Server fetches are cached for 600 seconds under the `public-content` tag and
   use bounded timeouts. Publishing, withdrawing or deleting a report through the
@@ -200,3 +200,32 @@ No account, scheduled publishing, saved daily archive or model call is involved.
   en alternatives, the base path as x-default and a sitemap entry.
 - `/valuation` is a browser-only manual calculator described in
   [stock valuation](stock-valuation/README.md). No financial feed or paid call is used.
+
+## Scheduled public stock research
+
+The optional backend job feeds the existing `/research` library. It is independent
+of the opinion digest at `/daily`. The manual publish flow stays unchanged.
+Only enable after approving recurring server DeepSeek spend and automatic public
+publication under the configured author. In the backend worker or all role set
+`DAILY_PUBLIC_RESEARCH_AUTHOR_ID` to an existing editorial user's UUID and
+`DAILY_PUBLIC_RESEARCH_ENABLED=true`. Requires TradingAgents, server
+`DEEPSEEK_API_KEY`, SEC access and normal backend database access. No schema
+change. Disable the flag and restart to prevent new runs.
+
+- Every five minutes from 19:00 to midnight New York time, including weekends,
+  pick the most mentioned eligible ticker by YouTube opinion count in the last
+  seven Eastern calendar days, breaking ties alphabetically. Require SEC company
+  mapping. Skip published tickers for the latest completed NYSE session. Use
+  that session as trade date. Empty or unavailable inputs are checked again.
+- A deterministic UUID primary key for the calendar day is inserted before model
+  execution. Existing records, including failed or withdrawn reports, prevent a
+  second paid run. Retain the row when withdrawing. Deleting it can remove this
+  guard. A report involves multiple DeepSeek Flash calls including best-effort
+  translation. The worker never reads personal portfolio context or saves a
+  personal trading signal.
+- Only a running editorial job with nonempty analysis sections, plans and verdict
+  and a non-fallback rating can complete and publish in one update. This checks
+  completeness, not factual accuracy. Look for "Daily research selected" and
+  "Published daily research" in worker logs. Verify the public list, then
+  `/research` after normal ISR refresh (600 seconds, on request). No immediate
+  web cache purge. A worker outage through midnight skips that day.

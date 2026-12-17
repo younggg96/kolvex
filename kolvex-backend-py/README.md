@@ -32,7 +32,7 @@
 | `/plaid` | 连接状态、Link Token 创建、Public Token 交换、持仓和投资交易同步、交易查询、断开连接 |
 | `/portfolio` | 账户和持仓、公开分享、单个及批量持仓可见性、隐私设置、资产及盈亏历史、快照、组合与单只持仓 AI 分析 |
 | `/chat` | 对话及消息管理、普通与流式 AI 回复、模型选择、数据源选择 |
-| `/trading-analysis` | 启动分析、查询详情和历史、SSE 进度、公开报告列表和详情、发布、撤回、删除 |
+| `/trading-analysis` | 启动分析、查询详情和历史、SSE 进度、公开报告列表和详情、发布、撤回、删除。可选[每日热门股自动研究与发布](../docs/public-reading.md#scheduled-public-stock-research)，默认关闭 |
 | `/user-api-keys` | 用户模型密钥新增、更新、删除、脱敏展示、可用提供商查询 |
 | `/admin` | 业务表记录数量、管理概览、用户列表、管理员权限调整、批量组合快照 |
 | `/health`、`/ping` | API 健康与连通性检查 |

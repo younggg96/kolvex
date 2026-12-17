@@ -134,8 +134,8 @@ export default function StockFundamentalOverview({
     {
       title: c("Valuation", "估值"),
       note: c(
-        "Source ratios; price / FCF uses TTM cash flow",
-        "数据源比率；市现率使用 TTM 自由现金流",
+        "EV = market cap + total debt − cash; foreign-currency statements use the current rate; price / FCF uses TTM cash flow",
+        "企业价值 = 市值 + 总债务 − 现金；外币财报按当前汇率换算；市现率使用 TTM 自由现金流",
       ),
       rows: [
         [c("Trailing P/E", "滚动市盈率"), f.number(v?.pe_ratio, false)],
