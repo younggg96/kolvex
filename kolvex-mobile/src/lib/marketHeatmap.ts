@@ -102,17 +102,14 @@ const withAlpha = (hex: string, alpha: number) =>
 /** Tile fill: neutral without a move, then a stronger direction colour up to ±3%. */
 export function heatColor(
   change: number | null,
-  theme: Pick<
-    Theme,
-    "secondary" | "positiveFill" | "negativeFill" | "heatStrength"
-  >,
+  theme: Pick<Theme, "secondary" | "heatUp" | "heatDown" | "heatStrength">,
 ): string {
   const sign = change === null ? "" : signFor(change, 2);
   if (change === null || !sign) return withAlpha(theme.secondary, 0.25);
   const strength =
     0.2 + 0.8 * Math.min(Math.abs(change) / HEAT_FULL_PERCENT, 1);
   return withAlpha(
-    sign === "+" ? theme.positiveFill : theme.negativeFill,
+    sign === "+" ? theme.heatUp : theme.heatDown,
     theme.heatStrength * strength,
   );
 }

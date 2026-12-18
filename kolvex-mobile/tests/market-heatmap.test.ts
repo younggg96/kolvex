@@ -84,9 +84,7 @@ test("tile colours carry the Web's token and opacity", () => {
       const [hex, alpha] = css.includes("--muted-foreground")
         ? [theme.secondary, 0.25]
         : [
-            css.includes("--positive-fill")
-              ? theme.positiveFill
-              : theme.negativeFill,
+            css.includes("--heat-up") ? theme.heatUp : theme.heatDown,
             theme.heatStrength * Number(css.match(/\* ([\d.]+)\)/)![1]),
           ];
       const color = heatColor(change, theme);
@@ -158,12 +156,12 @@ test("a phone-width map keeps 900 stocks inside their industries", () => {
 
 test("Web heatmap links open the same view", () => {
   for (const [input, expected] of [
-    ["/dashboard?tab=heatmap", "/search"],
+    ["/dashboard?tab=heatmap", "/heatmap"],
     [
       "/dashboard?tab=heatmap&industry=semiconductors",
       "/heatmap/semiconductors",
     ],
-    ["/dashboard?tab=heatmap&industry=../admin", "/search"],
+    ["/dashboard?tab=heatmap&industry=../admin", "/heatmap"],
     ["/dashboard", "/"],
     ["/dashboard?tab=calendar", "/"],
   ])

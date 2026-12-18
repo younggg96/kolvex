@@ -17,6 +17,7 @@ import { usePreferences } from "../state/Preferences";
 import { CompanyLogo } from "./CompanyLogo";
 import { Filters } from "./Content";
 import { OpinionStrength } from "./OpinionStrength";
+import { PlatformHeading } from "./PlatformHeading";
 import { Copy, Glass, Skeleton, styles } from "./UI";
 import { signedPercent } from "../lib/format";
 
@@ -150,11 +151,18 @@ export function YouTubeOverview({ revision }: { revision: number }) {
   const directory = (
     <>
       <View style={{ gap: 12 }}>
-        <View style={[styles.row, { alignItems: "flex-start" }]}>
-          <View style={{ flex: 1, gap: 4 }}>
-            <Copy size={desktop ? 28 : 20} bold>
-              {view === "stocks" ? "YouTube 观点" : "追踪的博主"}
-            </Copy>
+        {/* Phones stack the switch under the title: side by side, the title wraps. */}
+        <View
+          style={
+            desktop ? [styles.row, { alignItems: "flex-start" }] : { gap: 14 }
+          }
+        >
+          <View style={desktop ? { flex: 1, gap: 4 } : { gap: 6 }}>
+            <PlatformHeading
+              platform="youtube"
+              title={view === "stocks" ? "YouTube 观点" : "追踪的博主"}
+              size={desktop ? 28 : 24}
+            />
             {!!data && (
               <Copy size={desktop ? 14 : 12} muted>
                 {`${data.summary.total_stocks} 只股票，${data.summary.total_creators} 位博主，${data.summary.total_opinions} 条观点`}
@@ -162,6 +170,7 @@ export function YouTubeOverview({ revision }: { revision: number }) {
             )}
           </View>
           <Filters
+            stretch={!desktop}
             values={[
               ["stocks", "按股票"],
               ["creators", "按博主"],

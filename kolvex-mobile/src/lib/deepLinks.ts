@@ -63,7 +63,7 @@ export function nativePathFor(input: string): string {
       const industry = query.get("industry");
       return industry && /^[a-z0-9-]+$/.test(industry)
         ? `/heatmap/${industry}`
-        : "/search";
+        : "/heatmap";
     }
     case "market":
       return c ? stock(c) : "/";

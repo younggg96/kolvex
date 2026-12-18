@@ -15,6 +15,7 @@ import { usePreferences } from "../state/Preferences";
 import { CompanyLogo } from "./CompanyLogo";
 import { Field, Pager } from "./Content";
 import { TranslatableText } from "./Translate";
+import { PlatformHeading } from "./PlatformHeading";
 import {
   Button,
   Copy,
@@ -134,9 +135,7 @@ export function XOverview({
 function XTitle() {
   const desktop = useDesktop();
   return (
-    <Copy size={desktop ? 30 : 24} bold>
-      X 博主观点
-    </Copy>
+    <PlatformHeading platform="x" title="X 博主观点" size={desktop ? 30 : 24} />
   );
 }
 

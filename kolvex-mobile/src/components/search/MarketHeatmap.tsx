@@ -1,8 +1,16 @@
 // The Web's MarketHeatmap (components/decision/MarketHeatmap.tsx) at phone size: about 900 US
-// stocks in their Yahoo industries. Tiles of the full map are too small to aim at, so a tap
-// opens the industry on its own page (`/heatmap/[industry]`), where each tile opens the stock
-// and Back returns to the full map.
-import { memo, useMemo, useState, type ReactNode } from "react";
+// stocks in their Yahoo industries. Search shows a small preview; `/heatmap` is the full map.
+// Its tiles are too small to aim at, so a tap opens the industry (`/heatmap/[industry]`),
+// where each tile opens the stock.
+import {
+  memo,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactNode,
+} from "react";
 import {
   Pressable,
   ScrollView,
@@ -43,9 +51,12 @@ import { DiscoverySection } from "./DiscoveryCards";
 const ALL = "all";
 const LEGEND = [-3, -2, -1, 0, 1, 2, 3];
 const POLL_MS = 60_000;
+/** Search's preview: as many industries as stay readable in about 200pt. */
+const PREVIEW_INDUSTRIES = 4;
+const PREVIEW_RATIO = 0.6;
 
-/** Both pages share one cached snapshot, so opening an industry shows its tiles at once. */
-function useMarketHeatmap() {
+/** Every page shares one cached snapshot, so opening the map or an industry shows it at once. */
+export function useMarketHeatmap() {
   const resource = useResource(
     "market-heatmap",
     fetchMarketHeatmap,
@@ -139,27 +150,41 @@ const Tile = memo(function Tile({
   );
 });
 
-/** Measures its width, then draws the boxes `layout` returns for it. */
+/** Measured before the first paint, so the map never shows at zero height and then jumps. */
 function HeatmapCanvas({
   industries,
-  focused,
+  focused = false,
+  ratio,
   children,
 }: {
   industries: readonly HeatmapIndustry[];
-  focused: boolean;
+  focused?: boolean;
+  /** Fixed height as a share of the width; the Web's `heatmapHeight` when omitted. */
+  ratio?: number;
   children: (boxes: HeatmapBox[]) => ReactNode;
 }) {
+  const t = useTheme();
+  const view = useRef<ComponentRef<typeof View>>(null);
   const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    view.current?.measure((_x, _y, measured) => setWidth(Math.round(measured)));
+  }, []);
   const stocks = industries.reduce((sum, item) => sum + item.stocks.length, 0);
-  const height = width ? heatmapHeight(width, stocks, focused) : 0;
+  const height = ratio
+    ? Math.round(width * ratio)
+    : width
+      ? heatmapHeight(width, stocks, focused)
+      : 0;
   const boxes = useMemo(
     () => heatmapLayout(industries, width, height, !focused),
     [industries, width, height, focused],
   );
   return (
     <View
+      ref={view}
       onLayout={(event) => setWidth(Math.round(event.nativeEvent.layout.width))}
-      style={{ height: height || undefined }}
+      // Opaque backing, as on the Web: the page glow would change the translucent tiles' shade.
+      style={{ height: height || undefined, backgroundColor: t.background }}
     >
       {children(boxes)}
     </View>
@@ -167,11 +192,17 @@ function HeatmapCanvas({
 }
 
 /** Every industry is one button: 900 separate tap targets would be too small and too slow. */
-function FullMap({ data }: { data: MarketHeatmapData }) {
+function IndustriesMap({
+  industries,
+  ratio,
+}: {
+  industries: readonly HeatmapIndustry[];
+  ratio?: number;
+}) {
   const t = useTheme();
   const nameOf = useIndustryName();
   return (
-    <HeatmapCanvas industries={data.industries} focused={false}>
+    <HeatmapCanvas industries={industries} ratio={ratio}>
       {(boxes) =>
         boxes.map((box) => {
           const name = nameOf(box.industry);
@@ -295,6 +326,7 @@ function Toolbar({
   onSelect: (key: string) => void;
 }) {
   const t = useTheme();
+  const text = useText();
   const { locale } = usePreferences();
   const nameOf = useIndustryName();
   const window = useWindowDimensions();
@@ -303,6 +335,7 @@ function Toolbar({
   const { data, loading, refresh } = resource;
   // The app's "全部行业" reads "All sectors" elsewhere; these are Yahoo's finer industries.
   const all = locale === "en" ? "All industries" : "全部行业";
+  const current = selected ? nameOf(selected) : all;
   const sectors = new Map<string, HeatmapIndustry[]>();
   for (const industry of data?.industries ?? [])
     sectors.set(industry.sector, [
@@ -319,7 +352,7 @@ function Toolbar({
         <View style={{ flex: 1, alignItems: "flex-start" }}>
           <Button
             size="sm"
-            label="选择行业"
+            label={`${text("选择行业")}: ${current}`}
             disabled={!data}
             onPress={() => setChoosing(true)}
             trailingIcon={
@@ -334,7 +367,7 @@ function Toolbar({
               />
             }
           >
-            {selected ? nameOf(selected) : all}
+            {current}
           </Button>
         </View>
         <GlassIconButton
@@ -461,9 +494,11 @@ function Legend({ data }: { data: MarketHeatmapData }) {
 /** Loading, failure and the refresh notes around whichever map is shown. */
 function HeatmapBody({
   resource,
+  placeholder,
   children,
 }: {
   resource: HeatmapResource;
+  placeholder: number;
   children: (data: MarketHeatmapData) => ReactNode;
 }) {
   const { data, error, refresh } = resource;
@@ -472,7 +507,7 @@ function HeatmapBody({
       <Failure message="暂时无法加载热力图。" retry={refresh} />
     ) : (
       <LoadingStatus label="正在加载热力图">
-        <Skeleton height={phone(640)} radius={16} />
+        <Skeleton height={placeholder} radius={16} />
       </LoadingStatus>
     );
   return (
@@ -487,32 +522,74 @@ function HeatmapBody({
         </View>
       )}
       {children(data)}
-      <Legend data={data} />
     </>
   );
 }
 
+const marketCap = (industry: HeatmapIndustry) =>
+  industry.stocks.reduce((sum, stock) => sum + stock.market_cap, 0);
+
+/** Search's preview: the largest industries only; the whole block opens the full map. */
 export function MarketHeatmap() {
+  const text = useText();
   const resource = useMarketHeatmap();
+  const { data } = resource;
+  const largest = useMemo(
+    () =>
+      [...(data?.industries ?? [])]
+        .sort((a, b) => marketCap(b) - marketCap(a))
+        .slice(0, PREVIEW_INDUSTRIES),
+    [data],
+  );
+  const open = () => router.push("/heatmap" as never);
   return (
-    <DiscoverySection title="市场热力图">
-      <View style={{ gap: 10 }}>
-        <Toolbar
-          resource={resource}
-          onSelect={(key) => {
-            if (key !== ALL) openIndustry(key);
-          }}
-        />
-        <HeatmapBody resource={resource}>
-          {(data) => <FullMap data={data} />}
+    <DiscoverySection title="市场热力图" onViewAll={open}>
+      <View style={{ gap: 8 }}>
+        <HeatmapBody resource={resource} placeholder={phone(230)}>
+          {() => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={text("打开完整热力图")}
+              onPress={open}
+              style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+            >
+              <View pointerEvents="none">
+                <IndustriesMap industries={largest} ratio={PREVIEW_RATIO} />
+              </View>
+            </Pressable>
+          )}
         </HeatmapBody>
+        {!!data && (
+          <Copy size={12} muted localize={false}>
+            {`${text("总市值最大的 4 个行业")} · ${text("交易日")} ${data.session_date}`}
+          </Copy>
+        )}
       </View>
     </DiscoverySection>
   );
 }
 
-const backToAll = () =>
-  router.canGoBack() ? router.back() : router.navigate("/search");
+/** Every industry, for the `/heatmap` page. */
+export function FullHeatmap({ resource }: { resource: HeatmapResource }) {
+  return (
+    <View style={{ gap: 10 }}>
+      <Toolbar
+        resource={resource}
+        onSelect={(key) => {
+          if (key !== ALL) openIndustry(key);
+        }}
+      />
+      <HeatmapBody resource={resource} placeholder={phone(640)}>
+        {(data) => (
+          <>
+            <IndustriesMap industries={data.industries} />
+            <Legend data={data} />
+          </>
+        )}
+      </HeatmapBody>
+    </View>
+  );
+}
 
 /** One industry of the shared snapshot, for its own page. */
 export function useHeatmapIndustry(key: string) {
@@ -532,18 +609,22 @@ export function IndustryHeatmap({
         resource={resource}
         selected={industry}
         onSelect={(key) => {
-          if (key === ALL) backToAll();
+          // Back to the full map below this page, or in its place after a deep link.
+          if (key === ALL) router.dismissTo("/heatmap" as never);
           else router.setParams({ industry: key });
         }}
       />
-      <HeatmapBody resource={resource}>
-        {() =>
-          industry ? (
-            <IndustryMap industry={industry} />
-          ) : (
-            <Copy size={14}>当前热力图里没有这个行业。</Copy>
-          )
-        }
+      <HeatmapBody resource={resource} placeholder={phone(512)}>
+        {(data) => (
+          <>
+            {industry ? (
+              <IndustryMap industry={industry} />
+            ) : (
+              <Copy size={14}>当前热力图里没有这个行业。</Copy>
+            )}
+            <Legend data={data} />
+          </>
+        )}
       </HeatmapBody>
     </View>
   );

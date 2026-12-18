@@ -118,6 +118,10 @@ function AppContent() {
                   options={{ title: text("研究任务") }}
                 />
                 <Stack.Screen
+                  name="heatmap/index"
+                  options={{ title: text("市场热力图") }}
+                />
+                <Stack.Screen
                   name="heatmap/[industry]"
                   options={{ title: text("市场热力图") }}
                 />

@@ -20,6 +20,17 @@ test("dynamic labels retain ticker, provider and status values", () => {
   );
   assert.equal(translate("  自选股  ", "en"), "  Watchlist  ");
 });
+test("a longer template is not shadowed by a shorter one", () => {
+  assert.equal(
+    translate("391 只股票，14 位博主，5040 条观点", "en"),
+    "391 stocks, 14 creators, 5040 opinions",
+  );
+  for (const [source, en] of Object.entries(templates)) {
+    const fill = (text: string) =>
+      text.replace(/\{(\d+)\}/g, (_, index) => String(7 + Number(index)));
+    assert.equal(translate(fill(source), "en"), fill(en), source);
+  }
+});
 test("template translations never lose or introduce interpolation fields", () => {
   for (const [source, en] of Object.entries(templates)) {
     const fields = (text: string) =>

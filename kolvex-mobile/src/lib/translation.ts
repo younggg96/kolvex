@@ -5,13 +5,18 @@ const labels: Record<string, string> = messages;
 export const normalizeLabel = (value: string) =>
   value.replace(/\s+/g, " ").trim();
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const patterns = Object.entries(templates).map(([source, english]) => {
-  const parts = source.split(/\{\d+\}/);
-  return {
+// The template with the most fixed text wins: a short one such as "{0} 条观点" also matches
+// the end of a longer sentence and would leave the rest of it untranslated.
+const patterns = Object.entries(templates)
+  .map(([source, english]) => ({
+    parts: source.split(/\{\d+\}/),
+    english,
+  }))
+  .sort((a, b) => b.parts.join("").length - a.parts.join("").length)
+  .map(({ parts, english }) => ({
     pattern: new RegExp(`^${parts.map(escape).join("([\\s\\S]*?)")}$`),
     english,
-  };
-});
+  }));
 export function translate(value: string, locale: UILocale, depth = 0): string {
   if (locale !== "en") return value;
   const key = normalizeLabel(value);

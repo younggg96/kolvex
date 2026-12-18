@@ -35,9 +35,9 @@ export const palette = {
     negative: "#B42332",
     chartUp: "#16A34A",
     chartDown: "#E5484D",
-    // Web --positive-fill / --negative-fill at --heat-strength: heatmap tiles under body text.
-    positiveFill: "#16A34A",
-    negativeFill: "#E5484D",
+    // Web --heat-up / --heat-down at --heat-strength: heatmap tiles under body text.
+    heatUp: "#6EB98C",
+    heatDown: "#E27A76",
     heatStrength: 0.85,
     warning: "#855700",
     // Web --compare-1: identity lines and heat cells (FedWatch), not a direction hue.
@@ -79,8 +79,8 @@ export const palette = {
     negative: "#FF5000",
     chartUp: "#00C807",
     chartDown: "#FF5100",
-    positiveFill: "#00C805",
-    negativeFill: "#FF5000",
+    heatUp: "#54C48A",
+    heatDown: "#F07462",
     heatStrength: 0.6,
     warning: "#FFB020",
     compare: "#3987E5",

@@ -21,6 +21,7 @@ import { usePreferences } from "../state/Preferences";
 import { useWatchlist } from "../state/Watchlist";
 import { CompanyLogo } from "./CompanyLogo";
 import { OptionChip, OptionGroup, OptionSheet } from "./OptionSheet";
+import { PlatformHeading } from "./PlatformHeading";
 import { Button, Copy, Failure, Glass, Skeleton, styles } from "./UI";
 import { withSign } from "../lib/format";
 import { useText } from "../lib/i18n";
@@ -109,9 +110,11 @@ export function RedditHeat({ revision }: { revision: number }) {
     <View style={{ gap: 12 }}>
       <View style={styles.row}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <Copy size={desktop ? 32 : 24} bold>
-            Reddit 热度榜
-          </Copy>
+          <PlatformHeading
+            platform="reddit"
+            title="Reddit 热度榜"
+            size={desktop ? 32 : 24}
+          />
           <IconButton
             icon={{ ios: "info.circle", android: "info", web: "info" }}
             label="查看统计方法"

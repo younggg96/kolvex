@@ -7,19 +7,24 @@ import { cn } from "@/lib/utils";
 /** Financial Modeling Prep 图片 URL 基础路径 */
 const FMP_IMAGE_BASE_URL = "https://financialmodelingprep.com/image-stock";
 
-/** Some providers return a successful response containing only a blank image. */
-function isBlankLogo(image: HTMLImageElement): boolean {
-  if (!image.naturalWidth || !image.naturalHeight) return true;
+/**
+ * "blank": a successful response with nothing drawn in it. "white": white artwork on
+ * transparency (Nike, Visa, Boeing), which needs a dark circle to be seen.
+ */
+function logoKind(image: HTMLImageElement): "blank" | "white" | "normal" {
+  if (!image.naturalWidth || !image.naturalHeight) return "blank";
 
   const canvas = document.createElement("canvas");
   canvas.width = 32;
   canvas.height = 32;
   const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) return false;
+  if (!context) return "normal";
 
   try {
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    let solid = 0;
+    let clear = 0;
     for (let i = 0; i < data.length; i += 4) {
       // Composite against the white logo background, including transparent pixels.
       const alpha = data[i + 3] / 255;
@@ -28,12 +33,14 @@ function isBlankLogo(image: HTMLImageElement): boolean {
           (channel) => channel * alpha + 255 * (1 - alpha) < 245,
         )
       )
-        return false;
+        return "normal";
+      if (alpha > 0.5) solid++;
+      else if (alpha < 0.1) clear++;
     }
-    return true;
+    return solid > 10 && clear > 10 ? "white" : "blank";
   } catch {
     // Unoptimized cross-origin images may not permit reading their pixels.
-    return false;
+    return "normal";
   }
 }
 
@@ -135,6 +142,7 @@ export default function CompanyLogo({
   imageClassName = "",
 }: CompanyLogoProps) {
   const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
+  const [whiteLogoUrl, setWhiteLogoUrl] = useState<string | null>(null);
 
   const abbreviation = symbol.trim().toUpperCase();
   const logoKey = fmpLogoKey(abbreviation);
@@ -157,7 +165,7 @@ export default function CompanyLogo({
       }}
       className={cn(
         "relative flex flex-shrink-0 items-center justify-center overflow-hidden",
-        hasError ? "bg-muted" : bgColor,
+        hasError ? "bg-muted" : whiteLogoUrl === logoUrl ? "bg-neutral-900" : bgColor,
         shapeMap[shape],
         borderMap[border],
         customBorderColor || borderColorMap[borderColor],
@@ -173,11 +181,13 @@ export default function CompanyLogo({
           height={px}
           className={cn("h-full w-full object-contain", imageClassName)}
           unoptimized={unoptimized}
-          // FMP sends `Access-Control-Allow-Origin: *`; anonymous CORS lets isBlankLogo read pixels.
+          // FMP sends `Access-Control-Allow-Origin: *`; anonymous CORS lets logoKind read pixels.
           crossOrigin={unoptimized ? "anonymous" : undefined}
           onError={() => setFailedLogoUrl(logoUrl)}
           onLoad={(event) => {
-            if (isBlankLogo(event.currentTarget)) setFailedLogoUrl(logoUrl);
+            const kind = logoKind(event.currentTarget);
+            if (kind === "blank") setFailedLogoUrl(logoUrl);
+            if (kind === "white") setWhiteLogoUrl(logoUrl);
           }}
           loading="lazy"
           quality={85}

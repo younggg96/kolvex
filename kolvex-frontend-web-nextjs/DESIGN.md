@@ -388,7 +388,7 @@ and report metadata. Route navigation uses an underline and otherwise stays flat
 
 Stock identity always pairs a company logo with its ticker in structured stock
 references. `components/ui/company-logo.tsx` owns logo loading, its white image
-surface and the symbol fallback. Every company logo and its symbol fallback renders
+surface (dark for white-on-transparent artwork such as Nike's) and the symbol fallback. Every company logo and its symbol fallback renders
 as a circle; the former 22% rounded-square shape is retired. Use at least the
 32px `sm` size for stock tags and opinion identities. `components/ui/stock-badge.tsx` owns the bordered,
 wrapping logo/ticker link used by event calendars, daily briefs and X cashtags;

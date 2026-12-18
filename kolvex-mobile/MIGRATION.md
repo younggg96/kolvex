@@ -203,13 +203,40 @@ No RLS, administrator grants or OAuth settings were changed.
 26. Community holdings (持仓社区, added on the Web 2026-12-05). Signed-in users browse portfolios whose owners opted in (`GET /portfolio/community`, `GET /portfolio/community/members/{user_id}`) and join or leave with chosen fields (`GET/PUT /portfolio/community/membership`). Member pages carry comments with one level of replies (`GET/POST /portfolio/community/members/{user_id}/comments`, `DELETE /portfolio/community/comments/{id}`); owners can turn comments off with `allow_comments`. Settings lists comments on my page and comments I wrote (`GET /portfolio/community/comments/mine?scope=received|posted`); admin moderation is Web-only. Joining also makes the portfolio public; defaults share proportions only. Web: `components/community/`, `lib/portfolioCommunity.ts`. Contract: [community-holdings.md](../docs/community-holdings.md). Decide where it sits in native navigation before porting. Ported 2026-12-09 (Native, iOS 27.2 simulator, light, live data, read paths only): drawer 社区 → `src/app/community.tsx` (member list, 分享我的持仓 / 分享设置 opening `JoinCommunitySheet.tsx`) and `src/app/community-member/[userId].tsx` (stats, holdings, `CommunityComments.tsx` with posting, one level of replies and delete with confirmation). `src/lib/portfolioCommunity.ts` keeps the Web types and pure functions verbatim (AST-checked) without `communityPosition`. Difference: the App has no Portfolio position tables, so each holding is a row that shows only the fields `communityColumns` allows (private ones are left out, never ***). Not ported: the Settings 留言 management and the admin 社区留言 console. Join / leave / post / reply / delete were not exercised against a real account.
 27. Person updates 动态 (Web `/dashboard/person-updates`, `components/person-updates/*`, `lib/personUpdates.ts`; `GET /person-updates`, public). Ported 2026-12-09 (Native, iOS 27.2 simulator, light, live data): drawer item 动态 → `src/app/(more)/person-updates.tsx` with the people rail (new-since-yesterday badges, Fed officials merged), count + topic chip + filter sheet (person, topic), and the timeline (avatar, PT time that expands to PT / ET / Beijing time, impact, title, summary, image, stocks, topics, 查看原文). `src/lib/personUpdates.ts` is a verbatim Web copy (AST-checked) without `personShareAvatar`; the Web's bundled portraits are copied to `assets/person-updates/` and mapped from their Web paths. Differences: 30 rows per batch with 显示更多; the time zones open in place; no share button until content sharing is ported. Admin editing stays Web-only.
 
-## 2026-12-17 · Market heatmap (Web first)
+## 2026-12-18 · Platform logos on the KOL opinion pages (App first)
 
-Web Markets has a Heatmap tab (`/dashboard?tab=heatmap`) covering about 900 US stocks by Yahoo
-industry from `GET /market/heatmap`. Not ported: the App's Search heatmap
-(`src/components/search/MarketHeatmap.tsx`) still requests 25 curated quotes one by one and groups
-them by sector. To port, read the new endpoint and copy the layout and labels from the Web's
-`lib/marketHeatmap.ts`; on phones the first tap enlarges an industry. See `docs/market-heatmap.md`.
+The YouTube, Reddit, X and RedNote headings show the platform's logo (`PlatformHeading`; SVGs copied
+from the Web's `public/logo`, checked by `tests/platform-logos.test.ts`). On phones the YouTube
+stock / creator / review switch and the sentiment day switch sit under the title, so titles no
+longer wrap. The Web's headings have no logo; follow up there if wanted. English text built from
+templates now uses the most specific template, which fixes half-translated lines such as the
+YouTube summary. Seen signed out on the iPhone simulator only.
+
+## 2026-12-17 · Market heatmap (Web first, ported 2026-12-18)
+
+Native, iPhone simulator (iOS 26.5), signed out in a throwaway copy with the session guard opened,
+live data from the local backend. `/heatmap` shows about 900 US stocks by Yahoo industry from
+`GET /market/heatmap` (`src/components/search/MarketHeatmap.tsx`). Search previews the four largest
+industries in about 200pt, replacing 25 curated quotes requested one by one.
+`src/lib/marketHeatmap.ts` copies the Web's contract, layout and labels verbatim (AST-checked by
+`tests/market-heatmap.test.ts`); only the fetch and colour output are native, and the colours
+(`--heat-up` / `--heat-down`) are compared with the Web's. Deploy the backend endpoint before release.
+
+Missing or different:
+
+- The map is its own page opened from Search's preview, not a Markets tab (the owner asked for a
+  small block in Search). `/dashboard?tab=heatmap` opens it; `&industry=<key>` opens the industry.
+- An industry opens as its own page, `/heatmap/[industry]`; Back or "All industries" returns to the
+  full map at the same scroll position.
+- The first tap enlarges the industry at every width. The Web opens the stock directly from 640px.
+- Each industry of the full map is one button, so screen readers step through industries there and
+  through stocks on the industry page.
+- No hover card, as on the Web's phone layout. The industry select is the native option sheet and
+  the ⓘ notes open in place.
+- Windows from 960pt (Mac, large iPad) show no preview in Search; links still open both pages.
+- Not verified: Android, a physical device, iPad, VoiceOver, a signed-in session.
+
+See `docs/market-heatmap.md`.
 
 ## 2026-12-17 · Research discovery (Web first)
 

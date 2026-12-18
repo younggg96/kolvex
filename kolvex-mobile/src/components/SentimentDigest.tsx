@@ -43,10 +43,12 @@ import {
   type XhsTopic,
 } from "../lib/xhsSentiment";
 import { readXDay, readXDays } from "../lib/xSentiment";
+import { useDesktop } from "../lib/layout";
 import { usePreferences } from "../state/Preferences";
 import { Filters } from "./Content";
 import { StockBadge } from "./StockBadge";
 import { RailHeading } from "./MarketWatchlist";
+import { PlatformHeading } from "./PlatformHeading";
 import {
   Button,
   Copy,
@@ -1291,6 +1293,7 @@ export function SentimentDigest({
   const { locale } = usePreferences();
   const lang: Lang = locale === "en" ? "en" : "zh";
   const source = SOURCES[platform];
+  const desktop = useDesktop();
   const [requested, setRequested] = useState<string | null>(null);
   const days = useResource(
     `${platform}-sentiment-days:${revision}`,
@@ -1369,19 +1372,20 @@ export function SentimentDigest({
 
   return (
     <>
+      {/* Phones stack the day switch under the title: side by side, the title wraps. */}
       <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 8,
-        }}
+        style={
+          desktop
+            ? {
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 8,
+              }
+            : { alignItems: "flex-start", gap: 12 }
+        }
       >
-        <View style={{ flexShrink: 1 }}>
-          <Copy size={24} bold>
-            {title}
-          </Copy>
-        </View>
+        <PlatformHeading platform={platform} title={title} />
         <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
           <GlassIconButton
             icon={{
