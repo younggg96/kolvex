@@ -124,6 +124,8 @@ web: uvicorn main:app --host 0.0.0.0 --port $PORT
 
 在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中配置（用于 CI 构建验证）：
 
+前端构建会匿名读取公开接口来预渲染页面。GitHub runner 没有启动本地 API，因此未设置 `NEXT_PUBLIC_BACKEND_API_URL` 时，构建使用公开的 `https://kolvex-production.up.railway.app`。如果发布依赖新增接口，先按[公开阅读发布检查](../docs/public-reading.md#checking-a-release)确认接口已上线。
+
 | Secret 名称                     | 说明                |
 | ------------------------------- | ------------------- |
 | `NEXT_PUBLIC_SUPABASE_URL`      | Supabase 公开 URL   |

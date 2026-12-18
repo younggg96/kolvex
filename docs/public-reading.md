@@ -334,3 +334,12 @@ uses finalized data in two 28-day Pacific windows ending three days ago and
 25,000 pages), not a full export. Show top clicks and queries, pages with at
 least 100 impressions and CTR below 2%, and stock URLs gaining clicks where
 both periods have data. This is separate from anonymous site traffic counters.
+
+### Checking a release
+
+Next.js reads the earnings calendar and research performance during prerendering.
+When a release introduces these routes, verify the backend is serving both
+before deploying or retrying Web. In `kolvex-frontend-web-nextjs`, run
+`PUBLIC_READING_CHECK_ORIGIN="$BACKEND_API_URL" node --test scripts/public-reading-release.test.cjs`
+with the target backend origin set. Both checks must pass. They skip when
+the origin is unset so offline tests never contact production.
