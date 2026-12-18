@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Play, RefreshCw } from "lucide-react";
+import AddYouTubeCreator from "./AddYouTubeCreator";
 import { AdminRowsSkeleton } from "@/components/admin/AdminSkeletons";
 import { Button } from "@/components/ui/button";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -20,6 +21,7 @@ interface RunVideo {
 }
 interface Run {
   id: string;
+  creator_target?: { channel_title: string } | null;
   trigger: "manual" | "schedule";
   status: RunStatus;
   model: string | null;
@@ -116,6 +118,7 @@ function RunDetails({ run }: { run: Run }) {
       <div className="flex flex-wrap items-center gap-2">
         <Pill tone={runTone(run.status)}>{RUN_LABEL[run.status]}</Pill>
         <span className="text-muted-foreground">
+          {run.creator_target && <strong>{run.creator_target.channel_title} · </strong>}
           {run.trigger === "manual" ? "手动" : "定时"} ·{" "}
           {localTime(run.started_at ?? run.created_at)}
           {run.finished_at && ` → ${localTime(run.finished_at)}`}
@@ -235,70 +238,73 @@ export default function YouTubeAutoImportPanel({ onImported }: { onImported?: ()
   }
 
   return (
-    <section className="space-y-4" aria-labelledby="youtube-auto-import">
-      <h2 id="youtube-auto-import" className="flex items-center gap-1.5 text-xl font-semibold">
-        自动导入
-        <InfoTip label="自动导入说明">
-          本地 Mac worker 获取网站「未追踪」视频的字幕，后端用 {status?.model ?? "DeepSeek"}{" "}
-          分析后直接导入。电脑休眠或 worker 未运行时不会执行，worker 恢复后会补跑当天的任务。
-        </InfoTip>
-      </h2>
+    <>
+      <AddYouTubeCreator active={!!active || starting} onQueued={() => void load()} />
+      <section className="space-y-4" aria-labelledby="youtube-auto-import">
+        <h2 id="youtube-auto-import" className="flex items-center gap-1.5 text-xl font-semibold">
+          自动导入
+          <InfoTip label="自动导入说明">
+            本地 Mac worker 获取网站「未追踪」视频的字幕，后端用 {status?.model ?? "DeepSeek"}{" "}
+            分析后直接导入。电脑休眠或 worker 未运行时不会执行，worker 恢复后会补跑当天的任务。
+          </InfoTip>
+        </h2>
 
-      {status && (
-        <div className="flex flex-wrap gap-2">
-          <Pill tone="muted">
-            每天 {status.schedule.time} · 下次 {localTime(status.schedule.next_run_at)}
-          </Pill>
-          <Pill tone={status.worker.online ? "ok" : "bad"}>
-            {status.worker.online
-              ? `worker 在线${status.worker.hostname ? ` · ${status.worker.hostname}` : ""}`
-              : `worker 离线${status.worker.last_seen_at ? ` · 最后在线 ${localTime(status.worker.last_seen_at)}` : ""}`}
-          </Pill>
-          {!status.worker_token_configured && (
-            <Pill tone="bad">未配置 YOUTUBE_IMPORT_WORKER_TOKEN</Pill>
-          )}
-          {!status.model_configured && <Pill tone="bad">未配置 DEEPSEEK_API_KEY</Pill>}
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          disabled={!status?.configured || Boolean(active) || starting}
-          onClick={() => void runNow()}
-        >
-          {starting ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <Play className="mr-2 h-4 w-4" />
-          )}
-          立即运行
-        </Button>
-        <Button variant="ghost" size="icon" aria-label="刷新状态" onClick={() => void load()}>
-          <RefreshCw className="h-4 w-4" />
-        </Button>
-        {active && status && !status.worker.online && (
-          <span className="text-sm text-muted-foreground">已排队，worker 上线后开始。</span>
+        {status && (
+          <div className="flex flex-wrap gap-2">
+            <Pill tone="muted">
+              每天 {status.schedule.time} · 下次 {localTime(status.schedule.next_run_at)}
+            </Pill>
+            <Pill tone={status.worker.online ? "ok" : "bad"}>
+              {status.worker.online
+                ? `worker 在线${status.worker.hostname ? ` · ${status.worker.hostname}` : ""}`
+                : `worker 离线${status.worker.last_seen_at ? ` · 最后在线 ${localTime(status.worker.last_seen_at)}` : ""}`}
+            </Pill>
+            {!status.worker_token_configured && (
+              <Pill tone="bad">未配置 YOUTUBE_IMPORT_WORKER_TOKEN</Pill>
+            )}
+            {!status.model_configured && <Pill tone="bad">未配置 DEEPSEEK_API_KEY</Pill>}
+          </div>
         )}
-      </div>
-      {error && (
-        <p role="alert" className="rounded-3xl bg-negative/10 px-4 py-3 text-sm text-foreground">
-          {error}
-        </p>
-      )}
 
-      {loading ? (
-        <AdminRowsSkeleton label="正在读取运行记录" rows={2} actions={0} lines={2} />
-      ) : !status?.runs.length ? (
-        <p className="rounded-lg border border-border px-4 py-6 text-center text-sm text-muted-foreground">
-          还没有运行记录。
-        </p>
-      ) : (
-        <div className="divide-y divide-border rounded-2xl border border-border bg-card">
-          {status.runs.slice(0, 5).map((run) => (
-            <RunDetails key={run.id} run={run} />
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            disabled={!status?.configured || Boolean(active) || starting}
+            onClick={() => void runNow()}
+          >
+            {starting ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Play className="mr-2 h-4 w-4" />
+            )}
+            立即运行
+          </Button>
+          <Button variant="ghost" size="icon" aria-label="刷新状态" onClick={() => void load()}>
+            <RefreshCw className="h-4 w-4" />
+          </Button>
+          {active && status && !status.worker.online && (
+            <span className="text-sm text-muted-foreground">已排队，worker 上线后开始。</span>
+          )}
         </div>
-      )}
-    </section>
+        {error && (
+          <p role="alert" className="rounded-3xl bg-negative/10 px-4 py-3 text-sm text-foreground">
+            {error}
+          </p>
+        )}
+
+        {loading ? (
+          <AdminRowsSkeleton label="正在读取运行记录" rows={2} actions={0} lines={2} />
+        ) : !status?.runs.length ? (
+          <p className="rounded-lg border border-border px-4 py-6 text-center text-sm text-muted-foreground">
+            还没有运行记录。
+          </p>
+        ) : (
+          <div className="divide-y divide-border rounded-2xl border border-border bg-card">
+            {status.runs.slice(0, 5).map((run) => (
+              <RunDetails key={run.id} run={run} />
+            ))}
+          </div>
+        )}
+      </section>
+    </>
   );
 }

@@ -19,16 +19,26 @@ async function proxy(request: NextRequest) {
     } = await supabase.auth.getSession();
     if (!session?.access_token)
       return NextResponse.json({ error: "请先登录。" }, { status: 401, headers });
-    const path = request.method === "POST" ? "run" : "status";
+    const action = request.nextUrl.searchParams.get("action");
+    const creator =
+      request.method === "POST" && (action === "creator" || action === "creator-preview");
+    if (action && !creator)
+      return NextResponse.json({ error: "invalid_action" }, { status: 400, headers });
+    const path = creator ? action : request.method === "POST" ? "run" : "status";
     const response = await fetch(`${BACKEND_API_URL}/api/v1/admin/youtube-auto-import/${path}`, {
       method: request.method,
-      headers: { Authorization: `Bearer ${session.access_token}` },
+      body: creator ? JSON.stringify(await request.json()) : undefined,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.access_token}`,
+      },
       cache: "no-store",
       signal: AbortSignal.timeout(20000),
     });
     const data = await response.json().catch(() => ({}));
     if (response.ok) return NextResponse.json(data, { headers });
     const detail = typeof data?.detail === "string" ? data.detail : "";
+    if (creator) return NextResponse.json({ code: detail }, { status: response.status, headers });
     const error =
       ERRORS[detail] ??
       (response.status === 403

@@ -70,3 +70,12 @@ test("feature is experimental, routed under the dashboard and in the nav", () =>
 test("view uses tokens, not hard-coded colours", () => {
   assert.doesNotMatch(read("components/market-risk/MarketRiskView.tsx"), /#[0-9a-fA-F]{3,6}\b/);
 });
+
+test("CTA is exposed through the experimental market risk feature and signed-in proxy", () => {
+  const features = compile("lib/productFeatures.ts").PRODUCT_FEATURES;
+  const risk = features.find((item) => item.id === "marketRisk");
+  assert.ok(risk.experimental && risk.routePrefixes.includes("/dashboard/cta"));
+  assert.ok(risk.apiPrefixes.includes("/api/market-risk"));
+  assert.match(read("components/layout/navItems.ts"), /href: "\/dashboard\/cta"/);
+  assert.match(read("components/market-risk/CtaView.tsx"), /\/api\/market-risk\/cta\//);
+});

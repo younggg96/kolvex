@@ -145,6 +145,27 @@ class ImportVideoTests(unittest.TestCase):
         )
         self.assertEqual(store.appended, [result])
 
+    def test_new_creator_only_bootstraps_selected_videos_until_first_success(self):
+        store = FakeStore()
+        opinions = Mock()
+        opinions.has_creator.return_value = False
+        opinions.upload_import = AsyncMock(return_value={"videos": []})
+        target = {**VIDEO, "existing": False, "videos": [VIDEO], "follow": False}
+        run = {"id": "r", "creator_target": target}
+        with patch.object(
+            auto, "analyze_transcript", AsyncMock(return_value={"opinions": []})
+        ) as analyze:
+
+            def submit(video):
+                return asyncio.run(auto.import_video(store, opinions, run, video, "字幕" * 20))
+
+            self.assertEqual(submit({**VIDEO, "video_id": "12345678901"})["status"], "failed")
+            self.assertEqual(submit(VIDEO)["status"], "imported")
+            self.assertFalse(opinions.upload_import.await_args.args[0]["channel"]["follow_uploads"])
+            run["videos"] = [{"status": "imported"}]
+            self.assertEqual(submit(VIDEO)["status"], "failed")
+            analyze.assert_awaited_once()
+
     def test_records_analysis_failure_without_writing(self):
         store = FakeStore()
         opinions = Mock()
@@ -328,6 +349,66 @@ class RouteTests(unittest.TestCase):
         app.dependency_overrides[routes.get_opinions] = lambda: Mock()
         app.dependency_overrides[verify_admin] = lambda: "admin-1"
         self.client = TestClient(app)
+
+    def test_one_off_imports_are_not_polled(self):
+        service = auto.YouTubeStockOpinionService(Mock())
+        service._tracked_video_index = Mock(
+            return_value=[{**VIDEO, "raw_payload": {"channel": {"follow_uploads": False}}}]
+        )
+        with patch.object(routes.channel_profiles, "api_key", "test"):
+            self.assertEqual(
+                asyncio.run(service.get_upload_coverage()), {"status": "available", "creators": []}
+            )
+
+    def test_preview_and_confirm_creator(self):
+        self.assertEqual(routes.channel_reference("TradesMax"), "@TradesMax")
+        identity = VIDEO["channel_id"]
+        opinions = Mock()
+        self.client.app.dependency_overrides[routes.get_opinions] = lambda: opinions
+        opinions.creator_import_state.return_value = {"ids": set(), "follow": True}
+        self.store.worker = Mock(return_value={"version": "2"})
+        self.store.create_run = Mock(return_value={"id": "new"})
+        path = "/admin/youtube-auto-import/creator"
+        profile = {"profile_status": "available", "youtube_channel_id": identity, **VIDEO}
+        uploads = {identity: {"status": "available", "videos": [VIDEO]}}
+        with (
+            patch.object(routes.settings, "DEEPSEEK_API_KEY", "test"),
+            patch.object(
+                routes.channel_profiles, "get_profile", AsyncMock(return_value=profile)
+            ) as lookup,
+            patch.object(
+                routes.channel_profiles, "latest_uploads", AsyncMock(return_value=uploads)
+            ),
+        ):
+            self.assertEqual(
+                self.client.post(
+                    path + "-preview", json={"channel": "https://other.example/@a"}
+                ).status_code,
+                422,
+            )
+            preview = self.client.post(
+                path + "-preview", json={"channel": "https://www.youtube.com/@TradesMax/videos"}
+            )
+            self.assertEqual(preview.json()["channel_id"], identity)
+            lookup.assert_awaited_once_with("@TradesMax")
+            body = {
+                "existing": False,
+                "channel": identity,
+                "video_ids": [VIDEO["video_id"]],
+                "follow": False,
+            }
+            self.assertEqual(self.client.post(path, json=body).json()["detail"], "worker_update")
+            self.store.worker.return_value = {"version": "3"}
+            self.assertEqual(self.client.post(path, json=body).status_code, 200)
+            self.assertFalse(self.store.create_run.call_args.kwargs["creator_target"]["follow"])
+            opinions.creator_import_state.return_value = {
+                "ids": {VIDEO["video_id"]},
+                "follow": True,
+            }
+            self.assertEqual(
+                self.client.post(path, json=body).json()["detail"], "selection_changed"
+            )
+            self.store.create_run.assert_called_once()
 
     def test_worker_requires_token(self):
         self.assertEqual(

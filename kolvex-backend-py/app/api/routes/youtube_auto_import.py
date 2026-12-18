@@ -2,7 +2,9 @@
 
 import asyncio
 import hmac
+import re
 from typing import Any, Dict, List, Literal, Optional
+from urllib.parse import unquote, urlparse
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -11,6 +13,11 @@ from app.api.dependencies.auth import verify_admin
 from app.core.config import settings
 from app.core.supabase import get_supabase_service
 from app.services import youtube_auto_import as auto
+from app.services.youtube_channel_profiles import (
+    channel_identity,
+    channel_profiles,
+    parse_youtube_time,
+)
 from app.services.youtube_stock_opinions import YouTubeStockOpinionService
 from supabase import Client
 
@@ -64,6 +71,101 @@ async def run_now(
         run = await asyncio.to_thread(store.create_run, "manual", admin_id)
     except auto.RunConflict:
         raise HTTPException(status.HTTP_409_CONFLICT, "run_in_progress")
+    return {"run": run}
+
+
+class CreatorRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    channel: str = Field(min_length=1, max_length=300)
+    limit: Literal[5, 10, 20, 50] = 10
+
+
+class CreatorConfirm(CreatorRequest):
+    existing: bool
+    video_ids: list[str] = Field(min_length=1, max_length=50)
+    follow: bool = True
+
+
+def channel_reference(value: str) -> str:
+    if re.match(r"^(?:https?://)?(?:(?:www|m)\.)?youtube\.com/", value, re.I):
+        parts = (
+            unquote(urlparse(value if "://" in value else "https://" + value).path)
+            .strip("/")
+            .split("/")
+        )
+        if parts[0].startswith("@"):
+            value = parts[0]
+        elif len(parts) >= 2 and parts[0] == "channel":
+            value = parts[1]
+        else:
+            raise HTTPException(422, "invalid_identity")
+    elif re.fullmatch(r"[\w.-]{3,30}", value) and not value.startswith("UC"):
+        value = "@" + value
+    if not channel_identity(value):
+        raise HTTPException(422, "invalid_identity")
+    return value
+
+
+@admin_router.post("/creator-preview")
+async def preview_creator(
+    body: CreatorRequest,
+    admin_id: str = Depends(verify_admin),
+    opinions: YouTubeStockOpinionService = Depends(get_opinions),
+) -> Dict[str, Any]:
+    profile = await channel_profiles.get_profile(channel_reference(body.channel))
+    if profile["profile_status"] != "available":
+        raise HTTPException(422, profile["profile_status"])
+    identity = profile["youtube_channel_id"]
+    uploads = (
+        await channel_profiles.latest_uploads({identity: None}, page_size=body.limit, max_pages=1)
+    )[identity]
+    if uploads["status"] != "available":
+        raise HTTPException(503, uploads["status"])
+    existing = await asyncio.to_thread(opinions.creator_import_state, identity)
+    videos = [
+        v
+        for v in uploads["videos"]
+        if v["video_id"] not in existing["ids"]
+        and v.get("title")
+        and parse_youtube_time(v.get("published_at"))
+    ]
+    return {
+        "channel_id": identity,
+        "channel_title": profile["channel_title"],
+        "channel_handle": profile.get("channel_handle"),
+        "channel_url": profile["channel_url"],
+        "channel_avatar_url": profile.get("channel_avatar_url"),
+        "videos": videos,
+        "existing": bool(existing["ids"]),
+        "follow": existing["follow"],
+    }
+
+
+@admin_router.post("/creator")
+async def add_creator(
+    body: CreatorConfirm,
+    admin_id: str = Depends(verify_admin),
+    store: auto.YouTubeAutoImportStore = Depends(get_store),
+    opinions: YouTubeStockOpinionService = Depends(get_opinions),
+) -> Dict[str, Any]:
+    if not settings.YOUTUBE_IMPORT_WORKER_TOKEN or not settings.DEEPSEEK_API_KEY:
+        raise HTTPException(503, "missing_config")
+    worker = await asyncio.to_thread(store.worker)
+    if not auto.supports_target((worker or {}).get("version")):
+        raise HTTPException(409, "worker_update")
+    target = await preview_creator(body, admin_id, opinions)
+    if (
+        target["existing"] != body.existing
+        or target["channel_id"] != body.channel
+        or body.video_ids != [v["video_id"] for v in target["videos"]]
+    ):
+        raise HTTPException(409, "selection_changed")
+    if not target["existing"]:
+        target["follow"] = body.follow
+    try:
+        run = await asyncio.to_thread(store.create_run, "manual", admin_id, creator_target=target)
+    except auto.RunConflict:
+        raise HTTPException(409, "run_in_progress")
     return {"run": run}
 
 

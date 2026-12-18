@@ -62,6 +62,23 @@ class ProcessTests(unittest.TestCase):
             auto_import.process(client, run or {'id': 'r1', 'trigger': 'manual', 'videos': []})
         return client, batch
 
+    def test_creator_run_never_scans_other_channels(self):
+        target = {'channel_id': 'UC' + 'a' * 22, 'channel_title': '美股投资网',
+                  'channel_url': 'https://www.youtube.com/@TradesMax',
+                  'videos': [{'video_id': 'qmbb7SptNSg', 'title': 'test', 'published_at': '2026-11-16T21:48:02Z'}]}
+        def batch(path, *args, **kwargs):
+            manifest = json.loads(path.read_text())
+            self.assertEqual(manifest['source'], 'kolvex_creator')
+            manifest['videos'][0].update(status='done', output_dir=self.folder)
+            return manifest, 0
+        client = FakeClient()
+        with patch.object(auto_import, 'MANIFEST', Path(self.tmp.name) / 'normal.json'), \
+             patch.object(auto_import, 'discover_untracked') as discover, \
+             patch.object(auto_import, 'run_batch', side_effect=batch):
+            auto_import.process(client, {'id': 'r1', 'creator_target': target})
+        discover.assert_not_called()
+        self.assertEqual([body['video_id'] for route, body in client.calls if route.endswith('/videos')], ['qmbb7SptNSg'])
+
     def test_posts_transcripts_and_reports_failures(self):
         client, batch = self.run_process([
             video('aaaaaaaaaaa', output_dir=self.folder),

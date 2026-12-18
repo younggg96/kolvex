@@ -34,3 +34,15 @@ async def history(
     _user_id: str = Depends(get_current_user_id),
 ):
     return service.build_history(await _loaded(), range)
+
+
+@router.get("/cta/{symbol}")
+async def cta_monitor(symbol: str, _user_id: str = Depends(get_current_user_id)):
+    from app.services.cta_monitor import SYMBOLS, load
+
+    if symbol not in SYMBOLS:
+        raise HTTPException(404, detail={"code": "unknown_index"})
+    data = await load(symbol)
+    if data is None:
+        raise HTTPException(503, detail={"code": "unavailable"})
+    return data

@@ -156,6 +156,13 @@ class YouTubeStockOpinionService:
         rows = self._fetch_rows(channel_id=channel_id)
         return {"success": True, "creator": self._build_creator_summaries(rows)[0]}
 
+    def creator_import_state(self, channel_id: str) -> dict:
+        rows = self._query_rows(channel_id=channel_id)
+        return {
+            "ids": {row["video_id"] for row in rows},
+            "follow": not rows or any(_follow_uploads(row) for row in rows),
+        }
+
     def has_creator(self, channel_id: str) -> bool:
         """Whether any video of the channel is stored, read past the cache."""
         result = (
@@ -832,7 +839,11 @@ class YouTubeStockOpinionService:
         tracked: Dict[str, set] = defaultdict(set)
         tracked_at: Dict[str, datetime] = {}
         sample_video: Dict[str, str] = {}
-        for row in await asyncio.to_thread(self._tracked_video_index):
+        rows = await asyncio.to_thread(self._tracked_video_index)
+        followed = {row.get("channel_id") for row in rows if _follow_uploads(row)}
+        for row in rows:
+            if row.get("channel_id") not in followed:
+                continue
             channel_id = row.get("channel_id")
             if not isinstance(channel_id, str) or not channel_id:
                 continue
@@ -921,7 +932,7 @@ class YouTubeStockOpinionService:
             )
         if any(item["status"] == "available" for item in creators):
             status = "available"
-        elif not creators or all(item["status"] == "not_configured" for item in creators):
+        elif creators and all(item["status"] == "not_configured" for item in creators):
             status = "not_configured"
         elif any(item["status"] == "unavailable" for item in creators):
             status = "unavailable"
@@ -1853,6 +1864,11 @@ def _video_id_from_url(url: str) -> Optional[str]:
             raise ValueError("无法从链接识别 YouTube 视频。")
         return video_id
     return None
+
+
+def _follow_uploads(row: dict) -> bool:
+    channel = (row.get("raw_payload") or {}).get("channel")
+    return not isinstance(channel, dict) or channel.get("follow_uploads") is not False
 
 
 def compare_upload_coverage(

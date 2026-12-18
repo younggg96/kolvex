@@ -46,7 +46,7 @@ export const PRODUCT_FEATURES = [
     label: "Market risk (Experimental)",
     enabled: true,
     experimental: true,
-    routePrefixes: ["/dashboard/market-risk"],
+    routePrefixes: ["/dashboard/market-risk", "/dashboard/cta"],
     apiPrefixes: ["/api/market-risk"],
     componentDirs: ["components/market-risk"],
     libFiles: ["lib/marketRisk.ts"],

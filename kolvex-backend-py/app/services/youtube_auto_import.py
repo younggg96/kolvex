@@ -246,6 +246,10 @@ async def analyze_transcript(video: Dict[str, Any], transcript: str, model: str)
     return parse_model_json(content)
 
 
+def supports_target(version: Optional[str]) -> bool:
+    return bool(version and version.isdecimal() and int(version) >= 3)
+
+
 class YouTubeAutoImportStore:
     def __init__(self, supabase: Client):
         self.supabase = supabase
@@ -287,8 +291,11 @@ class YouTubeAutoImportStore:
         requested_by: Optional[str] = None,
         scheduled_for: Optional[date] = None,
         schedule_slot: Optional[time] = None,
+        creator_target: Optional[dict] = None,
     ) -> Dict[str, Any]:
         row = {"trigger": trigger, "status": "queued", "requested_by": requested_by}
+        if creator_target:
+            row["creator_target"] = creator_target
         if scheduled_for:
             row["scheduled_for"] = scheduled_for.isoformat()
         if schedule_slot:
@@ -342,7 +349,9 @@ class YouTubeAutoImportStore:
         self.fail_stale(now)
         running = self._first_with_status("running")
         if running:
-            return running
+            return (
+                None if running.get("creator_target") and not supports_target(version) else running
+            )
         due = schedule_due(now)
         if due:
             try:
@@ -350,7 +359,7 @@ class YouTubeAutoImportStore:
             except RunConflict:
                 pass  # This slot already has its run, or another run is queued or running.
         queued = self._first_with_status("queued")
-        if not queued:
+        if not queued or (queued.get("creator_target") and not supports_target(version)):
             return None
         return self._update(
             queued["id"],
@@ -433,12 +442,36 @@ async def import_video(
         "channel_title": video["channel_title"],
     }
     try:
-        await _require_creator(opinions, video["channel_id"])  # before paying for the analysis
+        target = run.get("creator_target")
+        if target:
+            selected = next(
+                (v for v in target["videos"] if v["video_id"] == video["video_id"]), None
+            )
+            if video["channel_id"] != target["channel_id"] or not selected:
+                raise ValueError("视频不属于本次导入清单。")
+            video = {
+                **video,
+                **selected,
+                **{k: target.get(k) for k in ("channel_title", "channel_handle", "channel_url")},
+            }
+        # Only a new channel's first successful import can bypass the deletion guard.
+        bootstrap = (
+            target
+            and not target["existing"]
+            and not any(item.get("status") == "imported" for item in run.get("videos") or [])
+        )
+        if not bootstrap:
+            await _require_creator(opinions, video["channel_id"])
         analysis = await asyncio.wait_for(
             analyze_transcript(video, transcript, model), ANALYSIS_TIMEOUT_SECONDS
         )
-        await _require_creator(opinions, video["channel_id"])  # the analysis took minutes
+        if not bootstrap:
+            await _require_creator(opinions, video["channel_id"])
         payload = build_payload(video, analysis, model, _now())
+        if target:
+            payload["channel"].update(
+                avatar_url=target.get("channel_avatar_url"), follow_uploads=target["follow"]
+            )
         # The worker's publish time comes from Kolvex's verified upload coverage; it is the
         # fallback when this server cannot reach YouTube to verify the video itself.
         uploaded = await opinions.upload_import(

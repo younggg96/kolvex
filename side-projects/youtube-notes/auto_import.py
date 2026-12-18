@@ -26,12 +26,12 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from batch import discover_untracked, run_batch
-from pipeline import DEFAULT_MODEL
+from pipeline import DEFAULT_MODEL, atomic_json
 
 ROOT = Path(__file__).parent
 MANIFEST = ROOT / 'batches/kolvex-untracked.json'
 OUTPUT = ROOT / 'output'
-VERSION = '2'
+VERSION = '3'
 POLL_SECONDS = 60
 HEARTBEAT_SECONDS = 60
 RESULT_POLL_SECONDS = 5
@@ -147,9 +147,9 @@ def transcript_text(output_dir):
     return '', {}
 
 
-def manifest_progress():
+def manifest_progress(path):
     try:
-        videos = json.loads(MANIFEST.read_text()).get('videos', [])
+        videos = json.loads(path.read_text()).get('videos', [])
     except Exception:
         return 0, 0, None
     done = sum(item.get('status') in ('done', 'error', 'waiting') for item in videos)
@@ -157,16 +157,34 @@ def manifest_progress():
     return done, len(videos), current
 
 
+def creator_manifest(path, target, imported):
+    # A separate source keeps run_batch from rediscovering unrelated channels.
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        return json.loads(path.read_text())
+    videos = [{
+        'id': video['video_id'], 'url': 'https://www.youtube.com/watch?v=' + video['video_id'],
+        'title': video['title'], 'published_at': video['published_at'],
+        'channel': target['channel_title'], 'channel_id': target['channel_id'],
+        'channel_url': target['channel_url'], 'status': 'pending', 'attempts': 0,
+    } for video in target['videos'] if video['video_id'] not in imported]
+    manifest = {'version': 1, 'source': 'kolvex_creator', 'videos': videos}
+    atomic_json(path, manifest)
+    return manifest
+
+
 def process(client, run):
     run_id = run['id']
     imported = {item['video_id'] for item in run.get('videos') or [] if item.get('status') == 'imported'}
     state = {'stage': 'discover', 'done': 0, 'total': 0, 'current': None}
+    target = run.get('creator_target')
+    path = MANIFEST.with_name(f'creator-{run_id}.json') if target else MANIFEST
     stop = threading.Event()
 
     def beat():
         while not stop.wait(HEARTBEAT_SECONDS):
             if state['stage'] == 'transcribe':
-                state['done'], state['total'], state['current'] = manifest_progress()
+                state['done'], state['total'], state['current'] = manifest_progress(path)
             try:
                 client.post(f'runs/{run_id}/heartbeat', {k: (v[:300] if isinstance(v, str) else v) for k, v in state.items()})
             except RunGone:
@@ -177,19 +195,19 @@ def process(client, run):
     threading.Thread(target=beat, daemon=True).start()
     try:
         log(f'开始运行 {run_id}（{run.get("trigger")}）')
-        manifest = discover_untracked(MANIFEST)
+        manifest = creator_manifest(path, target, imported) if target else discover_untracked(path)
         log(f'网站未追踪视频 {len(manifest["videos"])} 个')
         state.update(stage='transcribe', total=len(manifest['videos']))
         retrying(client.post, f'runs/{run_id}/heartbeat', state)
         if manifest['videos']:
             # Retry earlier failures too: a daily run should pick up videos that failed yesterday.
-            manifest, _ = run_batch(MANIFEST, OUTPUT, DEFAULT_MODEL, transcript_only=True, retry_failed=True)
+            manifest, _ = run_batch(path, OUTPUT, DEFAULT_MODEL, transcript_only=True, retry_failed=True)
         failures = []
         # A live stream that has not ended is left for a later run rather than reported as a failure.
         for item in manifest['videos']:
             if item.get('status') == 'waiting':
                 log(f'{item["id"]} 暂不处理：{item.get("error")}')
-        pending = [item for item in manifest['videos'] if item['id'] not in imported and item.get('status') != 'waiting']
+        pending = [item for item in manifest['videos'] if item['id'] not in imported and (target or item.get('status') != 'waiting')]
         state.update(stage='analyze', done=0, total=len(pending), current=None)
         retrying(client.post, f'runs/{run_id}/heartbeat', state)
         for index, item in enumerate(pending):

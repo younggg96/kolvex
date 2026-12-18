@@ -44,8 +44,7 @@ Import the actual YouTube `channel.id` (UC followed by 22 characters), or includ
 No channel-owner login is required for the public fields used here.
 
 Successful lookups are cached for six hours, errors for five minutes. Opening a
-profile fetches metadata; no videos are downloaded. The API is only queried for
-creators present in imported opinion records. Keys are sent in a request header.
+profile fetches metadata; no videos are downloaded. Public profile reads only query creators with imported videos. Administrators can also [preview a new channel and import recent uploads](youtube-auto-import.md) before it appears in the directory. Keys are sent in a request header.
 
 ## Fallback
 
