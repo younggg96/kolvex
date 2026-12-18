@@ -2214,7 +2214,7 @@ html[data-chat-history-open] .app-workbench .app-sidebar {
 :root:not(.dark) :is([data-slot="segmented-control"], [role="tablist"].glass-track),
 :root:not(.dark)
   :is([data-slot="segmented-control"], [role="tablist"].glass-track)
-  > :is(button, .glass-thumb),
+  > :is(button, a, .glass-thumb),
 :root:not(.dark) .surface-overlay :is([role="option"], [role^="menuitem"]),
 :root:not(.dark)
   .app-workbench

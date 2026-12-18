@@ -8,7 +8,7 @@ import ThemeToggle from "@/components/theme/ThemeToggle";
 import { useCopy } from "@/components/decision/shared";
 import { SUPPORTED_LOCALES, useTranslation } from "@/lib/i18n";
 import { isProductFeatureEnabled } from "@/lib/productFeatures";
-import { cn } from "@/lib/utils";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 
 const readingLocales = [...SUPPORTED_LOCALES].reverse();
 
@@ -32,6 +32,11 @@ export function ReadingHeader() {
   const current = usePathname();
   const pathname = current.replace(/^\/en\//, "/");
   const paired = (url: string) => /^\/(stocks|daily|valuation)(\/|$)/.test(url);
+  const activeHref = links.find(({ href }) =>
+    pathname === href ||
+    pathname.startsWith(`${href}/`) ||
+    (href === "/creators" && pathname.startsWith("/share/creators/"))
+  )?.href;
   const c = useCopy();
   const { locale, setLocale } = useTranslation();
   return (
@@ -81,32 +86,30 @@ export function ReadingHeader() {
           </Button>
         </div>
       </div>
-      <nav
-        aria-label={c("Public reading", "公开阅读")}
-        className="mx-auto flex max-w-[70rem] flex-wrap gap-1 px-[16px] pb-3 md:px-8"
-      >
-        {links.map(({ href, en, zh }) => {
-          const active =
-            pathname === href ||
-            pathname.startsWith(`${href}/`) ||
-            (href === "/creators" && pathname.startsWith("/share/creators/"));
-          return (
-            <Link
-              key={href}
-              href={locale === "en" && paired(href) ? "/en" + href : href}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "reading-nav-link inline-flex min-h-11 items-center rounded-full px-2 text-sm sm:px-4 font-semibold transition-colors focus-visible:outline-none",
-                active
-                  ? "glass-thumb text-foreground"
-                  : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground active:bg-foreground/[0.1]",
-              )}
-            >
-              {c(en, zh)}
-            </Link>
-          );
-        })}
-      </nav>
+      <div className="mx-auto flex max-w-[70rem] px-[16px] pb-3 md:px-8">
+        <SegmentedControl
+          key={locale}
+          asChild
+          semantics="nav"
+          label={c("Public reading", "公开阅读")}
+          className="w-full !p-1 max-sm:snap-x sm:w-fit"
+          // The shared gap is 0.125rem. Fit five Chinese labels or three longer ones.
+          itemClassName={`!min-h-[40px] max-sm:snap-center max-sm:!px-1 ${
+            locale === "zh"
+              ? "max-sm:!text-[14px] max-sm:basis-[calc(20%-0.1rem)] max-[374px]:!basis-[calc((100%-0.25rem)/3)]"
+              : "max-sm:!text-[13px] max-sm:basis-[calc((100%-0.25rem)/3)]"
+          }`}
+          value={activeHref}
+          options={links.map(({ href, en, zh }) => ({
+            value: href,
+            label: (
+              <Link href={locale === "en" && paired(href) ? "/en" + href : href}>
+                {c(en, zh)}
+              </Link>
+            ),
+          }))}
+        />
+      </div>
     </header>
   );
 }

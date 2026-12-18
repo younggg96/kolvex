@@ -201,3 +201,36 @@ test("hidden pill lists fall back until measurable and ignore indicator mutation
   assert.equal(indicator.style.opacity, "0");
   cleanup();
 });
+
+test("the public reading bar uses a single scrollable row of crawlable route links", () => {
+  const segmented = load("segmented-control.tsx");
+  for (const [pathname, locale, selected] of [
+    ["/stocks/NVDA", "zh", "/stocks"],
+    ["/en/valuation", "en", "/en/valuation"],
+    ["/share/creators/test", "zh", "/creators"],
+    ["/research/performance", "en", "/research"],
+  ]) {
+    const { ReadingHeader } = load("../public/ReadingHeader.tsx", {
+      "next/link": { default: "a" },
+      "next/navigation": { usePathname: () => pathname, useRouter: () => ({}) },
+      "@/components/common/KolvexWordmark": { default: () => null },
+      "@/components/ui/button": { Button: () => null },
+      "@/components/theme/ThemeToggle": { default: () => null },
+      "@/components/decision/shared": { useCopy: () => (en, zh) => (locale === "en" ? en : zh) },
+      "@/lib/i18n": { SUPPORTED_LOCALES: [], useTranslation: () => ({ locale }) },
+      "@/lib/productFeatures": { isProductFeatureEnabled: () => true },
+      "@/components/ui/segmented-control": segmented,
+    });
+    const html = renderToStaticMarkup(h(ReadingHeader));
+    assert.match(html, /data-slot="segmented-control"/);
+    assert.match(html, /flex-nowrap/);
+    assert.match(html, /overflow-x-auto/);
+    const links = html.match(/<a [^>]+>/g);
+    assert.ok(links.some((link) => link.includes('href="/tracker"')));
+    const active = links.filter((link) => link.includes('aria-current="page"'));
+    assert.equal(active.length, 1);
+    assert.ok(active[0].includes(`href="${selected}"`));
+    assert.ok(active[0].includes("bg-glass-thumb"));
+    assert.doesNotMatch(html, /<button/);
+  }
+});

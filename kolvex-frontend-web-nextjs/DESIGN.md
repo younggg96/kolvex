@@ -912,8 +912,9 @@ heading gradients are added by this motion update.
 
 Public reading uses the workspace's 28/32px headings, 15px directory identifiers,
 12px metadata, 16/32px page padding and semantic surfaces. The public header uses
-the same compact header rhythm, shared theme toggle and pill Buttons, with active
-underline route navigation; it retains document scrolling and anonymous access.
+the same compact header rhythm, shared theme toggle and pill Buttons. A single
+scrollable `SegmentedControl` carries the section links and centers the active
+section where space permits. It retains document scrolling and anonymous access.
 
 `ResearchSummaryCard` owns report presentation in both `PublishedResearch` and
 public `ResearchList`: company logo and decision above author/date metadata,

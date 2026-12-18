@@ -156,8 +156,11 @@ logos, qualitative decisions, publication dates, excerpts and sharing. Creator/s
 shared avatar/logo components. `StrengthIndicator` supplies the same qualitative
 opinion styling to the workspace and public pages. `reader-styles.ts` centralizes
 the contents grid, conclusion surface and link styling for both report readers.
-The public header uses active route underlines, shared pill buttons and a localized
-version of the existing theme toggle. Source data, publication checks, full server
+The public header keeps all sections on a single horizontally scrollable row
+using the shared `SegmentedControl`. Each option is a server-rendered link with
+native keyboard and browser behavior. The active section stays in view on
+navigation, including nested stock and creator pages and English routes.
+The header retains the localized theme toggle and language buttons. Source data, publication checks, full server
 HTML, canonical URLs and anonymous access remain unchanged.
 
 

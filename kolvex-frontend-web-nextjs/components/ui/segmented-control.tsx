@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Slot } from "@radix-ui/react-slot";
 
 import { StretchPill } from "@/lib/motion/stretchPill";
 import { cn } from "@/lib/utils";
@@ -15,7 +16,7 @@ import { cn } from "@/lib/utils";
  * tail in. The labels stay put.
  *
  * The thumb is an `aria-hidden` span inside the group, so assistive tech still
- * sees plain buttons with their pressed/selected state.
+ * sees the underlying buttons or links and their selected state.
  *
  * Always one row: when the options are wider than the space, the track
  * scrolls sideways (scrollbar hidden) and keeps the chosen option in view.
@@ -50,13 +51,11 @@ export interface SegmentedOption<T extends string> {
   disabled?: boolean;
 }
 
-export interface SegmentedControlProps<T extends string> extends Omit<
+interface ControlProps<T extends string> extends Omit<
   React.HTMLAttributes<HTMLDivElement>,
   "onChange" | "children"
 > {
-  options: readonly SegmentedOption<T>[];
   value: T | null | undefined;
-  onChange: (value: T) => void;
   /** Accessible name for the group. */
   label: string;
   size?: Size;
@@ -73,6 +72,22 @@ export interface SegmentedControlProps<T extends string> extends Omit<
   /** Omit the outer glass track and paint only the thumb. */
   bare?: boolean;
 }
+
+export type SegmentedControlProps<T extends string> = ControlProps<T> &
+  (
+    | {
+        asChild?: false;
+        options: readonly SegmentedOption<T>[];
+        onChange: (value: T) => void;
+      }
+    | {
+        /** Apply the segment to a link and leave activation and focus to the browser. */
+        asChild: true;
+        semantics: "nav";
+        options: readonly (SegmentedOption<T> & { label: React.ReactElement; disabled?: never })[];
+        onChange?: never;
+      }
+  );
 
 const BINDS: Record<
   NonNullable<SegmentedControlProps<string>["semantics"]>,
@@ -111,10 +126,11 @@ export function SegmentedControl<T extends string>({
   thumbClassName,
   semantics = "single",
   bare = false,
+  asChild = false,
   ...rest
 }: SegmentedControlProps<T>) {
   const controlRef = React.useRef<HTMLDivElement>(null);
-  const itemRefs = React.useRef(new Map<T, HTMLButtonElement>());
+  const itemRefs = React.useRef(new Map<T, HTMLElement>());
   const thumbRef = React.useRef<HTMLSpanElement>(null);
   const pillRef = React.useRef<StretchPill | null>(null);
   // The value the pill last sat under: re-measuring the same value (resize,
@@ -224,7 +240,7 @@ export function SegmentedControl<T extends string>({
 
   const select = (next: T) => {
     if (next === value) return;
-    onChange(next);
+    onChange?.(next);
   };
 
   const move = (step: number | "first" | "last") => {
@@ -242,6 +258,7 @@ export function SegmentedControl<T extends string>({
     select(next.value);
   };
 
+  const Item = asChild ? Slot : "button";
   const config = SIZES[size];
   const pattern = BINDS[semantics];
   const roving = semantics === "tabs" || semantics === "radio";
@@ -264,6 +281,7 @@ export function SegmentedControl<T extends string>({
       )}
       onKeyDown={(event) => {
         rest.onKeyDown?.(event);
+        if (asChild) return;
         const key = event.key;
         const handled =
           key === "ArrowRight" || key === "ArrowDown"
@@ -297,28 +315,27 @@ export function SegmentedControl<T extends string>({
       {options.map((option) => {
         const active = option.value === value;
         return (
-          <button
+          <Item
             key={option.value}
-            ref={(node) => {
+            ref={(node: HTMLElement | null) => {
               if (node) itemRefs.current.set(option.value, node);
               else itemRefs.current.delete(option.value);
             }}
-            type="button"
+            type={asChild ? undefined : "button"}
             role={pattern.item}
             {...pattern.bind(active)}
             aria-label={option.ariaLabel}
             title={option.title}
             disabled={option.disabled}
             tabIndex={roving && !active ? -1 : undefined}
-            onClick={() => {
-              // Re-picking the active segment still matters for tab/nav
-              // switchers, so forward it instead of swallowing the click.
-              if (active && semantics !== "single") {
-                onChange(option.value);
-                return;
-              }
-              select(option.value);
-            }}
+            onClick={
+              asChild
+                ? undefined
+                : () => {
+                    // Re-picking a tab can navigate back to its root.
+                    if (!active || semantics !== "single") onChange?.(option.value);
+                  }
+            }
             className={cn(
               // The thumb is a GPU layer (translate3d); inside a scrolling
               // pill iOS WebKit paints it over non-composited labels despite
@@ -341,7 +358,7 @@ export function SegmentedControl<T extends string>({
             )}
           >
             {option.label}
-          </button>
+          </Item>
         );
       })}
     </div>
