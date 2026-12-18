@@ -1,8 +1,15 @@
+import { EquityOverview } from "@/components/public/EquityOverview";
+import { companyTicker } from "@/lib/publicEquity";
 import { chineseName } from "@/lib/publicDiscovery";
 import { stockLabel } from "@/lib/publicTrends";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { getPublicOpinions, getPublicResearchList } from "@/lib/publicContent";
+import {
+  getPublicOpinions,
+  getPublicResearchList,
+  getEquity,
+  getPublicReddit,
+} from "@/lib/publicContent";
 import {
   PUBLIC_PAGE_SIZE,
   publicPage,
@@ -92,6 +99,13 @@ export default async function StockReadingPage(props: Props) {
   const directory = props.params.english ? "/en/stocks" : "/stocks";
   const { ticker, page, path, opinions, research, total, companyName, zhName, summary } =
     await load(props);
+  const showEquity = page === 1 && companyTicker(ticker);
+  const [snapshot, reddit] = showEquity
+    ? await Promise.all([
+        getEquity(ticker).catch(() => null),
+        getPublicReddit("all-stocks").catch(() => null),
+      ])
+    : [null, null];
   return (
     <>
       <ReadingSchema
@@ -144,6 +158,15 @@ export default async function StockReadingPage(props: Props) {
           }
         />
       </ReadingHeading>
+      {showEquity && (
+        <EquityOverview
+          ticker={ticker}
+          data={snapshot}
+          reddit={reddit?.results.find((r) => r.ticker === ticker)}
+          heat={opinions?.stocks.find((r) => r.ticker === ticker)?.discussion_heat}
+          report={research.items[0]}
+        />
+      )}
       <div className="grid min-w-0 gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_300px]">
         <section className="min-w-0" aria-labelledby="stock-opinions">
           <ReadingSectionHeading
@@ -163,7 +186,10 @@ export default async function StockReadingPage(props: Props) {
           )}
           <ReadingPagination page={page} total={total} size={PUBLIC_PAGE_SIZE} path={path} />
         </section>
-        <aside className="min-w-0 border-t border-border pt-8 lg:border-t-0 lg:pt-0">
+        <aside
+          id="reports"
+          className="scroll-mt-48 min-w-0 border-t border-border pt-8 lg:border-t-0 lg:pt-0"
+        >
           <Link
             href="/social/trends"
             className="mb-6 inline-flex text-sm font-medium text-positive hover:underline"

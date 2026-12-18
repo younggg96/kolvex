@@ -1,8 +1,10 @@
 import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+
 from app.api.dependencies.auth import get_current_user_id, get_optional_user_id
 from app.api.routes import market_data
 from app.services.stock_analysis_history import StockAnalysisHistory
@@ -32,8 +34,12 @@ class StockHistoryRoutesTests(unittest.TestCase):
         response = self.client.get("/market/analysis-history/nvda?kind=research&offset=10&limit=10")
         self.assertEqual(response.status_code, 200)
         self.history.list.assert_called_once_with("user-1", "NVDA", "research", 10, 10, "all")
-        self.assertEqual(self.client.get("/market/analysis-history/NVDA?limit=500").status_code, 422)
-        self.assertEqual(self.client.get("/market/analysis-history/NVDA?kind=other").status_code, 422)
+        self.assertEqual(
+            self.client.get("/market/analysis-history/NVDA?limit=500").status_code, 422
+        )
+        self.assertEqual(
+            self.client.get("/market/analysis-history/NVDA?kind=other").status_code, 422
+        )
 
     def test_can_read_another_users_version(self):
         self.history.get.return_value = {"id": VERSION, "user_id": "other-user", "is_owner": False}
@@ -45,13 +51,18 @@ class StockHistoryRoutesTests(unittest.TestCase):
     def test_activation_conflict_and_not_found_are_recoverable(self):
         for message, expected in (("analysis_conflict", 409), ("analysis_not_found", 404)):
             self.history.activate.side_effect = RuntimeError(message)
-            response = self.client.patch(f"/market/analysis-history/nvda/{VERSION}/current", json={"expected_current_id": VERSION})
+            response = self.client.patch(
+                f"/market/analysis-history/nvda/{VERSION}/current",
+                json={"expected_current_id": VERSION},
+            )
             self.assertEqual(response.status_code, expected)
             self.history.activate.assert_called_with("user-1", "NVDA", VERSION, VERSION)
 
     def test_history_requires_sign_in_and_supports_mine_scope(self):
         self.history.list.return_value = {"items": [], "current": None, "total": 0}
-        self.assertEqual(self.client.get("/market/analysis-history/NVDA?scope=mine").status_code, 200)
+        self.assertEqual(
+            self.client.get("/market/analysis-history/NVDA?scope=mine").status_code, 200
+        )
         self.history.list.assert_called_once_with("user-1", "NVDA", "technical", 10, 0, "mine")
         self.client.app.dependency_overrides.pop(get_current_user_id)
         self.assertEqual(self.client.get("/market/analysis-history/NVDA").status_code, 401)
@@ -62,8 +73,13 @@ class StockHistoryRoutesTests(unittest.TestCase):
         self.history.save.return_value = {"id": VERSION, "created_at": "2026-10-09T00:00:00Z"}
         market = Mock()
         market.get_history.return_value = bars
-        with patch.object(market_data, "get_yfinance_service", return_value=market), patch.object(market_data, "analyze_chart", AsyncMock(return_value=result)):
-            response = self.client.post("/market/ai-technical/nvda", json={"period": "3mo", "interval": "1d"})
+        with (
+            patch.object(market_data, "get_yfinance_service", return_value=market),
+            patch.object(market_data, "analyze_chart", AsyncMock(return_value=result)),
+        ):
+            response = self.client.post(
+                "/market/ai-technical/nvda", json={"period": "3mo", "interval": "1d"}
+            )
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.json()["version_id"], VERSION)
             args = self.history.save.call_args.args
@@ -71,21 +87,35 @@ class StockHistoryRoutesTests(unittest.TestCase):
             self.assertEqual(args[3]["period"], "3mo")
             self.assertEqual(args[4], bars)
             self.history.save.side_effect = RuntimeError("database offline")
-            self.assertEqual(self.client.post("/market/ai-technical/NVDA", json={}).status_code, 503)
+            self.assertEqual(
+                self.client.post("/market/ai-technical/NVDA", json={}).status_code, 503
+            )
 
     def test_drawing_action_uses_its_own_history_and_operation(self):
         bars = [{"date": "2026-10-01", "open": 10, "high": 12, "low": 9, "close": 11}]
         self.history.save.return_value = {"id": VERSION, "created_at": "2026-10-09T00:00:00Z"}
-        market = Mock(); market.get_history.return_value = bars
-        with patch.object(market_data, "get_yfinance_service", return_value=market), patch.object(market_data, "analyze_chart", AsyncMock(return_value={"operation": "drawings", "levels": []})) as analyze:
+        market = Mock()
+        market.get_history.return_value = bars
+        with (
+            patch.object(market_data, "get_yfinance_service", return_value=market),
+            patch.object(
+                market_data,
+                "analyze_chart",
+                AsyncMock(return_value={"operation": "drawings", "levels": []}),
+            ) as analyze,
+        ):
             response = self.client.post("/market/ai-technical/NVDA", json={"operation": "drawings"})
             self.assertEqual(response.status_code, 200)
             self.assertEqual(analyze.call_args.kwargs["operation"], "drawings")
             self.assertEqual(self.history.save.call_args.kwargs["kind"], "drawings")
-        self.assertEqual(self.client.post("/market/ai-technical/NVDA", json={"operation": "other"}).status_code, 422)
+        self.assertEqual(
+            self.client.post("/market/ai-technical/NVDA", json={"operation": "other"}).status_code,
+            422,
+        )
         self.history.list.return_value = {"items": [], "current": None, "total": 0}
-        self.assertEqual(self.client.get("/market/analysis-history/NVDA?kind=drawings").status_code, 200)
-
+        self.assertEqual(
+            self.client.get("/market/analysis-history/NVDA?kind=drawings").status_code, 200
+        )
 
 
 class StockHistoryServiceTests(unittest.TestCase):
@@ -97,7 +127,15 @@ class StockHistoryServiceTests(unittest.TestCase):
         db.rpc.return_value.execute.return_value.data = {"user_id": "owner", "id": VERSION}
         db.table.return_value.select.return_value.in_.return_value.execute.return_value.data = []
         service.activate("owner", "NVDA", VERSION, None)
-        self.assertEqual(db.rpc.call_args.args[1], {"p_user_id": "owner", "p_ticker": "NVDA", "p_version_id": VERSION, "p_expected_id": None})
+        self.assertEqual(
+            db.rpc.call_args.args[1],
+            {
+                "p_user_id": "owner",
+                "p_ticker": "NVDA",
+                "p_version_id": VERSION,
+                "p_expected_id": None,
+            },
+        )
 
 
 class MemoryQuery:
@@ -106,40 +144,81 @@ class MemoryQuery:
         self.start, self.end = 0, len(rows)
         self.orders = []
         self.single = False
-    def select(self, *args, **kwargs): return self
+
+    def select(self, *args, **kwargs):
+        return self
+
     def eq(self, key, value):
         self.rows = [row for row in self.rows if row.get(key) == value]
         return self
+
     def in_(self, key, values):
         self.rows = [row for row in self.rows if row.get(key) in values]
         return self
+
     def order(self, key, desc=False):
         self.orders.append((key, desc))
         return self
+
     def range(self, start, end):
         self.start, self.end = start, end + 1
         return self
+
     def limit(self, limit):
         self.end = limit
         return self
+
     def maybe_single(self):
         self.single = True
         return self
+
     def execute(self):
         for key, desc in reversed(self.orders):
             self.rows.sort(key=lambda row: row[key], reverse=desc)
-        data = self.rows[self.start:self.end]
-        return SimpleNamespace(data=(data[0] if data else None) if self.single else data, count=len(self.rows))
+        data = self.rows[self.start : self.end]
+        return SimpleNamespace(
+            data=(data[0] if data else None) if self.single else data, count=len(self.rows)
+        )
 
 
 class SharedHistorySelectionTests(unittest.TestCase):
     def setUp(self):
-        self.rows = [dict(id="old-own", user_id="me", ticker="NVDA", kind="technical", created_at="1", payload={}),
-                     dict(id="new-other", user_id="other", ticker="NVDA", kind="technical", created_at="3", payload={}),
-                     dict(id="new-own", user_id="me", ticker="NVDA", kind="technical", created_at="2", payload={})]
-        self.tables = {"stock_analysis_versions": self.rows,
-                       "stock_analysis_heads": [dict(user_id="me", ticker="NVDA", kind="technical", version_id="old-own")],
-                       "user_profiles": [dict(id="me", username="my-name"), dict(id="other", username="other-name")]}
+        self.rows = [
+            dict(
+                id="old-own",
+                user_id="me",
+                ticker="NVDA",
+                kind="technical",
+                created_at="1",
+                payload={},
+            ),
+            dict(
+                id="new-other",
+                user_id="other",
+                ticker="NVDA",
+                kind="technical",
+                created_at="3",
+                payload={},
+            ),
+            dict(
+                id="new-own",
+                user_id="me",
+                ticker="NVDA",
+                kind="technical",
+                created_at="2",
+                payload={},
+            ),
+        ]
+        self.tables = {
+            "stock_analysis_versions": self.rows,
+            "stock_analysis_heads": [
+                dict(user_id="me", ticker="NVDA", kind="technical", version_id="old-own")
+            ],
+            "user_profiles": [
+                dict(id="me", username="my-name"),
+                dict(id="other", username="other-name"),
+            ],
+        }
         db = Mock()
         db.table.side_effect = lambda name: MemoryQuery(self.tables[name])
         self.service = StockAnalysisHistory(db)
@@ -152,7 +231,9 @@ class SharedHistorySelectionTests(unittest.TestCase):
 
     def test_without_pointer_own_latest_still_wins(self):
         self.tables["stock_analysis_heads"] = []
-        self.assertEqual(self.service.list("me", "NVDA", "technical", 10, 0)["current"]["id"], "new-own")
+        self.assertEqual(
+            self.service.list("me", "NVDA", "technical", 10, 0)["current"]["id"], "new-own"
+        )
 
     def test_no_own_result_and_anonymous_both_fall_back_to_newest(self):
         for viewer in (None, "new-user"):
@@ -184,9 +265,26 @@ class SharedHistorySelectionTests(unittest.TestCase):
 class SharedResearchTests(unittest.IsolatedAsyncioTestCase):
     async def test_completed_unpublished_research_is_shared_but_running_is_not(self):
         from app.services.trading_analysis_service import TradingAnalysisService
+
         service = TradingAnalysisService.__new__(TradingAnalysisService)
-        rows = [dict(id="completed", user_id="other", ticker="NVDA", status="completed", is_published=False, created_at="2"),
-                dict(id="running", user_id="other", ticker="NVDA", status="running", is_published=True, created_at="3")]
+        rows = [
+            dict(
+                id="completed",
+                user_id="other",
+                ticker="NVDA",
+                status="completed",
+                is_published=False,
+                created_at="2",
+            ),
+            dict(
+                id="running",
+                user_id="other",
+                ticker="NVDA",
+                status="running",
+                is_published=True,
+                created_at="3",
+            ),
+        ]
         db = Mock()
         db.table.side_effect = lambda name: MemoryQuery(rows if name == "trading_analyses" else [])
         service._supabase = db
@@ -201,16 +299,41 @@ class PublicResearchRoutesTests(unittest.TestCase):
     def setUp(self):
         from app.api.routes.trading_analysis import routes
         from app.services.trading_analysis_service import TradingAnalysisService
+
         self.rows = [
-            dict(id="published-old", ticker="NVDA", status="completed", is_published=True, created_at="1"),
-            dict(id="published-new", ticker="NVDA", status="completed", is_published=True, created_at="2"),
-            dict(id="private", ticker="NVDA", status="completed", is_published=False, created_at="3"),
+            dict(
+                id="published-old",
+                ticker="NVDA",
+                status="completed",
+                is_published=True,
+                created_at="1",
+            ),
+            dict(
+                id="published-new",
+                ticker="NVDA",
+                status="completed",
+                is_published=True,
+                created_at="2",
+            ),
+            dict(
+                id="private", ticker="NVDA", status="completed", is_published=False, created_at="3"
+            ),
             dict(id="running", ticker="NVDA", status="running", is_published=True, created_at="4"),
-            dict(id="other-stock", ticker="AAPL", status="completed", is_published=True, created_at="5"),
+            dict(
+                id="other-stock",
+                ticker="AAPL",
+                status="completed",
+                is_published=True,
+                created_at="5",
+            ),
         ]
+        for row in self.rows:
+            row["published_at"] = row["created_at"]
         service = TradingAnalysisService.__new__(TradingAnalysisService)
         service._supabase = Mock()
-        service._supabase.table.side_effect = lambda name: MemoryQuery(self.rows if name == "trading_analyses" else [])
+        service._supabase.table.side_effect = lambda name: MemoryQuery(
+            self.rows if name == "trading_analyses" else []
+        )
         app = FastAPI()
         app.include_router(routes.router)
         self.client = TestClient(app)
@@ -223,13 +346,19 @@ class PublicResearchRoutesTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["total"], 2)
         self.assertEqual([row["id"] for row in response.json()["items"]], ["published-old"])
-        self.assertEqual(self.client.get("/trading-analysis/public/list?limit=101").status_code, 422)
-        self.assertEqual(self.client.get("/trading-analysis/public/list?offset=-1").status_code, 422)
+        self.assertEqual(
+            self.client.get("/trading-analysis/public/list?limit=101").status_code, 422
+        )
+        self.assertEqual(
+            self.client.get("/trading-analysis/public/list?offset=-1").status_code, 422
+        )
 
     def test_anonymous_detail_rechecks_publication(self):
         self.assertEqual(self.client.get("/trading-analysis/public/published-new").status_code, 200)
         for report_id in ("private", "running", "missing"):
-            self.assertEqual(self.client.get(f"/trading-analysis/public/{report_id}").status_code, 404)
+            self.assertEqual(
+                self.client.get(f"/trading-analysis/public/{report_id}").status_code, 404
+            )
         self.rows[1]["is_published"] = False
         self.assertEqual(self.client.get("/trading-analysis/public/published-new").status_code, 404)
 
@@ -241,6 +370,7 @@ class PublicResearchRoutesTests(unittest.TestCase):
 class StockResearchGenerationTests(unittest.TestCase):
     def setUp(self):
         from app.api.routes.trading_analysis import routes
+
         self.routes = routes
         app = FastAPI()
         app.include_router(routes.router)
@@ -252,11 +382,24 @@ class StockResearchGenerationTests(unittest.TestCase):
         self.client = TestClient(app)
         self.service = Mock()
         self.service.list_analyses = AsyncMock(return_value={"items": []})
-        self.service.start_analysis = AsyncMock(return_value={"id": VERSION, "ticker": "NVDA", "trade_date": "2026-10-09", "status": "running"})
+        self.service.start_analysis = AsyncMock(
+            return_value={
+                "id": VERSION,
+                "ticker": "NVDA",
+                "trade_date": "2026-10-09",
+                "status": "running",
+            }
+        )
 
     def test_normal_user_can_generate_with_their_configured_provider(self):
-        with patch.object(self.routes, "TRADINGAGENTS_AVAILABLE", True), patch.object(self.routes, "get_trading_analysis_service", return_value=self.service), patch.object(self.routes, "_choose_model", return_value=("deepseek", "deepseek-chat")):
-            response = self.client.post("/trading-analysis/start-stock", json={"ticker": "nvda", "trade_date": "2026-10-09"})
+        with (
+            patch.object(self.routes, "TRADINGAGENTS_AVAILABLE", True),
+            patch.object(self.routes, "get_trading_analysis_service", return_value=self.service),
+            patch.object(self.routes, "_choose_model", return_value=("deepseek", "deepseek-chat")),
+        ):
+            response = self.client.post(
+                "/trading-analysis/start-stock", json={"ticker": "nvda", "trade_date": "2026-10-09"}
+            )
         self.assertEqual(response.status_code, 200)
         arguments = self.service.start_analysis.call_args.kwargs
         self.assertEqual(arguments["user_id"], "user-1")
@@ -264,11 +407,22 @@ class StockResearchGenerationTests(unittest.TestCase):
         self.assertEqual(arguments["quick_think_model"], "deepseek-chat")
 
     def test_running_job_is_resumed_without_duplicate_generation(self):
-        self.service.list_analyses.return_value = {"items": [{"id": VERSION, "ticker": "NVDA", "trade_date": "2026-10-09", "status": "running"}]}
-        with patch.object(self.routes, "TRADINGAGENTS_AVAILABLE", True), patch.object(self.routes, "get_trading_analysis_service", return_value=self.service), patch.object(self.routes, "_choose_model", return_value=("deepseek", "deepseek-chat")):
-            response = self.client.post("/trading-analysis/start-stock", json={"ticker": "NVDA", "trade_date": "2026-10-09"})
+        self.service.list_analyses.return_value = {
+            "items": [
+                {"id": VERSION, "ticker": "NVDA", "trade_date": "2026-10-09", "status": "running"}
+            ]
+        }
+        with (
+            patch.object(self.routes, "TRADINGAGENTS_AVAILABLE", True),
+            patch.object(self.routes, "get_trading_analysis_service", return_value=self.service),
+            patch.object(self.routes, "_choose_model", return_value=("deepseek", "deepseek-chat")),
+        ):
+            response = self.client.post(
+                "/trading-analysis/start-stock", json={"ticker": "NVDA", "trade_date": "2026-10-09"}
+            )
         self.assertEqual(response.status_code, 200)
         self.service.start_analysis.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

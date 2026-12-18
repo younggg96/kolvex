@@ -236,6 +236,22 @@ async def list_public_analyses(
     )
 
 
+@router.get("/public/performance")
+async def public_performance():
+    from app.services.public_research import performance
+
+    return await performance(get_supabase_service())
+
+
+@router.get("/public/compare/{pair}")
+async def public_comparison(pair: str):
+    from app.services.public_research import PAIRS, comparison
+
+    if pair not in PAIRS:
+        raise HTTPException(status_code=404, detail="Unknown comparison")
+    return await comparison(pair)
+
+
 @router.get("/public/{analysis_id}")
 async def get_public_analysis(analysis_id: str):
     """Recheck publication on every read so unpublishing revokes public access."""

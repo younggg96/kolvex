@@ -1,5 +1,6 @@
 "use client";
 
+import GrowthPanel from "@/components/admin/GrowthPanel";
 import { ContentLoading } from "@/components/ui/content-loading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCallback, useEffect, useState } from "react";
@@ -44,6 +45,7 @@ const ADMIN_GROUPS = [
     label: ["System", "系统"],
     items: [
       ["automations", "Scheduled jobs", "自动任务"],
+      ["growth", "Growth", "增长看板"],
       ["database", "Database", "数据库"],
       ["users", "Users", "用户"],
       ["comments", "Community comments", "社区留言"],
@@ -244,6 +246,9 @@ export default function AdminPageClient({ initialTab }: { initialTab?: string })
             <AutomationRunsPanel key={profile.id} adminId={profile.id} onOpen={openTab} />
           </TabsContent>
 
+          <TabsContent value="growth" className="mt-6">
+            <GrowthPanel />
+          </TabsContent>
           <TabsContent value="database" className="mt-6 space-y-8">
             <SettingsGroup label={c("Overview", "概览")}>
               {[

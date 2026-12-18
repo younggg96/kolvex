@@ -4,7 +4,7 @@ API Routes
 
 from fastapi import APIRouter
 
-from app.api.routes import health, market_data, users
+from app.api.routes import discovery, growth, health, market_data, users
 from app.api.routes.admin import router as admin_router
 from app.api.routes.auth import router as auth_router
 from app.api.routes.automation_runs import reporter_router as automation_reporter_router
@@ -46,6 +46,8 @@ api_router = APIRouter()
 
 # Register module routes
 api_router.include_router(health.router)
+api_router.include_router(growth.router)
+api_router.include_router(discovery.router)
 api_router.include_router(news_feed_router)
 api_router.include_router(reddit_opinions_router)
 api_router.include_router(auth_router)

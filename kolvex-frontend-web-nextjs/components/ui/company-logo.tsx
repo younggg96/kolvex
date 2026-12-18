@@ -148,7 +148,7 @@ export default function CompanyLogo({
   const fallbackText = (cleanSymbol.length <= chars ? cleanSymbol : cleanSymbol.slice(0, 1)) || "?";
 
   return (
-    <div
+    <span
       title={name || abbreviation}
       style={{
         width: `${px / 16}rem`,
@@ -192,6 +192,6 @@ export default function CompanyLogo({
           {fallbackText}
         </span>
       )}
-    </div>
+    </span>
   );
 }

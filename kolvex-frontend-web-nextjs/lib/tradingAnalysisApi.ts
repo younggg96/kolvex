@@ -18,6 +18,19 @@ export interface TradingAnalysis {
   id: string;
   user_id?: string;
   ticker: string;
+  excerpt?: string;
+  excerpt_zh?: string;
+  selection?: {
+    day: string;
+    youtube?: number;
+    reddit?: number;
+    x?: number;
+    earnings?: number;
+    event?: boolean;
+    growth?: number;
+    score: number;
+    sources: string[];
+  } | null;
   trade_date: string;
   status: "pending" | "running" | "completed" | "failed";
   selected_analysts: string[];
@@ -63,8 +76,7 @@ export interface ResearchTranslation {
 }
 
 export type ResearchTranslationStatus =
-  | { status: "completed"; translation: ResearchTranslation }
-  | { status: "translating" | "missing" };
+  { status: "completed"; translation: ResearchTranslation } | { status: "translating" | "missing" };
 
 export interface InvestmentDebate {
   bull_history: string;
@@ -117,10 +129,7 @@ export interface ProgressEvent {
 
 const API_PREFIX = "/api/trading-analysis";
 
-async function apiRequest<T>(
-  endpoint: string,
-  options: RequestInit = {}
-): Promise<T> {
+async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_PREFIX}${endpoint}`, {
     ...options,
     headers: {
@@ -131,7 +140,10 @@ async function apiRequest<T>(
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw Object.assign(new Error(errorData.error || errorData.detail || `API error: ${response.status}`), { status: response.status });
+    throw Object.assign(
+      new Error(errorData.error || errorData.detail || `API error: ${response.status}`),
+      { status: response.status },
+    );
   }
 
   if (options.method && options.method.toUpperCase() !== "GET") {
@@ -143,9 +155,7 @@ async function apiRequest<T>(
 
 // ==================== API Functions ====================
 
-export async function startAnalysis(
-  params: StartAnalysisParams
-): Promise<TradingAnalysis> {
+export async function startAnalysis(params: StartAnalysisParams): Promise<TradingAnalysis> {
   return apiRequest<TradingAnalysis>("/start", {
     method: "POST",
     body: JSON.stringify(params),
@@ -155,17 +165,29 @@ export async function startAnalysis(
 export async function getAnalysis(id: string): Promise<TradingAnalysis> {
   return apiRequest<TradingAnalysis>(`/${id}`);
 }
-export async function requestResearchTranslation(id: string, language: string): Promise<ResearchTranslationStatus> {
-  return apiRequest<ResearchTranslationStatus>(`/${id}/translations/${language}`, { method: "POST" });
+export async function requestResearchTranslation(
+  id: string,
+  language: string,
+): Promise<ResearchTranslationStatus> {
+  return apiRequest<ResearchTranslationStatus>(`/${id}/translations/${language}`, {
+    method: "POST",
+  });
 }
 
-export async function getResearchTranslation(id: string, language: string): Promise<ResearchTranslationStatus> {
+export async function getResearchTranslation(
+  id: string,
+  language: string,
+): Promise<ResearchTranslationStatus> {
   return apiRequest<ResearchTranslationStatus>(`/${id}/translations/${language}`);
 }
 
-export async function startStockAnalysis(ticker: string, tradeDate: string): Promise<TradingAnalysis> {
+export async function startStockAnalysis(
+  ticker: string,
+  tradeDate: string,
+): Promise<TradingAnalysis> {
   return apiRequest<TradingAnalysis>("/start-stock", {
-    method: "POST", body: JSON.stringify({ ticker, trade_date: tradeDate }),
+    method: "POST",
+    body: JSON.stringify({ ticker, trade_date: tradeDate }),
   });
 }
 
@@ -180,36 +202,32 @@ export async function getAnalysisHistory(params?: {
   if (params?.ticker) searchParams.append("ticker", params.ticker);
 
   const qs = searchParams.toString();
-  return apiRequest<TradingAnalysisListResponse>(
-    `/history${qs ? `?${qs}` : ""}`
-  );
+  return apiRequest<TradingAnalysisListResponse>(`/history${qs ? `?${qs}` : ""}`);
 }
 
-export async function deleteAnalysis(
-  id: string
-): Promise<{ message: string }> {
+export async function deleteAnalysis(id: string): Promise<{ message: string }> {
   return apiRequest<{ message: string }>(`/${id}`, {
     method: "DELETE",
   });
 }
 
-export async function publishAnalysis(
-  id: string
-): Promise<TradingAnalysis> {
+export async function publishAnalysis(id: string): Promise<TradingAnalysis> {
   return apiRequest<TradingAnalysis>(`/${id}/publish`, {
     method: "PATCH",
   });
 }
 
-export async function unpublishAnalysis(
-  id: string
-): Promise<TradingAnalysis> {
+export async function unpublishAnalysis(id: string): Promise<TradingAnalysis> {
   return apiRequest<TradingAnalysis>(`/${id}/unpublish`, {
     method: "PATCH",
   });
 }
 
-export function publishedAnalysesKey(params?: { limit?: number; offset?: number; ticker?: string }) {
+export function publishedAnalysesKey(params?: {
+  limit?: number;
+  offset?: number;
+  ticker?: string;
+}) {
   const query = new URLSearchParams();
   if (params?.limit) query.set("limit", String(params.limit));
   if (params?.offset) query.set("offset", String(params.offset));
@@ -217,13 +235,19 @@ export function publishedAnalysesKey(params?: { limit?: number; offset?: number;
   return `${API_PREFIX}/published/list${query.size ? `?${query}` : ""}`;
 }
 
-export async function getPublishedAnalyses(params?: { limit?: number; offset?: number; ticker?: string }, signal?: AbortSignal): Promise<TradingAnalysisListResponse> {
-  return apiRequest<TradingAnalysisListResponse>(publishedAnalysesKey(params).slice(API_PREFIX.length), { signal });
+export async function getPublishedAnalyses(
+  params?: { limit?: number; offset?: number; ticker?: string },
+  signal?: AbortSignal,
+): Promise<TradingAnalysisListResponse> {
+  return apiRequest<TradingAnalysisListResponse>(
+    publishedAnalysesKey(params).slice(API_PREFIX.length),
+    { signal },
+  );
 }
 
 export async function getPublishedAnalysis(
   id: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<TradingAnalysis> {
   return apiRequest<TradingAnalysis>(`/published/${id}`, { signal });
 }
@@ -243,7 +267,7 @@ export function streamAnalysisProgress(
   onError?: (error: Error) => void,
   onDone?: () => void,
   accessToken?: string,
-  onConnectionChange?: (connected: boolean) => void
+  onConnectionChange?: (connected: boolean) => void,
 ): () => void {
   const backendUrl = process.env.NEXT_PUBLIC_BACKEND_API_URL;
   let url: string;
@@ -257,7 +281,9 @@ export function streamAnalysisProgress(
   const isDirect = !!(accessToken && backendUrl);
   const proxyUrl = `${API_PREFIX}/${id}/stream`;
 
-  console.log(`[SSE] connecting: direct=${isDirect}, url=${url.replace(/token=[^&]+/, "token=***")}`);
+  console.log(
+    `[SSE] connecting: direct=${isDirect}, url=${url.replace(/token=[^&]+/, "token=***")}`,
+  );
 
   let currentSource: EventSource | null = null;
   let errorCount = 0;
@@ -315,10 +341,15 @@ export function streamAnalysisProgress(
       errorCount++;
       console.warn(
         `[SSE] error #${errorCount}, readyState=${es.readyState}, ` +
-        `receivedData=${receivedAnyData}, retriedProxy=${retriedWithProxy}`
+          `receivedData=${receivedAnyData}, retriedProxy=${retriedWithProxy}`,
       );
 
-      if (es.readyState === EventSource.CLOSED && isDirect && !retriedWithProxy && !receivedAnyData) {
+      if (
+        es.readyState === EventSource.CLOSED &&
+        isDirect &&
+        !retriedWithProxy &&
+        !receivedAnyData
+      ) {
         console.log("[SSE] direct failed, retrying via proxy...");
         retriedWithProxy = true;
         es.close();

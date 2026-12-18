@@ -195,9 +195,11 @@ export function ReadingPagination({
 export function ResearchList({
   items,
   layout = "grid",
+  latest = false,
 }: {
   items: TradingAnalysis[];
   layout?: "grid" | "stack";
+  latest?: boolean;
 }) {
   const c = useCopy();
   const { t } = useTranslation();
@@ -218,7 +220,7 @@ export function ResearchList({
                       {report.ticker}
                     </span>
                     <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-                      <ReadingDate value={report.trade_date} />
+                      <ReadingDate value={report.published_at || report.trade_date} />
                       {report.llm_provider && (
                         <span className="capitalize">{report.llm_provider}</span>
                       )}
@@ -244,10 +246,12 @@ export function ResearchList({
         <li key={report.id} data-reading-reveal data-reading-item="card" className="min-w-0">
           <ResearchSummaryCard
             analysis={report}
+            latest={latest && items[0].id === report.id}
+            publicCard
             href={publicResearchPath(report.id)}
             t={t}
             displayDate={
-              formatOpinionDate(report.trade_date, t("common.intlLocale")) ||
+              formatOpinionDate(report.published_at || report.trade_date, t("common.intlLocale")) ||
               c("Date unavailable", "日期未提供")
             }
           />

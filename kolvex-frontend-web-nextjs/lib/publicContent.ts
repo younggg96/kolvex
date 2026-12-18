@@ -145,3 +145,25 @@ export const getPublicXhsDay = cache(async (date: string) => {
   if (new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) return null;
   return readPublic<XhsDay>(`xhs-sentiment/days/${date}`);
 });
+
+export const getPerformance = cache(() =>
+  readPublic<import("./researchDiscovery").PerformanceData>("trading-analysis/public/performance"),
+);
+export const getComparison = cache((pair: string) =>
+  readPublic<import("./researchDiscovery").ComparisonData>(
+    "trading-analysis/public/compare/" + encodeURIComponent(pair),
+  ),
+);
+
+export const getEarningsCalendar = cache(() =>
+  readPublic<import("./publicEquity").Calendar>("discovery/earnings"),
+);
+export const getEquity = cache((ticker: string) =>
+  readPublic<import("./publicEquity").Equity>("discovery/equity/" + encodeURIComponent(ticker)),
+);
+export const getRankings = cache(() =>
+  readPublic<import("./publicEquity").Rankings>("discovery/rankings"),
+);
+export const getChanges = cache((id: string) =>
+  readPublic<import("./publicEquity").Changes>("discovery/changes/" + encodeURIComponent(id)),
+);

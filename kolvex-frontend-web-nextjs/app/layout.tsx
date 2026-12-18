@@ -11,6 +11,7 @@ import SiteBackground from "@/components/layout/SiteBackground";
 import { THEME_PALETTE_BOOT_SCRIPT } from "@/lib/themePalettes";
 
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import { GrowthTracker } from "@/components/public/GrowthTracker";
 import { Analytics } from "@vercel/analytics/next";
 
 const inter = Inter({
@@ -71,6 +72,7 @@ export default function RootLayout({
           </LanguageProvider>
         </ThemeProvider>
         <NavigationProgress />
+        <GrowthTracker />
         <Analytics />
         <SpeedInsights />
       </body>

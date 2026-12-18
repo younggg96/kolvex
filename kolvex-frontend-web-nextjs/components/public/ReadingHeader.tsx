@@ -16,6 +16,8 @@ const links = [
   { href: "/research", en: "Stock research", zh: "股票研究" },
   { href: "/creators", en: "Creator opinions", zh: "博主观点" },
   { href: "/stocks", en: "Stock directory", zh: "股票目录" },
+  { href: "/earnings", en: "Earnings", zh: "财报日历" },
+  { href: "/compare", en: "Compare", zh: "股票对比" },
   { href: "/daily", en: "Daily digest", zh: "美股日报" },
   { href: "/valuation", en: "Valuation", zh: "估值计算" },
   { href: "/congress", en: "Congress trades", zh: "国会交易" },

@@ -151,9 +151,8 @@ These are local checks; deployment and Search Console submission are separate.
 
 ## Shared visual system
 
-Public research now uses the same `ResearchSummaryCard` as the authenticated
-published library, including logos, qualitative decisions, metadata and grid
-breakpoints. Creator/stock directories use the workspace's compact hover rows and
+Public research uses the public variant of `ResearchSummaryCard` with
+logos, qualitative decisions, publication dates, excerpts and sharing. Creator/stock directories use the workspace's compact hover rows and
 shared avatar/logo components. `StrengthIndicator` supplies the same qualitative
 opinion styling to the workspace and public pages. `reader-styles.ts` centralizes
 the contents grid, conclusion surface and link styling for both report readers.
@@ -213,10 +212,18 @@ publication under the configured author. In the backend worker or all role set
 change. Disable the flag and restart to prevent new runs.
 
 - Every five minutes from 19:00 to midnight New York time, including weekends,
-  pick the most mentioned eligible ticker by YouTube opinion count in the last
-  seven Eastern calendar days, breaking ties alphabetically. Require SEC company
-  mapping. Skip published tickers for the latest completed NYSE session. Use
-  that session as trade date. Empty or unavailable inputs are checked again.
+  rank tickers by YouTube opinions across seven Eastern dates (30%), Reddit
+  all-stocks mentions (20%), X posts over seven days (20%), positive discussion
+  growth against the previous windows (15%) and published earnings events
+  today through day +7 (15%). Growth sums positive count changes divided by
+  prior counts plus five. Scale each factor by its peak across candidates and
+  redistribute unavailable or empty factors proportionally. Break ties by symbol.
+- Require SEC company mapping. Skip tickers already published for the latest
+  closed NYSE session and use that session as trade date. Move tickers published
+  within seven days behind fresh candidates unless a high-priority or hot event
+  falls within one day of today. A repeat is possible if fresh candidates run out.
+  Retry empty inputs. The publication progress event stores a selection snapshot
+  for the public detail view. No additional model call is used to explain it.
 - A deterministic UUID primary key for the calendar day is inserted before model
   execution. Existing records, including failed or withdrawn reports, prevent a
   second paid run. Retain the row when withdrawing. Deleting it can remove this
@@ -229,3 +236,101 @@ change. Disable the flag and restart to prevent new runs.
   "Published daily research" in worker logs. Verify the public list, then
   `/research` after normal ISR refresh (600 seconds, on request). No immediate
   web cache purge. A worker outage through midnight skips that day.
+
+## Research discovery and performance
+
+- `/research` sorts completed public reports by publication time. Cards reuse
+  stored conclusions or plans, including stored Chinese translations where
+  available. Search by ticker or Chinese alias and filter by direction. The
+  first filter request retrieves the remaining public index through
+  `/api/research-index` if multiple pages exist. History opens the stock's
+  published research section. Shares link to the public UUID.
+- `/research/performance` uses the last close available when published as a
+  reference. Returns start at the first strictly later NYSE regular open.
+  Measure through closes 1, 7, 30 and 90, counting entry as session one.
+  Use Yahoo Finance price bars without dividends, costs or execution assumptions.
+  SPX maps to ^GSPC. Drawdown uses entry and daily closes. Excess is the price
+  change minus SPY's matching change in percentage points. Rising BUY and falling
+  SELL count as hits. Flat prices miss. Missing prices, pending windows and HOLD
+  stay visible outside the hit-rate denominator. Withdrawal removes a report
+  from the sample on refresh. This is the current public library's history.
+- `/compare` and six canonical `/compare/{pair}` paths are in the sitemap.
+  Keep Web `comparisonPairs` and backend `PAIRS` aligned. Reversed pairs and
+  alternate casing redirect. Unlisted pairs return 404. Price changes span
+  21, 126 and 252 sessions. Company ratios are latest snapshots. Missing values
+  and unranked tickers display a dash. Social counts retain their own windows.
+
+## Growth dashboard
+
+`/dashboard/admin?tab=growth` reads `GET /api/v1/admin/growth` with the existing
+admin check. Public pages send a random browser UUID, normalized path, session
+channel and event type via `/api/growth` to `POST /api/v1/growth/event`. The
+counter omits credentials, query strings, full referrer and personal fields.
+Do Not Track, Global Privacy Control or blocked storage suppress collection.
+Redis stores hashed browser IDs and daily counters with 65-day expiry. No
+historical backfill. A missing recording day appears as a dash.
+
+The rolling 30 Eastern dates show daily browsers and views, first visits,
+entry pages for successful email signup requests, shares and trend PNG downloads.
+Channel conversions count distinct signup browsers over distinct visitors per
+channel per day, summed over the window. These are client events and can be
+blocked or spoofed. OAuth completions, email confirmations and app installs are
+outside this metric. Day 7 and 30 retention uses exact-day revisits and only
+closed observation dates with traffic. Daily editorial jobs record estimated
+DeepSeek Flash cost when token usage is available. Report reads cover the same
+30-day window. Missing token usage leaves cost unavailable.
+
+## Public company pages
+
+- The first page of `/stocks/{ticker}` and `/en/stocks/{ticker}` adds an
+  anonymous `GET /api/v1/discovery/equity/{ticker}` snapshot. The backend
+  requires a known opinion, published report or published earnings event
+  before fetching market data. Quote and 63-session history use completed
+  NYSE closes. Current PE, PEG and PS come from Yahoo. Separate point-in-time
+  PE history reuses the SEC pilot (NVDA, AAPL, MSFT). The first load can show
+  a pending build. Expanding the chart can recheck `/api/v1/discovery/pe/{ticker}`
+  without waiting for page revalidation. Charts leave missing observations blank.
+- Counts compare YouTube opinions and X posts across consecutive seven-day
+  windows and Reddit mentions across 24-hour snapshots. Creator proportions
+  use each channel's latest call, including neutral and mixed in the denominator.
+  The stock links to its existing reports, relevant comparisons, the calculator
+  and earnings history.
+- `/earnings` uses `GET /api/v1/discovery/earnings` for the three Eastern weeks
+  around today. See [earnings dates](market-events.md#公开财报日历).
+  `/earnings/{ticker}` uses the company endpoint. Empty earnings histories
+  have noindex. The sitemap lists histories for company-style symbols with
+  at least ten recorded opinions. The calendar and creator rankings are also
+  in the sitemap. Public routes keep the reading shell's 600-second ISR.
+- `/creators/rankings` uses [public YouTube ranking rules](opinion-backtest.md#公开博主排行).
+- Report detail calls `GET /api/v1/discovery/changes/{report_id}` for the
+  strictly earlier public report on that ticker. Both must be completed and
+  published. If the earlier report is absent, the page omits the comparison.
+  Price windows match the public performance page and are evaluated through the
+  latest completed session. Side-by-side excerpts use stored text, optionally
+  in Chinese. A changed sentence can reflect wording alone. The comparison
+  also lists the latest creator views in the seven Eastern dates before the
+  current publication, excluding its publication day. No additional AI run.
+
+## Editorial monitoring and search traffic
+
+The admin growth tab combines independent reads. Daily status uses the
+deterministic job IDs, public flags and worker observations, never a second
+model run. The last seven dates show individual states. The missed count starts
+at the first observed job or check, covers up to 30 closed Eastern dates and
+excludes today. An unknown history stays unknown. The worker stores only the
+check time, unavailable source names and a short reason code for 32 days.
+The API separately checks whether the newest published report is linked from
+the production research list. ISR can temporarily serve the previous list.
+A failed public read is distinct from an absent link.
+
+Search Console is optional. Supply `GSC_SITE_URL` matching a verified property
+and `GSC_SERVICE_ACCOUNT_FILE` pointing to an existing server-only credentials
+file with read access. Keep the file out of source control and frontend bundles.
+The backend requests only the read-only Search Console scope. With no credentials,
+the panel explicitly reports that the integration is disconnected.
+[Search Analytics](https://developers.google.com/webmaster-tools/v1/searchanalytics/query)
+uses finalized data in two 28-day Pacific windows ending three days ago and
+28 days earlier, cached for one hour. Results cover the returned rows (up to
+25,000 pages), not a full export. Show top clicks and queries, pages with at
+least 100 impressions and CTR below 2%, and stock URLs gaining clicks where
+both periods have data. This is separate from anonymous site traffic counters.

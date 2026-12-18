@@ -1,4 +1,5 @@
 "use client";
+import { recordGrowth } from "@/lib/growth";
 
 import { useState, useRef, type FormEvent } from "react";
 import Link from "next/link";
@@ -64,8 +65,7 @@ export default function AuthForm({ mode, onModeChange }: AuthFormProps) {
     const next: FieldErrors = { email: validateAuthEmail(email, t) };
     if (mode === "signup" && !name.trim()) next.name = t("auth.enterName");
     if (!password) next.password = t("auth.passwordRequired");
-    else if (mode === "signup" && password.length < 6)
-      next.password = t("auth.passwordMinimum");
+    else if (mode === "signup" && password.length < 6) next.password = t("auth.passwordMinimum");
     setErrors(next);
     setFeedback(null);
     const first =
@@ -99,8 +99,10 @@ export default function AuthForm({ mode, onModeChange }: AuthFormProps) {
         // Fetch a fresh document with the new cookies, bypassing routes cached
         // before login (including their unauthenticated redirects).
         window.location.replace(redirectTo);
-      } else
+      } else {
+        recordGrowth("signup");
         setFeedback({ message: t("auth.accountCreated"), tone: "success" });
+      }
     } catch {
       setFeedback({ message: t("auth.authError"), tone: "error" });
     } finally {
@@ -135,23 +137,11 @@ export default function AuthForm({ mode, onModeChange }: AuthFormProps) {
 
   return (
     <Tabs value={mode} onValueChange={changeMode}>
-      <TabsList
-        aria-label={t("auth.modeLabel")}
-        variant="auth"
-        className="mb-6"
-      >
-        <TabsTrigger
-          value="login"
-          disabled={busy}
-          className="py-3 disabled:opacity-50"
-        >
+      <TabsList aria-label={t("auth.modeLabel")} variant="auth" className="mb-6">
+        <TabsTrigger value="login" disabled={busy} className="py-3 disabled:opacity-50">
           {t("auth.signIn")}
         </TabsTrigger>
-        <TabsTrigger
-          value="signup"
-          disabled={busy}
-          className="py-3 disabled:opacity-50"
-        >
+        <TabsTrigger value="signup" disabled={busy} className="py-3 disabled:opacity-50">
           {t("auth.signUp")}
         </TabsTrigger>
       </TabsList>
@@ -215,16 +205,12 @@ export default function AuthForm({ mode, onModeChange }: AuthFormProps) {
               variant="auth"
               id={passwordId}
               name={passwordId}
-              autoComplete={
-                mode === "login" ? "current-password" : "new-password"
-              }
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
               required
               minLength={mode === "signup" ? 6 : undefined}
               disabled={busy}
               placeholder={t(
-                mode === "login"
-                  ? "auth.passwordPlaceholder"
-                  : "auth.newPasswordPlaceholder",
+                mode === "login" ? "auth.passwordPlaceholder" : "auth.newPasswordPlaceholder",
               )}
               value={password}
               onChange={(event) => {
@@ -232,11 +218,7 @@ export default function AuthForm({ mode, onModeChange }: AuthFormProps) {
                 clearError("password");
               }}
               aria-invalid={!!errors.password}
-              aria-describedby={authDescription(
-                passwordId,
-                errors.password,
-                mode === "signup",
-              )}
+              aria-describedby={authDescription(passwordId, errors.password, mode === "signup")}
             />
           </AuthField>
           {mode === "login" && (
@@ -251,9 +233,7 @@ export default function AuthForm({ mode, onModeChange }: AuthFormProps) {
           <AuthSubmitButton
             busy={isLoading}
             disabled={isGoogleLoading}
-            busyLabel={t(
-              mode === "login" ? "auth.signingIn" : "auth.signingUp",
-            )}
+            busyLabel={t(mode === "login" ? "auth.signingIn" : "auth.signingUp")}
           >
             {t(mode === "login" ? "auth.signIn" : "auth.createAccount")}
           </AuthSubmitButton>
@@ -272,13 +252,7 @@ export default function AuthForm({ mode, onModeChange }: AuthFormProps) {
           aria-busy={isGoogleLoading}
           className="w-full gap-3"
         >
-          <Image
-            src="/logo/google.svg"
-            alt=""
-            width={20}
-            height={20}
-            className="h-5 w-5"
-          />
+          <Image src="/logo/google.svg" alt="" width={20} height={20} className="h-5 w-5" />
           <span role={isGoogleLoading ? "status" : undefined}>
             {t(isGoogleLoading ? "auth.connecting" : "auth.continueWithGoogle")}
           </span>

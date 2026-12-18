@@ -32,7 +32,9 @@
 | `/plaid` | 连接状态、Link Token 创建、Public Token 交换、持仓和投资交易同步、交易查询、断开连接 |
 | `/portfolio` | 账户和持仓、公开分享、单个及批量持仓可见性、隐私设置、资产及盈亏历史、快照、组合与单只持仓 AI 分析 |
 | `/chat` | 对话及消息管理、普通与流式 AI 回复、模型选择、数据源选择 |
-| `/trading-analysis` | 启动分析、查询详情和历史、SSE 进度、公开报告列表和详情、发布、撤回、删除。可选[每日热门股自动研究与发布](../docs/public-reading.md#scheduled-public-stock-research)，默认关闭 |
+| `/discovery` | [公开个股、财报、观点排行和历次研究对比](../docs/public-reading.md#public-company-pages)（`equity/{ticker}`、`pe/{ticker}`、`earnings`、`rankings`、`changes/{report_id}`） |
+| `/growth/event`、`/admin/growth` | [公开页访问事件和管理员增长看板](../docs/public-reading.md#growth-dashboard)，使用 Redis，读取统计需管理员身份，附自动研究发布监测和可选的 Search Console 只读数据 |
+| `/trading-analysis` | 启动分析、查询详情和历史、SSE 进度、公开报告列表和详情、历史表现（`public/performance`）、股票对比（`public/compare/{pair}`）、发布、撤回、删除。可选[每日热门股自动研究与发布](../docs/public-reading.md#scheduled-public-stock-research)，默认关闭 |
 | `/user-api-keys` | 用户模型密钥新增、更新、删除、脱敏展示、可用提供商查询 |
 | `/admin` | 业务表记录数量、管理概览、用户列表、管理员权限调整、批量组合快照 |
 | `/health`、`/ping` | API 健康与连通性检查 |

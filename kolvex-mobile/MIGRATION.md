@@ -200,3 +200,20 @@ No RLS, administrator grants or OAuth settings were changed.
 
 26. Community holdings (持仓社区, added on the Web 2026-12-05). Signed-in users browse portfolios whose owners opted in (`GET /portfolio/community`, `GET /portfolio/community/members/{user_id}`) and join or leave with chosen fields (`GET/PUT /portfolio/community/membership`). Member pages carry comments with one level of replies (`GET/POST /portfolio/community/members/{user_id}/comments`, `DELETE /portfolio/community/comments/{id}`); owners can turn comments off with `allow_comments`. Settings lists comments on my page and comments I wrote (`GET /portfolio/community/comments/mine?scope=received|posted`); admin moderation is Web-only. Joining also makes the portfolio public; defaults share proportions only. Web: `components/community/`, `lib/portfolioCommunity.ts`. Contract: [community-holdings.md](../docs/community-holdings.md). Decide where it sits in native navigation before porting. Ported 2026-12-09 (Native, iOS 27.2 simulator, light, live data, read paths only): drawer 社区 → `src/app/community.tsx` (member list, 分享我的持仓 / 分享设置 opening `JoinCommunitySheet.tsx`) and `src/app/community-member/[userId].tsx` (stats, holdings, `CommunityComments.tsx` with posting, one level of replies and delete with confirmation). `src/lib/portfolioCommunity.ts` keeps the Web types and pure functions verbatim (AST-checked) without `communityPosition`. Difference: the App has no Portfolio position tables, so each holding is a row that shows only the fields `communityColumns` allows (private ones are left out, never ***). Not ported: the Settings 留言 management and the admin 社区留言 console. Join / leave / post / reply / delete were not exercised against a real account.
 27. Person updates 动态 (Web `/dashboard/person-updates`, `components/person-updates/*`, `lib/personUpdates.ts`; `GET /person-updates`, public). Ported 2026-12-09 (Native, iOS 27.2 simulator, light, live data): drawer item 动态 → `src/app/(more)/person-updates.tsx` with the people rail (new-since-yesterday badges, Fed officials merged), count + topic chip + filter sheet (person, topic), and the timeline (avatar, PT time that expands to PT / ET / Beijing time, impact, title, summary, image, stocks, topics, 查看原文). `src/lib/personUpdates.ts` is a verbatim Web copy (AST-checked) without `personShareAvatar`; the Web's bundled portraits are copied to `assets/person-updates/` and mapped from their Web paths. Differences: 30 rows per batch with 显示更多; the time zones open in place; no share button until content sharing is ported. Admin editing stays Web-only.
+
+## 2026-12-17 · Research discovery (Web first)
+
+Scheduled selection is server-side. Native follow-up for authenticated readers
+includes selection rationale, report search and sharing, published outcomes and
+stock comparisons. See [public reading](../docs/public-reading.md#research-discovery-and-performance).
+The growth dashboard and public traffic counter are Web-only. No native route,
+guest mode or app telemetry was added. Native behavior has not been tested.
+
+### 2026-12-17 · Public company research and monitoring
+
+The public stock overview, earnings calendar, 7/30/90-session creator rankings
+and comparison of successive published reports are Web first. Native earnings
+review and authenticated 5/20-session rankings remain unchanged. Follow up on
+the new horizons, discussion comparisons and prior-report excerpts for signed-in
+readers. Search Console and editorial status are Web admin only. No app runtime
+files changed or native tests ran.

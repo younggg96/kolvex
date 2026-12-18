@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CreatorDirectory } from "@/components/public/ReadingDirectories";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getPublicOpinions } from "@/lib/publicContent";
@@ -42,6 +43,12 @@ export default async function CreatorsPage({ params }: Props) {
   return (
     <>
       <ReadingHeading title={<ReadingText en="Creator opinions" zh="博主观点" />} />
+      <Link
+        href="/creators/rankings"
+        className="mb-6 inline-block font-semibold text-primary hover:underline"
+      >
+        <ReadingText en="Creator track records →" zh="查看博主方向命中率排行 →" />
+      </Link>
       <ReadingSectionHeading
         title={<ReadingText en="Listed creators" zh="已收录博主" />}
         count={creators.length}

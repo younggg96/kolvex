@@ -396,6 +396,7 @@ def _run_graph_sync(
     graph = create_trading_graph(
         config=config,
         selected_analysts=selected_analysts,
+        **({"callbacks": [config["meter"]]} if config.get("meter") else {}),
     )
 
     push_progress({"stage": "analysts", "message": "Starting analyst agents..."})
@@ -626,6 +627,7 @@ class TradingAnalysisService:
         user_api_keys: Optional[dict[str, str]] = None,
         *,
         editorial_day: Optional[date] = None,
+        selection: Optional[dict] = None,
     ) -> dict[str, Any]:
         """Create an analysis record and launch background execution."""
         analysts = selected_analysts or ["market", "social", "news", "fundamentals"]
@@ -659,11 +661,17 @@ class TradingAnalysisService:
             user_api_keys=user_api_keys,
         )
 
+        if editorial_day:
+            from app.services.site_growth import ResearchCost
+
+            config["meter"] = ResearchCost()
+        if editorial_day and selection:
+            config["editorial_selection"] = selection
         result = await asyncio.to_thread(self._supabase.table(TABLE).insert(row).execute)
         record = result.data[0] if result.data else row
 
         loop = asyncio.get_running_loop()
-        loop.run_in_executor(
+        job = loop.run_in_executor(
             _executor,
             self._run_in_thread,
             analysis_id,
@@ -675,6 +683,16 @@ class TradingAnalysisService:
             editorial_day is not None,
         )
 
+        if editorial_day:
+            from app.services.site_growth import record_cost
+
+            async def save_cost():
+                try:
+                    await record_cost(analysis_id, config["meter"])
+                except Exception:
+                    logger.warning("Could not log editorial cost for %s", analysis_id)
+
+            job.add_done_callback(lambda _: asyncio.create_task(save_cost()))
         logger.info(f"[TradingAnalysis] {analysis_id}: background thread submitted")
         return record
 
@@ -795,6 +813,15 @@ class TradingAnalysisService:
                         f"[TradingAnalysis] {analysis_id}: saving translations failed: {error}"
                     )
             if editorial:
+                if config.get("editorial_selection"):
+                    _append_db_progress_event(
+                        analysis_id,
+                        {
+                            "stage": "publishing",
+                            "message": "Daily research",
+                            "selection": config["editorial_selection"],
+                        },
+                    )
                 # Publish only the newly completed job. Never republish a withdrawn report.
                 update.update(is_published=True, published_at=update["completed_at"])
                 saved = (
@@ -860,6 +887,8 @@ class TradingAnalysisService:
                 config.get("quick_think_llm") or config.get("deep_think_llm"),
                 config.get("api_key"),
             )
+            if config.get("meter"):
+                llm = llm.with_config(callbacks=[config["meter"]])
             for language in SUPPORTED_LANGUAGES:
                 translated = translate_record(
                     {"id": analysis_id, **result}, language, llm, timeout=TRANSLATION_TIMEOUT
@@ -1144,11 +1173,13 @@ class TradingAnalysisService:
             "llm_provider, final_decision, duration_seconds, "
             "created_at, completed_at, published_at, is_published"
         )
+        if published_only:
+            select_fields += ",full_signal,investment_plan,zh_signal:translations->zh->>full_signal,zh_plan:translations->zh->>investment_plan"
         query = (
             self._supabase.table(TABLE)
             .select(select_fields, count="exact")
             .eq("status", "completed")
-            .order("created_at", desc=True)
+            .order("published_at" if published_only else "created_at", desc=True)
             .order("id", desc=True)
         )
 
@@ -1161,6 +1192,12 @@ class TradingAnalysisService:
         total = result.count or 0
         items = result.data or []
 
+        if published_only:
+            for item in items:
+                signal, plan = item.pop("full_signal", None), item.pop("investment_plan", None)
+                zh_signal, zh_plan = item.pop("zh_signal", None), item.pop("zh_plan", None)
+                item["excerpt"] = (signal or plan or "")[:520]
+                item["excerpt_zh"] = (zh_signal or zh_plan or "")[:520]
         self._attach_authors(items)
 
         return {
@@ -1189,6 +1226,18 @@ class TradingAnalysisService:
             result = await asyncio.to_thread(query.maybe_single().execute)
             record = result.data if result else None
             if record:
+                if published_only:
+                    events = record.pop("progress_events", None) or []
+                    record["selection"] = next(
+                        (
+                            e["selection"]
+                            for e in reversed(events)
+                            if isinstance(e, dict)
+                            and e.get("stage") == "publishing"
+                            and "selection" in e
+                        ),
+                        None,
+                    )
                 self._attach_authors([record])
             return record
         except Exception as e:

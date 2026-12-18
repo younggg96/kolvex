@@ -1,3 +1,4 @@
+import { ResearchLibrary } from "@/components/public/ResearchLibrary";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getPublicResearchList } from "@/lib/publicContent";
 import { PUBLIC_PAGE_SIZE, publicPage, publicPagePath } from "@/lib/publicRoutes";
@@ -5,9 +6,7 @@ import { readingMetadata } from "@/lib/publicSeo";
 import {
   ReadingHeading,
   ReadingText,
-  ReadingPagination,
   ReadingSectionHeading,
-  ResearchList,
 } from "@/components/public/ReadingElements";
 
 // Also served as `/research/page/[page]`, which passes the page number in params.
@@ -40,7 +39,7 @@ export default async function ResearchPage({ params }: Props) {
         count={data.total}
       />
       {data.items.length ? (
-        <ResearchList items={data.items} />
+        <ResearchLibrary key={page} page={page} total={data.total} items={data.items} />
       ) : (
         <p className="py-12 text-muted-foreground">
           <ReadingText
@@ -49,7 +48,6 @@ export default async function ResearchPage({ params }: Props) {
           />
         </p>
       )}
-      <ReadingPagination page={page} total={data.total} size={PUBLIC_PAGE_SIZE} path="/research" />
     </>
   );
 }

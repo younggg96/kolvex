@@ -1,7 +1,9 @@
+import { reportDifferences, type ReportComparison } from "@/lib/publicEquity";
+import { chineseName } from "@/lib/publicDiscovery";
 import { ResearchDetailView } from "@/components/public/ResearchDetailView";
 import { notFound } from "next/navigation";
 import { applyResearchTranslation, storedTranslation } from "@/lib/researchTranslation";
-import { getPublicResearch } from "@/lib/publicContent";
+import { getPublicResearch, getChanges } from "@/lib/publicContent";
 import { publicResearchPath, publicStockPath } from "@/lib/publicRoutes";
 import { readingMetadata, breadcrumbData, plainExcerpt } from "@/lib/publicSeo";
 import { SITE_URL } from "@/lib/seo";
@@ -17,7 +19,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: Props) {
   const report = await getPublicResearch(params.id);
   if (!report) notFound();
-  const title = `${report.ticker} 股票研究 — ${report.trade_date} | Kolvex`;
+  const title = `${chineseName(report.ticker, "")} ${report.ticker} 股票研究 — ${report.trade_date} | Kolvex`;
   const chinese = applyResearchTranslation(report, storedTranslation(report, "zh"));
   const description = plainExcerpt(
     chinese.full_signal ||
@@ -41,6 +43,23 @@ export default async function ResearchDetailPage({ params }: Props) {
   const title = `${report.ticker} 股票研究`;
   const chinese = storedTranslation(report, "zh");
   const localized = applyResearchTranslation(report, chinese);
+  let comparison: ReportComparison | null | undefined;
+  try {
+    const context = await getChanges(report.id);
+    if (context) {
+      const prior = await getPublicResearch(context.prior.id);
+      if (prior && prior.ticker === report.ticker) {
+        const translated = applyResearchTranslation(prior, storedTranslation(prior, "zh"));
+        comparison = {
+          context,
+          en: reportDifferences(prior, report),
+          zh: reportDifferences(translated, localized),
+        };
+      }
+    }
+  } catch {
+    comparison = null;
+  }
   const author = report.author?.full_name || report.author?.username || "Kolvex";
   return (
     <>
@@ -68,9 +87,12 @@ export default async function ResearchDetailPage({ params }: Props) {
       />
       <ResearchDetailView
         author={author}
+        comparison={comparison}
         chinese={chinese}
         report={{
           ticker: report.ticker,
+          selection: report.selection,
+          id: report.id,
           trade_date: report.trade_date,
           published_at: report.published_at,
           final_decision: report.final_decision,

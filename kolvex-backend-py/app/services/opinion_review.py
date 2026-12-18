@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 from app.services import opinion_backtest as bt
+from app.services.public_rankings import build_rankings
 
 logger = logging.getLogger(__name__)
 
@@ -40,14 +41,19 @@ MIN_HALF = 10
 CREATOR_HORIZON = 20
 MAX_LISTED_OPINIONS = 200
 # Snapshot keys that never leave the server through /review (per-creator data lives here).
-PRIVATE_KEYS = ("creators", "events")
+PRIVATE_KEYS = ("creators", "events", "public_rankings")
 # Bumped when the snapshot shape changes, so an older file is rebuilt instead of served.
-SNAPSHOT_VERSION = 6
+SNAPSHOT_VERSION = 7
 RETRY_AFTER_FAILURE_SECONDS = 600.0
 SNAPSHOT_PATH = Path(
     os.getenv(
         "OPINION_REVIEW_SNAPSHOT",
-        str(Path(__file__).resolve().parents[2] / "data" / "review" / "snapshot.json"),
+        str(
+            Path(__file__).resolve().parents[2]
+            / "data"
+            / "review"
+            / f"snapshot-v{SNAPSHOT_VERSION}.json"
+        ),
     )
 )
 
@@ -324,6 +330,9 @@ def build_snapshot(
         },
         "groups": groups,
         "creators": _creator_records(measured),
+        "public_rankings": build_rankings(
+            kept, prices, benchmark, MIN_RANKING_SAMPLE, FLAT_RETURN_PCT
+        ),
         "events": [
             _event_record(event, opinion)
             for event, opinion in zip(events, kept)

@@ -1,3 +1,5 @@
+import { companyTicker } from "./publicEquity";
+import { comparisonPairs } from "./researchDiscovery";
 import { archiveDays } from "./publicDiscovery";
 import type { MetadataRoute } from "next";
 import { getPublicOpinions, getPublicResearchList, getPublicXhsDays } from "@/lib/publicContent";
@@ -28,7 +30,12 @@ export async function buildPublicSitemap(): Promise<MetadataRoute.Sitemap> {
     "/privacy",
     "/terms",
     "/research",
+    "/research/performance",
+    "/compare",
+    ...comparisonPairs.map((pair) => "/compare/" + pair),
     "/creators",
+    "/creators/rankings",
+    "/earnings",
     "/stocks",
     "/daily",
     "/valuation",
@@ -48,7 +55,10 @@ export async function buildPublicSitemap(): Promise<MetadataRoute.Sitemap> {
   creators.forEach((creator) =>
     add(creatorSharePath(creator.channel_id), creator.latest_opinion_at),
   );
-  stocks.forEach((stock) => add(publicStockPath(stock.ticker), stock.latest_opinion_at));
+  stocks.forEach((stock) => {
+    add(publicStockPath(stock.ticker), stock.latest_opinion_at);
+    if (companyTicker(stock.ticker) && stock.total_opinions >= 10) add("/earnings/" + stock.ticker);
+  });
   const paginate = (path: string, total: number) => {
     for (let page = 2; page <= Math.ceil(total / PUBLIC_PAGE_SIZE); page++)
       add(publicPagePath(path, page));

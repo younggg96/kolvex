@@ -1,3 +1,4 @@
+import { ReportCard } from "@/components/public/ReportCard";
 import Link from "next/link";
 import { Clock, User } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -13,13 +14,19 @@ export function ResearchSummaryCard({
   t,
   displayDate,
   headingLevel = "h3",
+  publicCard,
+  latest,
 }: {
+  publicCard?: boolean;
+  latest?: boolean;
   headingLevel?: "h2" | "h3" | "h4";
   analysis: TradingAnalysis;
   href: string;
   displayDate?: string;
   t: (key: string, params?: Record<string, string>) => string;
 }) {
+  if (publicCard)
+    return <ReportCard report={analysis} href={href} latest={latest} displayDate={displayDate} />;
   const Heading = headingLevel;
   return (
     <div className="relative flex h-full min-w-0 flex-col gap-6 rounded-3xl border border-foreground/10 glass-card bg-card-glass p-5 transition-colors hover:border-foreground/25 hover:bg-foreground/[0.04]">

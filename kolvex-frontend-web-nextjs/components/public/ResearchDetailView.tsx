@@ -9,6 +9,8 @@ import {
   REPORT_READER_CONCLUSION,
   REPORT_READER_NAV,
 } from "@/components/trading-analysis/reader-styles";
+import { ReportChanges } from "./ReportChanges";
+import type { ReportComparison } from "@/lib/publicEquity";
 import { useCopy } from "@/components/decision/shared";
 import { useTranslation } from "@/lib/i18n";
 import { applyResearchTranslation } from "@/lib/researchTranslation";
@@ -20,12 +22,16 @@ import { ReadingHeading, ReadingDate, ReadingQuotesIcon } from "./ReadingElement
 
 export function ResearchDetailView({
   report: original,
+  comparison,
   author,
   chinese,
 }: {
+  comparison?: ReportComparison | null;
   report: Pick<
     TradingAnalysis,
     | "ticker"
+    | "selection"
+    | "id"
     | "trade_date"
     | "published_at"
     | "final_decision"
@@ -117,8 +123,50 @@ export function ResearchDetailView({
             "。AI 生成的已发布研究，阅读时请留意数据时点。",
           )}
         </ReadingHeading>
+        {report.selection && (
+          <div className="mb-5 space-y-2 text-sm leading-6 text-muted-foreground">
+            <p className="font-medium text-foreground">
+              {c("Why this stock", "今日选股依据")} · {report.selection.day}
+              {" · "}
+              {c("Heat", "热度")} {report.selection.score}/100
+            </p>
+            <p>
+              {[
+                report.selection.youtube &&
+                  c(
+                    `YouTube 7d: ${report.selection.youtube} opinions`,
+                    `YouTube 7 天 ${report.selection.youtube} 条观点`,
+                  ),
+                report.selection.x &&
+                  c(`X 7d: ${report.selection.x} posts`, `X 7 天 ${report.selection.x} 条帖子`),
+                report.selection.reddit &&
+                  c(
+                    `Reddit 24h: ${report.selection.reddit} mentions`,
+                    `Reddit 24 小时 ${report.selection.reddit} 次提及`,
+                  ),
+                report.selection.growth && c("Rising discussion", "讨论升温"),
+                report.selection.earnings && c("Earnings window", "财报窗口"),
+                report.selection.event && c("Major event", "重大事件"),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+            <p>
+              {c(
+                "Seven-day YouTube and X activity, Reddit snapshot, discussion growth and earnings. Recent reports rotate unless a major event occurs.",
+                "综合近 7 天 YouTube 和 X 热度、Reddit 快照、讨论增速与财报日历。优先轮换近 7 天未研究的股票，重大事件可提前重选。",
+              )}
+            </p>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-xs text-muted-foreground">
           <DecisionBadge decision={report.final_decision} t={t} />
+          <Link
+            href={"/research/performance#report-" + report.id}
+            className="text-positive hover:underline"
+          >
+            {c("Track performance", "查看发布后表现")} →
+          </Link>
           <span>
             {c("Published by: ", "发布者：")}
             {author}
@@ -131,6 +179,9 @@ export function ResearchDetailView({
           )}
         </div>
       </div>
+      {comparison !== undefined && (
+        <ReportChanges data={comparison} decision={report.final_decision} />
+      )}
       <div className={REPORT_READER_GRID}>
         {sections.length > 0 && (
           <nav

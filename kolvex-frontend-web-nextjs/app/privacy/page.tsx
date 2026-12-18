@@ -77,7 +77,11 @@ export default function PrivacyPage() {
             <strong>Log Data:</strong> Server logs, error reports, and access times
           </li>
           <li>
-            <strong>Analytics Data:</strong> User behavior patterns, feature usage statistics
+            <strong>Analytics Data:</strong> For public page statistics we use a random browser
+            identifier in local storage, renewed after 65 days of inactivity. We count page paths,
+            referral channels, shares, downloads and successful email signup requests. We keep these
+            metrics and hashed identifiers in Redis for up to 65 days after last activity. This
+            counter respects Do Not Track and Global Privacy Control.
           </li>
         </ul>
 

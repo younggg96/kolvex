@@ -181,6 +181,10 @@ test("sitemap walks every report batch, adds opinion routes and pagination witho
   assert.deepEqual(offsets, [0, 100, 200]);
   assert.equal(urls.filter((url) => /\/research\/[0-9]/.test(url)).length, 205);
   assert.ok(urls.includes("https://kolvex.app/research/page/11"));
+  assert.ok(urls.includes("https://kolvex.app/research/performance"));
+  assert.ok(urls.includes("https://kolvex.app/compare/NVDA-vs-AMD"));
+  for (const route of ["/earnings", "/earnings/NVDA", "/creators/rankings"])
+    assert.ok(urls.includes("https://kolvex.app" + route));
   assert.ok(urls.includes("https://kolvex.app/stocks/NVDA/page/3"));
   assert.ok(urls.includes("https://kolvex.app/social/trends"));
   assert.ok(urls.every((url) => !url.includes("?")));
@@ -376,4 +380,78 @@ test("manual PE and PEG support positive inputs without fabricated defaults", ()
     assert.equal(perShare("1", "2", bad), null);
   }
   assert.equal(perShare("1e308", "10"), null);
+});
+
+test("public research filters on Chinese names, ticker and direction together", () => {
+  const { excerpt, matchesReport } = load("lib/researchDiscovery.ts");
+  const report = { ...published, final_decision: "SELL" };
+  assert.equal(matchesReport(report, " 英伟达 ", "SELL"), true);
+  assert.equal(matchesReport(report, "nvda", "BUY"), false);
+  assert.equal(matchesReport(report, "nvda", ""), true);
+  assert.equal(matchesReport({ ticker: "UNKNOWN" }, "英伟达", ""), false);
+  assert.equal(excerpt("## Report\n**Evidence**   only"), "Evidence only");
+});
+
+test("growth tracker omits query strings, credentials, private pages and opted-out browsers", () => {
+  const requests = [];
+  const store = new Map();
+  const storage = { getItem: (k) => store.get(k), setItem: (k, v) => store.set(k, v) };
+  const location = { pathname: "/dashboard/portfolio", search: "?utm_source=x&token=test" };
+  const navigator = {};
+  const { recordGrowth } = load(
+    "lib/growth.ts",
+    {},
+    {
+      crypto: { randomUUID: () => id },
+      localStorage: storage,
+      sessionStorage: storage,
+      fetch: async (_, req) => requests.push(req),
+      location,
+      navigator,
+    },
+  );
+  recordGrowth("view");
+  location.pathname = "/stocks/NVDA";
+  recordGrowth("view");
+  navigator.globalPrivacyControl = true;
+  recordGrowth("view");
+  assert.equal(requests.length, 1);
+  assert.deepEqual(JSON.parse(requests[0].body), {
+    visitor: id,
+    channel: "x",
+    page: "/stocks/NVDA",
+    event: "view",
+  });
+  assert.equal(requests[0].credentials, "omit");
+  assert.equal(requests[0].referrerPolicy, "no-referrer");
+});
+
+test("earnings tickers and public charts exclude invalid symbols and break at missing sessions", () => {
+  const { companyTicker, seriesPath } = load("lib/publicEquity.ts");
+  assert.ok(companyTicker("BRK.B"));
+  assert.ok(!companyTicker("A/B"));
+  assert.ok(!companyTicker("NVDA?key=1"));
+  assert.equal(seriesPath([{ value: null }]), "");
+  const path = seriesPath([1, 2, null, 4, 4].map((value) => ({ value })));
+  assert.equal(path.match(/M/g).length, 2);
+  assert.ok(!path.includes("NaN"));
+});
+
+test("report excerpts prefer substantive source sentences and flag only new wording", () => {
+  const { changeExcerpt } = load("lib/publicEquity.ts");
+  const first = "Revenue grew 10% in this period.";
+  const next = "Excellent! I now have a dataset.\nRevenue grew 15% in this period.";
+  const diff = changeExcerpt(first, next, "fundamentals");
+  assert.equal(diff.before, first);
+  assert.equal(diff.after, "Revenue grew 15% in this period.");
+  assert.equal(diff.changed, true);
+  assert.equal(changeExcerpt(next, next).changed, false);
+  assert.equal(changeExcerpt(undefined, next).changed, false);
+  assert.equal(
+    changeExcerpt(
+      "## Recommendation: **Sell**\nA different recommendation from another analyst would change this outcome.",
+      "The position is unchanged.",
+    ).before,
+    "Recommendation: Sell",
+  );
 });

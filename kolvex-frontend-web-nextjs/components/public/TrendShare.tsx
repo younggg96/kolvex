@@ -1,4 +1,5 @@
 "use client";
+import { recordGrowth } from "@/lib/growth";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useCopy } from "@/components/decision/shared";
@@ -55,6 +56,7 @@ export function TrendShare({ heat }: { heat: ReturnType<typeof publicTrends>["he
       a.download = `kolvex-${heat[0].to}.png`;
       a.href = canvas.toDataURL();
       a.click();
+      recordGrowth("download");
       setStatus("idle");
     } catch {
       setStatus("error");
@@ -69,6 +71,7 @@ export function TrendShare({ heat }: { heat: ReturnType<typeof publicTrends>["he
           try {
             await navigator.clipboard.writeText(draft);
             setStatus("copied");
+            recordGrowth("share");
           } catch {
             setStatus("error");
           }

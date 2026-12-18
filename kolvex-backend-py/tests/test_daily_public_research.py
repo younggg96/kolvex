@@ -20,8 +20,13 @@ def test_rank_window_and_ties():
     data.extend(
         {"ticker": "C", "opinion_date": d} for d in ["2026-12-07", "2026-12-06", "2026-12-14"]
     )
-    assert job.ranked_tickers(data, DAY, {"D"}) == ["C", "A", "B"]
+    assert [k for k, _ in job.rank(DAY, data, None, None, None, set(), {"D"})] == ["C", "A", "B"]
     assert job.daily_id(DAY) != job.daily_id(date(2026, 12, 14))
+
+
+async def load_inputs(db, opinions, now):
+    data = await opinions.get_opinion_activity("2026-11-30", "2026-12-13")
+    return data["opinions"], None, None, None
 
 
 def mocks():
@@ -39,9 +44,10 @@ def mocks():
 async def test_weekend_last_close_skip_published_and_invalid():
     db, opinions, service, sec = mocks()
     sec.company.side_effect = [job.SecNotFound(), {}]
-    assert await job.schedule(NOW, "owner", db, opinions, service, sec)
-    opinions.get_opinion_activity.assert_awaited_once_with("2026-12-07", "2026-12-13")
+    assert await job.schedule(NOW, "owner", db, opinions, service, sec, load_inputs)
+    opinions.get_opinion_activity.assert_awaited_once_with("2026-11-30", "2026-12-13")
     args = service.start_analysis.await_args.kwargs
+    assert args["selection"]["youtube"] == 1
     assert args["ticker"] == "C" and args["trade_date"] == "2026-12-11"
     assert args["editorial_day"] == DAY and args["user_id"] == "owner"
 
@@ -49,15 +55,17 @@ async def test_weekend_last_close_skip_published_and_invalid():
 @pytest.mark.asyncio
 async def test_early_duplicate_withdrawn_or_missing():
     db, opinions, service, sec = mocks()
-    assert not await job.schedule(NOW.replace(hour=18), "owner", db, opinions, service, sec)
+    assert not await job.schedule(
+        NOW.replace(hour=18), "owner", db, opinions, service, sec, load_inputs
+    )
     db.table.assert_not_called()
     query = db.table.return_value.select.return_value.eq.return_value.execute
     query.return_value.data = [{"id": job.daily_id(DAY)}]
-    assert await job.schedule(NOW, "owner", db, opinions, service, sec)
+    assert await job.schedule(NOW, "owner", db, opinions, service, sec, load_inputs)
     opinions.get_opinion_activity.assert_not_awaited()
     query.return_value.data = []
     opinions.get_opinion_activity.return_value = {"opinions": []}
-    assert not await job.schedule(NOW, "owner", db, opinions, service, sec)
+    assert not await job.schedule(NOW, "owner", db, opinions, service, sec, load_inputs)
     service.start_analysis.assert_not_awaited()
 
 
@@ -106,7 +114,10 @@ def test_editorial_publication(monkeypatch, status, complete, publish):
         monkeypatch.setattr(ta, func, Mock(side_effect=AssertionError(func)))
     service._translate_result = Mock(return_value={})
     service._push_failure_progress = Mock()
-    service._run_in_thread("id", "owner", {}, [], "A", "2026-12-11", editorial=True)
+    selection = {"youtube": 7, "day": DAY.isoformat()}
+    service._run_in_thread(
+        "id", "owner", {"editorial_selection": selection}, [], "A", "2026-12-11", editorial=True
+    )
     assert graph.call_args.kwargs["portfolio"] is None
     ta._load_portfolio.assert_not_called()
     ta._save_signal.assert_not_called()
@@ -115,3 +126,5 @@ def test_editorial_publication(monkeypatch, status, complete, publish):
     assert update["status"] == ("completed" if publish else "failed")
     if publish:
         assert update["published_at"] == update["completed_at"]
+        event = db.table.return_value.update.call_args_list[-2].args[0]["progress_events"][-1]
+        assert event["stage"] == "publishing" and event["selection"] == selection
