@@ -286,6 +286,14 @@ closed observation dates with traffic. Daily editorial jobs record estimated
 DeepSeek Flash cost when token usage is available. Report reads cover the same
 30-day window. Missing token usage leaves cost unavailable.
 
+`components/admin/GrowthPanel.tsx` lays this out as today's tiles with a 30-day
+sparkline, a daily column chart (`GrowthTrend`, visitors split into new and
+returning) with the full table behind "Daily figures", one channel table that
+joins views with conversion, and ranked bars (`GrowthBlocks`) for pages, search
+results and cost. Unrecorded days stay empty in the charts and read "No data
+recorded" in the tooltip. Derivations live in `lib/growthReport.ts`. Bars use
+`--compare-1` and `--compare-2`, never the direction colours.
+
 ## Public company pages
 
 - The first page of `/stocks/{ticker}` and `/en/stocks/{ticker}` adds an

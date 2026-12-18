@@ -1,30 +1,42 @@
 "use client";
 import { useEffect, useState } from "react";
 import { DiscoveryHealth, type DiscoveryMetrics } from "./DiscoveryHealth";
+import { BarTrack, RankedBars, ReportSection, type RankedRow } from "./GrowthBlocks";
+import { GrowthTrend } from "./GrowthTrend";
 import { useCopy } from "@/components/decision/shared";
 import { Button } from "@/components/ui/button";
-type Stat = { name: string; count: number };
-type Day = {
-  date: string;
-  view?: number;
-  visitors?: number;
-  new?: number;
-  signup?: number;
-  download?: number;
-  share?: number;
-};
+import { Card } from "@/components/ui/card";
+import CompanyLogo from "@/components/ui/company-logo";
+import { ContentLoading } from "@/components/ui/content-loading";
+import { ListCard, ListEmptyState } from "@/components/ui/list-card";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  barWidth,
+  channelRows,
+  type GrowthConversion,
+  type GrowthDay,
+  type GrowthMetric,
+  type GrowthStat,
+} from "@/lib/growthReport";
+
 type Data = DiscoveryMetrics & {
   trafficUnavailable?: boolean;
-  days: Day[];
+  days: GrowthDay[];
   labels: Record<string, string>;
-  channels: Stat[];
-  conversion: (Stat & { signups: number })[];
-  stocks: Stat[];
-  reports: Stat[];
-  signups: Stat[];
+  channels: GrowthStat[];
+  conversion: GrowthConversion[];
+  stocks: GrowthStat[];
+  reports: GrowthStat[];
+  signups: GrowthStat[];
   retention: Record<string, { cohort: number; returned: number }>;
   costs: { id: string; reads: number; yuan: number }[];
 };
+
+/** Three traffic tiles and two retention tiles: 3 + 2 on phones, one row from lg. */
+const tileGrid = "grid grid-cols-6 gap-3 lg:grid-cols-5 lg:gap-4";
+const trafficTile = "col-span-2 lg:col-span-1";
+const retentionTile = "col-span-3 lg:col-span-1";
+
 export default function GrowthPanel() {
   const c = useCopy();
   const [data, setData] = useState<Data | null>(null);
@@ -45,12 +57,46 @@ export default function GrowthPanel() {
   }, [reload]);
   if (failed)
     return (
-      <Button variant="outline" onClick={() => setReload(reload + 1)}>
-        {c("Load failed · retry", "加载失败，重试")}
-      </Button>
+      <ListCard>
+        <ListEmptyState
+          alert
+          title={c("Growth metrics failed to load.", "增长统计加载失败。")}
+          action={
+            <Button variant="outline" size="sm" onClick={() => setReload(reload + 1)}>
+              {c("Retry", "重试")}
+            </Button>
+          }
+        />
+      </ListCard>
     );
-  if (!data) return <p>{c("Loading metrics…", "正在读取统计…")}</p>;
+  if (!data)
+    return (
+      <ContentLoading label={c("Loading metrics…", "正在读取统计…")} className="gap-8">
+        <div className={tileGrid}>
+          {[trafficTile, trafficTile, trafficTile, retentionTile, retentionTile].map((span, i) => (
+            <Skeleton key={i} className={`h-32 rounded-3xl ${span}`} />
+          ))}
+        </div>
+        <Skeleton className="mt-8 h-96 rounded-3xl" />
+      </ContentLoading>
+    );
   return <GrowthReport data={data} />;
+}
+
+/** Daily columns for the whole window, today in full colour. Gaps are days with no record. */
+function Sparkline({ days, metric }: { days: GrowthDay[]; metric: GrowthMetric }) {
+  const max = Math.max(0, ...days.map((day) => day[metric] ?? 0));
+  return (
+    <div aria-hidden="true" className="mt-3 flex h-8 items-end gap-px sm:gap-0.5">
+      {[...days].reverse().map((day) => (
+        <span
+          key={day.date}
+          className="min-w-0 flex-1 rounded-t-sm bg-[rgb(var(--compare-1)/0.4)] last:bg-[rgb(var(--compare-1))]"
+          style={{ height: `${barWidth(day[metric] ?? 0, max)}%` }}
+        />
+      ))}
+    </div>
+  );
 }
 
 export function GrowthReport({ data }: { data: Data }) {
@@ -58,154 +104,209 @@ export function GrowthReport({ data }: { data: Data }) {
   if (data.trafficUnavailable)
     return (
       <div className="space-y-8">
-        <p>{c("Traffic counters unavailable.", "访问统计暂不可用。")}</p>
+        <ListCard>
+          <ListEmptyState alert title={c("Traffic counters unavailable.", "访问统计暂不可用。")} />
+        </ListCard>
         <DiscoveryHealth editorial={data.editorial} search={data.search} />
       </div>
     );
-  const today = data.days[0];
-  const metrics: Array<[keyof Day, string]> = [
-    ["date", c("Date", "日期")],
-    ["visitors", c("Visitors", "访客")],
-    ["new", c("New", "新访")],
-    ["view", c("Views", "浏览")],
-    ["signup", c("Email signups", "邮箱注册")],
-    ["download", c("PNG downloads", "分享图下载")],
-    ["share", c("Shares", "分享")],
+
+  const [today, yesterday] = data.days;
+  const traffic: Array<[GrowthMetric, string]> = [
+    ["visitors", c("Visitors today", "今日访客")],
+    ["new", c("New today", "今日新访")],
+    ["view", c("Views today", "今日浏览")],
   ];
-  const lists: Array<[string, Stat[]]> = [
-    [c("Channels", "渠道浏览量"), data.channels],
-    [c("Stock page views", "个股浏览量"), data.stocks],
-    [c("Report views", "研究阅读量"), data.reports],
-    [c("Email signups by entry page", "邮箱注册入口"), data.signups],
-  ];
+  const window30 = c("Last 30 days", "最近 30 天");
+  const channelNames: Record<string, string> = {
+    direct: c("Direct", "直接访问"),
+    google: "Google",
+    bing: "Bing",
+    reddit: "Reddit",
+    x: "X",
+    youtube: "YouTube",
+    xiaohongshu: c("RedNote", "小红书"),
+    share: c("Share links", "分享链接"),
+    other: c("Other", "其他"),
+  };
+  const channels = channelRows(data.channels, data.conversion);
+  const maxViews = Math.max(0, ...channels.map((row) => row.views));
+  const pageRows = (stats: GrowthStat[]): RankedRow[] =>
+    stats.map(({ name, count }) => ({
+      id: name,
+      href: name.startsWith("/") ? name : undefined,
+      title: name,
+      label: <span className="truncate">{data.labels[name] ?? name}</span>,
+      value: count,
+    }));
+  const stockRows = data.stocks.map(({ name, count }): RankedRow => {
+    const symbol = name.replace(/^\/stocks\//, "");
+    return {
+      id: name,
+      href: name,
+      label: (
+        <>
+          <CompanyLogo symbol={symbol} size="xs" />
+          <span className="truncate">{symbol}</span>
+        </>
+      ),
+      value: count,
+    };
+  });
+  const totalCost = data.costs.reduce((sum, row) => sum + row.yuan, 0);
+
   return (
-    <div className="min-w-0 space-y-7 text-sm">
-      <p className="text-muted-foreground">
-        {c(
-          "Last 30 Eastern dates. Visitors are counted by browser. A dash means no data was recorded. Signups reflect successful email registration requests.",
-          "最近 30 个美东日期，按浏览器去重。— 表示无记录。注册按邮箱注册请求成功统计。",
-        )}
-      </p>
-      <div className="flex flex-wrap gap-8">
-        {metrics.slice(1, 4).map(([key, label]) => (
-          <div key={key}>
-            <p>
-              {c("Today", "今日")} · {label}
+    <div className="min-w-0 space-y-8 text-sm">
+      <div className={tileGrid}>
+        {traffic.map(([key, label]) => (
+          <Card key={key} className={`min-w-0 p-3 sm:p-4 ${trafficTile}`}>
+            <p className="truncate text-xs text-muted-foreground">{label}</p>
+            <p className="mt-1 text-2xl font-semibold sm:text-3xl">
+              {today?.[key]?.toLocaleString("en-US") ?? "—"}
             </p>
-            <strong className="text-2xl">{today?.[key] ?? "—"}</strong>
-          </div>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {c("Yesterday", "昨日")} {yesterday?.[key]?.toLocaleString("en-US") ?? "—"}
+            </p>
+            <Sparkline days={data.days} metric={key} />
+          </Card>
         ))}
         {[7, 30].map((n) => {
           const { cohort, returned } = data.retention[n];
+          const rate = cohort ? (100 * returned) / cohort : null;
           return (
-            <div key={n}>
-              <p>{c(`Day ${n} retention`, `第 ${n} 天回访率`)}</p>
-              <strong className="text-2xl">
-                {cohort ? ((100 * returned) / cohort).toFixed(1) + "%" : "—"}
-              </strong>{" "}
-              {returned}/{cohort}
-            </div>
+            <Card key={n} className={`flex min-w-0 flex-col p-3 sm:p-4 ${retentionTile}`}>
+              <p className="truncate text-xs text-muted-foreground">
+                {c(`Day ${n} retention`, `第 ${n} 天回访率`)}
+              </p>
+              <p className="mt-1 text-2xl font-semibold sm:text-3xl">
+                {rate === null ? "—" : `${rate.toFixed(1)}%`}
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {cohort
+                  ? c(`${returned} of ${cohort} returned`, `${cohort} 位新访中 ${returned} 位回访`)
+                  : c("No sample yet", "暂无样本")}
+              </p>
+              <div
+                aria-hidden="true"
+                className="mt-auto h-1.5 overflow-hidden rounded-full bg-[rgb(var(--compare-1)/0.2)] max-lg:mt-3"
+              >
+                <div
+                  className="h-full rounded-full bg-[rgb(var(--compare-1))]"
+                  style={{ width: `${Math.min(100, rate ?? 0)}%` }}
+                />
+              </div>
+            </Card>
           );
         })}
       </div>
-      <section>
-        <h3 className="mb-1 font-semibold">
-          {c("Email signup conversion by channel", "各渠道邮箱注册转化率")}
-        </h3>
-        <p className="mb-3 text-xs text-muted-foreground">
-          {c(
-            "Signups / visitors, each deduplicated by browser per channel per day.",
-            "注册访客数 ÷ 访客数。各渠道按浏览器每天去重，再汇总。",
-          )}
-        </p>
-        {data.conversion.length
-          ? data.conversion.map(({ name, count, signups }) => (
-              <div key={name} className="flex items-center gap-4 py-1 tabular-nums">
-                <span className="w-24">{name}</span>
-                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full bg-positive"
-                    style={{ width: (100 * signups) / count + "%" }}
-                  />
-                </div>
-                <span>
-                  {signups}/{count} · {((100 * signups) / count).toFixed(1)}%
-                </span>
-              </div>
-            ))
-          : "—"}
-      </section>
-      <div className="grid gap-6 md:grid-cols-2">
-        {lists.map(([title, rows]) => (
-          <section key={title} className="min-w-0">
-            <h3 className="mb-3 font-semibold">{title}</h3>
-            {rows.length
-              ? rows.map((row) => (
-                  <div className="flex justify-between gap-3 py-1 tabular-nums" key={row.name}>
-                    {row.name.startsWith("/") ? (
-                      <a href={row.name} className="truncate hover:underline">
-                        {data.labels[row.name] ?? row.name}
-                      </a>
-                    ) : (
-                      <span>{row.name}</span>
-                    )}
-                    <span>{row.count}</span>
-                  </div>
-                ))
-              : "—"}
-          </section>
-        ))}
+
+      <GrowthTrend days={data.days} />
+
+      <div className="grid items-start gap-x-6 gap-y-8 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-8">
+          <ReportSection
+            title={c("Channels", "渠道")}
+            meta={window30}
+            tip={c(
+              "Conversion is signup visitors ÷ visitors, each deduplicated by browser per channel per day, then summed.",
+              "转化率 = 注册访客数 ÷ 访客数。各渠道按浏览器每天去重，再汇总。",
+            )}
+          >
+            {channels.length ? (
+              <table className="w-full text-right tabular-nums">
+                <thead className="text-xs text-muted-foreground">
+                  <tr className="[&>th]:pb-2 [&>th]:font-normal">
+                    <th scope="col" className="pl-2.5 text-left">
+                      {c("Channel", "渠道")}
+                    </th>
+                    <th scope="col">{c("Views", "浏览")}</th>
+                    <th scope="col">{c("Visitors", "访客")}</th>
+                    <th scope="col">{c("Signups", "注册")}</th>
+                    <th scope="col">{c("Conv.", "转化率")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {channels.map((row) => (
+                    <tr key={row.name} className="[&>td]:pl-3">
+                      <th scope="row" className="w-2/5 py-0.5 text-left font-normal">
+                        <BarTrack value={row.views} max={maxViews}>
+                          <span className="block truncate">
+                            {channelNames[row.name] ?? row.name}
+                          </span>
+                        </BarTrack>
+                      </th>
+                      <td className="font-medium">{row.views.toLocaleString("en-US")}</td>
+                      <td>{row.visitors.toLocaleString("en-US")}</td>
+                      <td>{row.signups.toLocaleString("en-US")}</td>
+                      <td>{row.rate === null ? "—" : `${row.rate.toFixed(1)}%`}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="py-2 text-muted-foreground">
+                {c("No visits recorded.", "暂无访问记录。")}
+              </p>
+            )}
+          </ReportSection>
+          <ReportSection title={c("Stock pages", "个股浏览量")} meta={window30}>
+            <RankedBars
+              rows={stockRows}
+              columns={[c("Stock", "股票"), c("Views", "浏览")]}
+              empty={c("No stock page views recorded.", "暂无个股浏览记录。")}
+            />
+          </ReportSection>
+        </div>
+        <div className="flex min-w-0 flex-col gap-8">
+          <ReportSection title={c("Research reports", "研究阅读量")} meta={window30}>
+            <RankedBars
+              rows={pageRows(data.reports)}
+              columns={[c("Report", "报告"), c("Views", "阅读")]}
+              empty={c("No report views recorded.", "暂无研究阅读记录。")}
+            />
+          </ReportSection>
+          <ReportSection title={c("Email signups by entry page", "邮箱注册入口")} meta={window30}>
+            <RankedBars
+              rows={pageRows(data.signups)}
+              columns={[c("Page", "页面"), c("Signups", "注册")]}
+              empty={c("No email signups recorded.", "暂无邮箱注册记录。")}
+            />
+          </ReportSection>
+        </div>
       </div>
+
       <DiscoveryHealth editorial={data.editorial} search={data.search} />
-      <div className="max-h-96 overflow-auto">
-        <table className="w-full whitespace-nowrap text-right tabular-nums">
-          <thead className="sticky top-0 bg-background">
-            <tr>
-              {metrics.map(([key, label]) => (
-                <th key={key} className="p-2 first:text-left">
-                  {label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {data.days.map((row) => (
-              <tr key={row.date} className="hover:bg-muted">
-                {metrics.map(([key]) => (
-                  <td key={key} className="p-2 first:text-left">
-                    {row[key] ?? "—"}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <h3 className="font-semibold">
-        {c(
-          "Daily AI runs · estimated DeepSeek cost and reads",
-          "每日 AI 研究 · DeepSeek 预估费用与阅读量",
+
+      <ReportSection
+        title={c("Daily research cost", "每日研究费用")}
+        meta={data.costs.length ? `${window30} · ¥${totalCost.toFixed(4)}` : window30}
+        tip={c(
+          "Estimated DeepSeek cost of the automatic daily report. Runs without token usage are not included.",
+          "每日自动研究的 DeepSeek 预估费用。没有用量记录的任务不计入。",
         )}
-      </h3>
-      {data.costs.length ? (
-        data.costs.map((row) => (
-          <div className="flex justify-between gap-4" key={row.id}>
-            <a className="truncate hover:underline" href={"/research/" + row.id}>
-              {data.labels["/research/" + row.id] ?? row.id}
-            </a>
-            <span className="shrink-0">
-              ¥{row.yuan.toFixed(4)} · {row.reads} {c("views", "次阅读")}
-              {row.reads > 0 && (
-                <span className="block text-right text-xs text-muted-foreground">
-                  ¥{(row.yuan / row.reads).toFixed(4)} {c("per view", "每次阅读")}
-                </span>
-              )}
-            </span>
-          </div>
-        ))
-      ) : (
-        <p>{c("No metered runs yet.", "暂无用量记录。")}</p>
-      )}
+      >
+        <RankedBars
+          className="max-h-96 overflow-y-auto"
+          rows={[...data.costs]
+            .sort((a, b) => b.yuan - a.yuan)
+            .map((row) => ({
+              id: row.id,
+              href: "/research/" + row.id,
+              label: (
+                <span className="truncate">{data.labels["/research/" + row.id] ?? row.id}</span>
+              ),
+              note:
+                c(`${row.reads} views`, `${row.reads} 次阅读`) +
+                (row.reads > 0
+                  ? ` · ${c("per view", "每次")} ¥${(row.yuan / row.reads).toFixed(4)}`
+                  : ""),
+              value: row.yuan,
+              display: `¥${row.yuan.toFixed(4)}`,
+            }))}
+          columns={[c("Report", "报告"), c("Estimated cost", "预估费用")]}
+          empty={c("No metered runs yet.", "暂无用量记录。")}
+        />
+      </ReportSection>
     </div>
   );
 }
