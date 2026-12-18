@@ -34,6 +34,7 @@ import ScrubChart, { type ScrubPoint } from "./ScrubChart";
 import { useDecisionCommand } from "./CommandLayer";
 import MacroIndicators from "./MacroIndicators";
 import MarketEventCalendar from "./MarketEventCalendar";
+import MarketHeatmap from "./MarketHeatmap";
 import StockObservationList from "./StockObservationList";
 import MarketComparison from "./MarketComparison";
 import MarketCompareDialog from "./MarketCompareChart";
@@ -904,16 +905,15 @@ function MarketOverview({
   );
 }
 
+const MARKET_TABS = ["overview", "heatmap", "trends", "calendar", "macro"] as const;
+
 export default function Market() {
   const c = useCopy();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const requestedTab = searchParams.get("tab");
-  const tab =
-    requestedTab === "calendar" || requestedTab === "macro" || requestedTab === "trends"
-      ? requestedTab
-      : "overview";
+  const tab = MARKET_TABS.find((value) => value === requestedTab) ?? "overview";
   const [range, setRange] = useState<RangeKey>("1D");
   const [view, setViewState] = useState<MarketView>("card");
   const [attempt, setAttempt] = useState(0);
@@ -946,8 +946,10 @@ export default function Market() {
 
   function selectTab(value: string) {
     const params = new URLSearchParams(searchParams.toString());
-    if (value === "calendar" || value === "macro" || value === "trends") params.set("tab", value);
-    else params.delete("tab");
+    if (value === "overview") params.delete("tab");
+    else params.set("tab", value);
+    // The focused industry belongs to the heatmap only.
+    params.delete("industry");
     router.replace(`${pathname}${params.size ? `?${params.toString()}` : ""}`, { scroll: false });
   }
 
@@ -970,6 +972,13 @@ export default function Market() {
                   className="max-md:!min-h-10 max-md:!px-4 max-md:!text-[0.9375rem]"
                 >
                   {c("Market overview", "市场概览")}
+                </TabsTrigger>
+                <TabsTrigger
+                  variant="pill"
+                  value="heatmap"
+                  className="max-md:!min-h-10 max-md:!px-4 max-md:!text-[0.9375rem]"
+                >
+                  {c("Heatmap", "热力图")}
                 </TabsTrigger>
                 <TabsTrigger
                   variant="pill"
@@ -1026,6 +1035,9 @@ export default function Market() {
                   />
                 }
               />
+            </TabsContent>
+            <TabsContent value="heatmap">
+              <MarketHeatmap toolbar={toolbar} />
             </TabsContent>
             <TabsContent value="trends">
               <MarketTrends range={range} view={view} attempt={attempt} retry={retry} />

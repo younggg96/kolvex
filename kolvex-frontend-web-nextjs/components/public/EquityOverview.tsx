@@ -4,7 +4,7 @@ import { useCachedResource } from "@/hooks/useCachedResource";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { useCopy } from "@/components/decision/shared";
-import { signedPercent } from "@/lib/format";
+import { ClosingPriceChart } from "./ClosingPriceChart";
 import { comparisonPairs, excerpt } from "@/lib/researchDiscovery";
 import { seriesPath, type Equity } from "@/lib/publicEquity";
 import type { RedditStock } from "@/lib/redditOpinions";
@@ -91,25 +91,7 @@ export function EquityOverview({
       {data ? (
         <div className="grid gap-x-12 gap-y-6 md:grid-cols-2">
           <div>
-            <div className="flex items-baseline flex-wrap gap-3 tabular-nums">
-              <strong className="text-3xl">{data.price?.toFixed(2) ?? "—"}</strong>
-              <span>{data.currency}</span>
-              <span
-                className={
-                  (data.daily ?? 0) < 0
-                    ? "text-negative"
-                    : (data.daily ?? 0) > 0
-                      ? "text-positive"
-                      : ""
-                }
-              >
-                {signedPercent(data.daily)}
-              </span>
-            </div>
-            <p className="mb-3 mt-1 text-xs text-muted-foreground">
-              {c("Regular close", "常规收盘")} · {data.as_of} · Yahoo Finance
-            </p>
-            <Line points={data.series} label={c("Last 63 sessions", "近 63 个交易日收盘价")} />
+            <ClosingPriceChart key={ticker} data={data} />
             <div className="my-4 flex flex-wrap gap-x-6 gap-y-2 text-sm tabular-nums">
               {[
                 ["PE", multiple(data.pe)],

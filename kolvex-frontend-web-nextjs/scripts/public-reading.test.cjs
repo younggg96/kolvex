@@ -455,3 +455,46 @@ test("report excerpts prefer substantive source sentences and flag only new word
     "Recommendation: Sell",
   );
 });
+
+test("delayed closes keep their own date, never the latest session's return", () => {
+  const { latestClose } = load("lib/publicEquity.ts");
+  const data = {
+    as_of: "2026-12-17",
+    price: null,
+    daily: 5,
+    series: [
+      { day: "2026-12-15", value: 90 },
+      { day: "2026-12-16", value: 100 },
+      { day: "2026-12-17", value: null },
+    ],
+  };
+  const delayed = latestClose(data);
+  assert.equal(delayed.day, "2026-12-16");
+  assert.equal(delayed.value, 100);
+  assert.equal(delayed.daily, null);
+  assert.equal(latestClose({ ...data, series: [] }), null);
+  assert.equal(latestClose({ ...data, series: [{ day: "2026-12-17", value: null }] }), null);
+  const fresh = latestClose({ ...data, price: 105 });
+  assert.equal(fresh.daily, 5);
+  assert.equal(fresh.day, data.as_of);
+});
+
+test("price chart ranges preserve missing sessions and cursor geometry", () => {
+  const { chartPoints, sessionWindow } = load("lib/publicEquity.ts");
+  const rows = Array.from({ length: 63 }, (_, i) => ({
+    day: String(i),
+    value: i === 60 ? null : i + 1,
+  }));
+  for (const n of [5, 21, 63]) {
+    const points = sessionWindow(rows, n);
+    assert.equal(points.length, n);
+    assert.equal(points.at(-1).value, 63);
+    assert.equal(points.at(-3).value, null);
+  }
+  const coords = chartPoints(rows.slice(-5));
+  assert.equal(coords[0].x, 0);
+  assert.equal(coords[2], null);
+  assert.equal(coords[4].x, 400);
+  assert.equal(coords[4].y, 4);
+  assert.equal(chartPoints([{ value: 8 }])[0].x, 200);
+});

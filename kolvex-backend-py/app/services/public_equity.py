@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 from app.services.market_events import window
 from app.services.opinion_backtest import published_ny
 from app.services.public_research import change, number, outcome, positive, prices, read, sessions
-from app.services.trade_os.trading_calendar import NEW_YORK, last_completed_session
+from app.services.trade_os.trading_calendar import NEW_YORK, last_completed_session, session_close
 from app.services.valuation.service import valuation_service
 from app.services.x_content import XContentService
 from app.services.yfinance.client import get_yfinance_service
@@ -151,6 +151,19 @@ def historical_pe(ticker):
     return dict(pe_series=series, pe_status="ready" if points else pe.get("status"))
 
 
+def closing_price(bar, info, day, now):
+    """Use the regular quote only when the final daily bar hasn't arrived yet."""
+    close = positive(bar.get("close"))
+    if close is not None:
+        return close
+    stamp = positive(info.get("regularMarketTime"))
+    if not stamp or stamp > now.timestamp() or stamp < session_close(day).timestamp():
+        return None
+    if datetime.fromtimestamp(stamp, NEW_YORK).date() != day:
+        return None
+    return positive(info.get("regularMarketPrice"))
+
+
 async def equity(db, ticker, now):
     today = now.astimezone(NEW_YORK).date()
     end = last_completed_session(now)
@@ -188,7 +201,7 @@ async def equity(db, ticker, now):
         None,
     )
     x = next((r for r in social.get("tickers", []) if r["ticker"] == ticker), None)
-    current = positive(bars.get(end, {}).get("close"))
+    current = closing_price(bars.get(end, {}), info, end, now)
     previous = positive(bars.get(days[-2], {}).get("close"))
 
     def counts(a, b):
@@ -213,7 +226,10 @@ async def equity(db, ticker, now):
         currency=info.get("currency"),
         financial_currency=info.get("financialCurrency"),
         daily=change(previous, current),
-        series=[dict(day=d, value=positive(bars.get(d, {}).get("close"))) for d in days[-63:]],
+        series=[
+            dict(day=d, value=current if d == end else positive(bars.get(d, {}).get("close")))
+            for d in days[-63:]
+        ],
         pe=positive(info.get("trailingPE")),
         peg=positive(info.get("trailingPegRatio")),
         ps=positive(info.get("priceToSalesTrailing12Months")),

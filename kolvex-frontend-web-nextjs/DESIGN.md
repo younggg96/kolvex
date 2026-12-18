@@ -900,8 +900,7 @@ new animation dependency, data request or layout sizing is introduced.
 
 On fine pointers, report cards lift 4px and their logos scale to 1.06; directory
 rows and their arrow move 4px. Press feedback uses scale .99, while header and
-pagination controls use .97. The navigation underline grows from its leading
-edge. All motion uses the existing `--ease-out-quint` token, with 300ms color
+pagination controls use .97. The shared segmented control moves its thumb to the current section. All motion uses the existing `--ease-out-quint` token, with 300ms color
 transitions and 500ms transforms. Hover movement is disabled on touch devices.
 Keyboard focus remains visible and immediately reveals its target. Reduced motion,
 print, absent browser APIs and JavaScript-disabled reading retain visible content;
@@ -914,7 +913,12 @@ Public reading uses the workspace's 28/32px headings, 15px directory identifiers
 12px metadata, 16/32px page padding and semantic surfaces. The public header uses
 the same compact header rhythm, shared theme toggle and pill Buttons. A single
 scrollable `SegmentedControl` carries the section links and centers the active
-section where space permits. It retains document scrolling and anonymous access.
+section where space permits. A small position indicator tracks horizontal overflow.
+Below 768px, the top toolbar slides out of view while scrolling down. The tabs
+remain accessible. Scrolling up or focusing a toolbar control reveals it.
+Public stock pages pair the company name and ticker with linked counts, a
+labelled opinion distribution and a closing price chart. Its range switcher
+uses the same segmented control. The header retains document scrolling and anonymous access.
 
 `ResearchSummaryCard` owns report presentation in both `PublishedResearch` and
 public `ResearchList`: company logo and decision above author/date metadata,
@@ -1138,7 +1142,7 @@ labels use zh/en. Stale rows and partial-source failures keep visible status lab
 
 
 Markets uses the shared Radix Tabs primitive in this order: Market overview,
-Market trends, Macro indicators. Market trends is the second tab and owns the 27 added cards (sectors, styles
+Heatmap, Market trends, Event calendar, Macro indicators. Market trends owns the 27 added cards (sectors, styles
 and cross-assets) and their range controls. The five major index cards remain
 in Market overview above the stock list.
 `/dashboard?tab=trends` restores it on refresh. Market overview retains index cards, stock
@@ -1146,6 +1150,10 @@ movers and creator updates, with range controls shared by indices and stock prev
 selected chart range is shared across overview and trends while switching tabs.
 Each tab loads only its own quotes/context; visiting overview does not request
 all market instrument quotes.
+The Heatmap tab (`tab=heatmap`) fills industry groups with stock tiles sized by the square
+root of market cap. Tiles use the direction fill tokens at an opacity scaled by
+`--heat-strength`, so foreground text stays readable in both themes; a tile drops its
+change, then its ticker, before any text is clipped. See `docs/market-heatmap.md`.
 `/dashboard?tab=macro` restores the selected tab on refresh; other query parameters
 are preserved. Each panel mounts its own data
 requests and Ask Kolvex context, so macro figures do not mix with intraday quotes.

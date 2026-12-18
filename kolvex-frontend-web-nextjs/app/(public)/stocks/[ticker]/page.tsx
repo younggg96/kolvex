@@ -1,3 +1,4 @@
+import { StockReadingHeader } from "@/components/public/StockReadingHeader";
 import { EquityOverview } from "@/components/public/EquityOverview";
 import { companyTicker } from "@/lib/publicEquity";
 import { chineseName } from "@/lib/publicDiscovery";
@@ -25,10 +26,7 @@ import {
 } from "@/lib/publicSeo";
 import {
   OpinionList,
-  ReadingHeading,
   ReadingText,
-  ReadingBackButton,
-  ReadingQuotesIcon,
   ReadingPagination,
   ReadingSectionHeading,
   ResearchList,
@@ -97,8 +95,7 @@ export async function generateMetadata(props: Props) {
 
 export default async function StockReadingPage(props: Props) {
   const directory = props.params.english ? "/en/stocks" : "/stocks";
-  const { ticker, page, path, opinions, research, total, companyName, zhName, summary } =
-    await load(props);
+  const { ticker, page, path, opinions, research, total, companyName, zhName } = await load(props);
   const showEquity = page === 1 && companyTicker(ticker);
   const [snapshot, reddit] = showEquity
     ? await Promise.all([
@@ -128,36 +125,15 @@ export default async function StockReadingPage(props: Props) {
           },
         )}
       />
-      <div className="mb-6">
-        <ReadingBackButton href={directory} en="Back to stock directory" zh="返回股票目录" />
-      </div>
-      {/* The stock identity is the quotes-page shortcut: logo + ticker chip open `/dashboard/market/<TICKER>`. */}
-      <ReadingHeading
-        title={
-          <ReadingText
-            en={`${stockLabel(ticker, companyName)} research and creator opinions`}
-            zh={`${zhName} 股票研究与博主观点`}
-          />
-        }
-        icon={<ReadingQuotesIcon ticker={ticker} />}
-      >
-        <ReadingText
-          en={
-            stockOpinionSummary(
-              ticker,
-              opinions?.summary,
-              page === 1 ? opinions?.latest[0] : null,
-              research.total,
-              "en",
-            ) ??
-            `Read what creators have said about ${ticker}, with dates and links to the original videos. Published reports include the date of analysis.`
-          }
-          zh={
-            summary ??
-            `阅读不同来源对 ${ticker} 的看法。每条观点保留日期和原视频，已发布研究保留其分析时点。`
-          }
-        />
-      </ReadingHeading>
+      <StockReadingHeader
+        directory={directory}
+        ticker={ticker}
+        companyName={companyName}
+        chineseName={chineseName(ticker, companyName)}
+        summary={opinions?.summary}
+        reports={research.total}
+        latest={page === 1 ? opinions?.latest[0] : undefined}
+      />
       {showEquity && (
         <EquityOverview
           ticker={ticker}
@@ -168,7 +144,10 @@ export default async function StockReadingPage(props: Props) {
         />
       )}
       <div className="grid min-w-0 gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <section className="min-w-0" aria-labelledby="stock-opinions">
+        <section
+          className="min-w-0 [&_#stock-opinions]:scroll-mt-24"
+          aria-labelledby="stock-opinions"
+        >
           <ReadingSectionHeading
             id="stock-opinions"
             title={<ReadingText en="Creator opinions" zh="博主观点" />}

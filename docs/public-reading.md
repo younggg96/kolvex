@@ -62,11 +62,11 @@ successful sitemap. Split sitemaps before reaching 50,000 entries.
 - `/llms.txt` (route handler, ISR 600s) lists the entry pages, the 30 stocks and
   creators with the most recorded opinions (with their real counts) and the 30
   latest published reports.
-- Stock pages open with a data-backed summary built by `stockOpinionSummary`
-  (`lib/publicSeo.ts`): recorded opinion and creator counts, bullish/bearish/
-  neutral counts, the latest opinion's creator and date (page 1 only) and the
-  published research count. It is also the meta description. With nothing
-  recorded it falls back to the generic sentence; it never shows estimates.
+- Stock pages show the company and ticker, counts linked to opinions and
+  published research, and the percentage of all recorded opinions in each
+  direction. Neutral includes mixed opinions. The latest byline and date
+  appear on page 1 only. The descriptive SEO title and `stockOpinionSummary`
+  meta description remain in the cached HTML.
 - Stock and creator share pages emit a `CollectionPage` whose `ItemList` holds
   one `Comment` per opinion (creator as author, opinion date, summary, source
   video URL, ticker); missing fields are omitted. Research pages' `Article` also
@@ -160,6 +160,9 @@ The public header keeps all sections on a single horizontally scrollable row
 using the shared `SegmentedControl`. Each option is a server-rendered link with
 native keyboard and browser behavior. The active section stays in view on
 navigation, including nested stock and creator pages and English routes.
+A position indicator below the tabs appears only when the row overflows.
+Below 768px, scrolling down collapses the toolbar and keeps the tabs in place.
+Scrolling up or focusing a toolbar control brings the toolbar back.
 The header retains the localized theme toggle and language buttons. Source data, publication checks, full server
 HTML, canonical URLs and anonymous access remain unchanged.
 
@@ -289,7 +292,15 @@ DeepSeek Flash cost when token usage is available. Report reads cover the same
   anonymous `GET /api/v1/discovery/equity/{ticker}` snapshot. The backend
   requires a known opinion, published report or published earnings event
   before fetching market data. Quote and 63-session history use completed
-  NYSE closes. Current PE, PEG and PS come from Yahoo. Separate point-in-time
+  NYSE sessions. When the last daily bar is missing, the service accepts the
+  Yahoo regular price only if its timestamp falls on that Eastern date from
+  the official close through the observation time. It never uses after-hours
+  prices. Otherwise the missing day stays empty and the reader labels the last
+  available close with its own date and hides the daily change.
+  The chart selects 5, 21 or 63 trading sessions from this snapshot. Touch,
+  hover or arrow keys inspect a session. Missing days remain gaps and the
+  chart does not fetch data when the range changes.
+  Current PE, PEG and PS come from Yahoo. Separate point-in-time
   PE history reuses the SEC pilot (NVDA, AAPL, MSFT). The first load can show
   a pending build. Expanding the chart can recheck `/api/v1/discovery/pe/{ticker}`
   without waiting for page revalidation. Charts leave missing observations blank.

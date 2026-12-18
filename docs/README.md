@@ -59,6 +59,7 @@
 | [stock-discovery.md](stock-discovery.md) | 股票观察列表（今日异动 / 放量活跃 / 博主热议…） |
 | [stock-valuation/PRD.md](stock-valuation/PRD.md) · [README.md](stock-valuation/README.md) | 股票估值（PRD + 开发记录） |
 | [technical-analysis-focus.md](technical-analysis-focus.md) | 技术分析关注点 |
+| [market-heatmap.md](market-heatmap.md) | 美股热力图：范围、行业口径、刷新与失败处理 |
 | [polymarket-tech.md](polymarket-tech.md) | Polymarket 科技股预测事件自动采集 |
 | [market-events.md](market-events.md) · [market-events.schema.json](market-events.schema.json) | 重大事件日历 |
 | [market-data-freshness-20261104.md](market-data-freshness-20261104.md) | 报价同步检查记录 |

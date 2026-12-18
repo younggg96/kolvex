@@ -73,20 +73,38 @@ export type Rankings = {
   >;
 };
 
-export function seriesPath(points: Point[]) {
+export function latestClose(data: Pick<Equity, "series" | "price" | "as_of" | "daily">) {
+  if (data.price != null) return { day: data.as_of, value: data.price, daily: data.daily };
+  for (let i = data.series.length - 1; i >= 0; i--) {
+    const { day, value } = data.series[i];
+    if (value != null && day <= data.as_of) return { day, value, daily: null };
+  }
+  return null;
+}
+
+export function sessionWindow(series: Point[], sessions: 5 | 21 | 63) {
+  return series.slice(-sessions);
+}
+
+export function chartPoints(points: Point[]) {
   const values = points.flatMap(({ value }) => (value == null ? [] : [value]));
-  if (values.length < 2) return "";
   const low = Math.min(...values),
     high = Math.max(...values);
-  return points
-    .map(({ value }, i) =>
-      value == null
-        ? ""
-        : (points[i - 1]?.value == null ? "M" : "L") +
-          ((400 * i) / (points.length - 1)).toFixed(2) +
-          " " +
-          (high === low ? 45 : 86 - (82 * (value - low)) / (high - low)).toFixed(2),
-    )
+  return points.map(({ value }, i) =>
+    value == null
+      ? null
+      : {
+          x: points.length === 1 ? 200 : (400 * i) / (points.length - 1),
+          y: high === low ? 45 : 86 - (82 * (value - low)) / (high - low),
+        },
+  );
+}
+
+export function seriesPath(points: Point[]) {
+  const coords = chartPoints(points);
+  if (coords.filter(Boolean).length < 2) return "";
+  return coords
+    .map((p, i) => (p ? (coords[i - 1] ? "L" : "M") + p.x.toFixed(2) + " " + p.y.toFixed(2) : ""))
     .join(" ");
 }
 

@@ -168,3 +168,46 @@ async def test_missing_source_record_and_redis_outage_never_block_claim():
         assert '"unavailable": ["Reddit"]' in cache._client.set.await_args.args[1]
         cache._client.set.side_effect = RuntimeError("offline")
         await health.record_check(NOW, failure="configuration")
+
+
+def test_public_close_uses_only_timestamped_regular_prices_at_or_after_session_close():
+    from app.services.public_equity import closing_price
+
+    def info(stamp):
+        return dict(regularMarketPrice=42, regularMarketTime=stamp.timestamp(), postMarketPrice=60)
+
+    close = NOW.replace(hour=16, minute=0)
+    assert closing_price({"close": 41}, info(close), TODAY, NOW) == 41
+    assert closing_price({}, info(close), TODAY, NOW) == 42
+    assert closing_price({}, info(close - timedelta(seconds=1)), TODAY, NOW) is None
+    assert closing_price({}, info(close - timedelta(days=1)), TODAY, NOW) is None
+    assert closing_price({}, info(close + timedelta(days=1)), TODAY, NOW) is None
+    assert closing_price({}, {"regularMarketPrice": 42}, TODAY, NOW) is None
+    assert closing_price({}, {"postMarketPrice": 60}, TODAY, NOW) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("valid", [True, False])
+async def test_public_snapshot_keeps_latest_close_change_and_chart_in_sync(valid):
+    from app.services import public_equity
+
+    close = NOW.replace(hour=16, minute=0)
+    info = dict(
+        regularMarketPrice=42,
+        regularMarketTime=(close if valid else close - timedelta(minutes=1)).timestamp(),
+    )
+    bars = {TODAY - timedelta(days=1): {"close": 40}}
+    reads = AsyncMock(side_effect=[bars, info, {}, {}, {}, {}, {}])
+    with (
+        patch.object(public_equity, "read", reads),
+        patch.object(public_equity, "get_yfinance_service", return_value=MagicMock()),
+        patch.object(public_equity.valuation_service, "request", return_value=(None, {})),
+    ):
+        result = await public_equity.equity(None, "TEST", NOW)
+
+    assert result["as_of"] == TODAY
+    assert result["price"] == (42 if valid else None)
+    assert result["daily"] == (5 if valid else None)
+    assert result["series"][-1] == {"day": TODAY, "value": result["price"]}
+    assert result["series"][-2]["value"] == 40
+    assert len(result["series"]) == 63

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import KolvexWordmark from "@/components/common/KolvexWordmark";
@@ -32,16 +33,70 @@ export function ReadingHeader() {
   const current = usePathname();
   const pathname = current.replace(/^\/en\//, "/");
   const paired = (url: string) => /^\/(stocks|daily|valuation)(\/|$)/.test(url);
-  const activeHref = links.find(({ href }) =>
-    pathname === href ||
-    pathname.startsWith(`${href}/`) ||
-    (href === "/creators" && pathname.startsWith("/share/creators/"))
+  const activeHref = links.find(
+    ({ href }) =>
+      pathname === href ||
+      pathname.startsWith(`${href}/`) ||
+      (href === "/creators" && pathname.startsWith("/share/creators/")),
   )?.href;
   const c = useCopy();
   const { locale, setLocale } = useTranslation();
+  const header = useRef<HTMLElement>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
+  const indicator = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const root = header.current!;
+    const tools = toolbar.current!;
+    const thumb = indicator.current!;
+    const tabs = root.querySelector<HTMLElement>('[data-slot="segmented-control"]')!;
+    const updateIndicator = () => {
+      const { scrollLeft, scrollWidth, clientWidth } = tabs;
+      thumb.parentElement!.hidden = scrollWidth <= clientWidth + 1;
+      if (!clientWidth) return;
+      thumb.style.width = (100 * clientWidth) / scrollWidth + "%";
+      thumb.style.transform = "translateX(" + (100 * scrollLeft) / clientWidth + "%)";
+    };
+    const resize = new ResizeObserver(() => {
+      root.style.setProperty("--tools-height", tools.offsetHeight + "px");
+      updateIndicator();
+    });
+    resize.observe(tools);
+    resize.observe(tabs);
+    tabs.addEventListener("scroll", updateIndicator, { passive: true });
+    // Transform the sticky header without shrinking the page or moving the scroll anchor.
+    const compactScreen = window.matchMedia("(max-width: 767px)");
+    let anchor = Math.max(0, window.scrollY);
+    delete root.dataset.compact;
+    const onScroll = () => {
+      if (!compactScreen.matches) return;
+      const y = Math.max(0, window.scrollY);
+      if (y > 0 && Math.abs(y - anchor) < 12) return;
+      if (y > anchor && y > tools.offsetHeight && !tools.querySelector(":focus-visible"))
+        root.dataset.compact = "true";
+      else if (y < anchor || y === 0) delete root.dataset.compact;
+      anchor = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      tabs.removeEventListener("scroll", updateIndicator);
+      resize.disconnect();
+    };
+  }, [current, locale]);
+
   return (
-    <header className="reading-header glass-header sticky top-0 z-40 border-b">
-      <div className="mx-auto flex min-h-16 max-w-[70rem] items-center justify-between gap-2 px-[16px] py-2.5 md:px-8">
+    <header
+      ref={header}
+      className="reading-header glass-header sticky top-0 z-40 border-b motion-safe:transition-transform motion-safe:duration-200 max-md:data-[compact=true]:translate-y-[calc(6px-var(--tools-height))]"
+    >
+      <div
+        ref={toolbar}
+        onFocusCapture={() => {
+          if (header.current) delete header.current.dataset.compact;
+        }}
+        className="mx-auto flex min-h-16 max-w-[70rem] items-center justify-between gap-2 max-[380px]:gap-1 px-[16px] py-2.5 md:px-8"
+      >
         <Link
           href="/"
           className="inline-flex shrink-0 items-center gap-2 rounded-sm text-xl font-extrabold focus-visible:outline-none"
@@ -62,7 +117,7 @@ export function ReadingHeader() {
                 size="sm"
                 lang={value === "zh" ? "zh-CN" : "en"}
                 aria-pressed={locale === value}
-                className="min-h-11 px-2 text-xs aria-pressed:bg-foreground/[0.08] aria-pressed:text-foreground"
+                className="min-h-11 px-2 max-[380px]:!px-1.5 text-xs aria-pressed:bg-foreground/[0.08] aria-pressed:text-foreground"
                 onClick={() => {
                   setLocale(value);
                   if (paired(pathname)) router.push((value === "en" ? "/en" : "") + pathname);
@@ -78,7 +133,7 @@ export function ReadingHeader() {
               dark: c("Switch to dark mode", "切换到深色模式"),
             }}
           />
-          <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline" size="sm" className="max-[380px]:!px-2">
             <Link href="/auth" aria-label={c("Open workspace", "打开工作台")}>
               <span className="sm:hidden">{c("Workspace", "工作台")}</span>
               <span className="hidden sm:inline">{c("Open workspace", "打开工作台")}</span>
@@ -86,7 +141,7 @@ export function ReadingHeader() {
           </Button>
         </div>
       </div>
-      <div className="mx-auto flex max-w-[70rem] px-[16px] pb-3 md:px-8">
+      <div className="relative mx-auto flex max-w-[70rem] px-[16px] pb-3 md:px-8">
         <SegmentedControl
           key={locale}
           asChild
@@ -103,12 +158,17 @@ export function ReadingHeader() {
           options={links.map(({ href, en, zh }) => ({
             value: href,
             label: (
-              <Link href={locale === "en" && paired(href) ? "/en" + href : href}>
-                {c(en, zh)}
-              </Link>
+              <Link href={locale === "en" && paired(href) ? "/en" + href : href}>{c(en, zh)}</Link>
             ),
           }))}
         />
+        <span
+          hidden
+          aria-hidden="true"
+          className="absolute bottom-1 left-1/2 h-[3px] w-14 -translate-x-1/2 overflow-hidden rounded-full bg-foreground/10"
+        >
+          <span ref={indicator} className="block h-full rounded-full bg-muted-foreground" />
+        </span>
       </div>
     </header>
   );

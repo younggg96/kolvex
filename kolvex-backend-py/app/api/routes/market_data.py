@@ -14,6 +14,8 @@ from pydantic import BaseModel, Field
 
 from app.api.dependencies.auth import get_current_user_id
 from app.core.supabase import get_supabase_service
+from app.schemas.market_heatmap import MarketHeatmapResponse
+from app.services.market_heatmap import HeatmapUnavailable, get_market_heatmap
 from app.services.market_performance import TooManySymbolsError, get_stock_performance
 from app.services.market_sparklines import TooManySymbolsError as SparklineTooManySymbols
 from app.services.market_sparklines import get_sparklines
@@ -468,6 +470,18 @@ def get_market_discovery():
         return get_stock_discovery()
     except DiscoveryUnavailable as error:
         raise HTTPException(status_code=503, detail="Stock discovery unavailable") from error
+
+
+@router.get(
+    "/heatmap",
+    response_model=MarketHeatmapResponse,
+    summary="美股热力图：按行业分组的大市值股票涨跌",
+)
+def get_heatmap():
+    try:
+        return get_market_heatmap()
+    except HeatmapUnavailable as error:
+        raise HTTPException(status_code=503, detail="Market heatmap unavailable") from error
 
 
 @router.get(
