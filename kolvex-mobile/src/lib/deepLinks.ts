@@ -58,8 +58,13 @@ export function nativePathFor(input: string): string {
     return url.pathname + url.search;
   }
   switch (b) {
-    case undefined:
-      return "/";
+    case undefined: {
+      if (query.get("tab") !== "heatmap") return "/";
+      const industry = query.get("industry");
+      return industry && /^[a-z0-9-]+$/.test(industry)
+        ? `/heatmap/${industry}`
+        : "/search";
+    }
     case "market":
       return c ? stock(c) : "/";
     case "research":

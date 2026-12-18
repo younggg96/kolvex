@@ -67,16 +67,3 @@ export function treemap<T extends { value: number }>(
   if (row.length) place(row);
   return out;
 }
-
-/** Heatmap tile colour: neutral grey at 0 %, full green or red at ±3 %. */
-export function changeColor(changePercent: number | null | undefined) {
-  if (changePercent == null || !Number.isFinite(changePercent))
-    return "#4A4E55";
-  const strength = Math.min(Math.abs(changePercent) / 3, 1);
-  const from = [74, 78, 85];
-  const to = changePercent >= 0 ? [22, 163, 74] : [220, 38, 38];
-  const mix = from.map((value, index) =>
-    Math.round(value + (to[index] - value) * strength),
-  );
-  return `rgb(${mix.join(",")})`;
-}

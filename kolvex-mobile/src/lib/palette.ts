@@ -35,6 +35,10 @@ export const palette = {
     negative: "#B42332",
     chartUp: "#16A34A",
     chartDown: "#E5484D",
+    // Web --positive-fill / --negative-fill at --heat-strength: heatmap tiles under body text.
+    positiveFill: "#16A34A",
+    negativeFill: "#E5484D",
+    heatStrength: 0.85,
     warning: "#855700",
     // Web --compare-1: identity lines and heat cells (FedWatch), not a direction hue.
     compare: "#2A78D6",
@@ -75,6 +79,9 @@ export const palette = {
     negative: "#FF5000",
     chartUp: "#00C807",
     chartDown: "#FF5100",
+    positiveFill: "#00C805",
+    negativeFill: "#FF5000",
+    heatStrength: 0.6,
     warning: "#FFB020",
     compare: "#3987E5",
     chartSeries: {
@@ -104,7 +111,9 @@ type Widen<T> = T extends string
   ? string
   : T extends boolean
     ? boolean
-    : { [K in keyof T]: Widen<T[K]> };
+    : T extends number
+      ? number
+      : { [K in keyof T]: Widen<T[K]> };
 /** The colours a screen reads from useTheme. */
 export type Theme = Widen<(typeof palette)["light"]> & {
   /** The colour palette in effect; the backdrop and share links follow it. */

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { changeColor, treemap } from "../src/lib/treemap";
+import { treemap } from "../src/lib/treemap";
 
 test("treemap fills the rectangle with areas proportional to value", () => {
   const rect = { x: 0, y: 0, w: 300, h: 200 };
@@ -34,11 +34,4 @@ test("treemap drops empty values and handles no space", () => {
     [],
   );
   assert.deepEqual(treemap([{ value: 1 }], { x: 0, y: 0, w: 0, h: 10 }), []);
-});
-
-test("change colour is neutral at zero and saturates at three percent", () => {
-  assert.equal(changeColor(0), "rgb(74,78,85)");
-  assert.equal(changeColor(5), "rgb(22,163,74)");
-  assert.equal(changeColor(-3), "rgb(220,38,38)");
-  assert.equal(changeColor(null), "#4A4E55");
 });

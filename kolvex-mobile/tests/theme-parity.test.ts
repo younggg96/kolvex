@@ -32,6 +32,8 @@ const roles: Record<Mode, Record<string, string>> = {
     negative: "negative",
     chartUp: "chart-up",
     chartDown: "chart-down",
+    positiveFill: "positive-fill",
+    negativeFill: "negative-fill",
     warning: "warning",
     compare: "compare-1",
   },
@@ -50,6 +52,8 @@ const roles: Record<Mode, Record<string, string>> = {
     negative: "negative",
     chartUp: "chart-up",
     chartDown: "chart-down",
+    positiveFill: "positive-fill",
+    negativeFill: "negative-fill",
     warning: "warning",
     compare: "compare-1",
   },
@@ -104,6 +108,12 @@ for (const mode of ["light", "dark"] as const) {
         nativeRole,
       );
     }
+  });
+  test(`${mode} heatmap tiles use the Web's fill strength`, () => {
+    const strength = block(mode === "light" ? ":root" : ".dark").match(
+      /--heat-strength:\s*([\d.]+);/,
+    )?.[1];
+    assert.equal(palette[mode].heatStrength, Number(strength));
   });
   test(`${mode} text and directional labels retain AA contrast on reading surfaces`, () => {
     const pairs = [

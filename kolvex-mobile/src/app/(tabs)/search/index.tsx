@@ -564,7 +564,7 @@ export default function Search() {
     const blocks: ReactNode[] = [];
     // The Web's discovery cards, in its order: trending stocks, creators, then the latest.
     blocks.push(
-      ...(!desktop ? [<MarketHeatmap key="heatmap" onOpen={openStock} />] : []),
+      ...(!desktop ? [<MarketHeatmap key="heatmap" />] : []),
       <TrendingStocks
         key="trending"
         youtube={youtubePicks.map((stock) => ({

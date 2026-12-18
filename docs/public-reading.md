@@ -357,3 +357,9 @@ before deploying or retrying Web. In `kolvex-frontend-web-nextjs`, run
 `PUBLIC_READING_CHECK_ORIGIN="$BACKEND_API_URL" node --test scripts/public-reading-release.test.cjs`
 with the target backend origin set. Both checks must pass. They skip when
 the origin is unset so offline tests never contact production.
+
+A push that changes both projects restarts the backend while Web is building.
+The first opinion dashboard reads then load the whole table into an empty cache
+and can take about 15 seconds. Public reads therefore wait up to 45 seconds
+during `next build` and 15 seconds at runtime. If a build still fails with
+`TimeoutError`, wait for the backend deployment to finish, then redeploy Web.

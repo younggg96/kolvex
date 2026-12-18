@@ -14,12 +14,18 @@ export const PUBLIC_CONTENT_TAG = "public-content";
 /** Public reading data may be up to this old unless a publish change revalidates it sooner. */
 export const PUBLIC_CONTENT_REVALIDATE_SECONDS = 600;
 
+/**
+ * One failed read fails the whole build, and a build often starts just as the same push restarts
+ * the backend with empty caches. Wait longer then, but stay under Next's 60s limit per page.
+ */
+const READ_TIMEOUT_MS = process.env.NEXT_PHASE === "phase-production-build" ? 45_000 : 15_000;
+
 /** Public endpoints only. Never attach a session, cookie or service credential. */
 async function readPublic<T>(path: string): Promise<T | null> {
   const response = await fetch(`${BACKEND_API_URL}/api/v1/${path}`, {
     next: { revalidate: PUBLIC_CONTENT_REVALIDATE_SECONDS, tags: [PUBLIC_CONTENT_TAG] },
     credentials: "omit",
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(READ_TIMEOUT_MS),
   });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error("Public content is temporarily unavailable");

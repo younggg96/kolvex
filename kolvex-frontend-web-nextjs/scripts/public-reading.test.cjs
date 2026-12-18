@@ -109,6 +109,27 @@ test("only published completed reports are visible and every read is anonymous a
   }
 });
 
+test("public reads wait longer during a build than at runtime", async () => {
+  const timeoutFor = async (env) => {
+    let timeout;
+    const api = load(
+      "lib/publicContent.ts",
+      {},
+      {
+        process: { env },
+        AbortSignal: { timeout: (ms) => (timeout = ms) },
+        fetch: async () => response(published),
+      },
+    );
+    await api.getPublicResearch(id);
+    return timeout;
+  };
+  assert.equal(await timeoutFor({}), 15_000);
+  const build = await timeoutFor({ NEXT_PHASE: "phase-production-build" });
+  // Next abandons a page after 60s, so a longer wait would never be used.
+  assert.ok(build >= 30_000 && build < 60_000, `build timeout was ${build}ms`);
+});
+
 test("missing content and upstream failure remain distinct", async () => {
   const missing = load("lib/publicContent.ts", {}, { fetch: async () => response(null, 404) });
   assert.equal(await missing.getPublicResearch(id), null);
