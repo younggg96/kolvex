@@ -82,7 +82,7 @@ export function heatColor(change: number | null): string {
   const sign = change === null ? "" : signFor(change, 2);
   if (change === null || !sign) return "rgb(var(--muted-foreground) / 0.25)";
   const strength = 0.2 + 0.8 * Math.min(Math.abs(change) / HEAT_FULL_PERCENT, 1);
-  const token = sign === "+" ? "--positive-fill" : "--negative-fill";
+  const token = sign === "+" ? "--heat-up" : "--heat-down";
   return `rgb(var(${token}) / calc(var(--heat-strength) * ${strength.toFixed(2)}))`;
 }
 

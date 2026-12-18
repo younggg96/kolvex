@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import CompanyLogo from "@/components/ui/company-logo";
 import { ContentLoading } from "@/components/ui/content-loading";
 import {
   Select,
@@ -171,19 +172,24 @@ function StockCard({
         width: CARD_WIDTH,
       }}
     >
-      <p className="flex items-baseline justify-between gap-2 text-sm font-semibold">
-        <span>{stock.symbol}</span>
-        <span
-          className={cn(
-            "tabular-nums",
-            change !== null && change > 0 && "text-positive",
-            change !== null && change < 0 && "text-negative",
-          )}
-        >
-          {signedPercent(change)}
-        </span>
-      </p>
-      <p className="mt-0.5 truncate text-muted-foreground">{stock.name}</p>
+      <div className="flex items-center gap-2.5">
+        <CompanyLogo symbol={stock.symbol} name={stock.name} customSize={36} />
+        <div className="min-w-0 flex-1">
+          <p className="flex items-baseline justify-between gap-2 text-sm font-semibold">
+            <span>{stock.symbol}</span>
+            <span
+              className={cn(
+                "tabular-nums",
+                change !== null && change > 0 && "text-positive",
+                change !== null && change < 0 && "text-negative",
+              )}
+            >
+              {signedPercent(change)}
+            </span>
+          </p>
+          <p className="mt-0.5 truncate text-muted-foreground">{stock.name}</p>
+        </div>
+      </div>
       <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 [&_dd]:truncate [&_dd]:text-right [&_dd]:tabular-nums [&_dt]:text-muted-foreground">
         <dt>{c("Price", "价格")}</dt>
         <dd>{money(stock.price)}</dd>
@@ -377,7 +383,8 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
         <>
           <div
             ref={setMap}
-            className="relative w-full"
+            // Opaque backing: the page glow behind translucent tiles would change their shade.
+            className="relative w-full bg-background"
             style={{ height: height || undefined }}
             onPointerLeave={() => setActive(null)}
           >

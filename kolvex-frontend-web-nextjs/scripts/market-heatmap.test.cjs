@@ -142,8 +142,8 @@ test("colour is neutral without a move and deepens up to three percent", () => {
   const neutral = model.heatColor(null);
   assert.equal(model.heatColor(0), neutral);
   assert.equal(model.heatColor(-0.001), neutral);
-  assert.match(model.heatColor(1), /--positive-fill/);
-  assert.match(model.heatColor(-1), /--negative-fill/);
+  assert.match(model.heatColor(1), /--heat-up/);
+  assert.match(model.heatColor(-1), /--heat-down/);
   assert.notEqual(model.heatColor(1), model.heatColor(2));
   assert.equal(model.heatColor(3), model.heatColor(12));
 });

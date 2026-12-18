@@ -1151,8 +1151,8 @@ selected chart range is shared across overview and trends while switching tabs.
 Each tab loads only its own quotes/context; visiting overview does not request
 all market instrument quotes.
 The Heatmap tab (`tab=heatmap`) fills industry groups with stock tiles sized by the square
-root of market cap. Tiles use the direction fill tokens at an opacity scaled by
-`--heat-strength`, so foreground text stays readable in both themes; a tile drops its
+root of market cap. Tiles use the muted `--heat-up` / `--heat-down` hues at an opacity scaled by
+`--heat-strength`, over an opaque page-colour backing, so foreground text stays readable in both themes; a tile drops its
 change, then its ticker, before any text is clipped. See `docs/market-heatmap.md`.
 `/dashboard?tab=macro` restores the selected tab on refresh; other query parameters
 are preserved. Each panel mounts its own data

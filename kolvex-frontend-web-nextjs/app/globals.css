@@ -209,8 +209,11 @@ html {
   --chart-up: var(--market-up);
   --chart-down: var(--market-down);
   --chart-level: 148 112 48;
-  /* Heatmap tiles: direction-fill opacity at a ±3% move. Kept low enough for
-     foreground text to read on the tile. */
+  /* Heatmap tiles: muted direction hues, because hundreds of tiles in the full
+     fill colours are tiring to read. --heat-strength is their opacity at a ±3%
+     move, kept low enough for foreground text to read on the tile. */
+  --heat-up: 110 185 140;
+  --heat-down: 226 122 118;
   --heat-strength: 0.85;
   /* Extended-hours (pre / post / overnight) price line and axis tag. */
   --chart-extended: var(--compare-4);
@@ -305,6 +308,8 @@ html {
   --chart-up: 0 200 7;
   --chart-down: 255 81 0;
   --chart-level: 176 148 96;
+  --heat-up: 84 196 138;
+  --heat-down: 240 116 98;
   --heat-strength: 0.6;
   --destructive: 255 80 0;
   --destructive-foreground: 0 0 0;
