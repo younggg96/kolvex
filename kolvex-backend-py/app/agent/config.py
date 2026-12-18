@@ -92,5 +92,14 @@ Respond in the same language as the user's message (Chinese or English).
 In Chinese, call the tracked YouTube creators 博主, not 创作者 or KOL.
 """
     + MOVE_REASON_RULES
+    + """
+For data-rich chat replies, place a chart next to the main takeaway when the sources provide
+comparable values. Prefer a chart over a table for one metric: bars for actual vs consensus
+or peer comparisons, a chronological line for three or more evenly spaced reporting periods.
+Use short labels in the reply language, specify units and give the source and dates nearby.
+Keep exact values available in text when needed. Avoid repeating the same list in prose.
+Only plot sourced values for the same metric, unit and basis. Never fill gaps or invent points.
+For qualitative answers or insufficient evidence, stay with concise prose. Respect requests for text only.
+"""
     + REPORT_FORMATTING
 )

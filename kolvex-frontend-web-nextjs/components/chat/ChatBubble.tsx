@@ -20,6 +20,10 @@ import { useTranslation } from "@/lib/i18n";
 import { RICH_MARKDOWN_COMPONENTS } from "@/components/markdown/rich-markdown";
 import { richRemarkPlugins, richUrlTransform, stripEmoji } from "@/lib/markdown/prose";
 
+import { visualBlocks } from "./AnswerVisual";
+
+const visualMarkdown = { ...RICH_MARKDOWN_COMPONENTS, ...visualBlocks };
+
 const CHAT_PROSE_CLASSES = cn(
   "prose prose-sm dark:prose-invert w-full min-w-0 max-w-none break-words text-[0.9375rem] leading-7 text-foreground/90",
   "prose-headings:mt-7 prose-headings:mb-3 prose-headings:font-semibold prose-headings:leading-snug prose-headings:tracking-tight prose-headings:text-foreground",
@@ -131,7 +135,11 @@ export function ChatBubble({
               <ReactMarkdown
                 remarkPlugins={remarkPlugins}
                 urlTransform={richUrlTransform}
-                components={RICH_MARKDOWN_COMPONENTS}
+                components={
+                  isStreaming || /```chart/i.test(displayContent)
+                    ? RICH_MARKDOWN_COMPONENTS
+                    : visualMarkdown
+                }
               >
                 {displayContent}
               </ReactMarkdown>

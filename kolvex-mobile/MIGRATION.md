@@ -2,6 +2,8 @@
 
 Reference: `../kolvex-frontend-web-nextjs` (routes, `lib/productFeatures.ts`) and `../kolvex-backend-py`. First audited against commit `839a958`; the rows marked 2026-11-09 below were added against `170a02a`. The Web keeps moving, so this records what was checked, not perpetual parity.
 
+AI chat — **Pending** Web inline visuals for scores, mentions, sentiment shares and earnings comparisons in completed prose. Explicit chart blocks already supported.
+
 ## Login required
 
 The app has no guest mode, by the owner's decision. Every route except `sign-in` and the auth callbacks requires a session. This goes beyond the Web, whose public reading pages (`/stocks`, `/creators`, `/research`, shared creators) have no native equivalent when signed out; shared links lead to sign-in. Rows below that say guest or public access describe code now removed, and anything marked `W` was seen before this change.
