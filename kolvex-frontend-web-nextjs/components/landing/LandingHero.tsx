@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Download } from "lucide-react";
 import { motion, useInView, useMotionValue, useSpring } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { useCopy } from "@/components/decision/shared";
@@ -157,6 +157,20 @@ export default function LandingHero() {
               {c("Explore research", "探索研究")}
               <ArrowUpRight size="1rem" aria-hidden="true" />
             </Link>
+          </div>
+          <div className="mt-4 text-center">
+            <a
+              href="/downloads/Kolvex-0.4.0-arm64.dmg"
+              download
+              aria-describedby="mac-requirements"
+              className="inline-flex min-h-11 items-center gap-2 text-sm font-medium hover:underline underline-offset-4"
+            >
+              <Download size="1rem" aria-hidden="true" />
+              {c("Download for Mac", "下载 Mac 版")}
+            </a>
+            <p id="mac-requirements" className="text-xs text-muted-foreground">
+              {c("Apple silicon · Beta · Not notarized", "Apple 芯片 · 测试版 · 未经 Apple 公证")}
+            </p>
           </div>
         </div>
         <div className="pointer-events-none absolute inset-0 z-0 min-w-0">

@@ -9,12 +9,14 @@ import { stockFacts } from "../lib/contentApi";
 import { CORE_STOCKS, STOCK_SECTORS } from "../lib/marketDiscovery";
 import type { Quote } from "../lib/models";
 import { money } from "../lib/paperTrading";
+import { useText } from "../lib/i18n";
 import { useDesktop } from "../lib/layout";
 import { useTheme } from "../lib/theme";
 import { useResource } from "../lib/useResource";
 import { usePreferences } from "../state/Preferences";
 import { useWatchlist } from "../state/Watchlist";
 import { CompanyLogo } from "./CompanyLogo";
+import { TextLink } from "./TextLink";
 import { Button, Copy, Glass, Skeleton, phone, styles } from "./UI";
 import { signedPercent } from "../lib/format";
 
@@ -64,30 +66,40 @@ async function loadPreview(symbols: string[], signal: AbortSignal) {
   return { quotes, sectors };
 }
 
-/** The Web's outline icon link beside a section title (h-11 on desktop, smaller on phones). */
 /** A rail card's heading row (the Web's `min-h-14` header), so columns line up at the top. */
 export function RailHeading({
   title,
+  action,
   label,
   onPress,
 }: {
   title: string;
-  /** What the arrow opens, for screen readers. */
+  /** The link's text; leave it out when it opens another website, which keeps the ↗ button. */
+  action?: string;
+  /** What the link opens, for screen readers. */
   label: string;
   onPress: () => void;
 }) {
+  const text = useText();
   const desktop = useDesktop();
   return (
     <View style={[styles.row, desktop && { minHeight: 56 }]}>
       <Copy size={18} bold>
         {title}
       </Copy>
-      <ArrowLink label={label} onPress={onPress} />
+      {action ? (
+        <TextLink label={text(label)} onPress={onPress}>
+          {action}
+        </TextLink>
+      ) : (
+        <ExternalLink label={text(label)} onPress={onPress} />
+      )}
     </View>
   );
 }
 
-export function ArrowLink({
+/** The Web's outline icon link beside a section title, for other websites only. */
+function ExternalLink({
   label,
   onPress,
 }: {
@@ -127,6 +139,7 @@ export function ArrowLink({
 }
 
 export function MarketWatchlist({ revision }: { revision: number }) {
+  const text = useText();
   const t = useTheme();
   const { locale } = usePreferences();
   const { symbols: saved, ready } = useWatchlist();
@@ -228,10 +241,12 @@ export function MarketWatchlist({ revision }: { revision: number }) {
             </View>
           )}
         </View>
-        <ArrowLink
-          label="查看全部自选股"
+        <TextLink
+          label={text("查看全部自选股")}
           onPress={() => router.push("/watchlist")}
-        />
+        >
+          查看全部
+        </TextLink>
       </View>
       <Glass clear style={{ padding: 12 }}>
         {!ready ? (

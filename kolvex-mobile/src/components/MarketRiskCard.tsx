@@ -48,6 +48,7 @@ export function MarketRiskCard({ revision }: { revision: number }) {
     <View style={{ gap: 12 }}>
       <RailHeading
         title="市场风险指标"
+        action="查看详情"
         label="查看市场风险"
         onPress={() => router.push("/market-risk")}
       />

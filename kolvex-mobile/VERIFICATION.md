@@ -1,5 +1,24 @@
 # Mobile migration verification
 
+## Search discovery cards — 2026-12-18
+
+- Dropped the ↗ icon from every "View all" in Search and the repeated link at the foot of the trending card, as on the Web. On wide windows the creators card is one column and matches the height of the stocks card.
+- Isolated Catalyst debug copy (about 1894 × 1200 points) and an iPhone 17 Pro simulator, with a fixture session and public GET requests to the local FastAPI server. Checked loading and loaded states, switching to Reddit and X, and that "View all" opens the Reddit ranking (Mac) and the X creators (iPhone). Dark theme on both, light theme on Mac.
+- Not checked: the signed-in sections, English, a Mac window between 960 and 1272pt, iPad, Android, VoiceOver.
+- The same change for links that stay inside the app: Market card headings (now "View all" / "View details"), chat suggestions, the workspace list and a stock's opinion rows. Links to other websites keep ↗. VERIFYNOTE
+
+## Moving sign-in light on Mac — 2026-12-18
+
+- Release Catalyst copy with its own bundle id, about 1745 × 1230 points, dark theme, signed out. Pictures a few seconds apart show the light moving and reaching all four edges, title bar included; before `PlainEdgesView`, macOS 26 faded it out under the title bar and the still showed through.
+- Aside previews of the React Native Web build at 390px and 1820px load the portrait and the wide still.
+- Not checked: Reduce Motion, a Mac window under 768pt, the light theme, an iPhone or iPad, frame rate and battery use.
+
+## Mac chart performance — 2026-12-18
+
+- Release Catalyst copy with its own bundle id, a 1600 × 1000 window, synthetic bars and a fixture session; pointer, wheel and pan events were sent to the chart's own handlers. Frames per second on a 60 Hz display, before → after: 1-minute chart zoomed out (4,800 bars) crosshair 29 → 60, zoom 25 → 55; 1-minute default crosshair 47 → 60, zoom 46 → 60; daily zoomed out zoom 45 → 60.
+- Compared before and after pictures of the daily and 1-minute charts at rest, with the crosshair, while zooming and while panning, in the dark theme. At default zoom they match; zoomed out, grouped candles show both colours where the falling ones used to cover the rising ones.
+- Not checked: a real mouse or trackpad, a signed-in account, the light theme.
+
 ## Market-wide search — 2026-12-12
 
 Catalyst and Aside at 390px and 1440px returned DUOL for Duolingo outside both active lists. Cleared the query and verified 12 stock picks on Mac. Verified a narrow direct link, changing queries and clearing the field. The local Docker API failed health checks, so the isolated preview used a read-only proxy for Kolvex public endpoints. No signed-in research, private data or physical phone verification. Tests cover Web ranking parity, cancellation during debounce, malformed payloads and encoding.

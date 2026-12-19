@@ -24,6 +24,7 @@ import {
 import { Filters } from "./Content";
 import { Copy, Button } from "./UI";
 import { number } from "../lib/models";
+import { firstIndex } from "../lib/chart/graph";
 import { anchorAt, toViewBox } from "../lib/chartGeometry";
 export type DrawGesture = {
   single: boolean;
@@ -65,8 +66,8 @@ export function callMarks(
     const date = opinion.opinion_date?.slice(0, 10);
     if (!date || date < starts[0]) continue;
     let index = containing
-      ? starts.findLastIndex((start) => start <= date)
-      : starts.findIndex((start) => start >= date);
+      ? firstIndex(starts, (start) => start > date, starts.length) - 1
+      : firstIndex(starts, (start) => start >= date, -1);
     if (index === -1) {
       if (containing) continue;
       if (

@@ -1,4 +1,5 @@
-// Native pointer, keyboard and full-screen support for the chart (iOS and Mac Catalyst).
+// Native pointer, keyboard and full-screen support for the chart, and artwork that reaches the
+// window's edges (iOS and Mac Catalyst).
 // Everything is optional: Android, the Web preview and builds made before this module exists
 // get `null`, and the chart keeps working by click and drag.
 import { requireNativeView, requireOptionalNativeModule } from "expo";
@@ -49,4 +50,9 @@ export const desktop =
 
 export const ChartPointerView: ComponentType<ChartPointerProps> | null = desktop
   ? requireNativeView<ChartPointerProps>("KolvexDesktop")
+  : null;
+
+/** Web views inside it reach the window's edges, with no system fade under the title bar. */
+export const PlainEdgesView: ComponentType<ViewProps> | null = desktop
+  ? requireNativeView<ViewProps>("KolvexDesktop", "PlainEdges")
   : null;

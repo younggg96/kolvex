@@ -661,7 +661,12 @@ export function KolSentimentCard({ revision }: { revision: number }) {
 
   return (
     <View style={{ gap: 12 }}>
-      <RailHeading title="KOL 指标" label="查看情绪详情" onPress={open} />
+      <RailHeading
+        title="KOL 指标"
+        action="查看详情"
+        label="查看情绪详情"
+        onPress={open}
+      />
       <Glass clear style={{ padding: 16, gap: 16 }}>
         <Filters
           size="sm"

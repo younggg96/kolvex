@@ -40,6 +40,6 @@ export const config = {
      *   persist refreshed cookies there), so a per-call Auth round trip here only doubles
      *   the CPU cost of every client fetch and poll.
      */
-    "/((?!api/|_next/static|_next/image|favicon.ico|robots\\.txt$|llms\\.txt$|sitemap\\.xml$|opengraph-image$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!api/|downloads/|_next/static|_next/image|favicon.ico|robots\\.txt$|llms\\.txt$|sitemap\\.xml$|opengraph-image$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

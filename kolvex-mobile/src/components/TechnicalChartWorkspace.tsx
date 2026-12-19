@@ -550,7 +550,9 @@ export function TechnicalChartWorkspace({
       (replay.choosing ? replay.position : null))
     : liveActive;
   // The crosshair would stay behind while the candles move under it.
-  const clearActive = useCallback(() => setActive(null), []);
+  // No `useCallback` here: the compiler cannot keep it, and then skips this whole component,
+  // which redraws the page for every bar the pointer crosses.
+  const clearActive = () => setActive(null);
   const inspect = (index: number | null) => {
     if (!replay) setActive(index);
     else if (index !== null && replay.choosing)
@@ -1514,6 +1516,7 @@ export function TechnicalChartWorkspace({
                   containing={interval === "1wk" || interval === "1mo"}
                   shift={gestures.shift}
                   origin={placement.origin}
+                  zooming={gestures.zooming}
                   active={active}
                   onActive={inspect}
                   forecast={forecast}
@@ -1551,6 +1554,7 @@ export function TechnicalChartWorkspace({
                   view={{ start, end }}
                   shift={gestures.shift}
                   origin={placement.origin}
+                  zooming={gestures.zooming}
                   active={active}
                   onActive={inspect}
                   height={oscHeight}

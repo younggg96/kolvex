@@ -67,3 +67,22 @@ export function zoomPriceDomain(
   const hi = anchor + nextSpan * ratio;
   return { lo: hi - nextSpan, hi };
 }
+
+/**
+ * The first of the sorted `dates` that has been `reached`, or `none`. A binary search, since every
+ * zoom step places every opinion again.
+ */
+export function firstIndex(
+  dates: string[],
+  reached: (date: string) => boolean,
+  none: number,
+) {
+  let low = 0;
+  let high = dates.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (reached(dates[middle])) high = middle;
+    else low = middle + 1;
+  }
+  return low < dates.length ? low : none;
+}

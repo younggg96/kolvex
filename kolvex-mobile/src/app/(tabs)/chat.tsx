@@ -329,15 +329,6 @@ function SuggestionRow({
       <View style={{ flex: 1 }}>
         <Copy size={desktop ? 14 : 17}>{label}</Copy>
       </View>
-      <SymbolView
-        name={{
-          ios: "arrow.up.right",
-          android: "north_east",
-          web: "north_east",
-        }}
-        size={desktop ? 12 : 14}
-        tintColor={t.secondary}
-      />
     </Pressable>
   );
 }

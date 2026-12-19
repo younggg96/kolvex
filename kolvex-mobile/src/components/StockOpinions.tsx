@@ -280,24 +280,7 @@ export function StockOpinions({ symbol }: { symbol: string }) {
                   <Copy size={14} lines={2} localize={false}>
                     {o.summary || o.thesis || ""}
                   </Copy>
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                    }}
-                  >
-                    <Copy size={12}>查看观点</Copy>
-                    <SymbolView
-                      name={{
-                        ios: "arrow.up.right",
-                        android: "north_east",
-                        web: "north_east",
-                      }}
-                      size={11}
-                      tintColor={t.secondary}
-                    />
-                  </View>
+                  <Copy size={12}>查看观点</Copy>
                 </Pressable>
               ))
             ) : (

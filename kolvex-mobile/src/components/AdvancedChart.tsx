@@ -79,6 +79,13 @@ import {
   type ChartSettings,
 } from "../lib/chart/settings";
 import {
+  barsPerPoint,
+  candlePaths,
+  columnPath,
+  coord,
+  linePath,
+} from "../lib/chart/plotPaths";
+import {
   callMarkEdges,
   callMarks,
   callMarkPaths,
@@ -364,7 +371,18 @@ function visibleDrawings(
 // Move the cached native plot independently of the price scale and grid.
 // The two panes share one translation, including between candle boundaries.
 // A hovering pointer re-renders the chart on every bar; `stamp` lists what the canvases
-// depend on, so they are redrawn only when one of those values changed.
+// depend on, so they are redrawn only when one of those values changed. Their content is a
+// function: building thousands of candles just to discard them would hold up the pointer.
+type PlotParts = {
+  grid: ReactNode;
+  /** `ChartText` over the grid, such as the price axis. */
+  axisTexts?: ReactNode;
+  /** `ChartText` over the plot; it pans with it. */
+  texts?: ReactNode;
+  /** Tags drawn over the plot; they stay put while it pans. */
+  overlay?: ReactNode;
+  plot: ReactNode;
+};
 const sameStamp = (a: readonly unknown[], b: readonly unknown[]): boolean =>
   a.length === b.length &&
   a.every((value, i) => {
@@ -384,6 +402,7 @@ const PlotSurface = memo(
     a.height === b.height &&
     a.shift === b.shift &&
     a.origin === b.origin &&
+    a.pad === b.pad &&
     sameStamp(a.stamp, b.stamp),
 );
 
@@ -392,34 +411,27 @@ function PlotCanvases({
   height,
   shift,
   origin = 0,
-  grid,
-  axisTexts,
-  overlay,
-  texts,
-  children,
+  pad,
+  draw,
 }: {
   width: number;
   height: number;
   shift?: Animated.Value;
   /** The value of `shift` these candles were drawn for. */
   origin?: number;
+  /** Points drawn beyond each edge for a pan to reveal. */
+  pad: number;
   /** Every value the canvases are drawn from; arrays compare by their items. */
   stamp: readonly unknown[];
-  grid: ReactNode;
-  /** `ChartText` over the grid, such as the price axis. */
-  axisTexts?: ReactNode;
-  /** `ChartText` over the plot; it pans with it. */
-  texts?: ReactNode;
-  /** Tags drawn over the plot; they stay put while it pans. */
-  overlay?: ReactNode;
-  children: ReactNode;
+  draw: () => PlotParts;
 }) {
+  const { grid, axisTexts, overlay, texts, plot: content } = draw();
   if (!shift)
     return (
       <>
         <Svg width={width} height={height}>
           {grid}
-          {children}
+          {content}
         </Svg>
         <TextLayer width={width} height={height}>
           {axisTexts}
@@ -438,7 +450,6 @@ function PlotCanvases({
       </>
     );
   const plot = Math.max(1, width - AXIS);
-  const pad = panBuffer(plot);
   return (
     <>
       <Svg width={width} height={height}>
@@ -470,7 +481,7 @@ function PlotCanvases({
               }}
             >
               <Svg width={plot + 2 * pad} height={height}>
-                <G x={pad}>{children}</G>
+                <G x={pad}>{content}</G>
               </Svg>
               <TextLayer left={pad} width={plot} height={height}>
                 {texts}
@@ -809,6 +820,7 @@ export function AdvancedChart({
   containing,
   shift,
   origin,
+  zooming = false,
   active,
   onActive,
   forecast,
@@ -854,6 +866,8 @@ export function AdvancedChart({
   containing: boolean;
   shift?: Animated.Value;
   origin?: number;
+  /** Mid-zoom only the visible plot is drawn, without the buffer for panning. */
+  zooming?: boolean;
   active: number | null;
   onActive: (index: number | null) => void;
   /** Wide windows: hover, wheel, axis dragging and keys, as on the Web. */
@@ -901,6 +915,20 @@ export function AdvancedChart({
   );
   const firstVisible = Math.max(Math.floor(view.start), 0);
   const lastVisible = Math.min(Math.ceil(view.end), count) - 1;
+  /** Extended-hours stretches of the whole history, so a zoom step only clips them. */
+  const sessionRuns = useMemo(
+    () =>
+      shadeSessions && interval
+        ? extendedRuns(
+            bars.map((bar) => bar.date),
+            interval,
+            0,
+            bars.length - 1,
+            bars.map((bar) => bar.session),
+          )
+        : [],
+    [bars, interval, shadeSessions],
+  );
   const vwapSeries = useMemo(
     () => vwap(bars, intraday, intraday ? 0 : firstVisible),
     [bars, intraday, firstVisible],
@@ -926,8 +954,9 @@ export function AdvancedChart({
   const volumeH = showVolume ? (priceBottomFull - priceTop) * 0.18 : 0;
   const priceBottom = Math.max(plotH - volumeH - 16, priceTop + 1);
   const slot = plotW / Math.max(view.end - view.start, 1e-6);
-  const padX = shift ? panBuffer(plotW) : 0;
-  const buffer = Math.ceil(padX / slot);
+  const padX = shift && !zooming ? panBuffer(plotW) : 0;
+  // One bar more, so lines still run out of the plot without the buffer.
+  const buffer = shift ? Math.ceil(padX / slot) + 1 : 0;
   const fromBar = Math.max(0, firstVisible - buffer);
   const toBar = Math.min(count - 1, lastVisible + buffer);
   const xOf = (index: number) => (index - view.start + 0.5) * slot;
@@ -1685,120 +1714,6 @@ export function AdvancedChart({
     else controls?.onKey(key);
   };
 
-  // --- marks -------------------------------------------------------------------------
-  const visibleBars = count ? bars.slice(fromBar, toBar + 1) : [];
-  const marks = showCalls
-    ? callMarks(visibleBars, events, containing, 20, (i) => xOf(fromBar + i))
-    : [];
-  // One path per colour, not a shape per bar: panning redraws these often.
-  const markPaths = { bearish: "", bullish: "", other: "" };
-  for (const { index, entry } of marks) {
-    const bar = visibleBars[index];
-    const paths = callMarkPaths(
-      xOf(fromBar + index),
-      yOf(bar.high),
-      yOf(bar.low),
-      entry,
-      priceBottom,
-    );
-    markPaths.bearish += paths.bearish;
-    markPaths.bullish += paths.bullish;
-    markPaths.other += paths.other;
-  }
-  const extremes = (() => {
-    if (lastVisible < firstVisible) return null;
-    let high = firstVisible;
-    let low = firstVisible;
-    for (let i = firstVisible; i <= lastVisible; i++) {
-      if (bars[i].high > bars[high].high) high = i;
-      if (bars[i].low < bars[low].low) low = i;
-    }
-    return { high, low };
-  })();
-  const path = (values: Series) => {
-    let d = "";
-    let pen = false;
-    for (
-      let i = Math.max(fromBar - 1, 0);
-      i <= Math.min(toBar + 1, count - 1);
-      i++
-    ) {
-      const v = values[i];
-      if (v === null || v === undefined) {
-        pen = false;
-        continue;
-      }
-      d += `${pen ? "L" : "M"}${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`;
-      pen = true;
-    }
-    return d;
-  };
-  const band = () => {
-    const upper: string[] = [];
-    const lower: string[] = [];
-    for (
-      let i = Math.max(fromBar - 1, 0);
-      i <= Math.min(toBar + 1, count - 1);
-      i++
-    ) {
-      const top = series.bb.upper[i];
-      const bottom = series.bb.lower[i];
-      if (top === null || bottom === null) continue;
-      upper.push(`${xOf(i).toFixed(1)},${yOf(top).toFixed(1)}`);
-      lower.unshift(`${xOf(i).toFixed(1)},${yOf(bottom).toFixed(1)}`);
-    }
-    return upper.length ? `M${upper.join("L")}L${lower.join("L")}Z` : "";
-  };
-  const ticks = (() => {
-    if (dense) return advancedPriceTickValues(priceAt, plotH);
-    const lo = priceAt(priceBottom);
-    const hi = priceAt(priceTop);
-    const raw = (hi - lo) / 4;
-    const power = 10 ** Math.floor(Math.log10(raw || 1));
-    const step =
-      [1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= raw) ?? raw;
-    const out: number[] = [];
-    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) out.push(v);
-    return out;
-  })();
-  const dateLabel = (i: number) => {
-    const bar = bars[i];
-    if (!bar) return "";
-    if (dense && intraday) return bar.date.slice(11, 16);
-    if (dense && (interval === "1wk" || interval === "1mo")) {
-      const [year, month] = bar.date.split("-").map(Number);
-      return new Date(year, month - 1, 1).toLocaleDateString(
-        locale === "en" ? "en-US" : "zh-CN",
-        { year: "2-digit", month: "short" },
-      );
-    }
-    const date = new Date(bar.date);
-    if (intraday && view.end - view.start < 120)
-      return (
-        bar.date.slice(11, 16) ||
-        date.toLocaleTimeString("en-US", {
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: false,
-        })
-      );
-    return date.toLocaleDateString(locale === "en" ? "en-US" : "zh-CN", {
-      month: "short",
-      day: "numeric",
-    });
-  };
-  const timeLabels = dense
-    ? dateTickIndices(
-        view,
-        count,
-        Math.max(Math.min(Math.floor(plotW / 110), 12), 2),
-      ).filter((i) => xOf(i) > 20 && xOf(i) < plotW - 14)
-    : lastVisible > firstVisible
-      ? [0.12, 0.45, 0.78].map((p) =>
-          Math.round(firstVisible + (lastVisible - firstVisible) * p),
-        )
-      : [];
-
   const shownIndex = active ?? Math.min(lastVisible, count - 1);
   const legendValue = (k: IndicatorKey) => {
     const v =
@@ -1809,34 +1724,6 @@ export function AdvancedChart({
   };
   const legendColor = (k: IndicatorKey) => resolve(indicatorMeta[k].color);
 
-  const extendedColor = t.chartSeries["compare-4"];
-  const lastColor = lastUp ? t.chartUp : t.chartDown;
-  /** A filled name box ending at the axis, beside its price tag. */
-  const nameTag = (name: string, y: number, fill: string) => {
-    const w = textWidth(name) + 12;
-    return (
-      <G>
-        <Rect
-          x={plotW + 1 - w}
-          y={y - LAST_TAG_HEIGHT / 2}
-          width={w + 4}
-          height={LAST_TAG_HEIGHT}
-          rx={5}
-          fill={fill}
-        />
-        <SvgText
-          x={plotW + 1 - w / 2}
-          y={y + 4}
-          textAnchor="middle"
-          fontSize={11}
-          fontWeight="600"
-          fill="#FFFFFF"
-        >
-          {name}
-        </SvgText>
-      </G>
-    );
-  };
   const inspected =
     dense && active !== null && active >= firstVisible && active <= lastVisible
       ? bars[active]
@@ -1845,172 +1732,680 @@ export function AdvancedChart({
     ? `${inspected.date.slice(0, 10).replaceAll("-", "/")}${intraday ? ` ${inspected.date.slice(11, 16)}` : ""}`
     : "";
   const inspectedWidth = textWidth(inspectedLabel) + 14;
-  const overlay = dense ? (
-    <>
-      {!!symbol && lastY !== undefined && nameTag(symbol, lastY, lastColor)}
-      {sessionTag &&
-        sessionY !== undefined &&
-        nameTag(sessionTag.label, sessionY, extendedColor)}
-    </>
-  ) : undefined;
-  const axisTexts = (
-    <>
-      {ticks.map(
-        (v) =>
-          // An axis number under a price tag would show through it; the tag wins.
-          !tagYs.some((y) => Math.abs(y - yOf(v)) < TAG_HEIGHT) && (
-            <ChartText key={v} x={plotW + 8} y={yOf(v) + 4} color={t.secondary}>
-              {fixed(v)}
-            </ChartText>
-          ),
-      )}
-      {placedTags.map((tag, i) => (
-        <ChartText
-          key={`${tag.key}:${i}`}
-          x={plotW + AXIS / 2}
-          y={tag.y + 3.75}
-          anchor="middle"
-          size={10.5}
-          weight="600"
-          color="#FFFFFF"
-          opacity={dimmed(tag.drawingId) ? 0.35 : 1}
-        >
-          {tag.price.toFixed(Math.abs(tag.price) >= 1000 ? 0 : 2)}
-        </ChartText>
-      ))}
-      {last && lastY !== undefined && (
-        <ChartText
-          x={plotW + AXIS / 2}
-          y={lastY + 4}
-          anchor="middle"
-          weight="700"
-          color="#FFFFFF"
-        >
-          {last.close.toFixed(!dense && Math.abs(last.close) >= 1000 ? 0 : 2)}
-        </ChartText>
-      )}
-      {sessionTag && sessionY !== undefined && (
-        <ChartText
-          x={plotW + AXIS / 2}
-          y={sessionY + 4}
-          anchor="middle"
-          weight="700"
-          color="#FFFFFF"
-        >
-          {sessionTag.price.toFixed(2)}
-        </ChartText>
-      )}
-    </>
-  );
-  const plotTexts = (
-    <>
-      {marks.map(({ index, entry }) => {
-        const bar = visibleBars[index];
-        const x = xOf(fromBar + index);
-        const { top, bottom } = callMarkEdges(
-          yOf(bar.high),
-          yOf(bar.low),
-          priceBottom,
+  // --- canvas ------------------------------------------------------------------------
+  /** Everything on the canvas; `stamp` below lists the values it reads. */
+  const draw = (): PlotParts => {
+    // --- marks -------------------------------------------------------------------------
+    const visibleBars = count ? bars.slice(fromBar, toBar + 1) : [];
+    const marks = showCalls
+      ? callMarks(visibleBars, events, containing, 20, (i) => xOf(fromBar + i))
+      : [];
+    // One path per colour, not a shape per bar: panning redraws these often.
+    const markPaths = { bearish: "", bullish: "", other: "" };
+    for (const { index, entry } of marks) {
+      const bar = visibleBars[index];
+      const paths = callMarkPaths(
+        xOf(fromBar + index),
+        yOf(bar.high),
+        yOf(bar.low),
+        entry,
+        priceBottom,
+      );
+      markPaths.bearish += paths.bearish;
+      markPaths.bullish += paths.bullish;
+      markPaths.other += paths.other;
+    }
+    const extremes = (() => {
+      if (lastVisible < firstVisible) return null;
+      let high = firstVisible;
+      let low = firstVisible;
+      for (let i = firstVisible; i <= lastVisible; i++) {
+        if (bars[i].high > bars[high].high) high = i;
+        if (bars[i].low < bars[low].low) low = i;
+      }
+      return { high, low };
+    })();
+    const group = barsPerPoint(slot);
+    const path = (values: Series) =>
+      linePath(values, Math.max(fromBar - 1, 0), toBar + 1, group, xOf, yOf);
+    const band = () => {
+      const upper: string[] = [];
+      const lower: string[] = [];
+      for (
+        let i = Math.max(fromBar - 1, 0);
+        i <= Math.min(toBar + 1, count - 1);
+        i++
+      ) {
+        const top = series.bb.upper[i];
+        const bottom = series.bb.lower[i];
+        if (top === null || bottom === null) continue;
+        upper.push(`${coord(xOf(i))},${coord(yOf(top))}`);
+        lower.push(`${coord(xOf(i))},${coord(yOf(bottom))}`);
+      }
+      return upper.length
+        ? `M${upper.join("L")}L${lower.reverse().join("L")}Z`
+        : "";
+    };
+    const ticks = (() => {
+      if (dense) return advancedPriceTickValues(priceAt, plotH);
+      const lo = priceAt(priceBottom);
+      const hi = priceAt(priceTop);
+      const raw = (hi - lo) / 4;
+      const power = 10 ** Math.floor(Math.log10(raw || 1));
+      const step =
+        [1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= raw) ?? raw;
+      const out: number[] = [];
+      for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) out.push(v);
+      return out;
+    })();
+    const dateLabel = (i: number) => {
+      const bar = bars[i];
+      if (!bar) return "";
+      if (dense && intraday) return bar.date.slice(11, 16);
+      if (dense && (interval === "1wk" || interval === "1mo")) {
+        const [year, month] = bar.date.split("-").map(Number);
+        return new Date(year, month - 1, 1).toLocaleDateString(
+          locale === "en" ? "en-US" : "zh-CN",
+          { year: "2-digit", month: "short" },
         );
+      }
+      const date = new Date(bar.date);
+      if (intraday && view.end - view.start < 120)
         return (
-          <Fragment key={`call${index}`}>
-            {entry.bearish > 1 && (
-              <ChartText
-                x={x}
-                y={top - 7}
-                anchor="middle"
-                size={7}
-                weight="600"
-                color={t.chartDown}
-              >
-                {String(entry.bearish)}
-              </ChartText>
-            )}
-            {entry.bullish > 1 && (
-              <ChartText
-                x={x}
-                y={bottom + 12}
-                anchor="middle"
-                size={7}
-                weight="600"
-                color={t.chartUp}
-              >
-                {String(entry.bullish)}
-              </ChartText>
-            )}
-          </Fragment>
+          bar.date.slice(11, 16) ||
+          date.toLocaleTimeString("en-US", {
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: false,
+          })
         );
-      })}
-      {/* Saved drawings can share an id, so the position is part of every key. */}
-      {placedLabels.map((label, i) => (
-        <ChartText
-          key={`${label.key}:${i}`}
-          x={label.x}
-          y={label.y}
-          anchor={label.anchor}
-          weight={label.bold ? "600" : "500"}
-          color={label.color}
-          halo={t.background}
-          opacity={dimmed(label.drawingId) ? 0.35 : 1}
-        >
-          {label.text}
-        </ChartText>
-      ))}
-      {extremes &&
-        (variant === "line"
-          ? (["high"] as const)
-          : (["high", "low"] as const)
-        ).map((side) => {
-          const i = side === "high" ? extremes.high : extremes.low;
-          const value = side === "high" ? bars[i].high : bars[i].low;
-          const label = fixed(value);
-          const w = textWidth(label) + 12;
-          const cx = Math.min(Math.max(xOf(i), w / 2 + 2), plotW - w / 2 - 2);
-          const y =
-            side === "high"
-              ? Math.max(yOf(value) - 6, 1) - 18
-              : Math.min(yOf(value) + 6, plotH - 18);
-          return (
-            <Fragment key={side}>
-              <View
-                style={{
-                  position: "absolute",
-                  left: cx - w / 2,
-                  top: y,
-                  width: w,
-                  height: 18,
-                  borderRadius: 6,
-                  borderWidth: 1,
-                  borderColor: t.border,
-                  backgroundColor: t.background,
-                  opacity: 0.9,
-                }}
-              />
+      return date.toLocaleDateString(locale === "en" ? "en-US" : "zh-CN", {
+        month: "short",
+        day: "numeric",
+      });
+    };
+    const timeLabels = dense
+      ? dateTickIndices(
+          view,
+          count,
+          Math.max(Math.min(Math.floor(plotW / 110), 12), 2),
+        ).filter((i) => xOf(i) > 20 && xOf(i) < plotW - 14)
+      : lastVisible > firstVisible
+        ? [0.12, 0.45, 0.78].map((p) =>
+            Math.round(firstVisible + (lastVisible - firstVisible) * p),
+          )
+        : [];
+
+    const extendedColor = t.chartSeries["compare-4"];
+    const lastColor = lastUp ? t.chartUp : t.chartDown;
+    /** A filled name box ending at the axis, beside its price tag. */
+    const nameTag = (name: string, y: number, fill: string) => {
+      const w = textWidth(name) + 12;
+      return (
+        <G>
+          <Rect
+            x={plotW + 1 - w}
+            y={y - LAST_TAG_HEIGHT / 2}
+            width={w + 4}
+            height={LAST_TAG_HEIGHT}
+            rx={5}
+            fill={fill}
+          />
+          <SvgText
+            x={plotW + 1 - w / 2}
+            y={y + 4}
+            textAnchor="middle"
+            fontSize={11}
+            fontWeight="600"
+            fill="#FFFFFF"
+          >
+            {name}
+          </SvgText>
+        </G>
+      );
+    };
+    const overlay = dense ? (
+      <>
+        {!!symbol && lastY !== undefined && nameTag(symbol, lastY, lastColor)}
+        {sessionTag &&
+          sessionY !== undefined &&
+          nameTag(sessionTag.label, sessionY, extendedColor)}
+      </>
+    ) : undefined;
+    const axisTexts = (
+      <>
+        {ticks.map(
+          (v) =>
+            // An axis number under a price tag would show through it; the tag wins.
+            !tagYs.some((y) => Math.abs(y - yOf(v)) < TAG_HEIGHT) && (
               <ChartText
-                x={cx}
-                y={y + 13}
-                anchor="middle"
-                color={t.text}
-                opacity={0.8}
+                key={v}
+                x={plotW + 8}
+                y={yOf(v) + 4}
+                color={t.secondary}
               >
-                {label}
+                {fixed(v)}
               </ChartText>
+            ),
+        )}
+        {placedTags.map((tag, i) => (
+          <ChartText
+            key={`${tag.key}:${i}`}
+            x={plotW + AXIS / 2}
+            y={tag.y + 3.75}
+            anchor="middle"
+            size={10.5}
+            weight="600"
+            color="#FFFFFF"
+            opacity={dimmed(tag.drawingId) ? 0.35 : 1}
+          >
+            {tag.price.toFixed(Math.abs(tag.price) >= 1000 ? 0 : 2)}
+          </ChartText>
+        ))}
+        {last && lastY !== undefined && (
+          <ChartText
+            x={plotW + AXIS / 2}
+            y={lastY + 4}
+            anchor="middle"
+            weight="700"
+            color="#FFFFFF"
+          >
+            {last.close.toFixed(!dense && Math.abs(last.close) >= 1000 ? 0 : 2)}
+          </ChartText>
+        )}
+        {sessionTag && sessionY !== undefined && (
+          <ChartText
+            x={plotW + AXIS / 2}
+            y={sessionY + 4}
+            anchor="middle"
+            weight="700"
+            color="#FFFFFF"
+          >
+            {sessionTag.price.toFixed(2)}
+          </ChartText>
+        )}
+      </>
+    );
+    const plotTexts = (
+      <>
+        {marks.map(({ index, entry }) => {
+          const bar = visibleBars[index];
+          const x = xOf(fromBar + index);
+          const { top, bottom } = callMarkEdges(
+            yOf(bar.high),
+            yOf(bar.low),
+            priceBottom,
+          );
+          return (
+            <Fragment key={`call${index}`}>
+              {entry.bearish > 1 && (
+                <ChartText
+                  x={x}
+                  y={top - 7}
+                  anchor="middle"
+                  size={7}
+                  weight="600"
+                  color={t.chartDown}
+                >
+                  {String(entry.bearish)}
+                </ChartText>
+              )}
+              {entry.bullish > 1 && (
+                <ChartText
+                  x={x}
+                  y={bottom + 12}
+                  anchor="middle"
+                  size={7}
+                  weight="600"
+                  color={t.chartUp}
+                >
+                  {String(entry.bullish)}
+                </ChartText>
+              )}
             </Fragment>
           );
         })}
-      {timeLabels.map((i) => (
-        <ChartText
-          key={`d${i}`}
-          x={xOf(i)}
-          y={height - 8}
-          anchor="middle"
-          color={t.secondary}
-        >
-          {dateLabel(i)}
-        </ChartText>
-      ))}
-    </>
-  );
+        {/* Saved drawings can share an id, so the position is part of every key. */}
+        {placedLabels.map((label, i) => (
+          <ChartText
+            key={`${label.key}:${i}`}
+            x={label.x}
+            y={label.y}
+            anchor={label.anchor}
+            weight={label.bold ? "600" : "500"}
+            color={label.color}
+            halo={t.background}
+            opacity={dimmed(label.drawingId) ? 0.35 : 1}
+          >
+            {label.text}
+          </ChartText>
+        ))}
+        {extremes &&
+          (variant === "line"
+            ? (["high"] as const)
+            : (["high", "low"] as const)
+          ).map((side) => {
+            const i = side === "high" ? extremes.high : extremes.low;
+            const value = side === "high" ? bars[i].high : bars[i].low;
+            const label = fixed(value);
+            const w = textWidth(label) + 12;
+            const cx = Math.min(Math.max(xOf(i), w / 2 + 2), plotW - w / 2 - 2);
+            const y =
+              side === "high"
+                ? Math.max(yOf(value) - 6, 1) - 18
+                : Math.min(yOf(value) + 6, plotH - 18);
+            return (
+              <Fragment key={side}>
+                <View
+                  style={{
+                    position: "absolute",
+                    left: cx - w / 2,
+                    top: y,
+                    width: w,
+                    height: 18,
+                    borderRadius: 6,
+                    borderWidth: 1,
+                    borderColor: t.border,
+                    backgroundColor: t.background,
+                    opacity: 0.9,
+                  }}
+                />
+                <ChartText
+                  x={cx}
+                  y={y + 13}
+                  anchor="middle"
+                  color={t.text}
+                  opacity={0.8}
+                >
+                  {label}
+                </ChartText>
+              </Fragment>
+            );
+          })}
+        {timeLabels.map((i) => (
+          <ChartText
+            key={`d${i}`}
+            x={xOf(i)}
+            y={height - 8}
+            anchor="middle"
+            color={t.secondary}
+          >
+            {dateLabel(i)}
+          </ChartText>
+        ))}
+      </>
+    );
+    return {
+      overlay,
+      axisTexts,
+      texts: plotTexts,
+      grid: (
+        <>
+          {ticks.map((v) => (
+            <G key={v}>
+              <Line
+                x1={0}
+                x2={plotW}
+                y1={yOf(v)}
+                y2={yOf(v)}
+                stroke={t.border}
+                strokeOpacity={0.6}
+              />
+            </G>
+          ))}
+          {placedTags.map((tag, i) => (
+            <G
+              key={`${tag.key}:${i}`}
+              opacity={dimmed(tag.drawingId) ? 0.35 : 1}
+            >
+              <Rect
+                x={plotW + 1}
+                y={tag.y - TAG_HEIGHT / 2}
+                width={AXIS - 2}
+                height={TAG_HEIGHT}
+                rx={5}
+                fill={tag.color}
+              />
+            </G>
+          ))}
+          {last && lastY !== undefined && (
+            <G>
+              <Rect
+                x={plotW + 1}
+                y={lastY - LAST_TAG_HEIGHT / 2}
+                width={AXIS - 2}
+                height={LAST_TAG_HEIGHT}
+                rx={6}
+                fill={lastColor}
+              />
+            </G>
+          )}
+          {sessionTag && sessionY !== undefined && (
+            <G>
+              <Rect
+                x={plotW + 1}
+                y={sessionY - LAST_TAG_HEIGHT / 2}
+                width={AXIS - 2}
+                height={LAST_TAG_HEIGHT}
+                rx={6}
+                fill={extendedColor}
+              />
+            </G>
+          )}
+        </>
+      ),
+      plot: (
+        <>
+          <Defs>
+            <ClipPath id="plot">
+              <Rect x={-padX} y={0} width={plotW + 2 * padX} height={plotH} />
+            </ClipPath>
+          </Defs>
+          <G clipPath="url(#plot)">
+            {sessionRuns
+              .filter((run) => run.end >= fromBar && run.start <= toBar)
+              .map((run) => ({
+                ...run,
+                start: Math.max(run.start, fromBar),
+                end: Math.min(run.end, toBar),
+              }))
+              .map((run) => (
+                <Rect
+                  key={`s${run.start}`}
+                  x={xOf(run.start) - slot / 2}
+                  y={0}
+                  width={(run.end - run.start + 1) * slot}
+                  height={plotH}
+                  fill={t.text}
+                  fillOpacity={
+                    run.session === "overnight"
+                      ? 0.09
+                      : run.session === "pre"
+                        ? 0.045
+                        : 0.06
+                  }
+                />
+              ))}
+            {dense &&
+              timeLabels.map((i) => (
+                <Line
+                  key={`v${i}`}
+                  x1={xOf(i)}
+                  x2={xOf(i)}
+                  y1={0}
+                  y2={plotH}
+                  stroke={t.border}
+                  strokeOpacity={0.6}
+                />
+              ))}
+            {indicators.includes("bb") && (
+              <>
+                <Path d={band()} fill={legendColor("bb")} fillOpacity={0.07} />
+                <Path
+                  d={path(series.bb.upper)}
+                  fill="none"
+                  stroke={legendColor("bb")}
+                  strokeWidth={1}
+                />
+                <Path
+                  d={path(series.bb.lower)}
+                  fill="none"
+                  stroke={legendColor("bb")}
+                  strokeWidth={1}
+                />
+                <Path
+                  d={path(series.bb.middle)}
+                  fill="none"
+                  stroke={legendColor("bb")}
+                  strokeWidth={1}
+                  strokeDasharray="3,3"
+                />
+              </>
+            )}
+            {variant === "line" &&
+              visibleBars.length > 1 &&
+              (() => {
+                const first = visibleBars[0].close;
+                const lastClose = visibleBars[visibleBars.length - 1].close;
+                const tone = lastClose >= first ? t.chartUp : t.chartDown;
+                const line = visibleBars
+                  .map(
+                    (bar, k) =>
+                      `${k ? "L" : "M"}${xOf(firstVisible + k).toFixed(1)},${yOf(bar.close).toFixed(1)}`,
+                  )
+                  .join("");
+                const left = xOf(firstVisible).toFixed(1);
+                const right = xOf(
+                  firstVisible + visibleBars.length - 1,
+                ).toFixed(1);
+                return (
+                  <G>
+                    <Defs>
+                      <LinearGradient id="lineArea" x1="0" y1="0" x2="0" y2="1">
+                        <Stop offset="0" stopColor={tone} stopOpacity={0.22} />
+                        <Stop offset="1" stopColor={tone} stopOpacity={0} />
+                      </LinearGradient>
+                    </Defs>
+                    <Line
+                      x1={0}
+                      x2={plotW}
+                      y1={yOf(first)}
+                      y2={yOf(first)}
+                      stroke={t.secondary}
+                      strokeOpacity={0.4}
+                      strokeDasharray="2,4"
+                    />
+                    <Path
+                      d={`${line}L${right},${plotH}L${left},${plotH}Z`}
+                      fill="url(#lineArea)"
+                    />
+                    <Path
+                      d={line}
+                      fill="none"
+                      stroke={tone}
+                      strokeWidth={2}
+                      strokeLinejoin="round"
+                    />
+                  </G>
+                );
+              })()}
+            {variant === "candles" &&
+              (() => {
+                // One path per colour and part: even several years of candles are a
+                // handful of native shapes.
+                const paints = [true, false].map((up) => {
+                  const paint = candlePaint(settings, up);
+                  return {
+                    volume: up ? t.chartUp : t.chartDown,
+                    fill: resolve(paint.fill),
+                    stroke: resolve(paint.stroke),
+                    wick: resolve(paint.wick),
+                  };
+                });
+                const styleOf = ({
+                  fill,
+                  stroke,
+                  wick,
+                }: (typeof paints)[number]) => {
+                  // A border in the body's own colour would change nothing.
+                  const outlined = stroke !== "none" && stroke !== fill;
+                  return {
+                    filled: fill !== "none",
+                    outlined,
+                    plain: fill === wick && !outlined,
+                  };
+                };
+                const groups = candlePaths(
+                  bars,
+                  fromBar,
+                  toBar,
+                  slot,
+                  xOf,
+                  yOf,
+                  [styleOf(paints[0]), styleOf(paints[1])],
+                  {
+                    floor: plotH,
+                    height: volumeH,
+                    max: yRange.maxVolume,
+                  },
+                );
+                return groups.map((group, index) => {
+                  const paint = paints[index];
+                  return (
+                    <G key={index}>
+                      {!!group.volume && (
+                        <Path
+                          d={group.volume}
+                          fill={paint.volume}
+                          opacity={0.28}
+                        />
+                      )}
+                      {!!group.wicks && (
+                        <Path
+                          d={group.wicks}
+                          stroke={paint.wick}
+                          strokeWidth={1}
+                          fill="none"
+                        />
+                      )}
+                      {!!group.bodies && (
+                        <Path d={group.bodies} fill={paint.fill} />
+                      )}
+                      {!!group.outlines && (
+                        <Path
+                          d={group.outlines}
+                          fill="none"
+                          stroke={paint.stroke}
+                          strokeWidth={1}
+                        />
+                      )}
+                    </G>
+                  );
+                });
+              })()}
+            {LINE_KEYS.map((k) =>
+              indicators.includes(k) ? (
+                <Path
+                  key={k}
+                  d={path(lines[k])}
+                  fill="none"
+                  stroke={legendColor(k)}
+                  strokeWidth={1.5}
+                  strokeLinejoin="round"
+                />
+              ) : null,
+            )}
+            {forecast &&
+              forecastBase >= 0 &&
+              bars[forecastBase] &&
+              (() => {
+                const base = forecastBase;
+                const anchor = `${xOf(base).toFixed(1)},${yOf(bars[base].close).toFixed(1)}`;
+                const upper = [anchor];
+                const lower = [anchor];
+                let median = `M${anchor}`;
+                forecast.points.forEach((p, k) => {
+                  const x = xOf(base + 1 + k).toFixed(1);
+                  upper.push(`${x},${yOf(p.close_p90).toFixed(1)}`);
+                  lower.unshift(`${x},${yOf(p.close_p10).toFixed(1)}`);
+                  median += `L${x},${yOf(p.close).toFixed(1)}`;
+                });
+                const tone =
+                  forecast.summary.median_return >= 0 ? t.chartUp : t.chartDown;
+                const w = Math.max(slot * 0.5, 1);
+                return (
+                  <G>
+                    <Line
+                      x1={xOf(base + 0.5)}
+                      x2={xOf(base + 0.5)}
+                      y1={0}
+                      y2={priceBottom}
+                      stroke={t.text}
+                      strokeOpacity={0.25}
+                      strokeDasharray="2,4"
+                    />
+                    <Path
+                      d={`M${upper.join("L")}L${lower.join("L")}Z`}
+                      fill={tone}
+                      fillOpacity={0.12}
+                    />
+                    {forecast.points.map((p, k) => {
+                      const cx = xOf(base + 1 + k);
+                      const top = yOf(Math.max(p.open, p.close));
+                      const bottom = yOf(Math.min(p.open, p.close));
+                      const f = p.close >= p.open ? t.chartUp : t.chartDown;
+                      return (
+                        <G key={p.date} opacity={0.35}>
+                          <Line
+                            x1={cx}
+                            x2={cx}
+                            y1={yOf(p.high)}
+                            y2={yOf(p.low)}
+                            stroke={f}
+                            strokeWidth={1}
+                          />
+                          <Rect
+                            x={cx - w / 2}
+                            y={top}
+                            width={w}
+                            height={Math.max(bottom - top, 1)}
+                            fill="none"
+                            stroke={f}
+                            strokeWidth={1}
+                          />
+                        </G>
+                      );
+                    })}
+                    <Path
+                      d={median}
+                      fill="none"
+                      stroke={tone}
+                      strokeWidth={1.5}
+                      strokeDasharray="5,4"
+                    />
+                  </G>
+                );
+              })()}
+            {last && (
+              <Line
+                x1={-padX}
+                x2={plotW + padX}
+                y1={yOf(last.close)}
+                y2={yOf(last.close)}
+                stroke={lastUp ? t.chartUp : t.chartDown}
+                strokeOpacity={0.45}
+              />
+            )}
+            {sessionTag && (
+              <Line
+                x1={-padX}
+                x2={plotW + padX}
+                y1={yOf(sessionTag.price)}
+                y2={yOf(sessionTag.price)}
+                stroke={extendedColor}
+                strokeOpacity={0.8}
+                strokeDasharray="1,3"
+              />
+            )}
+            {bodies}
+            {draftBody}
+            {(
+              [
+                ["bearish", t.chartDown],
+                ["bullish", t.chartUp],
+                ["other", t.secondary],
+              ] as const
+            ).map(
+              ([kind, fill]) =>
+                !!markPaths[kind] && (
+                  <Path key={kind} d={markPaths[kind]} fill={fill} />
+                ),
+            )}
+          </G>
+        </>
+      ),
+    };
+  };
   const crosshair = active !== null &&
     active >= firstVisible &&
     active <= lastVisible && (
@@ -2118,6 +2513,7 @@ export function AdvancedChart({
             height={height}
             shift={shift}
             origin={origin}
+            pad={padX}
             stamp={[
               bars,
               view.start,
@@ -2146,385 +2542,8 @@ export function AdvancedChart({
               t,
               level,
             ]}
-            overlay={overlay}
-            axisTexts={axisTexts}
-            texts={plotTexts}
-            grid={
-              <>
-                {ticks.map((v) => (
-                  <G key={v}>
-                    <Line
-                      x1={0}
-                      x2={plotW}
-                      y1={yOf(v)}
-                      y2={yOf(v)}
-                      stroke={t.border}
-                      strokeOpacity={0.6}
-                    />
-                  </G>
-                ))}
-                {placedTags.map((tag, i) => (
-                  <G
-                    key={`${tag.key}:${i}`}
-                    opacity={dimmed(tag.drawingId) ? 0.35 : 1}
-                  >
-                    <Rect
-                      x={plotW + 1}
-                      y={tag.y - TAG_HEIGHT / 2}
-                      width={AXIS - 2}
-                      height={TAG_HEIGHT}
-                      rx={5}
-                      fill={tag.color}
-                    />
-                  </G>
-                ))}
-                {last && lastY !== undefined && (
-                  <G>
-                    <Rect
-                      x={plotW + 1}
-                      y={lastY - LAST_TAG_HEIGHT / 2}
-                      width={AXIS - 2}
-                      height={LAST_TAG_HEIGHT}
-                      rx={6}
-                      fill={lastColor}
-                    />
-                  </G>
-                )}
-                {sessionTag && sessionY !== undefined && (
-                  <G>
-                    <Rect
-                      x={plotW + 1}
-                      y={sessionY - LAST_TAG_HEIGHT / 2}
-                      width={AXIS - 2}
-                      height={LAST_TAG_HEIGHT}
-                      rx={6}
-                      fill={extendedColor}
-                    />
-                  </G>
-                )}
-              </>
-            }
-          >
-            <Defs>
-              <ClipPath id="plot">
-                <Rect x={-padX} y={0} width={plotW + 2 * padX} height={plotH} />
-              </ClipPath>
-            </Defs>
-            <G clipPath="url(#plot)">
-              {shadeSessions &&
-                !!interval &&
-                extendedRuns(
-                  bars.map((bar) => bar.date),
-                  interval,
-                  fromBar,
-                  toBar,
-                  bars.map((bar) => bar.session),
-                ).map((run) => (
-                  <Rect
-                    key={`s${run.start}`}
-                    x={xOf(run.start) - slot / 2}
-                    y={0}
-                    width={(run.end - run.start + 1) * slot}
-                    height={plotH}
-                    fill={t.text}
-                    fillOpacity={
-                      run.session === "overnight"
-                        ? 0.09
-                        : run.session === "pre"
-                          ? 0.045
-                          : 0.06
-                    }
-                  />
-                ))}
-              {dense &&
-                timeLabels.map((i) => (
-                  <Line
-                    key={`v${i}`}
-                    x1={xOf(i)}
-                    x2={xOf(i)}
-                    y1={0}
-                    y2={plotH}
-                    stroke={t.border}
-                    strokeOpacity={0.6}
-                  />
-                ))}
-              {indicators.includes("bb") && (
-                <>
-                  <Path
-                    d={band()}
-                    fill={legendColor("bb")}
-                    fillOpacity={0.07}
-                  />
-                  <Path
-                    d={path(series.bb.upper)}
-                    fill="none"
-                    stroke={legendColor("bb")}
-                    strokeWidth={1}
-                  />
-                  <Path
-                    d={path(series.bb.lower)}
-                    fill="none"
-                    stroke={legendColor("bb")}
-                    strokeWidth={1}
-                  />
-                  <Path
-                    d={path(series.bb.middle)}
-                    fill="none"
-                    stroke={legendColor("bb")}
-                    strokeWidth={1}
-                    strokeDasharray="3,3"
-                  />
-                </>
-              )}
-              {variant === "line" &&
-                visibleBars.length > 1 &&
-                (() => {
-                  const first = visibleBars[0].close;
-                  const lastClose = visibleBars[visibleBars.length - 1].close;
-                  const tone = lastClose >= first ? t.chartUp : t.chartDown;
-                  const line = visibleBars
-                    .map(
-                      (bar, k) =>
-                        `${k ? "L" : "M"}${xOf(firstVisible + k).toFixed(1)},${yOf(bar.close).toFixed(1)}`,
-                    )
-                    .join("");
-                  const left = xOf(firstVisible).toFixed(1);
-                  const right = xOf(
-                    firstVisible + visibleBars.length - 1,
-                  ).toFixed(1);
-                  return (
-                    <G>
-                      <Defs>
-                        <LinearGradient
-                          id="lineArea"
-                          x1="0"
-                          y1="0"
-                          x2="0"
-                          y2="1"
-                        >
-                          <Stop
-                            offset="0"
-                            stopColor={tone}
-                            stopOpacity={0.22}
-                          />
-                          <Stop offset="1" stopColor={tone} stopOpacity={0} />
-                        </LinearGradient>
-                      </Defs>
-                      <Line
-                        x1={0}
-                        x2={plotW}
-                        y1={yOf(first)}
-                        y2={yOf(first)}
-                        stroke={t.secondary}
-                        strokeOpacity={0.4}
-                        strokeDasharray="2,4"
-                      />
-                      <Path
-                        d={`${line}L${right},${plotH}L${left},${plotH}Z`}
-                        fill="url(#lineArea)"
-                      />
-                      <Path
-                        d={line}
-                        fill="none"
-                        stroke={tone}
-                        strokeWidth={2}
-                        strokeLinejoin="round"
-                      />
-                    </G>
-                  );
-                })()}
-              {variant === "candles" &&
-                (() => {
-                  // Batch by direction so a window change updates a handful of native paths,
-                  // even when the user has zoomed out to several years of candles.
-                  const groups = [true, false].map((up) => {
-                    const paint = candlePaint(settings, up);
-                    return {
-                      volumeFill: up ? t.chartUp : t.chartDown,
-                      fill: resolve(paint.fill),
-                      stroke: resolve(paint.stroke),
-                      wick: resolve(paint.wick),
-                      bodies: "",
-                      outlines: "",
-                      wicks: "",
-                      volume: "",
-                    };
-                  });
-                  const w = Math.max(slot * 0.62, 1);
-                  const widthText = w.toFixed(2);
-                  const inner = Math.max(w - 1, 1).toFixed(2);
-                  visibleBars.forEach((bar, k) => {
-                    const group = groups[bar.close >= bar.open ? 0 : 1];
-                    const cx = xOf(fromBar + k);
-                    const left = (cx - w / 2).toFixed(2);
-                    const top = yOf(Math.max(bar.open, bar.close));
-                    const bottom = yOf(Math.min(bar.open, bar.close));
-                    const tall = Math.max(bottom - top, 1);
-                    // The wick stops at the body, so a hollow candle stays empty.
-                    group.wicks += `M${cx.toFixed(2)},${yOf(bar.high).toFixed(2)}V${top.toFixed(2)}M${cx.toFixed(2)},${bottom.toFixed(2)}V${yOf(bar.low).toFixed(2)}`;
-                    group.bodies += `M${left},${top.toFixed(2)}h${widthText}v${tall.toFixed(2)}h-${widthText}Z`;
-                    group.outlines += `M${(cx - w / 2 + 0.5).toFixed(2)},${(top + 0.5).toFixed(2)}h${inner}v${Math.max(tall - 1, 1).toFixed(2)}h-${inner}Z`;
-                    if (volumeH > 0 && bar.volume && bar.volume > 0) {
-                      const vol =
-                        Math.min(bar.volume / yRange.maxVolume, 1) * volumeH;
-                      group.volume += `M${left},${plotH}h${widthText}v-${vol.toFixed(2)}h-${widthText}Z`;
-                    }
-                  });
-                  return groups.map((group, index) =>
-                    group.bodies ? (
-                      <G key={index}>
-                        {!!group.volume && (
-                          <Path
-                            d={group.volume}
-                            fill={group.volumeFill}
-                            opacity={0.28}
-                          />
-                        )}
-                        <Path
-                          d={group.wicks}
-                          stroke={group.wick}
-                          strokeWidth={1}
-                          fill="none"
-                        />
-                        {group.fill !== "none" && (
-                          <Path d={group.bodies} fill={group.fill} />
-                        )}
-                        {/* A border in the body's own colour would change nothing. */}
-                        {group.stroke !== "none" &&
-                          group.stroke !== group.fill && (
-                            <Path
-                              d={group.outlines}
-                              fill="none"
-                              stroke={group.stroke}
-                              strokeWidth={1}
-                            />
-                          )}
-                      </G>
-                    ) : null,
-                  );
-                })()}
-              {LINE_KEYS.map((k) =>
-                indicators.includes(k) ? (
-                  <Path
-                    key={k}
-                    d={path(lines[k])}
-                    fill="none"
-                    stroke={legendColor(k)}
-                    strokeWidth={1.5}
-                    strokeLinejoin="round"
-                  />
-                ) : null,
-              )}
-              {forecast &&
-                forecastBase >= 0 &&
-                bars[forecastBase] &&
-                (() => {
-                  const base = forecastBase;
-                  const anchor = `${xOf(base).toFixed(1)},${yOf(bars[base].close).toFixed(1)}`;
-                  const upper = [anchor];
-                  const lower = [anchor];
-                  let median = `M${anchor}`;
-                  forecast.points.forEach((p, k) => {
-                    const x = xOf(base + 1 + k).toFixed(1);
-                    upper.push(`${x},${yOf(p.close_p90).toFixed(1)}`);
-                    lower.unshift(`${x},${yOf(p.close_p10).toFixed(1)}`);
-                    median += `L${x},${yOf(p.close).toFixed(1)}`;
-                  });
-                  const tone =
-                    forecast.summary.median_return >= 0
-                      ? t.chartUp
-                      : t.chartDown;
-                  const w = Math.max(slot * 0.5, 1);
-                  return (
-                    <G>
-                      <Line
-                        x1={xOf(base + 0.5)}
-                        x2={xOf(base + 0.5)}
-                        y1={0}
-                        y2={priceBottom}
-                        stroke={t.text}
-                        strokeOpacity={0.25}
-                        strokeDasharray="2,4"
-                      />
-                      <Path
-                        d={`M${upper.join("L")}L${lower.join("L")}Z`}
-                        fill={tone}
-                        fillOpacity={0.12}
-                      />
-                      {forecast.points.map((p, k) => {
-                        const cx = xOf(base + 1 + k);
-                        const top = yOf(Math.max(p.open, p.close));
-                        const bottom = yOf(Math.min(p.open, p.close));
-                        const f = p.close >= p.open ? t.chartUp : t.chartDown;
-                        return (
-                          <G key={p.date} opacity={0.35}>
-                            <Line
-                              x1={cx}
-                              x2={cx}
-                              y1={yOf(p.high)}
-                              y2={yOf(p.low)}
-                              stroke={f}
-                              strokeWidth={1}
-                            />
-                            <Rect
-                              x={cx - w / 2}
-                              y={top}
-                              width={w}
-                              height={Math.max(bottom - top, 1)}
-                              fill="none"
-                              stroke={f}
-                              strokeWidth={1}
-                            />
-                          </G>
-                        );
-                      })}
-                      <Path
-                        d={median}
-                        fill="none"
-                        stroke={tone}
-                        strokeWidth={1.5}
-                        strokeDasharray="5,4"
-                      />
-                    </G>
-                  );
-                })()}
-              {last && (
-                <Line
-                  x1={-padX}
-                  x2={plotW + padX}
-                  y1={yOf(last.close)}
-                  y2={yOf(last.close)}
-                  stroke={lastUp ? t.chartUp : t.chartDown}
-                  strokeOpacity={0.45}
-                />
-              )}
-              {sessionTag && (
-                <Line
-                  x1={-padX}
-                  x2={plotW + padX}
-                  y1={yOf(sessionTag.price)}
-                  y2={yOf(sessionTag.price)}
-                  stroke={extendedColor}
-                  strokeOpacity={0.8}
-                  strokeDasharray="1,3"
-                />
-              )}
-              {bodies}
-              {draftBody}
-              {(
-                [
-                  ["bearish", t.chartDown],
-                  ["bullish", t.chartUp],
-                  ["other", t.secondary],
-                ] as const
-              ).map(
-                ([kind, fill]) =>
-                  !!markPaths[kind] && (
-                    <Path key={kind} d={markPaths[kind]} fill={fill} />
-                  ),
-              )}
-            </G>
-          </PlotSurface>
+            draw={draw}
+          />
         )}
         {!!width && crosshair}
         {/* Touch surface over the plot: draw, select and drag drawings, tap to inspect a bar. */}
@@ -2682,6 +2701,7 @@ export function OscillatorPane({
   view,
   shift,
   origin,
+  zooming = false,
   active,
   onActive,
   height: HEIGHT = 92,
@@ -2694,6 +2714,8 @@ export function OscillatorPane({
   view: ChartWindowView;
   shift?: Animated.Value;
   origin?: number;
+  /** Mid-zoom only the visible plot is drawn, without the buffer for panning. */
+  zooming?: boolean;
   active: number | null;
   onActive: (index: number | null) => void;
   /** Plot height; the tab row above it adds 28pt. */
@@ -2748,53 +2770,91 @@ export function OscillatorPane({
   const last = Math.min(bars.length - 1, Math.ceil(view.end) - 1);
   const plotW = Math.max(width - AXIS, 1);
   const slot = plotW / Math.max(view.end - view.start, 1);
-  const buffer = shift ? Math.ceil(panBuffer(plotW) / slot) : 0;
+  const padX = shift && !zooming ? panBuffer(plotW) : 0;
+  const buffer = shift ? Math.ceil(padX / slot) + 1 : 0;
   const fromBar = Math.max(0, first - buffer);
   const toBar = Math.min(bars.length - 1, last + buffer);
   const x = (i: number) => (i - view.start + 0.5) * slot;
-  const values: number[] = [];
-  for (let i = first; i <= last; i++) {
-    for (const l of data.lines)
-      if (l.values[i] != null) values.push(l.values[i]!);
-    if (data.histogram?.[i] != null) values.push(data.histogram[i]!);
-  }
-  const max = Math.max(kind === "macd" ? 0 : 100, ...values);
-  const min = Math.min(0, ...values);
-  const pad = 6;
-  const y = (v: number) =>
-    pad + ((max - v) / (max - min || 1)) * (HEIGHT - pad * 2);
   const selected = active ?? last;
   const thresholds =
     kind === "macd" ? [0] : kind === "rsi" ? [30, 70] : [20, 80];
-  const pathOf = (vals: Series) => {
-    let d = "";
-    let pen = false;
-    for (
-      let i = Math.max(fromBar - 1, 0);
-      i <= Math.min(toBar + 1, bars.length - 1);
-      i++
-    ) {
-      const v = vals[i];
-      if (v == null) {
-        pen = false;
-        continue;
-      }
-      d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
-      pen = true;
+  /** Everything on the canvas; `stamp` below lists the values it reads. */
+  const draw = (): PlotParts => {
+    let max = kind === "macd" ? 0 : 100;
+    let min = 0;
+    const include = (value: number | null | undefined) => {
+      if (value === null || value === undefined) return;
+      max = Math.max(max, value);
+      min = Math.min(min, value);
+    };
+    for (let i = first; i <= last; i++) {
+      for (const l of data.lines) include(l.values[i]);
+      include(data.histogram?.[i]);
     }
-    return d;
-  };
-  const histogramPath = (series: Series, up: boolean) => {
-    let d = "";
-    const w = Math.max(1, slot * 0.6).toFixed(2);
-    for (let i = fromBar; i <= toBar; i++) {
-      const v = series[i];
-      if (v == null || v >= 0 !== up) continue;
-      const top = Math.min(y(v), y(0)).toFixed(2);
-      const tall = Math.max(1, Math.abs(y(v) - y(0))).toFixed(2);
-      d += `M${(x(i) - slot * 0.3).toFixed(2)},${top}h${w}v${tall}h-${w}Z`;
-    }
-    return d;
+    const pad = 6;
+    const y = (v: number) =>
+      pad + ((max - v) / (max - min || 1)) * (HEIGHT - pad * 2);
+    const group = barsPerPoint(slot);
+    return {
+      grid: thresholds.map((v) => (
+        <G key={v}>
+          <Line
+            x1={0}
+            x2={plotW}
+            y1={y(v)}
+            y2={y(v)}
+            stroke={t.border}
+            strokeDasharray="3,3"
+          />
+          <SvgText x={plotW + 8} y={y(v) + 4} fontSize={10} fill={t.secondary}>
+            {String(v)}
+          </SvgText>
+        </G>
+      )),
+      plot: (
+        <>
+          {data.histogram &&
+            [true, false].map((up) => {
+              const d = columnPath(
+                data.histogram!,
+                up,
+                fromBar,
+                toBar,
+                group,
+                slot,
+                x,
+                y,
+              );
+              return (
+                !!d && (
+                  <Path
+                    key={String(up)}
+                    d={d}
+                    fill={up ? t.chartUp : t.chartDown}
+                    opacity={0.55}
+                  />
+                )
+              );
+            })}
+          {data.lines.map((l) => (
+            <Path
+              key={l.name}
+              d={linePath(
+                l.values,
+                Math.max(fromBar - 1, 0),
+                toBar + 1,
+                group,
+                x,
+                y,
+              )}
+              stroke={l.color}
+              strokeWidth={1.25}
+              fill="none"
+            />
+          ))}
+        </>
+      ),
+    };
   };
   return (
     <View>
@@ -2899,52 +2959,10 @@ export function OscillatorPane({
             height={HEIGHT}
             shift={shift}
             origin={origin}
+            pad={padX}
             stamp={[bars, kind, view.start, view.end, t, level]}
-            grid={thresholds.map((v) => (
-              <G key={v}>
-                <Line
-                  x1={0}
-                  x2={plotW}
-                  y1={y(v)}
-                  y2={y(v)}
-                  stroke={t.border}
-                  strokeDasharray="3,3"
-                />
-                <SvgText
-                  x={plotW + 8}
-                  y={y(v) + 4}
-                  fontSize={10}
-                  fill={t.secondary}
-                >
-                  {String(v)}
-                </SvgText>
-              </G>
-            ))}
-          >
-            {data.histogram &&
-              [true, false].map((up) => {
-                const d = histogramPath(data.histogram!, up);
-                return (
-                  !!d && (
-                    <Path
-                      key={String(up)}
-                      d={d}
-                      fill={up ? t.chartUp : t.chartDown}
-                      opacity={0.55}
-                    />
-                  )
-                );
-              })}
-            {data.lines.map((l) => (
-              <Path
-                key={l.name}
-                d={pathOf(l.values)}
-                stroke={l.color}
-                strokeWidth={1.25}
-                fill="none"
-              />
-            ))}
-          </PlotSurface>
+            draw={draw}
+          />
         )}
         {active !== null && active >= first && active <= last && (
           <DashedLine

@@ -39,7 +39,10 @@ type Inputs = {
   onPanStart?: () => void;
 };
 
-function createController() {
+/** A pause this long ends a zoom: longer than the gaps between wheel steps. */
+const ZOOM_REST_MS = 250;
+
+function createController(setZooming: (zooming: boolean) => void) {
   // Driven natively, so panning never waits for a React commit. It is never reset: each drawn
   // window carries its own `origin`, which lands in the same commit as its candles.
   const shift = new Animated.Value(0, { useNativeDriver: true });
@@ -55,9 +58,32 @@ function createController() {
   const plotWidth = () => Math.max(1, layoutWidth - (live?.axis ?? 0));
   const change = (next: ChartWindow, at = origin) =>
     live?.onChange(next, { origin: at, request: ++request });
+  /**
+   * While zooming only the visible plot is drawn: every step redraws the whole canvas, and the
+   * buffer makes that 2.5 times as wide. It returns at rest, or at once when a pan needs it.
+   */
+  let resting: ReturnType<typeof setTimeout> | undefined;
+  const zoomed = () => {
+    if (!live?.axis) return;
+    if (resting === undefined) setZooming(true);
+    clearTimeout(resting);
+    resting = setTimeout(() => {
+      resting = undefined;
+      startTransition(() => setZooming(false));
+    }, ZOOM_REST_MS);
+  };
+  const fillBuffer = () => {
+    clearTimeout(resting);
+    resting = undefined;
+    // Also after the rest, whose background drawing may not have landed yet.
+    setZooming(false);
+  };
   const panTo = (dx: number) => {
     if (!live || !start.value.count) return;
-    if (!pan) live.onPanStart?.();
+    if (!pan) {
+      fillBuffer();
+      live.onPanStart?.();
+    }
     const from = pan?.from ?? origin;
     const at = drawn?.offset ?? start.value.offset;
     const move = bufferedPan(start.value, dx, plotWidth(), at);
@@ -102,6 +128,7 @@ function createController() {
       )
         return;
       live.value = shown;
+      zoomed();
       change(shown);
     });
   };
@@ -230,12 +257,15 @@ export function useChartGestures({
   request,
   onPanStart,
 }: Omit<Inputs, "axis"> & { axis?: number }) {
-  const [controller] = useState(createController);
+  const [zooming, setZooming] = useState(false);
+  const [controller] = useState(() => createController(setZooming));
   useLayoutEffect(() => {
     controller.update({ value, onChange, axis, request, onPanStart });
   }, [controller, value, onChange, axis, request, onPanStart]);
   return {
     shift: axis ? controller.shift : undefined,
+    /** Mid-zoom the plots skip their pan buffer. */
+    zooming,
     panHandlers: controller.panHandlers,
     onLayout: controller.onLayout,
     zoom: controller.zoom,

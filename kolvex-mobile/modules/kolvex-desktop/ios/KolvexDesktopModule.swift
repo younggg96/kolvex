@@ -48,6 +48,35 @@ public final class KolvexDesktopModule: Module {
     View(ChartPointerView.self) {
       Events("onPointer", "onScroll", "onMagnify", "onKey")
     }
+
+    View(PlainEdgesView.self) {
+      ViewName("PlainEdges")
+    }
+  }
+}
+
+/// iOS and macOS 26 fade every scroll view's content out under the status or title bar. A web
+/// view used as artwork has to reach the window's edge, so this turns the fade off inside it.
+final class PlainEdgesView: ExpoView {
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    clearEdges(in: self)
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    clearEdges(in: self)
+  }
+
+  private func clearEdges(in view: UIView) {
+    guard #available(iOS 26.0, *) else { return }
+    if let scroll = view as? UIScrollView {
+      for edge in [
+        scroll.topEdgeEffect, scroll.bottomEdgeEffect, scroll.leftEdgeEffect,
+        scroll.rightEdgeEffect,
+      ] { edge.isHidden = true }
+    }
+    view.subviews.forEach(clearEdges)
   }
 }
 

@@ -70,6 +70,7 @@ function WorkspaceList() {
     }, [refresh]),
   );
   const [creating, setCreating] = useState(false);
+  const [hovered, setHovered] = useState<string>();
   const [title, setTitle] = useState("");
   const [tickers, setTickers] = useState("");
   const [saving, setSaving] = useState(false);
@@ -296,6 +297,8 @@ function WorkspaceList() {
                     params: { id: item.id },
                   })
                 }
+                onHoverIn={() => setHovered(item.id)}
+                onHoverOut={() => setHovered(undefined)}
                 style={({ pressed }) => [
                   row,
                   {
@@ -303,7 +306,8 @@ function WorkspaceList() {
                     paddingHorizontal: desktop ? 8 : 0,
                     minHeight: desktop ? 80 : 44,
                     borderRadius: phone(16),
-                    backgroundColor: pressed ? t.wash : undefined,
+                    backgroundColor:
+                      pressed || hovered === item.id ? t.wash : undefined,
                   },
                 ]}
               >
@@ -357,17 +361,6 @@ function WorkspaceList() {
                         : "未研究"}
                     </Copy>
                   </View>
-                )}
-                {desktop && (
-                  <SymbolView
-                    name={{
-                      ios: "arrow.up.right",
-                      android: "north_east",
-                      web: "north_east",
-                    }}
-                    size={14}
-                    tintColor={t.secondary}
-                  />
                 )}
               </Pressable>
             ))

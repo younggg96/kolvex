@@ -10,8 +10,8 @@ import {
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
-import { useDesktop, useWindowControlsInset } from "../lib/layout";
+import Svg, { Path } from "react-native-svg";
+import { isMac, useDesktop, useWindowControlsInset } from "../lib/layout";
 import { supabase } from "../lib/supabase";
 import { authConfigured } from "../lib/config";
 import { oauth } from "../lib/authFlow";
@@ -21,7 +21,10 @@ import { credentialsError } from "../lib/links";
 import { useText } from "../lib/i18n";
 import { Button, Copy, Empty, Failure, Glass } from "../components/UI";
 import { Field, Filters } from "../components/Content";
+import { useReduceMotion } from "../lib/useReduceMotion";
+import WaylumeLight from "../components/dom/WaylumeLight";
 import { useTheme } from "../lib/theme";
+import { PlainEdgesView } from "../../modules/kolvex-desktop";
 
 /** The Web's candlestick mark (public/logo.svg). */
 function Logo() {
@@ -35,79 +38,29 @@ function Logo() {
   );
 }
 
+// Two stills of the Waylume light, so it fills the window edge to edge in either shape:
+// cropping the portrait one to a wide window would blow the light up into a blurry band.
 const BACKDROP = require("../../assets/auth-backdrop.jpg");
-/** The still is a portrait phone frame (1290 × 2796). */
-const BACKDROP_ASPECT = 1290 / 2796;
+const BACKDROP_WIDE = require("../../assets/auth-backdrop-wide.jpg");
+/** The Web's line: narrower windows and touch devices keep the still, the shader heats them up. */
+const LIVE_MIN_WIDTH = 768;
+const LiveFrame = PlainEdgesView ?? View;
+const LIVE_WEB_VIEW = {
+  scrollEnabled: false,
+  contentInsetAdjustmentBehavior: "never",
+} as const;
 
 /**
- * A wide window can't crop the portrait still to fill it: the light would blow up into a
- * blurry band. Like the Web's desktop backdrop, the light stands full height in the
- * middle, and its sides fade into the black page.
- */
-function DesktopBackdrop({
-  width,
-  height,
-  ground,
-}: {
-  width: number;
-  height: number;
-  /** The page colour the sides fade into. */
-  ground: string;
-}) {
-  const art = Math.min(width, height * BACKDROP_ASPECT);
-  const left = (width - art) / 2;
-  const fade = art * 0.3;
-  return (
-    <View style={StyleSheet.absoluteFill}>
-      <Image
-        source={BACKDROP}
-        resizeMode="cover"
-        style={{ position: "absolute", top: 0, left, width: art, height }}
-      />
-      <Svg
-        width={width}
-        height={height}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      >
-        <Defs>
-          <LinearGradient id="fadeLeft" x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0" stopColor={ground} stopOpacity={1} />
-            <Stop offset="1" stopColor={ground} stopOpacity={0} />
-          </LinearGradient>
-          <LinearGradient id="fadeRight" x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0" stopColor={ground} stopOpacity={0} />
-            <Stop offset="1" stopColor={ground} stopOpacity={1} />
-          </LinearGradient>
-        </Defs>
-        <Rect
-          x={left}
-          y={0}
-          width={fade}
-          height={height}
-          fill="url(#fadeLeft)"
-        />
-        <Rect
-          x={left + art - fade}
-          y={0}
-          width={fade}
-          height={height}
-          fill="url(#fadeRight)"
-        />
-      </Svg>
-    </View>
-  );
-}
-
-/**
- * The Web's /auth screen on a phone: the Waylume light (a still frame, as the Web
- * shows phones) behind one glass card. No top bar, language or theme controls.
+ * The Web's /auth screen: the Waylume light (moving on Mac, a still frame on phones and
+ * tablets, as on the Web) behind one glass card. No top bar, language or theme controls.
  */
 export default function SignIn() {
   const t = useTheme();
   const text = useText();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
+  const reduceMotion = useReduceMotion();
+  const live = isMac && !reduceMotion && window.width >= LIVE_MIN_WIDTH;
   const desktop = useDesktop();
   const side = desktop ? 32 : 16;
   const controls = useWindowControlsInset();
@@ -211,18 +164,15 @@ export default function SignIn() {
           importantForAccessibility="no-hide-descendants"
           style={StyleSheet.absoluteFill}
         >
-          {desktop ? (
-            <DesktopBackdrop
-              width={window.width}
-              height={window.height}
-              ground={t.background}
-            />
-          ) : (
-            <Image
-              source={BACKDROP}
-              resizeMode="cover"
-              style={{ width: "100%", height: "100%" }}
-            />
+          <Image
+            source={window.width > window.height ? BACKDROP_WIDE : BACKDROP}
+            resizeMode="cover"
+            style={{ width: "100%", height: "100%" }}
+          />
+          {live && (
+            <LiveFrame style={StyleSheet.absoluteFill}>
+              <WaylumeLight dom={LIVE_WEB_VIEW} />
+            </LiveFrame>
           )}
         </View>
       )}

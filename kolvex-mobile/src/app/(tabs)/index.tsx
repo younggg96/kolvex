@@ -262,6 +262,7 @@ function CreatorUpdates({ revision }: { revision: number }) {
     <View style={{ gap: 12 }}>
       <RailHeading
         title="博主新动态"
+        action="查看全部"
         label="查看全部观点"
         onPress={() => router.navigate("/opinions")}
       />

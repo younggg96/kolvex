@@ -576,8 +576,9 @@ export default function Search() {
           name: stock.name,
         }))}
         sources={{ youtube: opinions, reddit }}
+        fill={wide}
         onOpen={stockPick}
-        onViewAll={() => go("/opinions")}
+        onViewAll={(source) => go(`/opinions?source=${source}`)}
       />,
       <DiscoverCreators
         key="creators"
@@ -612,7 +613,8 @@ export default function Search() {
           };
         })}
         sources={{ youtube: opinions, x: creators }}
-        onViewAll={() => go("/creators")}
+        fill={wide}
+        onViewAll={(source) => go(`/creators?tab=${source}`)}
       />,
     );
     blocks.push(...flows.sections, ...flows.updateSections);
