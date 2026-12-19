@@ -945,8 +945,9 @@ export default function Market() {
     const params = new URLSearchParams(searchParams.toString());
     if (value === "overview") params.delete("tab");
     else params.set("tab", value);
-    // The focused industry belongs to the heatmap only.
+    // The focused industry and the period belong to the heatmap only.
     params.delete("industry");
+    params.delete("period");
     router.replace(`${pathname}${params.size ? `?${params.toString()}` : ""}`, { scroll: false });
   }
 
@@ -1003,6 +1004,7 @@ export default function Market() {
                 ref={setToolbar}
                 className={cn(
                   "flex min-w-0 max-w-full items-center justify-end gap-3 max-md:mt-[16px] max-md:w-full max-md:justify-between md:ml-auto",
+                  tab === "heatmap" && "max-md:flex-wrap",
                   (tab === "calendar" || tab === "overview") && "max-md:hidden",
                 )}
               >

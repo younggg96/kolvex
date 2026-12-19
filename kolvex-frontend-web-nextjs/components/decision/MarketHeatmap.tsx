@@ -16,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCachedResource } from "@/hooks/useCachedResource";
 import { useIsPhone } from "@/hooks/useIsPhone";
@@ -23,12 +24,15 @@ import { useVisiblePolling } from "@/hooks/useVisiblePolling";
 import { signedPercent } from "@/lib/format";
 import {
   fetchMarketHeatmap,
-  HEAT_FULL_PERCENT,
   heatColor,
+  heatFullPercent,
   heatmapHeight,
   heatmapLayout,
+  heatmapPeriod,
+  HEATMAP_PERIODS,
   type HeatmapBox,
   type HeatmapIndustry,
+  type HeatmapPeriod,
   type HeatmapTile,
   type MarketHeatmapData,
 } from "@/lib/marketHeatmap";
@@ -39,7 +43,8 @@ import { MarketInfoButton, MarketRefreshButton, MarketToolbarControls } from "./
 import { money, useCopy } from "./shared";
 
 const ALL = "all";
-const LEGEND = [-3, -2, -1, 0, 1, 2, 3];
+/** Legend steps as shares of the full-colour move. */
+const LEGEND = [-3, -2, -1, 0, 1, 2, 3].map((step) => step / 3);
 const place = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) => ({
   left: x,
   top: y,
@@ -51,6 +56,7 @@ type Active = { tile: HeatmapTile; industry: HeatmapIndustry };
 
 const HeatmapTiles = memo(function HeatmapTiles({
   boxes,
+  full,
   focused,
   returnTo,
   tapOpensIndustry,
@@ -58,6 +64,8 @@ const HeatmapTiles = memo(function HeatmapTiles({
   onActive,
 }: {
   boxes: HeatmapBox[];
+  /** The move shown in full colour. */
+  full: number;
   focused: boolean;
   returnTo: string;
   tapOpensIndustry: boolean;
@@ -89,7 +97,7 @@ const HeatmapTiles = memo(function HeatmapTiles({
                 "aria-label": `${stock.symbol} ${stock.name} ${percent}`,
                 className:
                   "absolute flex flex-col items-center justify-center overflow-hidden text-foreground hover:z-10 hover:outline hover:outline-2 hover:outline-foreground/70 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary",
-                style: { ...place(tile), backgroundColor: heatColor(stock.change_percent) },
+                style: { ...place(tile), backgroundColor: heatColor(stock.change_percent, full) },
                 children: (
                   <>
                     {symbolSize && (
@@ -216,16 +224,17 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const phone = useIsPhone();
+  const period = heatmapPeriod(searchParams.get("period"));
   const { setContext } = useDecisionCommand();
   const [map, setMap] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
   const [active, setActive] = useState<Active | null>(null);
   const { data, error, loading, refreshing, refresh, revalidate } =
-    useCachedResource<MarketHeatmapData>("/api/market/heatmap", fetchMarketHeatmap, {
-      ttl: 60_000,
-      maxAge: 15 * 60_000,
-      timeout: 60_000,
-    });
+    useCachedResource<MarketHeatmapData>(
+      `/api/market/heatmap?period=${period}`,
+      (signal) => fetchMarketHeatmap(period, signal),
+      { ttl: 60_000, maxAge: 15 * 60_000, timeout: 60_000 },
+    );
   useVisiblePolling(revalidate, 60_000);
 
   useEffect(() => {
@@ -241,6 +250,10 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
   const shown = useMemo(() => (selected ? [selected] : (data?.industries ?? [])), [data, selected]);
   const total = shown.reduce((sum, industry) => sum + industry.stocks.length, 0);
   const height = width ? heatmapHeight(width, total, Boolean(selected)) : 0;
+  // A period that is still loading keeps the map's height, so the page does not jump.
+  const [lastHeight, setLastHeight] = useState(0);
+  if (data && height && height !== lastHeight) setLastHeight(height);
+  const full = data ? heatFullPercent(data) : 0;
   const boxes = useMemo(
     () => heatmapLayout(shown, width, height, !selected),
     [shown, width, height, selected],
@@ -263,10 +276,19 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
     },
     [pathname, router, searchParams],
   );
+  function selectPeriod(key: HeatmapPeriod) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (key === "1d") params.delete("period");
+    else params.set("period", key);
+    // A view setting, not a place to go back to; no server round trip, so the switch is instant.
+    window.history.replaceState(null, "", `${pathname}?${params}`);
+  }
 
   const context = data
     ? JSON.stringify({
         workspace: "Markets / Heatmap",
+        period: data.period,
+        change_from_close_of: data.start_date ?? "previous session",
         session_date: data.session_date,
         industry: selected?.name ?? "All",
         largest_stocks: shown
@@ -297,10 +319,25 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
         {c("US market heatmap", "美股热力图")}
       </h2>
       <MarketToolbarControls toolbar={toolbar}>
+        <SegmentedControl
+          label={c("Change period", "涨跌区间")}
+          value={period}
+          onChange={selectPeriod}
+          className="min-w-0 !shrink flex-nowrap overflow-x-auto border border-border scrollbar-hide max-md:w-full max-md:justify-between"
+          itemClassName="!min-h-9 max-md:!min-h-8 max-md:flex-1 max-md:!px-1 max-md:!text-[0.8125rem]"
+          options={HEATMAP_PERIODS.map(({ key, en, zh }) => ({
+            value: key,
+            label: c(en, zh),
+            ...(key === "ytd" && {
+              ariaLabel: c("YTD, year to date", "YTD，今年至今"),
+              title: c("Year to date", "今年至今"),
+            }),
+          }))}
+        />
         <Select value={selected?.key ?? ALL} onValueChange={selectIndustry} disabled={!data}>
           <SelectTrigger
             aria-label={c("Industry", "行业")}
-            className="h-11 w-52 max-md:h-10 max-md:min-w-0 max-md:flex-1"
+            className="h-11 md:!w-52 md:shrink-0 max-md:h-10 max-md:!w-0 max-md:min-w-0 max-md:flex-1"
           >
             <SelectValue />
           </SelectTrigger>
@@ -329,14 +366,20 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
             </p>
             <p>
               {c(
-                "Tile size follows the square root of market cap. Colour shows the regular-session change from the previous close, deepest at ±3% or more.",
-                "方块大小按市值的平方根计算；颜色表示常规时段相对昨收的涨跌幅，±3% 及以上颜色最深。",
+                "Tile size follows the square root of today's market cap. Colour shows the price change over the chosen period, deepest at the ends of the scale below the map.",
+                "方块大小按当前市值的平方根计算；颜色表示所选区间的涨跌幅，达到图下刻度两端时最深。",
               )}
             </p>
             <p>
               {c(
-                "A grey tile is unchanged or has no quote for this session.",
-                "灰色表示平盘，或该交易日没有报价。",
+                "1D compares with the previous close. Longer periods compare with the last close on or before the same day a week, month, three months or year earlier; YTD with last year's final close. Dividends are not included.",
+                "1天与昨收比较；更长区间与一周、一月、三月、一年前同日或之前最近的收盘价比较；YTD 与去年最后一个收盘价比较。均不含分红。",
+              )}
+            </p>
+            <p>
+              {c(
+                "A grey tile is unchanged, has no quote for this session, or was not trading yet when the period began.",
+                "灰色表示平盘、该交易日没有报价，或区间开始时还没有上市交易。",
               )}
             </p>
           </MarketInfoButton>
@@ -351,7 +394,7 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
         <p role="status" className="mb-3 text-sm text-muted-foreground">
           {error || data.stale
             ? c("Refresh failed. Showing the previous quotes.", "刷新失败，正在显示上次的行情。")
-            : c("Some industries could not be loaded.", "部分行业暂时无法加载。")}
+            : c("Some data could not be loaded.", "部分数据暂时无法加载。")}
         </p>
       )}
       {selected && (
@@ -377,7 +420,10 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
         </div>
       ) : !data ? (
         <ContentLoading label={c("Loading heatmap", "正在加载热力图")}>
-          <Skeleton className="h-[40rem] w-full rounded-2xl" />
+          <Skeleton
+            className="h-[40rem] w-full rounded-2xl"
+            style={{ height: lastHeight || undefined }}
+          />
         </ContentLoading>
       ) : (
         <>
@@ -390,6 +436,7 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
           >
             <HeatmapTiles
               boxes={boxes}
+              full={full}
               focused={Boolean(selected)}
               returnTo={`${pathname}?${searchParams}`}
               tapOpensIndustry={phone && !selected}
@@ -400,21 +447,28 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted-foreground">
             <p className="tabular-nums">
-              {c("Session", "交易日")} <time>{data.session_date}</time> · Yahoo Finance
+              {data.start_date ? (
+                <>
+                  {c("Close of", "收盘")} <time>{data.start_date}</time> →{" "}
+                </>
+              ) : (
+                <>{c("Session", "交易日")} </>
+              )}
+              <time>{data.session_date}</time> · Yahoo Finance
             </p>
             <div
               role="img"
               aria-label={c(
-                `Colour scale from −${HEAT_FULL_PERCENT}% to +${HEAT_FULL_PERCENT}%`,
-                `颜色刻度：−${HEAT_FULL_PERCENT}% 到 +${HEAT_FULL_PERCENT}%`,
+                `Colour scale from −${full}% to +${full}%`,
+                `颜色刻度：−${full}% 到 +${full}%`,
               )}
               className="flex overflow-hidden rounded-md text-foreground"
             >
-              {LEGEND.map((value) => (
+              {LEGEND.map((share) => share * full).map((value) => (
                 <span
                   key={value}
                   className="flex h-6 w-10 items-center justify-center tabular-nums"
-                  style={{ backgroundColor: heatColor(value) }}
+                  style={{ backgroundColor: heatColor(value, full) }}
                 >
                   {signedPercent(value, 0)}
                 </span>

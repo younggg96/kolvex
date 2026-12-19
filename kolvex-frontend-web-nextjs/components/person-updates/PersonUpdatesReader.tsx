@@ -57,9 +57,9 @@ export function PersonUpdatesLoading() {
             {Array.from({ length: 4 }, (_, i) => (
               <li
                 key={i}
-                className={cn(listFeedStaticRowClass, "py-3 first:pt-0 last:pb-0 sm:px-2")}
+                className={cn(listFeedStaticRowClass, "py-5 first:pt-1 last:pb-1 sm:px-2")}
               >
-                <div className="space-y-2">
+                <div className="space-y-3">
                   <div className="flex min-h-11 items-center gap-2.5">
                     <Skeleton className="size-9 shrink-0 rounded-full" />
                     <div className="flex flex-col gap-1.5">
@@ -69,27 +69,30 @@ export function PersonUpdatesLoading() {
                     <Skeleton className="ml-auto h-5 w-10 rounded-full" />
                     <Skeleton className="h-9 w-9 rounded-full" />
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <div className="flex h-[1.375em] items-center text-base sm:text-lg">
                       <Skeleton className="h-5 w-2/3 rounded-md" />
                     </div>
-                    <div className="text-sm leading-relaxed">
-                      {["w-full", "w-full", "w-full", "w-full", i % 2 ? "w-1/2" : "w-3/4"].map(
-                        (width, j) => (
-                          <div key={j} className="flex h-[1.625em] items-center">
-                            <Skeleton className={cn("h-3.5 rounded-md", width)} />
-                          </div>
-                        ),
-                      )}
+                    <div>
+                      {Array.from({ length: 4 }, (_, j) => (
+                        <div key={j} className="flex h-6 items-center">
+                          <Skeleton className="h-3.5 w-full rounded-md" />
+                        </div>
+                      ))}
+                      <div className="-mb-2 flex h-11 items-center">
+                        <Skeleton className="h-3 w-12 rounded-md" />
+                      </div>
                     </div>
                   </div>
-                  <div className="space-y-0.5">
+                  <div className="space-y-1">
                     <div className="flex min-h-11 items-center">
                       <Skeleton className="h-6 w-16 rounded-full" />
                     </div>
-                    <div className="flex min-h-11 items-center gap-1.5">
-                      <Skeleton className="h-5 w-12 rounded-full" />
-                      <Skeleton className="h-4 w-32 rounded-md" />
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+                      <Skeleton className="mt-2 h-5 w-32 rounded-full sm:mt-0" />
+                      <div className="flex h-11 items-center">
+                        <Skeleton className="h-4 w-32 rounded-md" />
+                      </div>
                     </div>
                   </div>
                 </div>

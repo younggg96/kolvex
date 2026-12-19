@@ -48,6 +48,8 @@ interface Status {
 }
 
 const POLL_MS = 10000;
+const FINISHED_SHOWN = 5;
+const isActive = (run: Run) => run.status === "queued" || run.status === "running";
 const RUN_LABEL: Record<RunStatus, string> = {
   queued: "排队中",
   running: "运行中",
@@ -194,10 +196,8 @@ export default function YouTubeAutoImportPanel({ onImported }: { onImported?: ()
         const data = await request<Status>("GET", signal);
         if (signal?.aborted) return;
         setStatus((previous) => {
-          const wasActive =
-            previous?.runs[0] && ["queued", "running"].includes(previous.runs[0].status);
-          const nowDone = data.runs[0] && !["queued", "running"].includes(data.runs[0].status);
-          if (wasActive && nowDone) onImported?.();
+          const active = new Set(previous?.runs.filter(isActive).map((run) => run.id));
+          if (data.runs.some((run) => active.has(run.id) && !isActive(run))) onImported?.();
           return data;
         });
         setError("");
@@ -216,8 +216,16 @@ export default function YouTubeAutoImportPanel({ onImported }: { onImported?: ()
     return () => controller.abort();
   }, [load]);
 
-  const latest = status?.runs[0];
-  const active = latest && (latest.status === "queued" || latest.status === "running");
+  // The API lists runs newest first; waiting ones start oldest first.
+  const activeRuns = (status?.runs ?? []).filter(isActive).reverse();
+  const shownRuns = [
+    ...activeRuns.filter((run) => run.status === "running"),
+    ...activeRuns.filter((run) => run.status === "queued"),
+    ...(status?.runs ?? []).filter((run) => !isActive(run)).slice(0, FINISHED_SHOWN),
+  ];
+  const active = activeRuns.length > 0;
+  // Creator imports queue behind each other; only another full run blocks "run now".
+  const fullRunActive = activeRuns.some((run) => !run.creator_target);
   useEffect(() => {
     if (!active) return;
     const timer = window.setInterval(() => void load(), POLL_MS);
@@ -239,7 +247,7 @@ export default function YouTubeAutoImportPanel({ onImported }: { onImported?: ()
 
   return (
     <>
-      <AddYouTubeCreator active={!!active || starting} onQueued={() => void load()} />
+      <AddYouTubeCreator onQueued={() => void load()} />
       <section className="space-y-4" aria-labelledby="youtube-auto-import">
         <h2 id="youtube-auto-import" className="flex items-center gap-1.5 text-xl font-semibold">
           自动导入
@@ -268,7 +276,7 @@ export default function YouTubeAutoImportPanel({ onImported }: { onImported?: ()
 
         <div className="flex flex-wrap items-center gap-2">
           <Button
-            disabled={!status?.configured || Boolean(active) || starting}
+            disabled={!status?.configured || fullRunActive || starting}
             onClick={() => void runNow()}
           >
             {starting ? (
@@ -299,7 +307,7 @@ export default function YouTubeAutoImportPanel({ onImported }: { onImported?: ()
           </p>
         ) : (
           <div className="divide-y divide-border rounded-2xl border border-border bg-card">
-            {status.runs.slice(0, 5).map((run) => (
+            {shownRuns.map((run) => (
               <RunDetails key={run.id} run={run} />
             ))}
           </div>

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createSessionStorage } from "../src/lib/secureStorage";
+import {
+  createFallbackVault,
+  createSessionStorage,
+} from "../src/lib/secureStorage";
 function memory() {
   const items = new Map<string, string>();
   let fail = false;
@@ -70,4 +73,34 @@ test("corrupt manifest is rejected but can be removed or replaced by fresh login
   store.items.set("kolvex.auth", "{}");
   await adapter.setItem("auth", "new");
   assert.equal(await adapter.getItem("auth"), "new");
+});
+test("a Mac build without the keychain signs in and keeps the session in memory", async () => {
+  const denied = async (): Promise<never> => {
+    throw new Error("A required entitlement isn't present.");
+  };
+  const fallback = createFallbackVault({
+    getItemAsync: denied,
+    setItemAsync: denied,
+    deleteItemAsync: denied,
+  });
+  const adapter = createSessionStorage(fallback.vault);
+  const session = "中文😀".repeat(500);
+  assert.equal(await adapter.getItem("auth"), null);
+  await adapter.setItem("auth", session);
+  assert.equal(await adapter.getItem("auth"), session);
+  await adapter.removeItem("auth");
+  assert.equal(await adapter.getItem("auth"), null);
+  assert.equal(await fallback.persists(), false);
+});
+test("a working keychain is still used, and the probe leaves nothing behind", async () => {
+  const store = memory();
+  const fallback = createFallbackVault(store.vault);
+  const adapter = createSessionStorage(fallback.vault);
+  await adapter.setItem("auth", "saved");
+  assert.equal(await fallback.persists(), true);
+  assert.ok(store.items.has("kolvex.auth"));
+  assert.ok(!store.items.has("kolvex.probe"));
+  // A later failure is reported, not hidden by a switch to memory.
+  store.breakWrites();
+  await assert.rejects(adapter.setItem("auth", "x".repeat(3000)));
 });

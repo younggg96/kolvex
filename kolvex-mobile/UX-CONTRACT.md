@@ -10,19 +10,19 @@
 
 ## Canonical ownership
 
-| Capability               | Owner                                       | Observable contract                                                                                                               |
-| ------------------------ | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Navigation               | Router Stack + NativeTabs, web Tabs adapter | Five fixed tabs, stack back, More hub; private screens remain reachable through an auth gate                                      |
-| Theme / type / feedback  | `UI.tsx`, `theme.ts`                        | System theme, scalable type, 44pt controls, inline failure/retry, explicit empty/loading                                          |
-| Long lists               | `UI.ListPage`                               | Native virtualized news/watchlist, system scroll indicators, safe-area clearance                                                  |
-| Form / selection         | Content Field / Filters                     | Labels, password masking/toggle, local validation, submit locking, native text entry and selected states                          |
-| Search / pagination      | UI Search / Content Pager                   | Clear action and focus return; explicit committed remote filters; stale reads cancelled; no automatic duplicate writes            |
-| Authentication           | Auth provider / AuthGate                    | Existing Supabase public-client auth, secure native storage, foreground refresh; no service keys; account-bound private transport |
-| Async / private requests | `useResource`, `http.ts`                    | Abort and bounded reads; late previous-account results rejected; 401/403 remain explicit; no mutation auto-retry                  |
-| Session storage          | `secureStorage.ts` + SecureStore            | Unicode-safe encrypted chunks, manifest commit after durable chunks, serialized writes and deletion                               |
-| Watchlist                | Watchlist provider + existing RLS           | Guest local; cloud user-scoped reads/insert/delete, pending and failures; no implicit guest merge                                 |
-| Chat                     | stream parser + chat route                  | Full UTF-8/SSE blocks, stop available, no assumed rollback, reconcile history before sending again after uncertain completion     |
-| Sources / documents      | SourceLink / TextBody / EditorialImage      | HTTPS only, no embedded credentials or HTML execution; article/source text is data                                                |
+| Capability               | Owner                                       | Observable contract                                                                                                                                                                      |
+| ------------------------ | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Navigation               | Router Stack + NativeTabs, web Tabs adapter | Five fixed tabs, stack back, More hub; private screens remain reachable through an auth gate                                                                                             |
+| Theme / type / feedback  | `UI.tsx`, `theme.ts`                        | System theme, scalable type, 44pt controls, inline failure/retry, explicit empty/loading                                                                                                 |
+| Long lists               | `UI.ListPage`                               | Native virtualized news/watchlist, system scroll indicators, safe-area clearance                                                                                                         |
+| Form / selection         | Content Field / Filters                     | Labels, password masking/toggle, local validation, submit locking, native text entry and selected states                                                                                 |
+| Search / pagination      | UI Search / Content Pager                   | Clear action and focus return; explicit committed remote filters; stale reads cancelled; no automatic duplicate writes                                                                   |
+| Authentication           | Auth provider / AuthGate                    | Existing Supabase public-client auth, secure native storage, foreground refresh; no service keys; account-bound private transport                                                        |
+| Async / private requests | `useResource`, `http.ts`                    | Abort and bounded reads; late previous-account results rejected; 401/403 remain explicit; no mutation auto-retry                                                                         |
+| Session storage          | `secureStorage.ts` + SecureStore            | Unicode-safe encrypted chunks, manifest commit after durable chunks, serialized writes and deletion; a Mac build without the keychain keeps the session in memory and says so on sign-in |
+| Watchlist                | Watchlist provider + existing RLS           | Guest local; cloud user-scoped reads/insert/delete, pending and failures; no implicit guest merge                                                                                        |
+| Chat                     | stream parser + chat route                  | Full UTF-8/SSE blocks, stop available, no assumed rollback, reconcile history before sending again after uncertain completion                                                            |
+| Sources / documents      | SourceLink / TextBody / EditorialImage      | HTTPS only, no embedded credentials or HTML execution; article/source text is data                                                                                                       |
 
 ## Account and data boundaries
 

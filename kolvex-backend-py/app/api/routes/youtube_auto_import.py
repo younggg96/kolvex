@@ -165,7 +165,7 @@ async def add_creator(
     try:
         run = await asyncio.to_thread(store.create_run, "manual", admin_id, creator_target=target)
     except auto.RunConflict:
-        raise HTTPException(409, "run_in_progress")
+        raise HTTPException(409, "creator_queued")
     return {"run": run}
 
 
@@ -225,9 +225,18 @@ async def _running_run(store: auto.YouTubeAutoImportStore, run_id: str) -> Dict[
 
 @worker_router.post("/claim", dependencies=[Depends(verify_worker)])
 async def claim(
-    body: ClaimBody, store: auto.YouTubeAutoImportStore = Depends(get_store)
+    body: ClaimBody,
+    store: auto.YouTubeAutoImportStore = Depends(get_store),
+    opinions: YouTubeStockOpinionService = Depends(get_opinions),
 ) -> Dict[str, Any]:
     run = await asyncio.to_thread(store.claim, auto._now(), body.hostname, body.version)
+    target = (run or {}).get("creator_target")
+    if target:
+        # Another run may have imported some of these while this one was queued; analyzing them
+        # again would be paid for twice.
+        known = await asyncio.to_thread(opinions.creator_import_state, target["channel_id"])
+        videos = [v for v in target["videos"] if v["video_id"] not in known["ids"]]
+        run = {**run, "creator_target": {**target, "videos": videos}}
     return {"run": run}
 
 

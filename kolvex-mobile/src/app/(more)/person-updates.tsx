@@ -275,6 +275,67 @@ function UpdateImage({ src, alt }: { src: string; alt: string }) {
   );
 }
 
+/**
+ * The Web's UpdateSummary: four lines, with the toggle only when text is cut off. React Native
+ * does not report truncation, so an invisible full copy is measured against the visible one.
+ */
+function UpdateSummary({ summary }: { summary: string }) {
+  const [open, setOpen] = useState(false);
+  const [visible, setVisible] = useState(0);
+  const [full, setFull] = useState(0);
+  const cut = visible > 0 && full > visible + 1;
+  return (
+    <View>
+      <View
+        onLayout={(event) => {
+          if (!open) setVisible(event.nativeEvent.layout.height);
+        }}
+      >
+        <Copy size={14} muted lines={open ? undefined : 4} localize={false}>
+          {summary}
+        </Copy>
+      </View>
+      {open ? null : (
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          pointerEvents="none"
+          onLayout={(event) => setFull(event.nativeEvent.layout.height)}
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            opacity: 0,
+          }}
+        >
+          <Copy size={14} muted localize={false}>
+            {summary}
+          </Copy>
+        </View>
+      )}
+      {open || cut ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen((value) => !value)}
+          style={({ pressed }) => ({
+            minHeight: 44,
+            marginBottom: -phone(8),
+            alignSelf: "flex-start",
+            justifyContent: "center",
+            opacity: pressed ? 0.6 : 1,
+          })}
+        >
+          <Copy size={12} bold muted>
+            {open ? "收起全文" : "展开全文"}
+          </Copy>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 const BATCH = 30;
 
 const IMPACT = { high: "高影响", medium: "中等影响", low: "低影响" } as const;
@@ -286,11 +347,12 @@ function UpdateRow({ item, last }: { item: PersonUpdate; last: boolean }) {
   const url = safeExternal(item.source_url);
   const host = sourceHost(item.source_url);
   const tickers = [...new Set(item.tickers.map(normalizeSymbol))];
+  const tags = [...new Set(item.tags)];
   return (
     <View
       style={{
-        paddingVertical: 12,
-        gap: 8,
+        paddingVertical: phone(20),
+        gap: phone(12),
         borderBottomWidth: last ? 0 : 1,
         borderBottomColor: t.border,
       }}
@@ -332,13 +394,11 @@ function UpdateRow({ item, last }: { item: PersonUpdate; last: boolean }) {
           <ShareButton target={{ kind: "person_update", sourceId: item.id }} />
         </View>
       </View>
-      <View style={{ gap: 4 }}>
+      <View style={{ gap: phone(6) }}>
         <Copy size={16} bold localize={false}>
           {item.title}
         </Copy>
-        <Copy size={14} muted localize={false}>
-          {item.summary}
-        </Copy>
+        <UpdateSummary key={item.summary} summary={item.summary} />
       </View>
       {item.image_url && item.image_alt ? (
         <UpdateImage
@@ -347,49 +407,52 @@ function UpdateRow({ item, last }: { item: PersonUpdate; last: boolean }) {
           alt={item.image_alt}
         />
       ) : null}
-      {tickers.length ? (
-        <View
-          accessibilityLabel={text("相关股票")}
-          style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}
-        >
-          {tickers.map((ticker) => (
-            <StockBadge key={ticker} symbol={ticker} />
-          ))}
-        </View>
-      ) : null}
-      <View
-        accessibilityLabel={text("主题与原文")}
-        style={{
-          flexDirection: "row",
-          flexWrap: "wrap",
-          alignItems: "center",
-          columnGap: 6,
-          rowGap: 4,
-        }}
-      >
-        {[...new Set(item.tags)].map((tag) => (
+      <View>
+        {tickers.length ? (
           <View
-            key={tag}
+            accessibilityLabel={text("相关股票")}
             style={{
-              paddingHorizontal: 8,
-              paddingVertical: 1,
-              borderRadius: 999,
-              borderWidth: 1,
-              borderColor: t.border,
+              flexDirection: "row",
+              flexWrap: "wrap",
+              gap: 6,
+              marginBottom: phone(12),
             }}
           >
-            <Copy size={11} muted localize={false}>
-              {tag}
-            </Copy>
+            {tickers.map((ticker) => (
+              <StockBadge key={ticker} symbol={ticker} />
+            ))}
           </View>
-        ))}
+        ) : null}
+        {tags.length ? (
+          <View
+            accessibilityLabel={text("相关主题")}
+            style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}
+          >
+            {tags.map((tag) => (
+              <View
+                key={tag}
+                style={{
+                  maxWidth: "100%",
+                  paddingHorizontal: 8,
+                  paddingVertical: 1,
+                  borderRadius: 999,
+                  backgroundColor: t.tint,
+                }}
+              >
+                <Copy size={11} color={t.secondaryOnTint} localize={false}>
+                  {tag}
+                </Copy>
+              </View>
+            ))}
+          </View>
+        ) : null}
         {url ? (
           <Pressable
             accessibilityRole="link"
             onPress={() => void Linking.openURL(url).catch(() => {})}
-            hitSlop={8}
             style={({ pressed }) => ({
-              minHeight: 32,
+              minHeight: 44,
+              alignSelf: "flex-start",
               flexDirection: "row",
               alignItems: "center",
               gap: 5,
@@ -446,8 +509,10 @@ function UpdatesLoading() {
               </View>
             </View>
             <Skeleton width="70%" height={16} />
-            <Skeleton height={13} />
-            <Skeleton width={index % 2 ? "50%" : "75%"} height={13} />
+            {[0, 1, 2, 3].map((line) => (
+              <Skeleton key={line} height={13} />
+            ))}
+            <Skeleton width={48} height={11} />
           </View>
         ))}
       </Glass>
@@ -584,7 +649,7 @@ function Timeline({ initial }: { initial: string }) {
           />
         </View>
         {filtered.length ? (
-          <Glass style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
+          <Glass style={{ paddingHorizontal: 16 }}>
             {filtered.slice(0, shown).map((item, index) => (
               <UpdateRow
                 key={item.id}

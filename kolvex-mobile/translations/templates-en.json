@@ -297,5 +297,6 @@
   "在图表中查看 {0}": "Chart {0}",
   "{0} 条看多": "{0} bullish",
   "{0} 条看空": "{0} bearish",
-  "{0} 条中性/分歧": "{0} neutral/mixed"
+  "{0} 条中性/分歧": "{0} neutral/mixed",
+  "颜色刻度：−{0}% 到 +{1}%": "Colour scale from −{0}% to +{1}%"
 }

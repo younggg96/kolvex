@@ -35,10 +35,8 @@ export const palette = {
     negative: "#B42332",
     chartUp: "#16A34A",
     chartDown: "#E5484D",
-    // Web --heat-up / --heat-down at --heat-strength: heatmap tiles under body text.
-    heatUp: "#6EB98C",
-    heatDown: "#E27A76",
-    heatStrength: 0.85,
+    // Web --heat-strength: opacity of chartUp / chartDown heatmap tiles under body text.
+    heatStrength: 1,
     warning: "#855700",
     // Web --compare-1: identity lines and heat cells (FedWatch), not a direction hue.
     compare: "#2A78D6",
@@ -79,9 +77,7 @@ export const palette = {
     negative: "#FF5000",
     chartUp: "#00C807",
     chartDown: "#FF5100",
-    heatUp: "#54C48A",
-    heatDown: "#F07462",
-    heatStrength: 0.6,
+    heatStrength: 0.65,
     warning: "#FFB020",
     compare: "#3987E5",
     chartSeries: {

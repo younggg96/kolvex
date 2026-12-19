@@ -4,7 +4,8 @@ import { createClient } from "@supabase/supabase-js";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { authConfigured, supabaseKey, supabaseURL } from "./config";
-import { createSessionStorage } from "./secureStorage";
+import { isMac } from "./layout";
+import { createFallbackVault, createSessionStorage } from "./secureStorage";
 function publicKeyOnly(key: string) {
   if (key.startsWith("sb_publishable_")) return true;
   try {
@@ -23,11 +24,18 @@ if (
   throw new Error(
     "手机端仅接受 HTTPS Supabase 地址及 publishable / anon 公共密钥。",
   );
+// Only a Mac build can lack the keychain; on iPhone and Android a failure stays an error.
+const macVault = isMac ? createFallbackVault(SecureStore) : null;
+/** False when this Mac build has no keychain, so signing in lasts until the app quits. */
+export const sessionPersists = async () =>
+  macVault ? macVault.persists() : true;
 export const supabase = authConfigured
   ? createClient(supabaseURL, supabaseKey, {
       auth: {
         storage:
-          Platform.OS === "web" ? undefined : createSessionStorage(SecureStore),
+          Platform.OS === "web"
+            ? undefined
+            : createSessionStorage(macVault?.vault ?? SecureStore),
         autoRefreshToken: true,
         persistSession: Platform.OS !== "web",
         detectSessionInUrl: false,

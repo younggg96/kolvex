@@ -18,24 +18,29 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { signedPercent } from "../../lib/format";
 import { useText } from "../../lib/i18n";
 import {
   fetchMarketHeatmap,
   heatColor,
+  heatFullPercent,
   heatmapHeight,
   heatmapLayout,
+  heatmapPeriod,
+  HEATMAP_PERIODS,
   HEATMAP_TIMEOUT,
   type HeatmapBox,
   type HeatmapIndustry,
+  type HeatmapPeriod,
   type MarketHeatmapData,
 } from "../../lib/marketHeatmap";
 import { useTheme } from "../../lib/theme";
 import { useMarketPolling } from "../../lib/useMarketPolling";
 import { useResource } from "../../lib/useResource";
 import { usePreferences } from "../../state/Preferences";
+import { Filters } from "../Content";
 import { OptionChip, OptionGroup, OptionSheet } from "../OptionSheet";
 import {
   Button,
@@ -49,24 +54,32 @@ import {
 import { DiscoverySection } from "./DiscoveryCards";
 
 const ALL = "all";
-const LEGEND = [-3, -2, -1, 0, 1, 2, 3];
+/** Legend steps as shares of the full-colour move. */
+const LEGEND = [-3, -2, -1, 0, 1, 2, 3].map((step) => step / 3);
 const POLL_MS = 60_000;
 /** Search's preview: as many industries as stay readable in about 200pt. */
 const PREVIEW_INDUSTRIES = 4;
 const PREVIEW_RATIO = 0.6;
 
-/** Every page shares one cached snapshot, so opening the map or an industry shows it at once. */
-export function useMarketHeatmap() {
+/** Every page shares one cached snapshot per period, so opening the map or an industry shows it at once. */
+function useHeatmapSnapshot(period: HeatmapPeriod) {
   const resource = useResource(
-    "market-heatmap",
-    fetchMarketHeatmap,
+    `market-heatmap:${period}`,
+    (signal) => fetchMarketHeatmap(period, signal),
     HEATMAP_TIMEOUT,
     { cache: true },
   );
   useMarketPolling(resource.refresh, POLL_MS);
   return resource;
 }
-type HeatmapResource = ReturnType<typeof useMarketHeatmap>;
+type HeatmapResource = ReturnType<typeof useHeatmapSnapshot>;
+
+/** The snapshot for the page's `period` parameter. */
+export function useMarketHeatmap() {
+  const params = useLocalSearchParams<{ period?: string }>();
+  const period = heatmapPeriod(params.period);
+  return { resource: useHeatmapSnapshot(period), period };
+}
 
 function useIndustryName() {
   const { locale } = usePreferences();
@@ -74,8 +87,12 @@ function useIndustryName() {
     locale === "en" ? industry.name : industry.name_zh;
 }
 
-const openIndustry = (key: string) =>
-  router.push(`/heatmap/${encodeURIComponent(key)}` as never);
+const periodQuery = (period: HeatmapPeriod) =>
+  period === "1d" ? "" : `?period=${period}`;
+const openIndustry = (key: string, period: HeatmapPeriod) =>
+  router.push(
+    `/heatmap/${encodeURIComponent(key)}${periodQuery(period)}` as never,
+  );
 
 /**
  * One stock's colour and label. Primitive props, so a refresh redraws only the tiles that
@@ -194,9 +211,14 @@ function HeatmapCanvas({
 /** Every industry is one button: 900 separate tap targets would be too small and too slow. */
 function IndustriesMap({
   industries,
+  full,
+  period,
   ratio,
 }: {
   industries: readonly HeatmapIndustry[];
+  /** The move shown in full colour. */
+  full: number;
+  period: HeatmapPeriod;
   ratio?: number;
 }) {
   const t = useTheme();
@@ -211,7 +233,7 @@ function IndustriesMap({
               key={box.industry.key}
               accessibilityRole="button"
               accessibilityLabel={name}
-              onPress={() => openIndustry(box.industry.key)}
+              onPress={() => openIndustry(box.industry.key, period)}
               style={({ pressed }) => ({
                 position: "absolute",
                 left: box.x,
@@ -249,7 +271,7 @@ function IndustriesMap({
                     y={y - box.y}
                     w={w}
                     h={h}
-                    color={heatColor(stock.change_percent, t)}
+                    color={heatColor(stock.change_percent, full, t)}
                     ink={t.text}
                     symbol={stock.symbol}
                     percent={signedPercent(stock.change_percent)}
@@ -266,7 +288,13 @@ function IndustriesMap({
   );
 }
 
-function IndustryMap({ industry }: { industry: HeatmapIndustry }) {
+function IndustryMap({
+  industry,
+  full,
+}: {
+  industry: HeatmapIndustry;
+  full: number;
+}) {
   const t = useTheme();
   const industries = useMemo(() => [industry], [industry]);
   return (
@@ -299,7 +327,7 @@ function IndustryMap({ industry }: { industry: HeatmapIndustry }) {
                   y={0}
                   w={w}
                   h={h}
-                  color={heatColor(stock.change_percent, t)}
+                  color={heatColor(stock.change_percent, full, t)}
                   ink={t.text}
                   symbol={stock.symbol}
                   percent={percent}
@@ -315,13 +343,15 @@ function IndustryMap({ industry }: { industry: HeatmapIndustry }) {
   );
 }
 
-/** The Web's toolbar: the industry select, the ⓘ notes (opened in place) and refresh. */
+/** The Web's toolbar: the change period, the industry select, the ⓘ notes (opened in place) and refresh. */
 function Toolbar({
   resource,
+  period,
   selected,
   onSelect,
 }: {
   resource: HeatmapResource;
+  period: HeatmapPeriod;
   selected?: HeatmapIndustry;
   onSelect: (key: string) => void;
 }) {
@@ -348,6 +378,15 @@ function Toolbar({
   };
   return (
     <>
+      <Filters
+        stretch
+        size="sm"
+        values={HEATMAP_PERIODS.map(
+          (item) => [item.key, locale === "en" ? item.en : item.zh] as const,
+        )}
+        value={period}
+        onChange={(value) => router.setParams({ period: value })}
+      />
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <View style={{ flex: 1, alignItems: "flex-start" }}>
           <Button
@@ -390,11 +429,14 @@ function Toolbar({
             行业分组。
           </Copy>
           <Copy size={12} muted>
-            方块大小按市值的平方根计算；颜色表示常规时段相对昨收的涨跌幅，±3%
-            及以上颜色最深。
+            方块大小按当前市值的平方根计算；颜色表示所选区间的涨跌幅，达到图下刻度两端时最深。
           </Copy>
           <Copy size={12} muted>
-            灰色表示平盘，或该交易日没有报价。
+            1天与昨收比较；更长区间与一周、一月、三月、一年前同日或之前最近的收盘价比较；YTD
+            与去年最后一个收盘价比较。均不含分红。
+          </Copy>
+          <Copy size={12} muted>
+            灰色表示平盘、该交易日没有报价，或区间开始时还没有上市交易。
           </Copy>
         </View>
       )}
@@ -443,6 +485,7 @@ function Toolbar({
 function Legend({ data }: { data: MarketHeatmapData }) {
   const t = useTheme();
   const text = useText();
+  const full = heatFullPercent(data);
   return (
     <View
       style={{
@@ -455,15 +498,17 @@ function Legend({ data }: { data: MarketHeatmapData }) {
       }}
     >
       <Copy size={12} muted localize={false}>
-        {`${text("交易日")} ${data.session_date} · Yahoo Finance`}
+        {data.start_date
+          ? `${text("收盘")} ${data.start_date} → ${data.session_date} · Yahoo Finance`
+          : `${text("交易日")} ${data.session_date} · Yahoo Finance`}
       </Copy>
       <View
         accessible
         accessibilityRole="image"
-        accessibilityLabel={text("颜色刻度：−3% 到 +3%")}
+        accessibilityLabel={text(`颜色刻度：−${full}% 到 +${full}%`)}
         style={{ flexDirection: "row", borderRadius: 5, overflow: "hidden" }}
       >
-        {LEGEND.map((value) => (
+        {LEGEND.map((share) => share * full).map((value) => (
           <View
             key={value}
             style={{
@@ -471,7 +516,7 @@ function Legend({ data }: { data: MarketHeatmapData }) {
               height: phone(24),
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: heatColor(value, t),
+              backgroundColor: heatColor(value, full, t),
             }}
           >
             <Text
@@ -517,7 +562,7 @@ function HeatmapBody({
           <Copy size={14} muted>
             {error || data.stale
               ? "刷新失败，正在显示上次的行情。"
-              : "部分行业暂时无法加载。"}
+              : "部分数据暂时无法加载。"}
           </Copy>
         </View>
       )}
@@ -532,7 +577,7 @@ const marketCap = (industry: HeatmapIndustry) =>
 /** Search's preview: the largest industries only; the whole block opens the full map. */
 export function MarketHeatmap() {
   const text = useText();
-  const resource = useMarketHeatmap();
+  const resource = useHeatmapSnapshot("1d");
   const { data } = resource;
   const largest = useMemo(
     () =>
@@ -546,7 +591,7 @@ export function MarketHeatmap() {
     <DiscoverySection title="市场热力图" onViewAll={open}>
       <View style={{ gap: 8 }}>
         <HeatmapBody resource={resource} placeholder={phone(230)}>
-          {() => (
+          {(snapshot) => (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={text("打开完整热力图")}
@@ -554,7 +599,12 @@ export function MarketHeatmap() {
               style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
             >
               <View pointerEvents="none">
-                <IndustriesMap industries={largest} ratio={PREVIEW_RATIO} />
+                <IndustriesMap
+                  industries={largest}
+                  full={heatFullPercent(snapshot)}
+                  period="1d"
+                  ratio={PREVIEW_RATIO}
+                />
               </View>
             </Pressable>
           )}
@@ -570,19 +620,27 @@ export function MarketHeatmap() {
 }
 
 /** Every industry, for the `/heatmap` page. */
-export function FullHeatmap({ resource }: { resource: HeatmapResource }) {
+export function FullHeatmap({
+  resource,
+  period,
+}: ReturnType<typeof useMarketHeatmap>) {
   return (
     <View style={{ gap: 10 }}>
       <Toolbar
         resource={resource}
+        period={period}
         onSelect={(key) => {
-          if (key !== ALL) openIndustry(key);
+          if (key !== ALL) openIndustry(key, period);
         }}
       />
       <HeatmapBody resource={resource} placeholder={phone(640)}>
         {(data) => (
           <>
-            <IndustriesMap industries={data.industries} />
+            <IndustriesMap
+              industries={data.industries}
+              full={heatFullPercent(data)}
+              period={period}
+            />
             <Legend data={data} />
           </>
         )}
@@ -593,24 +651,27 @@ export function FullHeatmap({ resource }: { resource: HeatmapResource }) {
 
 /** One industry of the shared snapshot, for its own page. */
 export function useHeatmapIndustry(key: string) {
-  const resource = useMarketHeatmap();
+  const { resource, period } = useMarketHeatmap();
   const nameOf = useIndustryName();
   const industry = resource.data?.industries.find((item) => item.key === key);
-  return { resource, industry, name: industry && nameOf(industry) };
+  return { resource, period, industry, name: industry && nameOf(industry) };
 }
 
 export function IndustryHeatmap({
   resource,
+  period,
   industry,
-}: Pick<ReturnType<typeof useHeatmapIndustry>, "resource" | "industry">) {
+}: Omit<ReturnType<typeof useHeatmapIndustry>, "name">) {
   return (
     <View style={{ gap: 10 }}>
       <Toolbar
         resource={resource}
+        period={period}
         selected={industry}
         onSelect={(key) => {
           // Back to the full map below this page, or in its place after a deep link.
-          if (key === ALL) router.dismissTo("/heatmap" as never);
+          if (key === ALL)
+            router.dismissTo(`/heatmap${periodQuery(period)}` as never);
           else router.setParams({ industry: key });
         }}
       />
@@ -618,7 +679,7 @@ export function IndustryHeatmap({
         {(data) => (
           <>
             {industry ? (
-              <IndustryMap industry={industry} />
+              <IndustryMap industry={industry} full={heatFullPercent(data)} />
             ) : (
               <Copy size={14}>当前热力图里没有这个行业。</Copy>
             )}

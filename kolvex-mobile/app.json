@@ -7,6 +7,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "icon": "./assets/brand/kolvex-app-icon.png",
       "supportsTablet": true,
       "bundleIdentifier": "com.kolvex.mobile",
       "infoPlist": {

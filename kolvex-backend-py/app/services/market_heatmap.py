@@ -18,6 +18,11 @@ from zoneinfo import ZoneInfo
 import yfinance as yf
 from yfinance import EquityQuery
 
+from app.services.market_heatmap_periods import (
+    HeatmapPeriod,
+    period_change,
+    read_bases,
+)
 from app.services.market_industries import INDUSTRIES
 from app.services.yfinance.overview_metrics import number
 
@@ -142,6 +147,7 @@ def _normalize(row: object, now: float) -> dict | None:
         "price": price,
         "change_percent": number(row.get("regularMarketChangePercent")),
         "market_cap": cap,
+        "previous_close": number(row.get("regularMarketPreviousClose")),
         "session": datetime.fromtimestamp(stamp, NEW_YORK).date().isoformat(),
     }
 
@@ -190,7 +196,39 @@ def _usable(clock: float, max_age: float) -> dict | None:
     return _snapshot[1] if _snapshot and clock - _snapshot[0] < max_age else None
 
 
-def get_market_heatmap() -> dict:
+def get_market_heatmap(period: HeatmapPeriod = "1d") -> dict:
+    data = {**_day_heatmap(), "period": period, "start_date": None}
+    if period == "1d":
+        return data
+    session = data["session_date"]
+    stocks = [stock for industry in data["industries"] for stock in industry["stocks"]]
+    bases, complete = read_bases((stock["symbol"] for stock in stocks), session)
+    if not bases:
+        raise HeatmapUnavailable("Closes unavailable")
+    starts: Counter[str] = Counter()
+
+    def measured(stock: dict) -> dict:
+        # No quote this session means no current price to measure to.
+        result = stock["change_percent"] is not None and period_change(
+            bases.get(stock["symbol"]), period, stock["price"], stock["previous_close"]
+        )
+        if not result:
+            return {**stock, "change_percent": None}
+        starts[result[1]] += 1
+        return {**stock, "change_percent": result[0]}
+
+    data["industries"] = [
+        {**industry, "stocks": [measured(stock) for stock in industry["stocks"]]}
+        for industry in data["industries"]
+    ]
+    if not starts:
+        raise HeatmapUnavailable("No base closes")
+    data["start_date"] = starts.most_common(1)[0][0]
+    data["partial"] = data["partial"] or not complete
+    return data
+
+
+def _day_heatmap() -> dict:
     """One refresh at a time; other callers get the current snapshot instead of waiting."""
     global _snapshot, _failed_at
     clock = time.monotonic()

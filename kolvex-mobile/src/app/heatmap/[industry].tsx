@@ -9,7 +9,9 @@ import { Page } from "../../components/UI";
 /** One industry of the heatmap, opened from the full map or a link. */
 export default function HeatmapIndustry() {
   const { industry: key } = useLocalSearchParams<{ industry: string }>();
-  const { resource, industry, name } = useHeatmapIndustry(String(key ?? ""));
+  const { resource, period, industry, name } = useHeatmapIndustry(
+    String(key ?? ""),
+  );
   return (
     <Page
       title={name ?? "市场热力图"}
@@ -18,7 +20,11 @@ export default function HeatmapIndustry() {
       onRefresh={resource.refresh}
       refreshing={resource.loading && !!resource.data}
     >
-      <IndustryHeatmap resource={resource} industry={industry} />
+      <IndustryHeatmap
+        resource={resource}
+        period={period}
+        industry={industry}
+      />
     </Page>
   );
 }

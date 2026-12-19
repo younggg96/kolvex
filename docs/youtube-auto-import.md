@@ -4,12 +4,16 @@
 
 ## 添加 YouTube 博主
 
-Web 管理后台 → 博主内容 → YouTube 导入 → 添加 YouTube 博主。输入频道链接（/@用户名 或 /channel/UC…）、@用户名、用户名或频道 ID，选择最近 5、10、20 或 50 个上传（默认 10），点「识别频道」。核对头像、名称和视频清单后点「确认导入」。识别仅查询公开资料和收录情况。确认后将产生 DeepSeek 分析费用，导入结果公开。
+Web 管理后台 → 博主内容 → YouTube 导入 → 添加 YouTube 博主。输入频道链接（/@用户名 或 /channel/UC…）、@用户名、用户名或频道 ID，可一次粘贴多个（每行一个，或用空格、逗号分隔，最多 20 个，重复的自动合并），选择每位博主最近 5、10、20 或 50 个上传（默认 10），点「识别频道」。逐位核对头像、名称和视频清单，可移除不要的博主，再点「确认导入」。识别仅查询公开资料和收录情况。确认后将产生 DeepSeek 分析费用，导入结果公开。
+
+- 每位博主各建一个任务，worker 按顺序逐个处理；其他任务运行时也可以继续添加。识别或排队失败的博主留在列表里并显示原因，不影响其他博主。同一博主已在排队或运行时返回 `creator_queued`。
+- 排队期间已被其他任务导入的视频，在 worker 领取任务时从清单中去掉，不重复付费分析。
 
 - 后端通过 YouTube Data API 读取上传列表第一页，排除已收录、缺失标题或发布时间无效的项目。实际数量可能少于选择的上限。已收录博主可用同一入口补漏，保留原追踪状态。
-- 管理员接口 `POST /api/v1/admin/youtube-auto-import/creator-preview` 预览，`POST /api/v1/admin/youtube-auto-import/creator` 重新核对频道、收录状态及视频 ID。任务保存频道和清单到 `creator_target`，仅处理清单中的视频。进度和失败原因见下方「自动导入」。失败后可重新预览补抓。
+- 管理员接口 `POST /api/v1/admin/youtube-auto-import/creator-preview` 预览，`POST /api/v1/admin/youtube-auto-import/creator` 重新核对频道、收录状态及视频 ID。任务保存频道和清单到 `creator_target`，仅处理清单中的视频。两个接口每次处理一个频道，批量添加由页面逐个调用。进度和失败原因见下方「自动导入」。失败后可重新预览补抓。
 - 新博主至少一个视频成功入库才会显示。默认继续定时追踪。取消「后续新视频自动导入」后，本次视频的 `raw_payload.channel.follow_uploads` 为 false。只有全部记录都明确关闭时才跳过该频道，之后手动导入常规 JSON 会恢复追踪。
 - 上线顺序为先应用 `20261218090000_youtube_creator_backfill.sql`，再部署后端、在 `side-projects/youtube-notes` 执行 `./install_worker.sh` 更新 Mac worker 到 v3，最后部署 Web。须配置 `YOUTUBE_DATA_API_KEY` 或支持 YouTube Data API 的 `GOOGLE_API_KEY`。旧 worker 不会领取单频道任务。
+- 批量添加另需先应用 `20261219090000_youtube_creator_queue.sql`（放开全局只能有一个排队任务的限制），再部署后端和 Web；worker 不用更新。迁移前只能排一个任务，其余博主会被误报为已在排队。
 
 ## 组成
 
@@ -17,14 +21,14 @@ Web 管理后台 → 博主内容 → YouTube 导入 → 添加 YouTube 博主�
 | --- | --- | --- |
 | 本地 worker | `side-projects/youtube-notes/auto_import.py`（`./start.sh worker`） | 每分钟向后端领取任务；有任务时读取网站未追踪视频（同 `batch untracked`），本地获取字幕（同 `batch run --transcript-only`，无字幕用 MLX Whisper），逐个把字幕发给后端，并轮询到该视频分析完成 |
 | 后端 | `kolvex-backend-py/app/services/youtube_auto_import.py`、`app/api/routes/youtube_auto_import.py` | 管理排队、定时、进度；用 DeepSeek 分析字幕，再走与「JSON 导入」相同的校验和写入（`YouTubeStockOpinionService.upload_import`） |
-| 管理后台 | `/dashboard/admin?tab=youtube`（「博主内容」→「YouTube 导入」→「自动导入」） | 显示定时、worker 是否在线、最近 5 次运行与每个视频结果；「立即运行」 |
+| 管理后台 | `/dashboard/admin?tab=youtube`（「博主内容」→「YouTube 导入」→「自动导入」） | 显示定时、worker 是否在线、全部排队和运行中的任务、最近 5 次已结束的运行与每个视频结果；「立即运行」 |
 
 字幕需要在 Mac 上获取（YouTube 常拦截云服务器 IP，Whisper 依赖 Apple Silicon），所以 worker 跑在本地；DeepSeek Key 只在后端。
 
 ## 运行规则
 
-- 同一时间最多一个排队或运行中的任务（数据库唯一索引保证）。手动运行冲突时返回 `run_in_progress`。
-- 定时：每天 `YOUTUBE_IMPORT_SCHEDULE_TIME` 里的每个时间（逗号分隔，默认 `06:30,16:30,21:00`，`YOUTUBE_IMPORT_TIMEZONE` 默认 `America/Los_Angeles`）各跑一次。过了某个时间点后，worker 第一次领取任务时创建该时间点的任务；同一天同一时间点最多一个（数据库唯一索引）。错过多个时间点时只补跑当天最近的一个；电脑休眠到第二天才唤醒时，前一天的不补跑（下一次运行仍会处理所有未追踪视频）。上一个任务还没跑完时，下一个时间点的任务等它结束后再创建。
+- 同一时间最多一个任务在运行；「立即运行」和定时任务合计最多一个排队或运行中；添加博主的任务每位博主最多一个，按创建顺序执行（均由数据库唯一索引保证）。「立即运行」冲突时返回 `run_in_progress`；只有添加博主的任务时可以点，排在它们后面。
+- 定时：每天 `YOUTUBE_IMPORT_SCHEDULE_TIME` 里的每个时间（逗号分隔，默认 `06:30,16:30,21:00`，`YOUTUBE_IMPORT_TIMEZONE` 默认 `America/Los_Angeles`）各跑一次。过了某个时间点后，worker 第一次领取任务时创建该时间点的任务；同一天同一时间点最多一个（数据库唯一索引）。错过多个时间点时只补跑当天最近的一个；电脑休眠到第二天才唤醒时，前一天的不补跑（下一次运行仍会处理所有未追踪视频）。上一个任务还没跑完时，下一个时间点的任务等它结束后再创建，并排在已排队的博主任务之后。
 - worker 30 分钟没有心跳，任务标为失败；worker 重启后会继续它正在运行的任务，已导入的视频不重复分析。
 - 结果：全部成功 →「完成」；部分视频字幕或分析失败 →「部分失败」；没有任何导入且有失败 →「失败」。没有新视频也算完成。
 - 分析在后端后台执行：提交字幕立即返回 202，worker 每 5 秒查询一次结果。不能让请求一直等到分析结束，因为 Railway 会在 5 分钟时切断单个请求，而长字幕的分析可能超过 5 分钟。单个视频最多分析 15 分钟。

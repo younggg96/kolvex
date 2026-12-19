@@ -54,7 +54,9 @@ const industry = (key, stocks) => ({
 });
 const payload = (patch) => ({
   source: "Yahoo Finance",
+  period: "1d",
   session_date: "2026-12-17",
+  start_date: null,
   fetched_at: "2026-12-17T21:00:00+00:00",
   stale: false,
   partial: false,
@@ -66,11 +68,16 @@ const payload = (patch) => ({
 });
 
 test("contract accepts missing moves and rejects malformed quotes", () => {
-  assert.equal(model.isMarketHeatmap(payload()), true);
+  assert.equal(model.isMarketHeatmap(payload(), "1d"), true);
+  const month = payload({ period: "1m", start_date: "2026-11-17" });
+  assert.equal(model.isMarketHeatmap(month, "1m"), true);
   for (const bad of [
     null,
     payload({ source: "demo" }),
     payload({ session_date: "today" }),
+    month, // another period's moves
+    payload({ period: undefined }), // a backend that ignores `period`
+    payload({ start_date: "2026-11-17" }),
     payload({ stale: undefined }),
     payload({ industries: [] }),
     payload({ industries: [industry("empty", [])] }),
@@ -78,7 +85,27 @@ test("contract accepts missing moves and rejects malformed quotes", () => {
     payload({ industries: [industry("x", [stock("SPY", 0)])] }),
     payload({ industries: [industry("x", [stock("SPY", 1e12, "1")])] }),
   ])
-    assert.equal(model.isMarketHeatmap(bad), false);
+    assert.equal(model.isMarketHeatmap(bad, "1d"), false);
+  assert.equal(model.isMarketHeatmap(payload({ period: "1m", start_date: null }), "1m"), false);
+});
+
+test("an unknown period in the address bar is the one-day map", () => {
+  assert.equal(model.heatmapPeriod("ytd"), "ytd");
+  for (const value of [null, "", "5y", "1D", "__proto__"])
+    assert.equal(model.heatmapPeriod(value), "1d");
+});
+
+test("the scale widens with the days covered", () => {
+  const full = (start_date, session_date = "2026-12-18") =>
+    model.heatFullPercent({ start_date, session_date });
+  assert.equal(full(null), 3);
+  assert.equal(full("2026-12-11"), 9);
+  assert.equal(full("2026-11-18"), 15);
+  assert.equal(full("2026-09-18"), 30);
+  assert.equal(full("2025-12-18"), 45);
+  // YTD early in the year moves like a week or a month, not like a year.
+  assert.equal(full("2025-12-31", "2026-01-09"), 9);
+  assert.equal(full("2025-12-31", "2026-01-30"), 15);
 });
 
 test("tiles stay inside their industry, below its header, and never overlap", () => {
@@ -135,17 +162,23 @@ test("a tile with room shows its change, and wide tickers get smaller text", () 
     model.heatmapLayout([industry("one", [stock(symbol, 1e12)])], side + 5, side + 25)[0].tiles[0];
   assert.ok(sizes("AVGO", 74).changeSize >= 10);
   assert.equal(sizes("AVGO", 40).changeSize, null);
+  // "+1234.50%" needs more room than "+1.00%".
+  const wide = (change) =>
+    model.heatmapLayout([industry("one", [stock("AVGO", 1e12, change)])], 60, 80)[0].tiles[0];
+  assert.ok(wide(1).changeSize > 0);
+  assert.equal(wide(1234.5).changeSize, null);
   assert.ok(sizes("MMM", 40).symbolSize < sizes("TRV", 40).symbolSize);
 });
 
-test("colour is neutral without a move and deepens up to three percent", () => {
-  const neutral = model.heatColor(null);
-  assert.equal(model.heatColor(0), neutral);
-  assert.equal(model.heatColor(-0.001), neutral);
-  assert.match(model.heatColor(1), /--heat-up/);
-  assert.match(model.heatColor(-1), /--heat-down/);
-  assert.notEqual(model.heatColor(1), model.heatColor(2));
-  assert.equal(model.heatColor(3), model.heatColor(12));
+test("colour is neutral without a move and deepens up to the full move", () => {
+  const neutral = model.heatColor(null, 3);
+  assert.equal(model.heatColor(0, 3), neutral);
+  assert.equal(model.heatColor(-0.001, 3), neutral);
+  assert.match(model.heatColor(1, 3), /--chart-up/);
+  assert.match(model.heatColor(-1, 3), /--chart-down/);
+  assert.notEqual(model.heatColor(1, 3), model.heatColor(2, 3));
+  assert.equal(model.heatColor(3, 3), model.heatColor(12, 3));
+  assert.equal(model.heatColor(15, 45), model.heatColor(1, 3));
 });
 
 test("the map grows with the number of stocks within readable bounds", () => {
@@ -174,9 +207,18 @@ test("proxy passes a valid payload through and turns anything else into 503", as
       },
     },
   );
-  const request = { signal: new AbortController().signal };
+  const asking = (query) => ({
+    signal: new AbortController().signal,
+    nextUrl: new URL(`https://kolvex.example/api/market/heatmap${query}`),
+  });
+  const request = asking("");
   assert.equal((await GET(request)).data, body);
-  assert.equal(url, "https://backend.example/api/v1/market/heatmap");
+  assert.equal(url, "https://backend.example/api/v1/market/heatmap?period=1d");
+  assert.equal((await GET(asking("?period=1y"))).status, 503, "one-day data is not a year's");
+  assert.equal(url, "https://backend.example/api/v1/market/heatmap?period=1y");
+  body = payload({ period: "1y", start_date: "2025-12-17" });
+  assert.equal((await GET(asking("?period=1y"))).data, body);
+  body = payload();
   ok = false;
   assert.equal((await GET(request)).status, 503);
   ok = true;

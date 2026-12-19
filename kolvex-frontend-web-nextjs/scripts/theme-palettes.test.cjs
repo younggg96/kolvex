@@ -115,6 +115,33 @@ for (const id of ids("dark")) {
   });
 }
 
+test("heatmap tiles use the chart direction colours and keep their text legible", () => {
+  assert.doesNotMatch(css, /--heat-(up|down):/, "the heatmap must not have its own hues");
+  const modes = {
+    light: { root: ":root", palette: (id) => `:root:not(.dark)[data-light-palette="${id}"]` },
+    dark: { root: ".dark", palette: (id) => `.dark[data-dark-palette="${id}"]` },
+  };
+  const fills = {
+    light: [
+      block(":root:not(.dark)[data-light-palette]")["market-up"],
+      block(":root")["market-down"],
+    ],
+    dark: [block(".dark")["chart-up"], block(".dark")["chart-down"]],
+  };
+  for (const [mode, { root, palette }] of Object.entries(modes)) {
+    const body = css.slice(css.indexOf(`${root} {`)).split("}")[0];
+    const strength = Number(body.match(/--heat-strength:\s*([\d.]+);/)[1]);
+    const { foreground, background } = block(root);
+    for (const id of ["green", ...ids(mode)]) {
+      const back = id === "green" ? background : block(palette(id)).background;
+      for (const fill of fills[mode]) {
+        const tile = fill.map((v, i) => v * strength + back[i] * (1 - strength));
+        legible(`${mode} ${id}`, foreground, tile, "heatmap tile text");
+      }
+    }
+  }
+});
+
 test("every palette has a swatch and both translations", () => {
   for (const mode of ["light", "dark"]) {
     for (const id of ["green", ...ids(mode)]) {

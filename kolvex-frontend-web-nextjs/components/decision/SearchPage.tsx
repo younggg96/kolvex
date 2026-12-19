@@ -31,6 +31,7 @@ import {
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import CreatorAvatar from "@/components/youtube/CreatorAvatar";
 import { useCachedResource } from "@/hooks/useCachedResource";
+import { useMarketStockSearch } from "@/hooks/useMarketStockSearch";
 import { useWatchlist } from "@/hooks/useWatchlist";
 import { validTicker } from "@/lib/decision";
 import { rankStockResults, type StockResult } from "@/lib/searchStocks";
@@ -59,7 +60,6 @@ import {
   personUpdatesHref,
   useCongressSearch,
   useLatestOptionsRun,
-  useMarketStockSearch,
   usePersonUpdates,
   useSuperinvestorManagers,
   type CongressTrade,

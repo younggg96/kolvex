@@ -1,17 +1,32 @@
 // The Web's lib/marketHeatmap.ts: contract, layout and labels are verbatim (AST-checked by
 // tests/market-heatmap.test.ts). Only the fetch and the colour output are native.
-import { signFor } from "./format";
+import { signedPercent, signFor } from "./format";
 import { apiRequest } from "./http";
 import type { Theme } from "./palette";
 import { treemap, type Rect } from "./treemap";
 
 const validTicker = (ticker: string) => /^[A-Z][A-Z0-9.-]{0,9}$/.test(ticker);
 
+/** Labels match the other market ranges (`MARKET_RANGES`). */
+export const HEATMAP_PERIODS = [
+  { key: "1d", en: "1D", zh: "1天" },
+  { key: "1w", en: "1W", zh: "1周" },
+  { key: "1m", en: "1M", zh: "1月" },
+  { key: "3m", en: "3M", zh: "3月" },
+  { key: "ytd", en: "YTD", zh: "YTD" },
+  { key: "1y", en: "1Y", zh: "1年" },
+] as const;
+export type HeatmapPeriod = (typeof HEATMAP_PERIODS)[number]["key"];
+
+/** The period in a link or query string; anything unknown is the one-day map. */
+export const heatmapPeriod = (value: unknown): HeatmapPeriod =>
+  HEATMAP_PERIODS.find(({ key }) => key === value)?.key ?? "1d";
+
 export interface HeatmapStock {
   symbol: string;
   name: string;
   price: number;
-  /** Null when the stock has no quote from the map's session (e.g. halted). */
+  /** Over the map's period. Null without a quote this session or a close at the period's start. */
   change_percent: number | null;
   market_cap: number;
 }
@@ -25,7 +40,10 @@ export interface HeatmapIndustry {
 }
 export interface MarketHeatmapData {
   source: "Yahoo Finance";
+  period: HeatmapPeriod;
   session_date: string;
+  /** The close most stocks are measured from; null for 1d, which uses the previous close. */
+  start_date: string | null;
   fetched_at: string;
   stale: boolean;
   partial: boolean;
@@ -33,6 +51,8 @@ export interface MarketHeatmapData {
 }
 
 const text = (value: unknown) => typeof value === "string" && value.length > 0;
+const isDate = (value: unknown) =>
+  typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
 const positive = (value: unknown) =>
   typeof value === "number" && Number.isFinite(value) && value > 0;
 
@@ -47,12 +67,18 @@ function isStock(stock: HeatmapStock) {
   );
 }
 
-export function isMarketHeatmap(value: unknown): value is MarketHeatmapData {
+/** `period` must be the one asked for: one period's moves never stand in for another's. */
+export function isMarketHeatmap(
+  value: unknown,
+  period: HeatmapPeriod,
+): value is MarketHeatmapData {
   if (!value || typeof value !== "object") return false;
   const data = value as MarketHeatmapData;
   return (
     data.source === "Yahoo Finance" &&
-    /^\d{4}-\d{2}-\d{2}$/.test(data.session_date) &&
+    data.period === period &&
+    isDate(data.session_date) &&
+    (period === "1d" ? data.start_date === null : isDate(data.start_date)) &&
     Number.isFinite(Date.parse(data.fetched_at)) &&
     typeof data.stale === "boolean" &&
     typeof data.partial === "boolean" &&
@@ -77,13 +103,14 @@ export function isMarketHeatmap(value: unknown): value is MarketHeatmapData {
 
 /** The app calls FastAPI directly; the Web reads the same data through /api/market/heatmap. */
 export async function fetchMarketHeatmap(
+  period: HeatmapPeriod,
   signal: AbortSignal,
 ): Promise<MarketHeatmapData> {
-  const data: unknown = await apiRequest("/market/heatmap", {
+  const data: unknown = await apiRequest(`/market/heatmap?period=${period}`, {
     signal,
     timeout: HEATMAP_TIMEOUT,
   });
-  if (!isMarketHeatmap(data))
+  if (!isMarketHeatmap(data, period))
     throw new Error("Invalid market heatmap response");
   return data;
 }
@@ -91,25 +118,36 @@ export async function fetchMarketHeatmap(
 /** A cold backend reads every industry first, so the first answer can take a while. */
 export const HEATMAP_TIMEOUT = 60_000;
 
-/** The move at which a tile reaches full colour. */
-export const HEAT_FULL_PERCENT = 3;
+/**
+ * The move at which a tile reaches full colour. Longer spans move further, so each step keeps
+ * roughly the strongest tenth of stocks at full colour. It follows the days covered, so YTD
+ * reads like a month in January and like a year in December.
+ */
+export function heatFullPercent({
+  start_date,
+  session_date,
+}: Pick<MarketHeatmapData, "start_date" | "session_date">): number {
+  if (start_date === null) return 3;
+  const days = (Date.parse(session_date) - Date.parse(start_date)) / 86_400_000;
+  return days <= 14 ? 9 : days <= 40 ? 15 : days <= 100 ? 30 : 45;
+}
 
 const withAlpha = (hex: string, alpha: number) =>
   `${hex}${Math.round(alpha * 255)
     .toString(16)
     .padStart(2, "0")}`;
 
-/** Tile fill: neutral without a move, then a stronger direction colour up to ±3%. */
+/** Tile fill: neutral without a move, then a stronger direction colour up to ±`full`%. */
 export function heatColor(
   change: number | null,
-  theme: Pick<Theme, "secondary" | "heatUp" | "heatDown" | "heatStrength">,
+  full: number,
+  theme: Pick<Theme, "secondary" | "chartUp" | "chartDown" | "heatStrength">,
 ): string {
   const sign = change === null ? "" : signFor(change, 2);
   if (change === null || !sign) return withAlpha(theme.secondary, 0.25);
-  const strength =
-    0.2 + 0.8 * Math.min(Math.abs(change) / HEAT_FULL_PERCENT, 1);
+  const strength = 0.2 + 0.8 * Math.min(Math.abs(change) / full, 1);
   return withAlpha(
-    sign === "+" ? theme.heatUp : theme.heatDown,
+    sign === "+" ? theme.chartUp : theme.chartDown,
     theme.heatStrength * strength,
   );
 }
@@ -129,8 +167,9 @@ export interface HeatmapBox extends Rect {
 
 const GAP = 2;
 const HEADER = 20;
-/** "+11.75%": the widest change a tile normally shows, in ems of tabular figures. */
-const CHANGE_EMS = 7 * 0.64;
+/** Width of a change in ems of tabular figures; at least "+11.75%", so sizes stay even. */
+const changeEms = (stock: HeatmapStock) =>
+  Math.max(7, signedPercent(stock.change_percent).length) * 0.64;
 const MIN_CHANGE_SIZE = 10;
 
 /** Width of a semibold ticker in ems; W and M are far wider than the other capitals. */
@@ -148,14 +187,18 @@ const inset = (rect: Rect, by: number): Rect => ({
   h: Math.max(0, rect.h - by * 2),
 });
 
-function labels(rect: Rect, symbol: string) {
+function labels(rect: Rect, stock: HeatmapStock) {
   const width = rect.w - 4;
   const size = Math.floor(
-    Math.min(24, width / tickerEms(symbol), (rect.h - 2) * 0.6),
+    Math.min(24, width / tickerEms(stock.symbol), (rect.h - 2) * 0.6),
   );
   if (size < 9) return { symbolSize: null, changeSize: null };
   const change = Math.floor(
-    Math.min(15, Math.max(MIN_CHANGE_SIZE, size * 0.75), width / CHANGE_EMS),
+    Math.min(
+      15,
+      Math.max(MIN_CHANGE_SIZE, size * 0.75),
+      width / changeEms(stock),
+    ),
   );
   const symbolSize = Math.min(size, Math.floor((rect.h - 6) / 1.2 - change));
   return change >= MIN_CHANGE_SIZE && symbolSize >= MIN_CHANGE_SIZE
@@ -194,7 +237,7 @@ export function heatmapLayout(
         header,
         tiles: treemap(stocks, body).map(({ stock, x, y, w, h }) => {
           const tile = inset({ x, y, w, h }, 0.5);
-          return { stock, ...tile, ...labels(tile, stock.symbol) };
+          return { stock, ...tile, ...labels(tile, stock) };
         }),
       };
     },

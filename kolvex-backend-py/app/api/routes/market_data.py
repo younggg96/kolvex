@@ -16,6 +16,7 @@ from app.api.dependencies.auth import get_current_user_id
 from app.core.supabase import get_supabase_service
 from app.schemas.market_heatmap import MarketHeatmapResponse
 from app.services.market_heatmap import HeatmapUnavailable, get_market_heatmap
+from app.services.market_heatmap_periods import HeatmapPeriod
 from app.services.market_performance import TooManySymbolsError, get_stock_performance
 from app.services.market_sparklines import TooManySymbolsError as SparklineTooManySymbols
 from app.services.market_sparklines import get_sparklines
@@ -477,9 +478,11 @@ def get_market_discovery():
     response_model=MarketHeatmapResponse,
     summary="美股热力图：按行业分组的大市值股票涨跌",
 )
-def get_heatmap():
+def get_heatmap(
+    period: HeatmapPeriod = Query("1d", description="涨跌幅区间：1d、1w、1m、3m、ytd、1y"),
+):
     try:
-        return get_market_heatmap()
+        return get_market_heatmap(period)
     except HeatmapUnavailable as error:
         raise HTTPException(status_code=503, detail="Market heatmap unavailable") from error
 

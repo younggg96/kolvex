@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ShareButton } from "@/components/share/ShareButton";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { useCopy } from "@/components/decision/shared";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { ListCard, listFeedStaticRowClass } from "@/components/ui/list-card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import StockBadge from "@/components/ui/stock-badge";
@@ -34,6 +35,50 @@ function UpdateImage({ src, alt }: { src: string; alt: string }) {
       className="max-h-64 w-auto max-w-full rounded-2xl object-contain sm:max-h-80"
       onError={() => setFailed(true)}
     />
+  );
+}
+
+/** Opening lines of the summary; the toggle only appears when the text is actually cut off. */
+function UpdateSummary({ text }: { text: string }) {
+  const c = useCopy();
+  const paragraph = useRef<HTMLParagraphElement>(null);
+  const [open, setOpen] = useState(false);
+  const [cut, setCut] = useState(false);
+
+  useEffect(() => {
+    const element = paragraph.current;
+    if (!element || open) return;
+    const observer = new ResizeObserver(() =>
+      setCut(element.scrollHeight > element.clientHeight + 1),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [open, text]);
+
+  return (
+    <div>
+      <p
+        ref={paragraph}
+        className={cn(
+          "whitespace-pre-line text-sm leading-6 text-muted-foreground",
+          !open && "line-clamp-4",
+        )}
+      >
+        {text}
+      </p>
+      {(cut || open) && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+          className="-mb-2 -ml-3 min-h-11"
+        >
+          {open ? c("Show less", "收起全文") : c("Read more", "展开全文")}
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -100,9 +145,9 @@ export function PersonUpdateTimeline({ items }: { items: PersonUpdate[] }) {
         {items.map((item) => (
           <li
             key={item.id}
-            className={cn(listFeedStaticRowClass, "py-3 first:pt-0 last:pb-0 sm:px-2")}
+            className={cn(listFeedStaticRowClass, "py-5 first:pt-1 last:pb-1 sm:px-2")}
           >
-            <article className="space-y-2">
+            <article className="space-y-3">
               <header className="flex min-w-0 items-center gap-2.5">
                 <PersonUpdateAvatar
                   label={item.person_cn}
@@ -128,16 +173,16 @@ export function PersonUpdateTimeline({ items }: { items: PersonUpdate[] }) {
                 />
               </header>
 
-              <div className="space-y-1">
-                <h2 className="text-base font-semibold leading-snug sm:text-lg">{item.title}</h2>
-                <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
-                  {item.summary}
-                </p>
+              <div className="space-y-1.5">
+                <h2 className="text-pretty text-base font-semibold leading-snug sm:text-lg">
+                  {item.title}
+                </h2>
+                <UpdateSummary text={item.summary} />
               </div>
               {item.image_url && item.image_alt && (
                 <UpdateImage key={item.image_url} src={item.image_url} alt={item.image_alt} />
               )}
-              <footer className="space-y-0.5">
+              <footer className="space-y-1">
                 {item.tickers.length > 0 && (
                   <ul
                     className="flex min-w-0 flex-wrap items-center gap-1.5"
@@ -150,36 +195,34 @@ export function PersonUpdateTimeline({ items }: { items: PersonUpdate[] }) {
                     ))}
                   </ul>
                 )}
-                <ul
-                  className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5"
-                  aria-label={c("Topics and source", "主题与原文")}
-                >
-                  {[...new Set(item.tags)].map((tag) => (
-                    <li key={`tag:${tag}`} className="min-w-0">
-                      <Badge
-                        variant="outline"
-                        size="sm"
-                        className="block max-w-full text-muted-foreground"
-                      >
-                        {tag}
-                      </Badge>
-                    </li>
-                  ))}
-                  <li className="min-w-0">
-                    <a
-                      href={item.source_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-sm text-xs font-medium underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                <div className="flex min-w-0 flex-col gap-x-6 sm:flex-row sm:items-center sm:justify-between">
+                  {item.tags.length > 0 && (
+                    <ul
+                      className="flex min-w-0 flex-wrap items-center gap-1.5 pt-2 sm:py-2"
+                      aria-label={c("Topics", "主题")}
                     >
-                      <span className="shrink-0">{c("Original source", "查看原文")}</span>
-                      <span className="min-w-0 truncate text-xs font-normal text-muted-foreground">
-                        {sourceHost(item.source_url)}
-                      </span>
-                      <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
-                    </a>
-                  </li>
-                </ul>
+                      {[...new Set(item.tags)].map((tag) => (
+                        <li key={tag} className="min-w-0">
+                          <span className="block max-w-full rounded-full bg-muted px-2 py-0.5 text-xs text-muted-on-tint">
+                            {tag}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <a
+                    href={item.source_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[44px] min-w-0 max-w-full items-center gap-1.5 self-start rounded-sm text-xs font-medium underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:ml-auto sm:max-w-[50%] sm:shrink-0 sm:self-center"
+                  >
+                    <span className="shrink-0">{c("Original source", "查看原文")}</span>
+                    <span className="min-w-0 truncate font-normal text-muted-foreground">
+                      {sourceHost(item.source_url)}
+                    </span>
+                    <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
+                  </a>
+                </div>
               </footer>
             </article>
           </li>

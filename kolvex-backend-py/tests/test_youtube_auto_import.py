@@ -276,6 +276,28 @@ class AppendVideoTests(unittest.TestCase):
         )
 
 
+class RecentRunsTests(unittest.TestCase):
+    def test_a_long_queue_hides_neither_the_running_run_nor_finished_ones(self):
+        def row(run_id, status, minute):
+            return {"id": run_id, "status": status, "created_at": f"2026-12-19T09:{minute:02}:00Z"}
+
+        queued = [row(f"q{i}", "queued", 10 + i) for i in range(20)]
+        # "a" finished between the two reads, so both return it.
+        active = [*reversed(queued), row("b", "running", 2), row("a", "running", 1)]
+        finished = [row("a", "succeeded", 1), row("old", "failed", 0)]
+        supabase = Mock()
+        query = supabase.table.return_value.select.return_value.in_
+        execute = query.return_value.order.return_value.limit.return_value.execute
+        execute.side_effect = [Mock(data=active), Mock(data=finished)]
+        runs = auto.YouTubeAutoImportStore(supabase).recent_runs()
+        self.assertEqual(query.call_args_list[0].args, ("status", ["queued", "running"]))
+        self.assertEqual(runs[0]["id"], "q19")
+        self.assertEqual(
+            [(run["id"], run["status"]) for run in runs[20:]],
+            [("b", "running"), ("a", "succeeded"), ("old", "failed")],
+        )
+
+
 class PublicationFallbackTests(unittest.TestCase):
     def correct(self, verified, known):
         from app.services import youtube_stock_opinions as opinions_module
@@ -401,6 +423,9 @@ class RouteTests(unittest.TestCase):
             self.store.worker.return_value = {"version": "3"}
             self.assertEqual(self.client.post(path, json=body).status_code, 200)
             self.assertFalse(self.store.create_run.call_args.kwargs["creator_target"]["follow"])
+            self.store.create_run.side_effect = auto.RunConflict()
+            self.assertEqual(self.client.post(path, json=body).json()["detail"], "creator_queued")
+            self.store.create_run.reset_mock(side_effect=True)
             opinions.creator_import_state.return_value = {
                 "ids": {VIDEO["video_id"]},
                 "follow": True,
@@ -408,7 +433,31 @@ class RouteTests(unittest.TestCase):
             self.assertEqual(
                 self.client.post(path, json=body).json()["detail"], "selection_changed"
             )
-            self.store.create_run.assert_called_once()
+            self.store.create_run.assert_not_called()
+
+    def test_claim_leaves_out_videos_imported_while_the_creator_was_queued(self):
+        other = {**VIDEO, "video_id": "12345678901"}
+        target = {**VIDEO, "existing": True, "follow": True, "videos": [VIDEO, other]}
+        self.store.claim = Mock(return_value={"id": "r", "creator_target": target})
+        opinions = Mock()
+        opinions.creator_import_state.return_value = {"ids": {VIDEO["video_id"]}, "follow": True}
+        self.client.app.dependency_overrides[routes.get_opinions] = lambda: opinions
+
+        def claim():
+            response = self.client.post(
+                "/youtube-auto-import/worker/claim",
+                json={"version": "3"},
+                headers={"X-Worker-Token": "secret-token"},
+            )
+            self.assertEqual(response.status_code, 200)
+            return response.json()["run"]
+
+        self.assertEqual(claim()["creator_target"]["videos"], [other])
+        opinions.creator_import_state.assert_called_once_with(VIDEO["channel_id"])
+        for run in ({"id": "r", "creator_target": None}, None):
+            self.store.claim.return_value = run
+            self.assertEqual(claim(), run)
+        opinions.creator_import_state.assert_called_once()
 
     def test_worker_requires_token(self):
         self.assertEqual(

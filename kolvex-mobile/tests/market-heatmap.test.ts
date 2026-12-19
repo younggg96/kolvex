@@ -73,21 +73,23 @@ test("tile colours carry the Web's token and opacity", () => {
     body.slice(0, body.indexOf("\n}\n") + 2).replace("export ", ""),
     { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
   ).outputText;
-  const webColor = new Function(
-    "signFor",
-    "HEAT_FULL_PERCENT",
-    `${code}; return heatColor;`,
-  )(signFor, 3) as (change: number | null) => string;
-  for (const theme of [palette.light, palette.dark])
+  const webColor = new Function("signFor", `${code}; return heatColor;`)(
+    signFor,
+  ) as (change: number | null, full: number) => string;
+  for (const [theme, full] of [
+    [palette.light, 3],
+    [palette.dark, 3],
+    [palette.dark, 45],
+  ] as const)
     for (const change of [null, 0, -0.001, 0.4, -1, 2.5, 3, -12]) {
-      const css = webColor(change);
+      const css = webColor(change, full);
       const [hex, alpha] = css.includes("--muted-foreground")
         ? [theme.secondary, 0.25]
         : [
-            css.includes("--heat-up") ? theme.heatUp : theme.heatDown,
+            css.includes("--chart-up") ? theme.chartUp : theme.chartDown,
             theme.heatStrength * Number(css.match(/\* ([\d.]+)\)/)![1]),
           ];
-      const color = heatColor(change, theme);
+      const color = heatColor(change, full, theme);
       assert.equal(color.slice(0, 7), hex, `${change}`);
       assert.ok(
         Math.abs(parseInt(color.slice(7), 16) / 255 - alpha) < 0.01,
@@ -119,15 +121,19 @@ const industry = (key: string, stocks: HeatmapStock[]): HeatmapIndustry => ({
 test("a missing move is valid data, a malformed quote is not", () => {
   const payload = (stocks: HeatmapStock[]) => ({
     source: "Yahoo Finance",
+    period: "1d",
     session_date: "2026-12-17",
+    start_date: null,
     fetched_at: "2026-12-17T21:00:00+00:00",
     stale: false,
     partial: false,
     industries: [industry("banks-diversified", stocks)],
   });
-  assert.equal(isMarketHeatmap(payload([stock("JPM", 8e11, null)])), true);
-  assert.equal(isMarketHeatmap(payload([stock("JPM", 0)])), false);
-  assert.equal(isMarketHeatmap(payload([])), false);
+  const jpm = payload([stock("JPM", 8e11, null)]);
+  assert.equal(isMarketHeatmap(jpm, "1d"), true);
+  assert.equal(isMarketHeatmap(jpm, "1y"), false, "another period's moves");
+  assert.equal(isMarketHeatmap(payload([stock("JPM", 0)]), "1d"), false);
+  assert.equal(isMarketHeatmap(payload([]), "1d"), false);
 });
 
 test("a phone-width map keeps 900 stocks inside their industries", () => {
@@ -162,6 +168,12 @@ test("Web heatmap links open the same view", () => {
       "/heatmap/semiconductors",
     ],
     ["/dashboard?tab=heatmap&industry=../admin", "/heatmap"],
+    ["/dashboard?tab=heatmap&period=ytd", "/heatmap?period=ytd"],
+    [
+      "/dashboard?tab=heatmap&industry=semiconductors&period=1m",
+      "/heatmap/semiconductors?period=1m",
+    ],
+    ["/dashboard?tab=heatmap&period=5y", "/heatmap"],
     ["/dashboard", "/"],
     ["/dashboard?tab=calendar", "/"],
   ])

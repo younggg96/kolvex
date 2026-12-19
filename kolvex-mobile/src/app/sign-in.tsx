@@ -12,7 +12,7 @@ import { SymbolView } from "expo-symbols";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { isMac, useDesktop, useWindowControlsInset } from "../lib/layout";
-import { supabase } from "../lib/supabase";
+import { sessionPersists, supabase } from "../lib/supabase";
 import { authConfigured } from "../lib/config";
 import { oauth } from "../lib/authFlow";
 import { useMutation } from "../lib/useMutation";
@@ -76,10 +76,14 @@ export default function SignIn() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
+  const [persists, setPersists] = useState(true);
   const lock = useRef(false);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
+    void sessionPersists().then((value) => {
+      if (alive.current) setPersists(value);
+    });
     return () => {
       alive.current = false;
     };
@@ -350,6 +354,11 @@ export default function SignIn() {
               使用 Google 继续
             </Button>
             <MutationStatus {...oauthAction} />
+            {!persists && (
+              <Copy size={12} muted>
+                此版本无法使用 Mac 钥匙串，退出应用后需要重新登录。
+              </Copy>
+            )}
           </Glass>
         )}
       </ScrollView>

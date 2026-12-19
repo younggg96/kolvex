@@ -1,4 +1,5 @@
 // Website URLs and Kolvex links resolve to the native screen for the same content.
+import { heatmapPeriod } from "./marketHeatmap";
 import { portfolioEnabled } from "./productFeatures";
 const encoded = encodeURIComponent;
 const SYMBOL = /^[A-Za-z0-9^][A-Za-z0-9.^=\-]{0,19}$/;
@@ -61,9 +62,12 @@ export function nativePathFor(input: string): string {
     case undefined: {
       if (query.get("tab") !== "heatmap") return "/";
       const industry = query.get("industry");
-      return industry && /^[a-z0-9-]+$/.test(industry)
-        ? `/heatmap/${industry}`
-        : "/heatmap";
+      const period = heatmapPeriod(query.get("period"));
+      const path =
+        industry && /^[a-z0-9-]+$/.test(industry)
+          ? `/heatmap/${industry}`
+          : "/heatmap";
+      return period === "1d" ? path : `${path}?period=${period}`;
     }
     case "market":
       return c ? stock(c) : "/";

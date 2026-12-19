@@ -56,6 +56,10 @@ Mac 版是同一份代码通过 Mac Catalyst 编出来的 macOS 应用，不单�
   它还会在 `pod install` 之后修好 React Native 预编译的 `React`、`ReactNativeDependencies` 的 Catalyst 版本：这两个包解压时丢了符号链接，结构不是合法的 macOS framework，用团队证书签名会报 “bundle format is ambiguous”。
 - `patches/react-native-reanimated+*.patch`：Reanimated 在 Catalyst 下会同时引入 AppKit，和 React 的 `Rect` / `Point` 冲突；`npm install` 时由 `patch-package` 自动打补丁。升级 Reanimated 后要检查补丁是否还能打上。
 
+App 图标：iPhone、iPad 和 Mac 共用 `app.json` 的 `ios.icon`（`assets/brand/kolvex-app-icon.png`，与 Web 的 `public/brand/kolvex-app-icon.png` 是同一张图，Web 换图时一起换）。Android 仍用 `assets/icon.png`。
+
+注意：`expo prebuild` 会先清空整个 `ios/`（包括 `Pods` 和 `ios/` 下的编译产物）再重新生成。
+
 本地运行（Apple 芯片或 Intel Mac 都可以）：
 
 ```sh
@@ -63,7 +67,7 @@ npx expo prebuild -p ios
 open ios/Kolvex.xcworkspace   # 运行目标选 “My Mac (Mac Catalyst)”，Signing 里选你的团队
 ```
 
-必须用开发团队签名运行，不能用临时（ad-hoc）签名：没有团队签名就没有钥匙串权限，登录时 SecureStore 会报 “A required entitlement isn't present”。
+尽量用开发团队签名运行。临时（ad-hoc）签名的包没有钥匙串权限，SecureStore 会报 “A required entitlement isn't present”。这时仍可登录，但会话只留在内存里，退出应用后要重新登录，登录页会说明（`createFallbackVault`，仅 Mac；iPhone、iPad 和 Android 写入失败仍然报错）。官网下载的 DMG 目前就是这种签名。
 
 也可以在 Apple 芯片 Mac 上选 “My Mac (Designed for iPad)” 直接跑 iOS 版。正式分发 Catalyst 版要在开发者账号里配置 Mac 的签名（上 Mac App Store，或者用 Developer ID 签名、公证后发 .dmg）。
 

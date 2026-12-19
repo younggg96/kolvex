@@ -90,7 +90,7 @@ export default function StrengthChart({
         onKeyDown={handleKey}
         onBlur={() => select(null)}
         className={cn(
-          "relative cursor-crosshair touch-pan-y select-none rounded-2xl bg-background focus-visible:outline-none ",
+          "relative cursor-crosshair touch-pan-y select-none focus-visible:outline-none",
           compact ? "h-[6rem]" : "h-[9.375rem] sm:h-[11.875rem]",
         )}
       >

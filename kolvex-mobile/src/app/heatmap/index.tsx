@@ -7,7 +7,7 @@ import { Page } from "../../components/UI";
 
 /** The Web's Heatmap tab: every industry, opened from Search's preview. */
 export default function Heatmap() {
-  const resource = useMarketHeatmap();
+  const { resource, period } = useMarketHeatmap();
   return (
     <Page
       title="市场热力图"
@@ -15,7 +15,7 @@ export default function Heatmap() {
       onRefresh={resource.refresh}
       refreshing={resource.loading && !!resource.data}
     >
-      <FullHeatmap resource={resource} />
+      <FullHeatmap resource={resource} period={period} />
     </Page>
   );
 }

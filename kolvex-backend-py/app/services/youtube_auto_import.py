@@ -96,7 +96,7 @@ class AnalysisError(Exception):
 
 
 class RunConflict(Exception):
-    """Another run is already queued or running."""
+    """An ordinary run, or a run for the same creator, is already queued or running."""
 
 
 def _now() -> datetime:
@@ -256,14 +256,25 @@ class YouTubeAutoImportStore:
 
     # ---------- reads ----------
     def recent_runs(self, limit: int = 10) -> List[Dict[str, Any]]:
-        result = (
-            self.supabase.table(RUNS)
-            .select("*")
-            .order("created_at", desc=True)
-            .limit(limit)
-            .execute()
-        )
-        return result.data or []
+        """Every queued or running run plus the latest finished ones, newest first."""
+
+        def read(statuses: List[str], count: int) -> List[Dict[str, Any]]:
+            return (
+                self.supabase.table(RUNS)
+                .select("*")
+                .in_("status", statuses)
+                .order("created_at", desc=True)
+                .limit(count)
+                .execute()
+            ).data or []
+
+        # A batch of creators can queue more runs than the limit; the running one is the oldest.
+        # Active runs are read first: one finishing in between shows up twice, never not at all.
+        active = read(["queued", "running"], 200)
+        finished = read(["succeeded", "partial", "failed"], limit)
+        done = {run["id"] for run in finished}
+        runs = [run for run in active if run["id"] not in done] + finished
+        return sorted(runs, key=lambda run: run["created_at"], reverse=True)
 
     def get_run(self, run_id: str) -> Optional[Dict[str, Any]]:
         result = self.supabase.table(RUNS).select("*").eq("id", run_id).limit(1).execute()
@@ -357,7 +368,7 @@ class YouTubeAutoImportStore:
             try:
                 self.create_run("schedule", scheduled_for=due[0], schedule_slot=due[1])
             except RunConflict:
-                pass  # This slot already has its run, or another run is queued or running.
+                pass  # This slot already has its run, or an ordinary run is queued or running.
         queued = self._first_with_status("queued")
         if not queued or (queued.get("creator_target") and not supports_target(version)):
             return None

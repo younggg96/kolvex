@@ -1683,7 +1683,7 @@ export function PriceGraphPlot({
       onDoubleClick={onDoubleClick}
       onKeyDown={onKeyDown}
       className={cn(
-        "relative select-none overflow-hidden rounded-2xl bg-background focus-visible:outline-none",
+        "relative select-none overflow-hidden rounded-2xl focus-visible:outline-none",
         heightClass,
         advanced ? "touch-none cursor-crosshair" : "touch-pan-y",
         dragging && "cursor-grabbing",

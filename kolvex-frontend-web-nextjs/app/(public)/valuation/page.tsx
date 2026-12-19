@@ -7,11 +7,11 @@ export function generateMetadata({ params }: Props) {
     params.english ? "/en/valuation" : "/valuation",
     [
       "免费美股估值计算器 · PE 与 PEG | Kolvex",
-      "输入每股收益和目标市盈率，或通过 PEG 与盈利增长率估算每股价值。无需登录。",
+      "选一只美股，自动带出每股收益和现价，查看不同市盈率或 PEG 对应的每股价值。无需登录。",
     ],
     [
       "Free stock valuation calculator · P/E and PEG | Kolvex",
-      "Estimate value per share with trailing earnings, a target P/E or a PEG ratio and growth rate. No login required.",
+      "Pick a US stock to load its earnings and price, then see value per share at different P/E or PEG ratios. No login required.",
     ],
   );
 }
@@ -22,8 +22,8 @@ export default function Valuation(_props: Props) {
         title={<ReadingText zh="免费美股估值计算器" en="Free stock valuation calculator" />}
       >
         <ReadingText
-          zh="用过去 12 个月每股收益和你设定的倍数估算每股价值。输入只在当前浏览器中计算，无需登录。"
-          en="Estimate value per share from trailing 12-month earnings and your assumptions. Calculations stay in this browser. No sign-in required."
+          zh="选一只股票，看看不同市盈率下每股值多少、比现价高还是低。"
+          en="Pick a stock to see what a share is worth at different P/E ratios, and how that compares with today's price."
         />
       </ReadingHeading>
       <FreeValuation />

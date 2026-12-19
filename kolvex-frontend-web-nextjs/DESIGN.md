@@ -689,11 +689,12 @@ chart itself is the result.
 
 ## Chart controls and result reading
 
-The K-line chart surface (`ChartView`, embedded and fullscreen) uses the opaque
-theme background token in light and dark modes. The main K-line plot indicates
-keyboard focus with the shared focus background. Recharts line, area, bar and
-donut charts have no background of their own: they sit directly on the card or
-page surface around them. Sparklines in rows and market cards are transparent
+No chart paints a background of its own. The K-line plot and its oscillator panes
+(`PriceGraph`, `OscillatorPane`), the opinion trend (`StrengthChart`) and Recharts
+line, area, bar and donut charts all sit directly on the card or page surface
+around them. Only the fullscreen chart container is opaque, using the theme
+background token. The main K-line plot indicates keyboard focus with the shared
+focus background. Sparklines in rows and market cards are transparent
 too, so the enclosing surface shows through on hover and keyboard focus.
 
 `ChartView` places the primary AI analysis and secondary AI drawings actions
@@ -967,6 +968,13 @@ reveal button. Rendering starts at 40 rows and expands explicitly; only displaye
 rows are translated. The source remains documented in `../docs/news-feed.md`.
 
 
+### Public valuation calculator
+
+`/valuation` starts with one action: pick a stock. Method and earnings fields appear only after that,
+already filled in. The result is a single table (multiple, value per share, gap to today's price) with
+today's multiple slotted in by size and marked in words, and the reader's own multiple as the last row.
+Gaps carry a sign as well as colour. Definitions of P/E, PEG and earnings per share stay in InfoTips.
+
 ## Public landing page
 
 The public `/` surface uses `components/pages/HomePageClient.tsx` and the
@@ -1151,9 +1159,11 @@ selected chart range is shared across overview and trends while switching tabs.
 Each tab loads only its own quotes/context; visiting overview does not request
 all market instrument quotes.
 The Heatmap tab (`tab=heatmap`) fills industry groups with stock tiles sized by the square
-root of market cap. Tiles use the muted `--heat-up` / `--heat-down` hues at an opacity scaled by
+root of market cap. Tiles use the shared `--chart-up` / `--chart-down` colours at an opacity scaled by
 `--heat-strength`, over an opaque page-colour backing, so foreground text stays readable in both themes; a tile drops its
-change, then its ticker, before any text is clipped. See `docs/market-heatmap.md`.
+change, then its ticker, before any text is clipped. A segmented control picks the change period
+(1D, 1W, 1M, 3M, YTD, 1Y); the full-colour move widens with the days covered, and the legend always
+shows the current scale. On phones the control takes its own row. See `docs/market-heatmap.md`.
 `/dashboard?tab=macro` restores the selected tab on refresh; other query parameters
 are preserved. Each panel mounts its own data
 requests and Ask Kolvex context, so macro figures do not mix with intraday quotes.
@@ -1889,8 +1899,11 @@ More menu) at `/dashboard/person-updates`. It shares the timeline with public
 person's circular avatar, localized name and impact badge. The PT timestamp
 sits beneath the name and opens a shared Popover with the full dates in PT, ET
 and Beijing time. The title and summary sit together above the optional
-full-aspect event image. Linked StockBadge pills wrap in their own row. Topics, the source link and
-its hostname share the following row. A Federal Reserve official uses a
+full-aspect event image. The summary shows four lines; a Read more / Show less
+button appears only when text is cut off. Linked StockBadge pills wrap in their
+own row. Topics are neutral muted pills, so they never read as the outlined
+impact badge. The source link and its hostname sit at the end of the topic row,
+and on their own line below it on phones. A Federal Reserve official uses a
 plain FED wordmark in the timeline, preview and avatar rail. A missing or failed
 avatar uses the first character of the name. Missing or failed event images
 leave the remaining row intact. The horizontal avatar rail offers an All

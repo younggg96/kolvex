@@ -3,6 +3,46 @@ type Vault = {
   setItemAsync: (key: string, value: string) => Promise<void>;
   deleteItemAsync: (key: string) => Promise<void>;
 };
+/**
+ * Keeps the session in memory when this build has no keychain. A Mac app without a team
+ * signature (the ad-hoc signed download) has no keychain entitlement, so every write fails
+ * and nobody could sign in. The first use tries one write and settles it for the whole
+ * launch; tokens never go to a plain file instead.
+ */
+export function createFallbackVault(vault: Vault) {
+  const items = new Map<string, string>();
+  const memory: Vault = {
+    getItemAsync: async (key) => items.get(key) ?? null,
+    setItemAsync: async (key, value) => {
+      items.set(key, value);
+    },
+    deleteItemAsync: async (key) => {
+      items.delete(key);
+    },
+  };
+  let probe: Promise<boolean> | undefined;
+  /** Whether a session survives quitting the app. */
+  const persists = () =>
+    (probe ??= (async () => {
+      try {
+        await vault.setItemAsync("kolvex.probe", "1");
+      } catch {
+        return false;
+      }
+      await vault.deleteItemAsync("kolvex.probe").catch(() => {});
+      return true;
+    })());
+  const pick = async () => ((await persists()) ? vault : memory);
+  return {
+    persists,
+    vault: {
+      getItemAsync: async (key) => (await pick()).getItemAsync(key),
+      setItemAsync: async (key, value) =>
+        (await pick()).setItemAsync(key, value),
+      deleteItemAsync: async (key) => (await pick()).deleteItemAsync(key),
+    } satisfies Vault,
+  };
+}
 type Manifest = { generation: string; count: number };
 function manifest(raw: string | null): Manifest | null {
   if (!raw) return null;
