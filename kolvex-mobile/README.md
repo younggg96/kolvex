@@ -69,6 +69,14 @@ open ios/Kolvex.xcworkspace   # 运行目标选 “My Mac (Mac Catalyst)”，Si
 
 尽量用开发团队签名运行。临时（ad-hoc）签名的包没有钥匙串权限，SecureStore 会报 “A required entitlement isn't present”。这时仍可登录，但会话只留在内存里，退出应用后要重新登录，登录页会说明（`createFallbackVault`，仅 Mac；iPhone、iPad 和 Android 写入失败仍然报错）。官网下载的 DMG 目前就是这种签名。
 
+给官网打包（Apple 芯片，临时签名）：先改 `app.json` 的版本号，再运行下面的脚本，最后把首页下载链接（`LandingHero.tsx`）和 [public-reading.md](../docs/public-reading.md) 里的文件名换成新版本。
+
+```sh
+scripts/build-mac-dmg.sh
+```
+
+脚本会连正式后端，不用 `.env` 里的开发地址；打出来的包如果仍指向本机，会直接报错。它还会修好 Release 编译时被还原的 React framework 目录，否则无法签名。
+
 也可以在 Apple 芯片 Mac 上选 “My Mac (Designed for iPad)” 直接跑 iOS 版。正式分发 Catalyst 版要在开发者账号里配置 Mac 的签名（上 Mac App Store，或者用 Developer ID 签名、公证后发 .dmg）。
 
 Web 是 React Native Web 预览，不展示原生玻璃。原生会话通过 SecureStore 分块加密存储；Web 预览仅保留内存会话，刷新后重新登录。

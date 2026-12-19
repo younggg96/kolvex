@@ -15,15 +15,11 @@ import { useResource } from "../lib/useResource";
 import { useTheme } from "../lib/theme";
 import { useAuth } from "../state/Auth";
 import { ADMIN, ITEMS, OPINION_SOURCES, type Item } from "../lib/menuItems";
+import { KolvexWordmark } from "./KolvexWordmark";
 import { PlatformIcon } from "./PlatformIcon";
 import { Copy } from "./UI";
 
-const WORDMARK = {
-  light: require("../../assets/brand/kolvex-wordmark-light.png"),
-  dark: require("../../assets/brand/kolvex-wordmark-dark.png"),
-  aspect: 480 / 125,
-  icon: require("../../assets/brand/kolvex-icon-small.png"),
-};
+const ICON = require("../../assets/brand/kolvex-icon-small.png");
 
 /** Pages the Web's navItems.ts marks with a Beta tag. */
 const BETA = new Set<string>(["/market-risk", "/trade-os"]);
@@ -255,22 +251,16 @@ export function DesktopSidebar({
             onPress={() => go(pathname, "/")}
             style={{ paddingVertical: 4, paddingHorizontal: 4 }}
           >
-            <Image
-              source={
-                collapsed
-                  ? WORDMARK.icon
-                  : t.dark
-                    ? WORDMARK.dark
-                    : WORDMARK.light
-              }
-              style={{
-                height: collapsed ? 28 : 18,
-                width: collapsed ? 28 : 18 * WORDMARK.aspect,
-                borderRadius: collapsed ? 6 : 0,
-              }}
-              resizeMode="contain"
-              accessibilityElementsHidden
-            />
+            {collapsed ? (
+              <Image
+                source={ICON}
+                style={{ height: 28, width: 28, borderRadius: 6 }}
+                resizeMode="contain"
+                accessibilityElementsHidden
+              />
+            ) : (
+              <KolvexWordmark height={18} />
+            )}
           </Pressable>
           <Pressable
             accessibilityRole="button"

@@ -10,7 +10,6 @@ import {
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Path } from "react-native-svg";
 import { isMac, useDesktop, useWindowControlsInset } from "../lib/layout";
 import { sessionPersists, supabase } from "../lib/supabase";
 import { authConfigured } from "../lib/config";
@@ -21,22 +20,11 @@ import { credentialsError } from "../lib/links";
 import { useText } from "../lib/i18n";
 import { Button, Copy, Empty, Failure, Glass } from "../components/UI";
 import { Field, Filters } from "../components/Content";
+import { KolvexWordmark } from "../components/KolvexWordmark";
 import { useReduceMotion } from "../lib/useReduceMotion";
 import WaylumeLight from "../components/dom/WaylumeLight";
 import { useTheme } from "../lib/theme";
 import { PlainEdgesView } from "../../modules/kolvex-desktop";
-
-/** The Web's candlestick mark (public/logo.svg). */
-function Logo() {
-  return (
-    <Svg width={30} height={30} viewBox="0 -960 960 960">
-      <Path
-        fill="#53d22d"
-        d="M280-160v-90h-80v-460h80v-90h60v90h80v460h-80v90h-60Zm-20-150h100v-340H260v340Zm360 150v-210h-80v-260h80v-170h60v170h80v260h-80v210h-60Zm-20-270h100v-140H600v140Zm-290-50Zm340-20Z"
-      />
-    </Svg>
-  );
-}
 
 // Two stills of the Waylume light, so it fills the window edge to edge in either shape:
 // cropping the portrait one to a wide window would blow the light up into a blurry band.
@@ -193,19 +181,17 @@ export default function SignIn() {
         }}
       >
         <View
+          accessible
           accessibilityRole="header"
+          accessibilityLabel="Kolvex"
           style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 8,
+            height: 30,
+            justifyContent: "center",
             // Beside an iPad window's close / minimise / zoom buttons, not under them.
             marginLeft: Math.max(0, controls - side),
           }}
         >
-          <Logo />
-          <Copy size={22} bold localize={false}>
-            Kolvex
-          </Copy>
+          <KolvexWordmark />
         </View>
         {!authConfigured ? (
           <Empty

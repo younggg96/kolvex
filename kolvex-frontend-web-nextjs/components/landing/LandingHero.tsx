@@ -160,7 +160,7 @@ export default function LandingHero() {
           </div>
           <div className="mt-4 text-center">
             <a
-              href="/downloads/Kolvex-0.4.0-arm64.dmg"
+              href="/downloads/Kolvex-0.4.1-arm64.dmg"
               download
               aria-describedby="mac-requirements"
               className="inline-flex min-h-11 items-center gap-2 text-sm font-medium hover:underline underline-offset-4"

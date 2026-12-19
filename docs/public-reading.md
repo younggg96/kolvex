@@ -1,6 +1,6 @@
 # Public reading and search discovery
 
-The bilingual homepage links directly to `/downloads/Kolvex-0.4.0-arm64.dmg`.
+The bilingual homepage links directly to `/downloads/Kolvex-0.4.1-arm64.dmg`.
 Serve the Apple silicon Catalyst beta from `public/downloads/` without a session
 or PWA precaching. Keep the notarization warning until the build is notarized.
 Update the versioned filename and homepage link together when replacing it.
