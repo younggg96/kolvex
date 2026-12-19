@@ -112,7 +112,13 @@ export function MarketPageSkeleton({ noTransition = false }: { noTransition?: bo
                 <section key={i}>
                   <div className="mb-3 flex min-h-14 items-center gap-2">
                     <Skeleton className="h-6 w-24 rounded-md" />
-                    <Skeleton className="ml-auto h-11 w-11 rounded-full" />
+                    {/* Fear & Greed links out with a round ↗ button; the cards below use a text link. */}
+                    <Skeleton
+                      className={cn(
+                        "ml-auto",
+                        i === 0 ? "h-11 w-11 rounded-full" : "h-3 w-12 rounded-md",
+                      )}
+                    />
                   </div>
                   {ends === 2 ? (
                     <div className="rounded-3xl border border-foreground/10 glass-card bg-card-glass p-3">

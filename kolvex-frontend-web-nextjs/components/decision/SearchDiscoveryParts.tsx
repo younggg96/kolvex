@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { ContentLoading } from "@/components/ui/content-loading";
+import { HeaderLink } from "@/components/ui/header-link";
 import { ListEmptyState } from "@/components/ui/list-card";
 import { cn } from "@/lib/utils";
 import { useCopy } from "./shared";
@@ -12,13 +12,9 @@ import { useCopy } from "./shared";
 function ViewAll({ href, label }: { href: string; label: string }) {
   const c = useCopy();
   return (
-    <Link
-      href={href}
-      aria-label={label}
-      className="group flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2 text-xs text-muted-foreground transition-colors hover:text-foreground active:bg-foreground/[0.1] motion-reduce:transition-none"
-    >
+    <HeaderLink href={href} label={label}>
       {c("View all", "查看全部")}
-    </Link>
+    </HeaderLink>
   );
 }
 

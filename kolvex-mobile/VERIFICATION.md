@@ -5,7 +5,7 @@
 - Dropped the ↗ icon from every "View all" in Search and the repeated link at the foot of the trending card, as on the Web. On wide windows the creators card is one column and matches the height of the stocks card.
 - Isolated Catalyst debug copy (about 1894 × 1200 points) and an iPhone 17 Pro simulator, with a fixture session and public GET requests to the local FastAPI server. Checked loading and loaded states, switching to Reddit and X, and that "View all" opens the Reddit ranking (Mac) and the X creators (iPhone). Dark theme on both, light theme on Mac.
 - Not checked: the signed-in sections, English, a Mac window between 960 and 1272pt, iPad, Android, VoiceOver.
-- The same change for links that stay inside the app: Market card headings (now "View all" / "View details"), chat suggestions, the workspace list and a stock's opinion rows. Links to other websites keep ↗. VERIFYNOTE
+- The same change for links that stay inside the app: Market card headings (now "View all" / "View details"), chat suggestions, the workspace list and a stock's opinion rows. Links to other websites keep ↗. Looked at Market on Mac and iPhone, chat suggestions on Mac and TTD's opinions on iPhone, dark theme, and opened the KOL details link. The workspace rows need a signed-in account and were not seen.
 
 ## Moving sign-in light on Mac — 2026-12-18
 

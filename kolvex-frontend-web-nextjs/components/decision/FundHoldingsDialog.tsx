@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import CompanyLogo from "@/components/ui/company-logo";
@@ -233,10 +233,9 @@ export default function FundHoldingsDialog({
           )}
         </div>
 
-        <Button asChild variant="outline" className="shrink-0 gap-1.5 rounded-full">
+        <Button asChild variant="outline" className="shrink-0 rounded-full">
           <Link href={marketStockHref(instrument.symbol)}>
             {c(`Open ${instrument.symbol} quote`, `查看 ${instrument.symbol} 行情`)}
-            <ArrowUpRight className="h-4 w-4" aria-hidden />
           </Link>
         </Button>
       </DialogContent>

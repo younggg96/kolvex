@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { MessageCircle, Briefcase, Youtube, ArrowUpRight } from "lucide-react";
+import { MessageCircle, Briefcase, Youtube } from "lucide-react";
 import Link from "next/link";
 import { ChatInput, MODEL_CONFIGS } from "./ChatInput";
 import { isModelUsable } from "@/lib/aiModels";
@@ -140,15 +140,11 @@ export function ChatWelcome({
   if (dock) {
     // Compact rows on the page ground so the composer below stays the only glass.
     const rowClass =
-      "group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[0.875rem] text-foreground/80 transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:bg-foreground/[0.06] focus-visible:text-foreground focus-visible:outline-none active:bg-foreground/[0.1] disabled:cursor-not-allowed disabled:opacity-50";
+      "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[0.875rem] text-foreground/80 transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:bg-foreground/[0.06] focus-visible:text-foreground focus-visible:outline-none active:bg-foreground/[0.1] disabled:cursor-not-allowed disabled:opacity-50";
     const rowContent = (text: string) => (
       <>
         <MessageCircle className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
         <span className="min-w-0 flex-1">{text}</span>
-        <ArrowUpRight
-          className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-          aria-hidden
-        />
       </>
     );
 
@@ -182,7 +178,7 @@ export function ChatWelcome({
               <Link
                 key={item.href}
                 href={item.href}
-                className="group flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-[0.8125rem] text-muted-foreground transition-colors duration-150 hover:border-foreground/25 hover:text-foreground focus-visible:outline-none"
+                className="flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-[0.8125rem] text-muted-foreground transition-colors duration-150 hover:border-foreground/25 hover:text-foreground focus-visible:outline-none"
               >
                 <item.icon className="h-3.5 w-3.5" aria-hidden />
                 {item.label}
@@ -231,14 +227,10 @@ export function ChatWelcome({
                 type="button"
                 onClick={() => handleSuggestionClick(suggestion)}
                 disabled={isBlocked || isLoading}
-                className="group flex w-full items-center gap-3 py-3.5 text-left text-[0.9375rem] text-foreground/85 transition-colors duration-150 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none"
+                className="flex w-full items-center gap-3 py-3.5 text-left text-[0.9375rem] text-foreground/85 transition-colors duration-150 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none"
               >
                 <MessageCircle className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                 <span className="min-w-0 flex-1">{suggestion.text}</span>
-                <ArrowUpRight
-                  className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-                  aria-hidden
-                />
               </button>
             </li>
           ))}
@@ -246,14 +238,10 @@ export function ChatWelcome({
             <li key={item.href}>
               <Link
                 href={item.href}
-                className="group flex min-w-0 items-center gap-3 py-3.5 text-[0.9375rem] text-foreground/85 transition-colors hover:text-foreground focus-visible:outline-none"
+                className="flex min-w-0 items-center gap-3 py-3.5 text-[0.9375rem] text-foreground/85 transition-colors hover:text-foreground focus-visible:outline-none"
               >
                 <item.icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                 <span className="flex-1">{item.label}</span>
-                <ArrowUpRight
-                  className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-                  aria-hidden
-                />
               </Link>
             </li>
           ))}

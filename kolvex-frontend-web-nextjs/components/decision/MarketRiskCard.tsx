@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HeaderLink } from "@/components/ui/header-link";
 import { Card } from "@/components/ui/card";
 import { ContentLoading } from "@/components/ui/content-loading";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -43,17 +42,13 @@ export default function MarketRiskCard() {
         <h2 id="market-risk-card-title" className="text-lg font-semibold">
           {c("Market risk", "市场风险指标")}
         </h2>
-        <div className="ml-auto flex items-center">
-          <Button asChild variant="outline" size="icon" className="h-11 w-11">
-            <Link
-              href="/dashboard/market-risk"
-              aria-label={c("Open market risk", "查看市场风险")}
-              title={c("Open market risk", "查看市场风险")}
-            >
-              <ArrowUpRight className="h-4 w-4" aria-hidden />
-            </Link>
-          </Button>
-        </div>
+        <HeaderLink
+          href="/dashboard/market-risk"
+          label={c("View details: market risk", "查看详情：市场风险")}
+          className="-mr-2 ml-auto"
+        >
+          {c("View details", "查看详情")}
+        </HeaderLink>
       </header>
       <Card className="p-4">
         {loading && !data ? (

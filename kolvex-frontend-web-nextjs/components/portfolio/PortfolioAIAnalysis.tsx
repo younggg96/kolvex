@@ -19,7 +19,6 @@ import {
   MinusCircle,
   Info,
   History,
-  ArrowUpRight,
 } from "lucide-react";
 import { AiModelSelect, aiModelName, useAiModelChoice } from "@/components/ai/AiModelSelect";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -255,10 +254,9 @@ function StockAnalysisItem({ stock, t }: { stock: StockAnalysis; t: TFunction })
             {/* The accordion trigger is a button, so the quote page gets its own link. */}
             <Link
               href={marketStockHref(stock.symbol)}
-              className="inline-flex min-h-11 items-center gap-1 rounded-full font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+              className="inline-flex min-h-11 items-center rounded-full font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
             >
               {t("redditOpinions.openStock", { ticker: stock.symbol })}
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
         </div>

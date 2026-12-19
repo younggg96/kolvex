@@ -5,7 +5,7 @@ import { loadMarketSeries, marketSeriesKey } from "@/lib/marketSeries";
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowUpRight, LayoutGrid, LineChart, List } from "lucide-react";
+import { LayoutGrid, LineChart, List } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useVisiblePolling } from "@/hooks/useVisiblePolling";
 import DashboardLayout from "@/components/layout/DashboardLayout";
@@ -13,6 +13,7 @@ import CompanyLogo from "@/components/ui/company-logo";
 import { ListCard, ListRow, ListRows } from "@/components/ui/list-card";
 import OpinionStrength from "@/components/youtube/OpinionStrength";
 import { Button } from "@/components/ui/button";
+import { HeaderLink } from "@/components/ui/header-link";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -822,17 +823,13 @@ function MarketOverview({
             <h2 id="market-creator-updates-title" className="text-lg font-semibold">
               {c("Creator updates", "博主新动态")}
             </h2>
-            <div className="ml-auto flex items-center">
-              <Button asChild variant="outline" size="icon" className="h-11 w-11">
-                <Link
-                  href="/dashboard/youtube-opinions"
-                  aria-label={c("Open all creator opinions", "查看全部观点")}
-                  title={c("Open all opinions", "查看全部观点")}
-                >
-                  <ArrowUpRight className="h-4 w-4" aria-hidden />
-                </Link>
-              </Button>
-            </div>
+            <HeaderLink
+              href="/dashboard/youtube-opinions"
+              label={c("View all creator opinions", "查看全部观点")}
+              className="-mr-2 ml-auto"
+            >
+              {c("View all", "查看全部")}
+            </HeaderLink>
           </header>
           <ListCard aria-busy={catalogue.loading && !catalogue.data}>
             {catalogue.loading && !catalogue.data ? (

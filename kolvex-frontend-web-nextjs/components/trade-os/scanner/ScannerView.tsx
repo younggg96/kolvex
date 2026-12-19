@@ -14,16 +14,7 @@ import { ListRowsSkeleton } from "@/components/ui/content-loading";
 import { InfoTip } from "@/components/ui/info-tip";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ListCard, ListEmptyState } from "@/components/ui/list-card";
-import {
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
-  ArrowUpRight,
-  Play,
-  RefreshCw,
-  Search,
-  X,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Play, RefreshCw, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { ScannerLogicPicker, useLogicSummary, useScannerLogics } from "./ScannerLogicManager";
 import CompanyLogo from "@/components/ui/company-logo";
@@ -608,10 +599,7 @@ export function ScannerView({ embedded = false }: { embedded?: boolean } = {}) {
                       <div className="col-span-2 md:col-span-1 md:justify-self-end">
                         {actionable && (
                           <Button size="sm" asChild className="h-8 rounded-full px-3 text-xs">
-                            <Link href={planHref(r)}>
-                              {c("Create plan", "生成计划")}
-                              <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
-                            </Link>
+                            <Link href={planHref(r)}>{c("Create plan", "生成计划")}</Link>
                           </Button>
                         )}
                       </div>

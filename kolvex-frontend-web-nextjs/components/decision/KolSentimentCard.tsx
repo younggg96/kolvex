@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HeaderLink } from "@/components/ui/header-link";
 import { Card } from "@/components/ui/card";
 import { ContentLoading } from "@/components/ui/content-loading";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -68,17 +67,13 @@ export default function KolSentimentCard() {
         <h2 id="market-kol-sentiment-title" className="text-lg font-semibold">
           {c("KOL sentiment", "KOL 指标")}
         </h2>
-        <div className="ml-auto flex items-center">
-          <Button asChild variant="outline" size="icon" className="h-11 w-11">
-            <Link
-              href={source.href}
-              aria-label={c(`Open ${platformName} sentiment`, `查看${platformName}情绪`)}
-              title={c(`Open ${platformName} sentiment`, `查看${platformName}情绪`)}
-            >
-              <ArrowUpRight className="h-4 w-4" aria-hidden />
-            </Link>
-          </Button>
-        </div>
+        <HeaderLink
+          href={source.href}
+          label={c(`View details: ${platformName} sentiment`, `查看详情：${platformName}情绪`)}
+          className="-mr-2 ml-auto"
+        >
+          {c("View details", "查看详情")}
+        </HeaderLink>
       </header>
       <Card className="space-y-4 p-4">
         <SegmentedControl

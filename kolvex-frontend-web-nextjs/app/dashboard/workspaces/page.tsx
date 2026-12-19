@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, FolderKanban, FolderPlus, Loader2 } from "lucide-react";
+import { FolderKanban, FolderPlus, Loader2 } from "lucide-react";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -227,10 +227,6 @@ export default function WorkspacesPage() {
                             : c("Not researched", "未研究")}
                         </span>
                       </span>
-                      <ArrowUpRight
-                        className="h-4 w-4 shrink-0 text-muted-foreground"
-                        aria-hidden="true"
-                      />
                     </Link>
                   </ListRow>
                 ))}

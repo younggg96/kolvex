@@ -4,7 +4,7 @@ import { chineseTextLanguage, opinionHorizonLabel } from "@/lib/contentLanguage"
 import { formatOpinionDate, opinionDay } from "@/lib/opinionDates";
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
-import { ArrowUpRight, ChevronRight, ExternalLink } from "lucide-react";
+import { ChevronRight, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import CreatorAvatar from "@/components/youtube/CreatorAvatar";
@@ -144,10 +144,7 @@ export default function CreatorIntelligence({
                         <Skeleton className="h-4 w-full rounded-md" />
                         <Skeleton className="h-4 w-3/4 rounded-md" />
                       </div>
-                      <span className="mt-3 flex justify-between">
-                        <Skeleton className="h-3 w-16 rounded-md" />
-                        <Skeleton className="h-3.5 w-3.5 rounded" />
-                      </span>
+                      <Skeleton className="mt-3 h-3 w-16 rounded-md" />
                     </div>
                   ))}
                 </div>
@@ -275,12 +272,8 @@ export default function CreatorIntelligence({
                                   c("Read this opinion", "查看这条观点")}
                               </span>
                             </span>
-                            <span className="mt-3 flex items-center justify-between gap-2 text-xs font-medium">
-                              <span>{c("Read opinion", "查看观点")}</span>
-                              <ArrowUpRight
-                                className="h-3.5 w-3.5 text-muted-foreground transition-colors group-hover:text-foreground"
-                                aria-hidden
-                              />
+                            <span className="mt-3 block text-xs font-medium">
+                              {c("Read opinion", "查看观点")}
                             </span>
                           </button>
                         </li>

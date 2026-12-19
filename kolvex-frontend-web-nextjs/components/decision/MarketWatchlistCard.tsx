@@ -2,13 +2,14 @@
 
 import { RailRowsSkeleton } from "@/components/decision/MarketSkeletons";
 import Link from "next/link";
-import { ArrowUpRight, ChevronDown, Star } from "lucide-react";
+import { ChevronDown, Star } from "lucide-react";
 import { useWatchlist } from "@/hooks/useWatchlist";
 import { useMarketQuotes } from "@/hooks/useMarketQuotes";
 import { groupBySector, sectorLabel, useStockSectors } from "@/hooks/useStockSectors";
 import { marketStockHref } from "@/lib/stockLinks";
 import CompanyLogo from "@/components/ui/company-logo";
 import { Button } from "@/components/ui/button";
+import { HeaderLink } from "@/components/ui/header-link";
 import { ListRow, ListRows } from "@/components/ui/list-card";
 import { PendingValue } from "@/components/ui/content-loading";
 import { Change, money, useCopy } from "./shared";
@@ -52,17 +53,13 @@ export default function MarketWatchlistCard() {
             {symbols.length}/{watchlist.length}
           </span>
         )}
-        <div className="ml-auto flex items-center">
-          <Button asChild variant="outline" size="icon" className="h-11 w-11">
-            <Link
-              href="/dashboard/watchlist"
-              aria-label={c("Open full Watchlist", "查看全部自选股")}
-              title={c("Open Watchlist", "查看自选股")}
-            >
-              <ArrowUpRight className="h-4 w-4" aria-hidden />
-            </Link>
-          </Button>
-        </div>
+        <HeaderLink
+          href="/dashboard/watchlist"
+          label={c("View all saved stocks", "查看全部自选股")}
+          className="-mr-2 ml-auto"
+        >
+          {c("View all", "查看全部")}
+        </HeaderLink>
       </header>
       <div
         className="rounded-3xl border border-foreground/10 glass-card bg-card-glass p-3"

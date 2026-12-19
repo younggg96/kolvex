@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, LayoutGrid, Loader2, X } from "lucide-react";
+import { LayoutGrid, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCopy } from "@/components/decision/shared";
 import { startChatResearch, type ChatResearchRequest } from "@/lib/researchWorkspaceApi";
@@ -87,10 +87,9 @@ export function AgentLaunchCard({
         />
       )}
       {launch.workspaceId && (
-        <Button size="sm" className="min-h-11 shrink-0 gap-1.5" asChild>
+        <Button size="sm" className="min-h-11 shrink-0" asChild>
           <Link href={`/dashboard/workspaces/${launch.workspaceId}`}>
             {c("View research", "查看研究")}
-            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </Button>
       )}
