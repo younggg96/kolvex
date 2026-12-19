@@ -88,9 +88,7 @@ export function RailHeading({
         {title}
       </Copy>
       {action ? (
-        <TextLink label={text(label)} onPress={onPress}>
-          {action}
-        </TextLink>
+        <TextLink title={action} label={text(label)} onPress={onPress} />
       ) : (
         <ExternalLink label={text(label)} onPress={onPress} />
       )}
@@ -242,11 +240,10 @@ export function MarketWatchlist({ revision }: { revision: number }) {
           )}
         </View>
         <TextLink
+          title="查看全部"
           label={text("查看全部自选股")}
           onPress={() => router.push("/watchlist")}
-        >
-          查看全部
-        </TextLink>
+        />
       </View>
       <Glass clear style={{ padding: 12 }}>
         {!ready ? (

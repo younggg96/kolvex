@@ -23,9 +23,11 @@ export type Pick = {
 function ViewAll({ title, onPress }: { title: string; onPress: () => void }) {
   const text = useText();
   return (
-    <TextLink label={`${text("查看全部")} ${text(title)}`} onPress={onPress}>
-      查看全部
-    </TextLink>
+    <TextLink
+      title="查看全部"
+      label={`${text("查看全部")} ${text(title)}`}
+      onPress={onPress}
+    />
   );
 }
 

@@ -5,11 +5,11 @@ import { Copy, phone } from "./UI";
 
 /** A quiet text link beside a section title ("查看全部") that brightens under the pointer. */
 export function TextLink({
-  children,
+  title,
   label,
   onPress,
 }: {
-  children: string;
+  title: string;
   /** Names the destination for screen readers. */
   label: string;
   onPress: () => void;
@@ -32,7 +32,7 @@ export function TextLink({
       })}
     >
       <Copy size={12} color={hover ? t.text : t.secondary}>
-        {children}
+        {title}
       </Copy>
     </Pressable>
   );
