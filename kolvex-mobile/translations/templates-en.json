@@ -298,5 +298,11 @@
   "{0} 条看多": "{0} bullish",
   "{0} 条看空": "{0} bearish",
   "{0} 条中性/分歧": "{0} neutral/mixed",
-  "颜色刻度：−{0}% 到 +{1}%": "Colour scale from −{0}% to +{1}%"
+  "颜色刻度：−{0}% 到 +{1}%": "Colour scale from −{0}% to +{1}%",
+  "高于 {0}": "{0} above",
+  "低于 {0}": "{0} below",
+  "刷新失败，显示的是 {0} 的数据。": "Refresh failed. Showing {0} figures.",
+  "{0} 的估值数据暂时取不到。": "No valuation figures for {0}.",
+  "{0} 只股票": "{0} stocks",
+  "{0}：偏低 ≤ {1}，偏高 > {2}": "{0}: low ≤ {1}, high > {2}"
 }
