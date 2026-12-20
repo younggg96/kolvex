@@ -45,7 +45,7 @@
 
 管理员通过 `POST /api/v1/youtube-opinions/validate` 预览校验，通过 `POST /api/v1/youtube-opinions/upload` 写入外部生成的分析 JSON。支持一个视频对象或视频对象数组。
 
-服务提供股票、创作者和日期维度的汇总、看多／看空等观点分布、每日变化及公开频道资料。当前没有自动抓取视频并调用模型生成观点的完整流程。
+服务提供股票、创作者和日期维度的汇总、看多／看空等观点分布、每日变化及公开频道资料。另支持由本地 worker 获取字幕、后端调用 DeepSeek 分析的 [YouTube 自动导入](../docs/youtube-auto-import.md)。两种导入方式都会保留没有明确个股观点的视频摘要。
 
 ### AI 金融助手与交易分析
 

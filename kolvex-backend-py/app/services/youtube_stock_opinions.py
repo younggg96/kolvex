@@ -410,15 +410,13 @@ class YouTubeStockOpinionService:
         for row in rows:
             tickers_by_video[row["video_id"]].append(row["ticker"])
         for video_id, tickers in tickers_by_video.items():
-            (
-                await asyncio.to_thread(
-                    self.supabase.table(TABLE_NAME)
-                    .delete()
-                    .eq("video_id", video_id)
-                    .not_.in_("ticker", tickers)
-                    .execute
-                )
-            )
+            cleanup = self.supabase.table(TABLE_NAME).delete().eq("video_id", video_id)
+            if tickers == [VIDEO_ANALYSIS_TICKER]:
+                # PostgREST serializes [""] as not.in.(), deleting the summary too.
+                cleanup = cleanup.neq("ticker", VIDEO_ANALYSIS_TICKER)
+            else:
+                cleanup = cleanup.not_.in_("ticker", tickers)
+            await asyncio.to_thread(cleanup.execute)
         invalidate_opinion_cache()
 
         return {

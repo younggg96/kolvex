@@ -1,10 +1,13 @@
 import asyncio
+import json
 import unittest
 from datetime import date, datetime, time, timezone
 from unittest.mock import AsyncMock, Mock, patch
 
+import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from postgrest import SyncPostgrestClient
 
 from app.api.dependencies.auth import verify_admin
 from app.api.routes import youtube_auto_import as routes
@@ -124,6 +127,50 @@ class FakeStore:
 
 
 class ImportVideoTests(unittest.TestCase):
+    def test_new_creator_survives_summary_only_first_video(self):
+        # Exercise the installed PostgREST serializer. Mocking in_() hides the
+        # difference between a single empty ticker and an empty filter list.
+        db = SyncPostgrestClient("https://db.invalid")
+        self.addCleanup(db.session.close)
+        opinions = auto.YouTubeStockOpinionService(db)
+        store = FakeStore()
+        videos = [{**VIDEO, "video_id": f"abcdefghij{i}"} for i in range(5)]
+        target = {**VIDEO, "existing": False, "videos": videos, "follow": True}
+        run = {"id": "r", "creator_target": target, "videos": store.appended}
+        rows = {}
+        filters = []
+
+        def respond(request, **kwargs):
+            params = request.url.params
+            if request.method == "POST":
+                [row] = json.loads(request.content)
+                rows[row["video_id"]] = row
+                return httpx.Response(201, json=[row], request=request)
+            if request.method == "DELETE":
+                video_id = params["video_id"].removeprefix("eq.")
+                filters.append(params["ticker"])
+                if params["ticker"] == "not.in.()":
+                    rows.pop(video_id)
+                return httpx.Response(200, json=[], request=request)
+            matches = [r for r in rows.values() if params["channel_id"] == "eq." + r["channel_id"]]
+            return httpx.Response(200, json=matches[:1], request=request)
+
+        with (
+            patch.object(db.session, "send", side_effect=respond),
+            patch.object(opinions, "correct_publication_times"),
+            patch.object(opinions, "correct_channel_ids"),
+            patch.object(opinions, "_fill_missing_avatars"),
+            patch.object(
+                auto, "analyze_transcript", return_value={"summary": "大盘", "opinions": []}
+            ),
+        ):
+            for video in videos:
+                asyncio.run(auto.import_video(store, opinions, run, video, "字幕" * 20))
+
+        self.assertEqual([v["status"] for v in store.appended], ["imported"] * len(videos))
+        self.assertEqual(filters, ["neq."] * len(videos))
+        self.assertEqual(set(rows), {v["video_id"] for v in videos})
+
     def test_imports_analysis(self):
         store = FakeStore()
         opinions = Mock()

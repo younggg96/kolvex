@@ -1,15 +1,15 @@
 import asyncio
+import unittest
 from copy import deepcopy
 from types import SimpleNamespace
-import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from app.api.routes.youtube_opinions import router, get_service
-from app.api.dependencies.auth import get_current_user_id
-from app.core.supabase import get_supabase, get_supabase_service
 
+from app.api.dependencies.auth import get_current_user_id
+from app.api.routes.youtube_opinions import get_service, router
+from app.core.supabase import get_supabase, get_supabase_service
 from app.services.youtube_stock_opinions import YouTubeStockOpinionService
 
 
@@ -17,7 +17,15 @@ def sample_payload():
     return {
         "channel": {"id": "creator-1", "title": "Creator"},
         "video": {"id": "video-1", "title": "Market views", "published_at": "2026-10-05T15:00:00Z"},
-        "opinions": [{"ticker": "nvda", "sentiment": "bullish", "summary": "Growth expected", "direction_score": 60, "confidence": 0.8}],
+        "opinions": [
+            {
+                "ticker": "nvda",
+                "sentiment": "bullish",
+                "summary": "Growth expected",
+                "direction_score": 60,
+                "confidence": 0.8,
+            }
+        ],
     }
 
 
@@ -58,7 +66,10 @@ class YouTubeImportTests(unittest.TestCase):
         self.assertEqual(result["video_count"], 1)
         self.assertEqual(result["inserted_count"], 0)
         self.assertEqual(result["videos"][0]["tickers"], [])
-        table.delete.return_value.eq.return_value.not_.in_.assert_called_once_with("ticker", [""])
+        cleanup = table.delete.return_value.eq.return_value
+        cleanup.neq.assert_called_once_with("ticker", "")
+        cleanup.neq.return_value.execute.assert_called_once()
+        cleanup.not_.in_.assert_not_called()
 
     def test_macro_video_reimported_with_stocks_replaces_video_analysis_record(self):
         macro = sample_payload()
@@ -68,11 +79,16 @@ class YouTubeImportTests(unittest.TestCase):
         result = asyncio.run(self.service.upload_import([macro, sample_payload()]))
         self.assertEqual(result["video_count"], 1)
         self.assertEqual([row["ticker"] for row in table.upsert.call_args.args[0]], ["NVDA"])
-        table.delete.return_value.eq.return_value.not_.in_.assert_called_once_with("ticker", ["NVDA"])
+        table.delete.return_value.eq.return_value.not_.in_.assert_called_once_with(
+            "ticker", ["NVDA"]
+        )
 
     def test_macro_analysis_formats_and_mixed_batch(self):
-        for content in ({"video": {**sample_payload()["video"], "summary": "宏观观点"}},
-                        {"analysis": "宏观观点"}, {"analysis": {"summary": "宏观观点", "risks": ["通胀"]}}):
+        for content in (
+            {"video": {**sample_payload()["video"], "summary": "宏观观点"}},
+            {"analysis": "宏观观点"},
+            {"analysis": {"summary": "宏观观点", "risks": ["通胀"]}},
+        ):
             payload = {**sample_payload(), "opinions": [], **content}
             preview = self.service.validate_payload(payload)
             self.assertEqual(preview["video_summary"], "宏观观点")
@@ -88,6 +104,9 @@ class YouTubeImportTests(unittest.TestCase):
         self.assertEqual(result["video_count"], 2)
         self.assertEqual([video["tickers"] for video in result["videos"]], [["NVDA"], []])
         self.assertEqual([row["ticker"] for row in table.upsert.call_args.args[0]], ["NVDA", ""])
+        cleanup = table.delete.return_value.eq.return_value
+        cleanup.not_.in_.assert_called_once_with("ticker", ["NVDA"])
+        cleanup.neq.assert_called_once_with("ticker", "")
 
     def test_opinions_still_requires_an_array_and_maximum_200_entries(self):
         for opinions in (None, {}, "", [sample_payload()["opinions"][0]] * 201):
@@ -96,7 +115,16 @@ class YouTubeImportTests(unittest.TestCase):
                     self.service.validate_payload({**sample_payload(), "opinions": opinions})
 
     def test_invalid_fields_rejected(self):
-        for field, value in (("sentiment", "unknown"), ("direction_score", 101), ("confidence", 80), ("confidence", True), ("summary", ""), ("risks", "risk"), ("price_targets", [{"value": -1}]), ("opinion_date", "2026-02-30")):
+        for field, value in (
+            ("sentiment", "unknown"),
+            ("direction_score", 101),
+            ("confidence", 80),
+            ("confidence", True),
+            ("summary", ""),
+            ("risks", "risk"),
+            ("price_targets", [{"value": -1}]),
+            ("opinion_date", "2026-02-30"),
+        ):
             with self.subTest(field=field, value=value):
                 payload = sample_payload()
                 payload["opinions"][0][field] = value
@@ -110,23 +138,34 @@ class YouTubeImportTests(unittest.TestCase):
             self.service.validate_payload(payload)
 
     def test_preview_derives_new_york_day_instead_of_analyzer_opinion_date(self):
-        for published, expected in (("2026-10-09T02:42:56Z", "2026-10-08"),
-                                    ("2026-01-09T04:42:56Z", "2026-01-08"),
-                                    ("2026-10-09T23:07:18Z", "2026-10-09")):
+        for published, expected in (
+            ("2026-10-09T02:42:56Z", "2026-10-08"),
+            ("2026-01-09T04:42:56Z", "2026-01-08"),
+            ("2026-10-09T23:07:18Z", "2026-10-09"),
+        ):
             payload = sample_payload()
             payload["video"]["published_at"] = published
             payload["opinions"][0]["opinion_date"] = "2026-10-10"
-            self.assertEqual(self.service.validate_payload(payload)["opinions"][0]["opinion_date"], expected)
+            self.assertEqual(
+                self.service.validate_payload(payload)["opinions"][0]["opinion_date"], expected
+            )
 
     def test_upload_corrects_all_stock_dates_before_writing(self):
         payload = sample_payload()
         payload["video"]["id"] = "abcdefghijk"
         payload["opinions"].append({**payload["opinions"][0], "ticker": "TSLA"})
         actual = "2026-10-09T02:42:56+00:00"
-        self.client.table.return_value.upsert.return_value.execute.return_value = SimpleNamespace(data=[])
-        with patch("app.services.youtube_stock_opinions.channel_profiles.publications_for_videos", AsyncMock(return_value={"abcdefghijk": actual})), \
-             patch.object(self.service, "correct_channel_ids", AsyncMock(return_value=[])), \
-             patch.object(self.service, "_fill_missing_avatars", AsyncMock()):
+        self.client.table.return_value.upsert.return_value.execute.return_value = SimpleNamespace(
+            data=[]
+        )
+        with (
+            patch(
+                "app.services.youtube_stock_opinions.channel_profiles.publications_for_videos",
+                AsyncMock(return_value={"abcdefghijk": actual}),
+            ),
+            patch.object(self.service, "correct_channel_ids", AsyncMock(return_value=[])),
+            patch.object(self.service, "_fill_missing_avatars", AsyncMock()),
+        ):
             asyncio.run(self.service.upload_import(payload))
         for row in self.client.table.return_value.upsert.call_args.args[0]:
             self.assertEqual(row["video_published_at"], actual)
@@ -140,7 +179,10 @@ class YouTubeImportTests(unittest.TestCase):
         payload["video"]["id"] = "abcdefghijk"
         other = deepcopy(payload)
         other["video"]["id"] = "bbbbbbbbbbb"
-        with patch("app.services.youtube_stock_opinions.channel_profiles.publications_for_videos", AsyncMock(return_value={"abcdefghijk": "2026-10-09T23:07:18Z"})):
+        with patch(
+            "app.services.youtube_stock_opinions.channel_profiles.publications_for_videos",
+            AsyncMock(return_value={"abcdefghijk": "2026-10-09T23:07:18Z"}),
+        ):
             with self.assertRaisesRegex(ValueError, "bbbbbbbbbbb"):
                 asyncio.run(self.service.upload_import([payload, other]))
         self.client.table.assert_not_called()
@@ -162,7 +204,9 @@ class YouTubeImportTests(unittest.TestCase):
         payload = sample_payload()
         payload["opinions"].append({**deepcopy(payload["opinions"][0]), "ticker": "TSLA"})
         table = self.client.table.return_value
-        table.upsert.return_value.execute.return_value = SimpleNamespace(data=[{"ticker": "NVDA"}, {"ticker": "TSLA"}])
+        table.upsert.return_value.execute.return_value = SimpleNamespace(
+            data=[{"ticker": "NVDA"}, {"ticker": "TSLA"}]
+        )
         result = asyncio.run(self.service.upload_import(payload, "admin"))
         self.assertEqual(result["inserted_count"], 2)
         self.assertEqual(result["video_count"], 1)
@@ -209,7 +253,9 @@ class YouTubeImportTests(unittest.TestCase):
         delete.eq.return_value.not_.in_.return_value.execute.assert_called_once()
         self.assertLess(
             self.client.mock_calls.index(unittest.mock.call.table().upsert().execute()),
-            self.client.mock_calls.index(unittest.mock.call.table().delete().eq().not_.in_().execute()),
+            self.client.mock_calls.index(
+                unittest.mock.call.table().delete().eq().not_.in_().execute()
+            ),
         )
 
     def test_batch_writes_every_video_in_one_upsert(self):
@@ -217,13 +263,17 @@ class YouTubeImportTests(unittest.TestCase):
         second["video"]["id"] = "video-2"
         second["opinions"][0]["ticker"] = "TSLA"
         table = self.client.table.return_value
-        table.upsert.return_value.execute.return_value = SimpleNamespace(data=[{"ticker": "NVDA"}, {"ticker": "TSLA"}])
+        table.upsert.return_value.execute.return_value = SimpleNamespace(
+            data=[{"ticker": "NVDA"}, {"ticker": "TSLA"}]
+        )
         result = asyncio.run(self.service.upload_import([sample_payload(), second], "admin"))
         self.assertEqual(result["video_count"], 2)
         self.assertEqual(result["inserted_count"], 2)
         self.assertEqual([video["tickers"] for video in result["videos"]], [["NVDA"], ["TSLA"]])
         table.upsert.assert_called_once()
-        self.assertEqual([row["video_id"] for row in table.upsert.call_args.args[0]], ["video-1", "video-2"])
+        self.assertEqual(
+            [row["video_id"] for row in table.upsert.call_args.args[0]], ["video-1", "video-2"]
+        )
 
     def test_upload_replaces_invented_channel_with_video_owner(self):
         payload = sample_payload()
@@ -231,12 +281,18 @@ class YouTubeImportTests(unittest.TestCase):
         payload["channel"].update({"id": "UC_UNKNOWN_CHANNEL_ID", "handle": "@invented"})
         real = "UC0-5GJAXNt3Bg0Gz6kvghYQ"
         profiles = Mock()
-        profiles.publications_for_videos = AsyncMock(return_value={"9tZvLw7z75E": "2026-10-07T22:41:58Z"})
+        profiles.publications_for_videos = AsyncMock(
+            return_value={"9tZvLw7z75E": "2026-10-07T22:41:58Z"}
+        )
         profiles.channel_id_for_video = AsyncMock(return_value=real)
-        profiles.get_profile = AsyncMock(return_value={
-            "profile_status": "available", "channel_title": "老A聊美股",
-            "channel_handle": "@acestockpicks", "channel_avatar_url": "https://yt3.ggpht.com/a",
-        })
+        profiles.get_profile = AsyncMock(
+            return_value={
+                "profile_status": "available",
+                "channel_title": "老A聊美股",
+                "channel_handle": "@acestockpicks",
+                "channel_avatar_url": "https://yt3.ggpht.com/a",
+            }
+        )
         table = self.client.table.return_value
         table.upsert.return_value.execute.return_value = SimpleNamespace(data=[])
         with patch("app.services.youtube_stock_opinions.channel_profiles", profiles):
@@ -247,13 +303,18 @@ class YouTubeImportTests(unittest.TestCase):
         self.assertEqual(row["channel_title"], "老A聊美股")
         self.assertEqual(row["raw_payload"]["channel"]["id"], real)
         self.assertEqual(payload["channel"]["id"], "UC_UNKNOWN_CHANNEL_ID")
-        self.assertEqual(result["corrected_channels"], [{"video_id": "9tZvLw7z75E", "from": "UC_UNKNOWN_CHANNEL_ID", "to": real}])
+        self.assertEqual(
+            result["corrected_channels"],
+            [{"video_id": "9tZvLw7z75E", "from": "UC_UNKNOWN_CHANNEL_ID", "to": real}],
+        )
 
     def test_upload_keeps_imported_channel_when_lookup_fails(self):
         payload = sample_payload()
         payload["video"]["id"] = "9tZvLw7z75E"
         profiles = Mock()
-        profiles.publications_for_videos = AsyncMock(return_value={"9tZvLw7z75E": "2026-10-07T22:41:58Z"})
+        profiles.publications_for_videos = AsyncMock(
+            return_value={"9tZvLw7z75E": "2026-10-07T22:41:58Z"}
+        )
         profiles.channel_id_for_video = AsyncMock(return_value=None)
         profiles.get_profile = AsyncMock(return_value={"profile_status": "unavailable"})
         table = self.client.table.return_value
@@ -277,11 +338,17 @@ class YouTubeImportTests(unittest.TestCase):
         app.dependency_overrides[get_supabase_service] = lambda: self.client
         client = TestClient(app)
         for endpoint in ("validate", "upload"):
-            self.assertEqual(client.post(f"/youtube-opinions/{endpoint}", json=sample_payload()).status_code, 401)
+            self.assertEqual(
+                client.post(f"/youtube-opinions/{endpoint}", json=sample_payload()).status_code, 401
+            )
         app.dependency_overrides[get_current_user_id] = lambda: "ordinary-user"
-        self.client.table.return_value.select.return_value.eq.return_value.single.return_value.execute.return_value = SimpleNamespace(data={"is_admin": False})
+        self.client.table.return_value.select.return_value.eq.return_value.single.return_value.execute.return_value = SimpleNamespace(
+            data={"is_admin": False}
+        )
         for endpoint in ("validate", "upload"):
-            self.assertEqual(client.post(f"/youtube-opinions/{endpoint}", json=sample_payload()).status_code, 403)
+            self.assertEqual(
+                client.post(f"/youtube-opinions/{endpoint}", json=sample_payload()).status_code, 403
+            )
 
     def test_validate_route_accepts_single_and_batch_bodies(self):
         app = FastAPI()
@@ -290,7 +357,9 @@ class YouTubeImportTests(unittest.TestCase):
         app.dependency_overrides[get_supabase] = lambda: self.client
         app.dependency_overrides[get_supabase_service] = lambda: self.client
         app.dependency_overrides[get_current_user_id] = lambda: "admin"
-        self.client.table.return_value.select.return_value.eq.return_value.single.return_value.execute.return_value = SimpleNamespace(data={"is_admin": True})
+        self.client.table.return_value.select.return_value.eq.return_value.single.return_value.execute.return_value = SimpleNamespace(
+            data={"is_admin": True}
+        )
         client = TestClient(app)
         second = sample_payload()
         second["video"]["id"] = "video-2"
