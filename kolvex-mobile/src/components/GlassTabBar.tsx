@@ -10,7 +10,6 @@ import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useText } from "../lib/i18n";
 import { useTheme } from "../lib/theme";
-import { useReduceMotion } from "../lib/useReduceMotion";
 import GlassTabs from "./native/GlassTabs";
 import { phone } from "./UI";
 
@@ -47,9 +46,8 @@ export function GlassTabBar() {
   const t = useTheme();
   const text = useText();
   const insets = useSafeAreaInsets();
-  const reduceMotion = useReduceMotion();
   const routed = currentTab(usePathname());
-  // The tab just pressed. The bar shows it at once, so the glass thumb starts flowing
+  // The tab just pressed. The bar shows it at once, so the glass drop starts sliding
   // while the JS thread is still busy rendering the next page; the route catches up.
   const [pending, setPending] = useState<{ key: string; from: string } | null>(
     null,
@@ -119,19 +117,12 @@ export function GlassTabBar() {
             justifyContent: "center",
           }}
         >
+          {/* Still, like the tab icons: only its tint and colour mark the choice. */}
           <SymbolView
-            // Remounted when Search becomes selected, so its bounce plays once, as the
-            // tab icons' do (the Web dock's icons pop when their page opens).
-            key={searching ? "selected" : "idle"}
             name="magnifyingglass"
             size={19}
             weight="semibold"
             tintColor={searching ? t.text : t.secondary}
-            animationSpec={
-              searching && !reduceMotion
-                ? { effect: { type: "bounce", wholeSymbol: true } }
-                : undefined
-            }
           />
         </GlassView>
       </Pressable>
