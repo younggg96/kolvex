@@ -270,3 +270,13 @@ free account opens, and the same six titles on its sign-up tab (`/auth?mode=sign
 guest mode, so only the last part applies: optionally list those titles on the sign-up screen, copied
 from `components/auth/SignupBenefits.tsx`. Not ported; no App files changed. See
 [public reading](../docs/public-reading.md#sign-up-prompt-2026-12-20).
+
+## 2026-12-21 · Trending topics (Web first)
+
+The Web opinions page gained a 「话题」 view (`/dashboard/youtube-opinions/topics`, `components/youtube/TopicTrending.tsx`, helpers in `lib/topicTrending.ts`): topics the most YouTube creators discussed in the last 1 / 7 / 30 days, the change against the period before, each creator's stance (one vote, newest view) and an expandable list of each creator's view with the transcript quote. Data comes from the public `GET /youtube-opinions/topics/trending` and `/topics/{topic_key}/views`; no model calls. Not ported; no App files changed. A native port would add a segment beside 按股票 / 按博主 on `(tabs)/opinions`. See [trending topics](../docs/topic-trending.md).
+
+Same day, Web added a 「市场数据」 line to expanded topics (`lib/topicMarketData.ts`): Fed policy shows CME FedWatch next-meeting odds; Treasury yields, inflation, jobs and growth show the matching government indicators. It reuses the authenticated `/market/fedwatch` and `/market/indicators` endpoints; the App already reads both on `/macro`, so a port can reuse those clients. Not ported. See [topic market data](../docs/topic-market-data.md).
+
+## 2026-12-21 · Daily briefs: what creators said (Web first)
+
+Both Web brief readers (`components/briefs/BriefLibrary.tsx`, `BriefReader.tsx`) now show a 「博主怎么看」 block after the sections and before the disclaimer (`components/briefs/BriefCreatorViews.tsx`, helpers in `lib/briefCreatorViews.ts`): the top topics (up to 3) and stocks (up to 5, at least 2 creators) creators discussed in the 24 hours before the issue's New York reference time (08:30 / 12:30 / 17:00; weekend 17:00). Data comes from the public `GET /youtube-opinions/digest?until=`; no model calls, no change to the brief JSON. It renders in the interface language, not the issue's. Not ported; no App files changed. A port would add the same block under the App brief article. See [brief creator views](../docs/brief-creator-views.md).

@@ -9,6 +9,8 @@ import type {
   ReviewCreators,
 } from "@/lib/opinionReview";
 import type { VideoOpinionGroup } from "./youtubeVideoHistory";
+import type { OpinionDigest } from "./briefCreatorViews";
+import type { TopicViews, TopicWindow, TrendingTopics } from "./topicTrending";
 
 export type OpinionSentiment = "bullish" | "bearish" | "neutral" | "mixed";
 
@@ -369,6 +371,33 @@ export async function getYouTubeStockOutcomes(
   signal?: AbortSignal,
 ): Promise<OpinionOutcomes> {
   return apiRequest<OpinionOutcomes>(`/stocks/${encodeURIComponent(ticker)}/outcomes`, { signal });
+}
+
+/** Topics the most creators discussed in the window; 503 before topic views are deployed. */
+export async function getTrendingTopics(
+  window: TopicWindow,
+  signal?: AbortSignal,
+): Promise<TrendingTopics> {
+  return apiRequest<TrendingTopics>(`/topics/trending?window=${window}`, { signal });
+}
+
+/** Each creator's newest view on one topic in the window. */
+export async function getTopicViews(
+  topicKey: string,
+  window: TopicWindow,
+  signal?: AbortSignal,
+): Promise<TopicViews> {
+  return apiRequest<TopicViews>(`/topics/${encodeURIComponent(topicKey)}/views?window=${window}`, {
+    signal,
+  });
+}
+
+/** Top topics and stocks creators discussed in the 24 hours before `until` (a daily brief). */
+export async function getOpinionDigest(
+  until: string,
+  signal?: AbortSignal,
+): Promise<OpinionDigest> {
+  return apiRequest<OpinionDigest>(`/digest?until=${encodeURIComponent(until)}`, { signal });
 }
 
 /** How stocks moved after bullish / bearish opinions across all opinions; 503 while first built. */

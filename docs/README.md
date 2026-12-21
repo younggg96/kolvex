@@ -70,6 +70,10 @@
 | [x-sentiment.md](x-sentiment.md) | X 每日情绪（由已入库推文自动生成，复用小红书日报页面；Web 已实现、待上线） |
 | [xhs-sentiment.md](xhs-sentiment.md) | 小红书每日情绪与讨论话题（Web 已实现、待上线；不做帖子 feed；含导入 JSON v2 格式） |
 | [youtube-channel-profiles.md](youtube-channel-profiles.md) | YouTube 博主主页 |
+| [topic-trending.md](topic-trending.md) | 话题热度榜：最近 1 / 7 / 30 天博主谈得最多的话题（Web） |
+| [brief-creator-views.md](brief-creator-views.md) | 早晚报「博主怎么看」：每期发布前 24 小时博主谈得最多的话题和股票（Web） |
+| [topic-market-data.md](topic-market-data.md) | 话题配行情：展开话题时显示对应的 FedWatch 或宏观指标（Web） |
+| [topic-views.md](topic-views.md) | 话题观点：YouTube 视频里个股以外的结构化观点（第 1 步，只入库，暂无读者页面） |
 | [opinion-backtest.md](opinion-backtest.md) | 观点事后表现（卡片上的「发布后股价」）与博主观点回测脚本 |
 | [public-reading.md](public-reading.md) | 未登录公开阅读页与 SEO |
 | [content-sharing.md](content-sharing.md) | 内容分享（AI 回答 / 选段、观点、动态、期权异动、研究的分享链接与分享图） |

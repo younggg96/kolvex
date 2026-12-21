@@ -24,6 +24,7 @@ import {
 import { ShareButton } from "@/components/share/ShareButton";
 import BriefCalendar from "./BriefCalendar";
 import BriefContent from "./BriefContent";
+import BriefCreatorViews from "./BriefCreatorViews";
 import BriefState from "./BriefState";
 import { useBriefData } from "./useBriefData";
 
@@ -160,7 +161,13 @@ export default function BriefLibrary({ searchParams }: { searchParams?: BriefSea
                   </h2>
                 </div>
               ) : (
-                data && <BriefContent key={id} document={data.payload} />
+                data && (
+                  <BriefContent
+                    key={id}
+                    document={data.payload}
+                    afterSections={<BriefCreatorViews brief={data.payload.brief} />}
+                  />
+                )
               )}
             </TabsContent>
           </Tabs>

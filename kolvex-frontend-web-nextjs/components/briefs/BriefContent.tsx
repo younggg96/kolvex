@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import StockBadge from "@/components/ui/stock-badge";
 import ReactMarkdown from "react-markdown";
 import ImageContent from "./BriefImage";
@@ -224,7 +226,14 @@ function SectionBody({ section }: { section: BriefSection }) {
     </div>
   );
 }
-export default function BriefContent({ document: original }: { document: DailyBrief }) {
+export default function BriefContent({
+  document: original,
+  afterSections,
+}: {
+  document: DailyBrief;
+  /** Kolvex content shown after the imported sections and before the disclaimer. */
+  afterSections?: ReactNode;
+}) {
   const { t, locale } = useTranslation();
   const document = localizedBrief(original, locale);
   const language = document.language ?? "zh";
@@ -236,13 +245,25 @@ export default function BriefContent({ document: original }: { document: DailyBr
         </p>
       )}
       <FixedLocale locale={language}>
-        <BriefArticle document={document} />
+        <BriefArticle
+          document={document}
+          afterSections={
+            // Kolvex's own content follows the interface language, not the issue's.
+            afterSections && <FixedLocale locale={locale}>{afterSections}</FixedLocale>
+          }
+        />
       </FixedLocale>
     </>
   );
 }
 
-function BriefArticle({ document }: { document: DailyBrief }) {
+function BriefArticle({
+  document,
+  afterSections,
+}: {
+  document: DailyBrief;
+  afterSections?: ReactNode;
+}) {
   const { t } = useTranslation();
   const dateLocale = t("common.intlLocale");
   const { brief } = document;
@@ -291,6 +312,7 @@ function BriefArticle({ document }: { document: DailyBrief }) {
             <SectionBody section={section} />
           </section>
         ))}
+      {afterSections}
       {document.disclaimer && (
         <footer className="border-t border-border pt-5 text-xs leading-6 text-muted-foreground">
           {document.disclaimer}

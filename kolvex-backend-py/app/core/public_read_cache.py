@@ -21,6 +21,11 @@ class PublicReadCacheMiddleware:
         (re.compile(r"^/api/v1/youtube-opinions/(dashboard|videos)$"), "youtube_opinions", 60),
         (re.compile(r"^/api/v1/youtube-opinions/stocks/[^/]+$"), "youtube_stock", 60),
         (
+            re.compile(r"^/api/v1/youtube-opinions/(topics/(trending|[a-z_]{1,40}/views)|digest)$"),
+            "youtube_topics",
+            60,
+        ),
+        (
             re.compile(r"^/api/v1/youtube-opinions/creators/[^/]+/latest-video$"),
             "youtube_video",
             60,

@@ -17,6 +17,9 @@ interface RunVideo {
   channel_title?: string | null;
   status: VideoStatus;
   tickers?: string[];
+  topic_view_count?: number;
+  topic_view_dropped?: number;
+  topic_view_error?: string | null;
   error?: string | null;
 }
 interface Run {
@@ -88,6 +91,16 @@ const localTime = (iso: string | null) =>
         minute: "2-digit",
       })
     : "—";
+
+/** Older runs predate topic views and carry no count: show nothing for them. */
+function topicViewNote(video: RunVideo) {
+  if (video.topic_view_error) return ` · ${video.topic_view_error}`;
+  if (video.topic_view_count === undefined) return "";
+  const dropped = video.topic_view_dropped
+    ? `（未通过校验丢弃 ${video.topic_view_dropped} 条）`
+    : "";
+  return ` · 话题观点 ${video.topic_view_count} 条${dropped}`;
+}
 
 function Pill({ tone, children }: { tone: "ok" | "bad" | "muted"; children: React.ReactNode }) {
   return (
@@ -169,6 +182,7 @@ function RunDetails({ run }: { run: Run }) {
                     (video.tickers?.length
                       ? ` · ${video.tickers.join(", ")}`
                       : " · 无明确个股观点")}
+                  {video.status === "imported" && topicViewNote(video)}
                   {video.status !== "imported" && video.error && ` · ${video.error}`}
                 </p>
               </div>

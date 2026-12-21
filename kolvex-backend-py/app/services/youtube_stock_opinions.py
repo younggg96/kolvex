@@ -29,6 +29,7 @@ from app.services.youtube_channel_profiles import (
     parse_youtube_time,
     public_count,
 )
+from app.services.youtube_topic_views import YouTubeTopicViewStore
 from supabase import Client
 
 logger = logging.getLogger(__name__)
@@ -175,7 +176,7 @@ class YouTubeStockOpinionService:
         return bool(result.data)
 
     def delete_creator(self, channel_id: str) -> Dict[str, Any]:
-        """Remove a creator's videos, opinions and distilled profiles. Cannot be undone.
+        """Remove a creator's videos, opinions, topic views and distilled profiles. Cannot be undone.
 
         The creator exists only through these rows, so automatic import stops tracking them
         too; importing one of their videos by hand adds them back. Opinions go last, so a
@@ -186,6 +187,7 @@ class YouTubeStockOpinionService:
         if not rows:
             raise LookupError("Creator not found")
         self.supabase.table(DISTILLATION_TABLE).delete().eq("channel_id", channel_id).execute()
+        YouTubeTopicViewStore(self.supabase).delete_for_channel(channel_id)
         try:
             self.supabase.table(TABLE_NAME).delete(returning="minimal").eq(
                 "channel_id", channel_id
@@ -342,12 +344,31 @@ class YouTubeStockOpinionService:
         return {"success": True, "opinion": _public_opinion(written)}
 
     def delete_opinion(self, opinion_id: str) -> Dict[str, Any]:
-        self._opinion_by_id(opinion_id)
+        """Delete one opinion; deleting a video's last one also deletes its topic views.
+
+        Topic views go first, so a failure there leaves the opinion in place to delete again.
+        """
+        current = self._opinion_by_id(opinion_id)
+        video_id = current.get("video_id")
+        if video_id and not self._video_has_other_opinions(video_id, opinion_id):
+            YouTubeTopicViewStore(self.supabase).delete_for_video(video_id)
         result = self.supabase.table(TABLE_NAME).delete().eq("id", opinion_id).execute()
         invalidate_opinion_cache()
         if not result.data:
             raise LookupError("Opinion not found")
         return {"success": True, "id": opinion_id}
+
+    def _video_has_other_opinions(self, video_id: str, opinion_id: str) -> bool:
+        # Includes the video-level analysis row (empty ticker): it keeps the video imported.
+        result = (
+            self.supabase.table(TABLE_NAME)
+            .select("id")
+            .eq("video_id", video_id)
+            .neq("id", opinion_id)
+            .limit(1)
+            .execute()
+        )
+        return bool(result.data)
 
     def _opinion_by_id(self, opinion_id: str) -> Dict[str, Any]:
         if not re.fullmatch(r"[0-9a-fA-F-]{32,36}", opinion_id or ""):

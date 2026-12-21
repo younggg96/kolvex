@@ -1665,6 +1665,64 @@
     "outcomeUnavailable": "The stock's move since the video can't be loaded right now.",
     "outcomeHowLabel": "How this is calculated",
     "outcomeHow": "Measured from the first market open after the video to the close of the 5th and 20th trading session; until then, to the most recent close. Prices are adjusted, shown next to {benchmark} over the same dates. Trading costs are not included. This is only what the price did afterward; it does not say the view was right or wrong, or predict what comes next.",
+    "topics": {
+      "tab": "Topics",
+      "title": "Trending topics",
+      "howLabel": "How it's counted",
+      "how": "Counts how many different creators discussed each topic in the selected period; several videos from one creator count once. Only topics at least 2 creators discussed are listed, up to 10. The change compares with the equally long period just before. The stance split gives each creator one vote, from their newest view on the topic, on how it affects US stocks. Topic views are extracted from video transcripts and each one quotes its source; videos imported earlier are not counted.",
+      "windowLabel": "Period",
+      "window": {
+        "1d": "1 day",
+        "7d": "7 days",
+        "30d": "30 days"
+      },
+      "creators": "{count} creators",
+      "changeLabel": "Against the previous period",
+      "changeUp": "+{count}",
+      "changeDown": "−{count}",
+      "changeFlat": "Unchanged",
+      "changeNew": "New",
+      "impactLabel": "Creators' view of the effect on US stocks",
+      "impact": {
+        "positive": "Positive {count}",
+        "negative": "Negative {count}",
+        "neutral": "Neutral {count}",
+        "mixed": "Mixed {count}"
+      },
+      "impactShort": {
+        "positive": "Positive",
+        "negative": "Negative",
+        "neutral": "Neutral",
+        "mixed": "Mixed"
+      },
+      "latest": "Latest: {creator} · {date}",
+      "chineseOriginal": "Chinese",
+      "showViews": "Show each creator's view on {topic}",
+      "hideViews": "Hide {topic}",
+      "viewsFailed": "Couldn't load creators' views",
+      "quote": "Transcript quote",
+      "watchVideo": "Watch video",
+      "empty": "No topic was discussed by 2 or more creators in this period",
+      "show30d": "See 30 days",
+      "failed": "Couldn't load trending topics",
+      "unavailable": "Topic data is not available yet",
+      "coverage": "{creators} creators, {videos} videos discussed topics",
+      "since": "Topic data since {date}",
+      "asOf": "Updated {time}",
+      "market": {
+        "label": "Market data",
+        "howLabel": "About market data",
+        "how": "The latest official data or market pricing for this topic, for comparison only; it does not say whether a creator is right. Dates are the period measured, not the release date. Sources: CME FedWatch; Federal Reserve, BLS and BEA via FRED.",
+        "nextMeeting": "Next meeting {date}",
+        "cut": "Cut {p}",
+        "unchanged": "Hold {p}",
+        "hike": "Hike {p}",
+        "change": "{change} vs prior",
+        "stale": " (may be stale)",
+        "unavailable": "Market data unavailable",
+        "open": "Open macro indicators"
+      }
+    },
     "review": {
       "tab": "Review",
       "title": "Prices after opinions",
@@ -2538,6 +2596,22 @@
     "risk": "Risk"
   },
   "briefs": {
+    "creatorViews": {
+      "title": "What creators said",
+      "range": "{from} – {to} ET",
+      "howLabel": "About what creators said",
+      "how": "YouTube creator opinions from the 24 hours before this issue, by video publish time. Each creator counts once, with their newest view; an item needs at least 2 creators. No AI summary, only the creators' own words.",
+      "topics": "Topics",
+      "stocks": "Stocks",
+      "bullish": "Bullish {count}",
+      "bearish": "Bearish {count}",
+      "neutral": "Neutral {count}",
+      "notEnough": "Not enough creator opinions in this period",
+      "noTopicData": "Topic data was not collected before this issue",
+      "coverage": "{creators} creators · {videos} videos",
+      "viewAll": "See all creator opinions",
+      "failed": "Creator opinions could not be loaded"
+    },
     "weekendEdition": "Weekend brief",
     "weekendSchedule": "One brief per weekend day, without session editions",
     "weekendEmptyDetail": "This day’s weekend brief has not been published. Refresh later or choose another date.",

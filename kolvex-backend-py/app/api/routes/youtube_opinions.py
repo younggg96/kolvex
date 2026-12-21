@@ -4,8 +4,8 @@ YouTube creator stock opinion API routes.
 
 import asyncio
 import logging
-from datetime import date
-from typing import Any, Dict, List, Optional, Union
+from datetime import date, datetime, timezone
+from typing import Any, Dict, List, Literal, Optional, Union
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Query, status
 from pydantic import BaseModel, ConfigDict, Field, StrictStr
@@ -14,6 +14,8 @@ from app.api.dependencies.auth import verify_admin
 from app.core.config import settings
 from app.core.supabase import get_supabase_service
 from app.services import creator_distill, opinion_outcomes, opinion_review
+from app.services import youtube_brief_digest as digest
+from app.services import youtube_topic_views as topic_views
 from app.services.youtube_stock_opinions import YouTubeStockOpinionService
 from supabase import Client
 
@@ -302,6 +304,144 @@ async def get_youtube_stock_outcomes(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to load opinion outcomes",
         )
+
+
+TopicWindow = Literal["1d", "7d", "30d"]
+TOPIC_VIEW_COLUMNS = (
+    topic_views.TRENDING_COLUMNS
+    + ",category,topic,stance,time_horizon,related_tickers,evidence_quote"
+)
+
+
+def _creator_names(service: YouTubeStockOpinionService) -> Dict[str, Dict[str, Any]]:
+    return {
+        creator["channel_id"]: {
+            "channel_title": creator.get("channel_title"),
+            "channel_avatar_url": creator.get("channel_avatar_url"),
+            "subscriber_count": creator.get("subscriber_count"),
+        }
+        for creator in service.list_creators()
+    }
+
+
+def _named(row: Dict[str, Any], names: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+    empty = {"channel_title": None, "channel_avatar_url": None, "subscriber_count": None}
+    return {**row, **names.get(row["channel_id"], empty)}
+
+
+async def _topic_read(read):
+    """Run a topic-view read; a missing table or partial read is a 503, never partial data."""
+    try:
+        return await asyncio.to_thread(read)
+    except topic_views.IncompleteRead as e:
+        logger.error("Topic views read incomplete: %s", e)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "topics_incomplete") from e
+    except Exception as e:
+        if "PGRST205" in str(e):
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "topics_unavailable") from e
+        logger.exception("Failed to load topic views")
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "topics_failed") from e
+
+
+@router.get("/topics/trending")
+async def get_trending_topics(
+    window: TopicWindow = "7d",
+    supabase: Client = Depends(get_supabase_service),
+    service: YouTubeStockOpinionService = Depends(get_service),
+) -> Dict[str, Any]:
+    """Topics the most creators discussed in the window, compared with the period before it."""
+    now = datetime.now(timezone.utc)
+    store = topic_views.YouTubeTopicViewStore(supabase)
+    length = topic_views.WINDOWS[window]
+    rows = await _topic_read(lambda: store.rows_published_between(now - 2 * length, now))
+    since = await _topic_read(store.first_opinion_date)
+    names = await _topic_read(lambda: _creator_names(service))
+    result = topic_views.trending_topics(rows, window, now)
+    for topic in result["topics"]:
+        topic["latest"] = _named(topic["latest"], names)
+    result["coverage"]["since"] = since
+    return result
+
+
+@router.get("/topics/{topic_key}/views")
+async def get_topic_views(
+    topic_key: str = Path(max_length=40),
+    window: TopicWindow = "7d",
+    supabase: Client = Depends(get_supabase_service),
+    service: YouTubeStockOpinionService = Depends(get_service),
+) -> Dict[str, Any]:
+    """Each creator's newest view on one topic in the window, newest first."""
+    if topic_key not in topic_views.TOPIC_KEYS:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown_topic")
+    now = datetime.now(timezone.utc)
+    store = topic_views.YouTubeTopicViewStore(supabase)
+    start = now - topic_views.WINDOWS[window]
+    rows = await _topic_read(
+        lambda: store.rows_published_between(start, now, TOPIC_VIEW_COLUMNS, topic_key)
+    )
+    names = await _topic_read(lambda: _creator_names(service))
+    return {
+        "topic_key": topic_key,
+        "label": topic_views.TOPIC_KEYS[topic_key],
+        "window": window,
+        "views": [_named(row, names) for row in topic_views.topic_creator_views(rows)],
+    }
+
+
+@router.get("/digest")
+async def get_opinion_digest(
+    until: Optional[datetime] = None,
+    supabase: Client = Depends(get_supabase_service),
+    service: YouTubeStockOpinionService = Depends(get_service),
+) -> Dict[str, Any]:
+    """Top topics and stocks creators discussed in the 24 hours before ``until`` (default now).
+
+    Used under each daily brief. Topics are null when the topic table is not there yet; the
+    stocks still show.
+    """
+    now = datetime.now(timezone.utc)
+    try:
+        end = digest.window_end(until, now)
+    except digest.InvalidUntil as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_until") from e
+    start = end - digest.WINDOW
+    try:
+        stock_rows = await asyncio.to_thread(digest.stock_rows_between, supabase, start, end)
+    except topic_views.IncompleteRead as e:
+        logger.error("Opinion digest read incomplete: %s", e)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "digest_incomplete") from e
+    except Exception as e:
+        logger.exception("Failed to load the opinion digest")
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "digest_failed") from e
+
+    store = topic_views.YouTubeTopicViewStore(supabase)
+    topics: Optional[List[Dict[str, Any]]] = None
+    topics_since: Optional[str] = None
+    try:
+        topic_rows = await _topic_read(
+            lambda: store.rows_published_between(start - digest.WINDOW, end)
+        )
+        topics_since = await _topic_read(store.first_opinion_date)
+        topics = topic_views.trending_topics(topic_rows, "1d", end)["topics"][: digest.MAX_TOPICS]
+    except HTTPException as e:
+        # Before the topic-view migration only the topics are missing; the stocks still show.
+        if e.detail != "topics_unavailable":
+            raise
+    names = await _topic_read(lambda: _creator_names(service))
+    for topic in topics or []:
+        topic["latest"] = _named(topic["latest"], names)
+    stocks = digest.top_stocks(stock_rows, start, end)
+    for stock in stocks:
+        latest = stock["latest"]
+        named = names.get(latest["channel_id"], {})
+        latest["channel_title"] = named.get("channel_title") or latest.get("channel_title")
+        latest["channel_avatar_url"] = named.get("channel_avatar_url")
+    return {
+        "range": {"from": digest.iso(start), "to": digest.iso(end)},
+        "coverage": {**digest.coverage(stock_rows, start, end), "topics_since": topics_since},
+        "topics": topics,
+        "stocks": stocks,
+    }
 
 
 @router.get("/creators/{channel_id}/latest-video")

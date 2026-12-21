@@ -177,6 +177,10 @@ The existing daily-report automation keeps its schedule and skips already genera
 weekend dates; weekend instructions request one report per Pacific day. Generation
 is external to the repository; the backend remains an importer.
 
+## 博主怎么看
+
+两个阅读页在正文之后、免责声明之前显示这一期发布前 24 小时的博主观点（谈得最多的话题和股票），数据来自 `GET /api/v1/youtube-opinions/digest?until=`，不改日报 JSON 和导入流程。见 [brief-creator-views.md](brief-creator-views.md)。
+
 ## 邮件按三期发送
 
 管理后台「邮件设置」里的每日精选邮件按日报的三期分别发送，每期每天最多一封。每期附当天同一期的日报；管理员选定某一期日报时，只在下一封邮件里用一次。

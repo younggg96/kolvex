@@ -42,8 +42,10 @@ async function proxyJson(
   const publicRead =
     method === "GET" &&
     ((path.length === 1 &&
-      ["dashboard", "videos", "coverage", "review", "activity"].includes(path[0])) ||
+      ["dashboard", "videos", "coverage", "review", "activity", "digest"].includes(path[0])) ||
       (path.length === 2 && path[0] === "stocks") ||
+      (path.length === 2 && path[0] === "topics" && path[1] === "trending") ||
+      (path.length === 3 && path[0] === "topics" && path[2] === "views") ||
       (path.length === 2 && path[0] === "review" && ["opinions", "creators"].includes(path[1])) ||
       (path.length === 3 && path[0] === "review" && path[1] === "creators") ||
       (path.length === 4 && path[0] === "creators" && path[2] === "videos") ||

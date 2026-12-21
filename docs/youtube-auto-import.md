@@ -37,6 +37,8 @@ Web 管理后台 → 博主内容 → YouTube 导入 → 添加 YouTube 博主�
 - 追踪名单来自已入库且允许追踪的视频。管理员在「YouTube 观点」删除某个博主后，自动导入不再追踪该博主；删除时正在运行的任务会跳过该博主剩余的视频，记为「该博主已在管理后台删除，未导入」，不再调用付费模型。重新手动导入该博主的任一视频即恢复追踪。
 - 模型没有明确个股观点时返回 `opinions: []`。自动导入和手动 JSON 导入都会保存视频摘要，计为已收录视频，个股观点数为零。即使新博主的首条视频只有摘要，同一任务也会继续处理其余视频。重新导入同一视频时，摘要与个股观点按最新结果替换。
 
+- 同一次分析还会抽取个股以外的「话题观点」（宏观、利率、资金、行业等），在个股观点入库后写入 `youtube_topic_views`，每条附字幕原文并由后端核对；运行结果里每个视频记 `topic_view_count`、`topic_view_dropped`。话题观点写入失败只记在结果里，视频仍算导入成功。规则见 [topic-views.md](topic-views.md)。
+
 ## 补抓历史任务漏掉的视频
 
 如果新博主的首条视频显示「已导入 · 无明确个股观点」，后续视频却提示博主已删除，且确认管理员没有删除该博主，旧版清理逻辑可能已误删首条摘要。修复不会回填历史数据。部署新版后端后，在「添加 YouTube 博主」重新识别同一频道，选择能覆盖原视频的范围，核对缺失清单和追踪选项。首条视频也可能在清单中。识别不调用模型，确认导入会对缺失视频重新付费分析。
@@ -52,7 +54,7 @@ Web 管理后台 → 博主内容 → YouTube 导入 → 添加 YouTube 博主�
 | `YOUTUBE_IMPORT_MODEL` | 默认 `deepseek-v4-pro`（DeepSeek 接口目前只接受 `deepseek-v4-pro` 和 `deepseek-flash`） |
 | `YOUTUBE_IMPORT_SCHEDULE_TIME` / `YOUTUBE_IMPORT_TIMEZONE` | 定时时间（逗号分隔的 `HH:MM`，默认 `06:30,16:30,21:00`）与时区 |
 
-数据库迁移：`kolvex-backend-py/supabase/migrations/20261116150000_youtube_auto_import.sql`、`20261126080000_youtube_auto_import_schedule_slots.sql`（每个时间点一个定时任务；须先于后端部署应用）（两张表只允许 service role 访问，未开放 RLS 策略）。
+数据库迁移：`kolvex-backend-py/supabase/migrations/20261221090000_youtube_topic_views.sql`（话题观点，须先于后端部署应用）、`20261116150000_youtube_auto_import.sql`、`20261126080000_youtube_auto_import_schedule_slots.sql`（每个时间点一个定时任务；须先于后端部署应用）（两张表只允许 service role 访问，未开放 RLS 策略）。
 
 worker 和后端的接口要配套：改动涉及两边时，先等后端部署完成，再运行 `./install_worker.sh` 更新本地 worker，期间不要触发运行。
 

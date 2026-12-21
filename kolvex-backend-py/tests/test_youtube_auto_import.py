@@ -140,8 +140,13 @@ class ImportVideoTests(unittest.TestCase):
         rows = {}
         filters = []
 
+        topic_deletes = []
+
         def respond(request, **kwargs):
             params = request.url.params
+            if request.url.path.endswith("/youtube_topic_views"):
+                topic_deletes.append((request.method, params["video_id"]))
+                return httpx.Response(204, request=request)
             if request.method == "POST":
                 [row] = json.loads(request.content)
                 rows[row["video_id"]] = row
@@ -170,6 +175,9 @@ class ImportVideoTests(unittest.TestCase):
         self.assertEqual([v["status"] for v in store.appended], ["imported"] * len(videos))
         self.assertEqual(filters, ["neq."] * len(videos))
         self.assertEqual(set(rows), {v["video_id"] for v in videos})
+        # Without topic views each import still clears the video's old ones.
+        self.assertEqual(topic_deletes, [("DELETE", "eq." + v["video_id"]) for v in videos])
+        self.assertEqual({v["topic_view_count"] for v in store.appended}, {0})
 
     def test_imports_analysis(self):
         store = FakeStore()

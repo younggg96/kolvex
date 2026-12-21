@@ -15,6 +15,7 @@ import {
 } from "@/lib/dailyBriefs";
 import { ShareButton } from "@/components/share/ShareButton";
 import BriefContent from "./BriefContent";
+import BriefCreatorViews from "./BriefCreatorViews";
 import BriefState from "./BriefState";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useBriefData } from "./useBriefData";
@@ -84,7 +85,11 @@ export default function BriefReader({
                     />
                   </div>
                 )}
-                <BriefContent key={id} document={data.payload} />
+                <BriefContent
+                  key={id}
+                  document={data.payload}
+                  afterSections={<BriefCreatorViews brief={data.payload.brief} />}
+                />
                 <div className="mt-10 border-t border-border pt-6">
                   <Button asChild variant="outline">
                     <Link href={back}>{t("briefs.back")}</Link>

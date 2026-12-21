@@ -692,11 +692,13 @@ export default function OpinionReview() {
       itemClassName="md:min-h-9 md:px-4 md:text-sm"
       value="review"
       onChange={(tab) => {
-        if (tab !== "review") router.push(`${EXPLORER}?tab=${tab}`);
+        if (tab === "topics") router.push(`${EXPLORER}/topics`);
+        else if (tab !== "review") router.push(`${EXPLORER}?tab=${tab}`);
       }}
       options={[
         { value: "stocks", label: t("youtubeOpinions.byStock") },
         { value: "creators", label: t("youtubeOpinions.byCreator") },
+        { value: "topics", label: t("youtubeOpinions.topics.tab") },
         { value: "review", label: t("youtubeOpinions.review.tab") },
       ]}
     />

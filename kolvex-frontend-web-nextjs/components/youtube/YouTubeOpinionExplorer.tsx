@@ -1069,12 +1069,14 @@ export default function YouTubeOpinionExplorer({ allStocks = false }: { allStock
       onChange={(tab) => {
         // The review is its own page; the other two are views of this explorer.
         if (tab === "review") return router.push("/dashboard/youtube-opinions/review");
+        if (tab === "topics") return router.push("/dashboard/youtube-opinions/topics");
         // Re-picking the current tab returns from a detail view to the list.
         if (tab !== route.tab || inDetail) navigate({ tab });
       }}
       options={[
         { value: "stocks", label: t("youtubeOpinions.byStock") },
         { value: "creators", label: t("youtubeOpinions.byCreator") },
+        { value: "topics", label: t("youtubeOpinions.topics.tab") },
         { value: "review", label: t("youtubeOpinions.review.tab") },
       ]}
     />

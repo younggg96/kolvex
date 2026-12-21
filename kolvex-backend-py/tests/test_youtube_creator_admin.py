@@ -103,7 +103,11 @@ class CreatorDeleteTests(unittest.TestCase):
         self.service._fetch_rows = Mock(return_value=rows)
         result = self.service.delete_creator(CHANNEL_ID)
         self.service._fetch_rows.assert_called_once_with(channel_id=CHANNEL_ID)
-        for name in ("youtube_stock_opinions", "youtube_creator_distillations"):
+        for name in (
+            "youtube_stock_opinions",
+            "youtube_creator_distillations",
+            "youtube_topic_views",
+        ):
             self.deleted(name).assert_called_once_with("channel_id", CHANNEL_ID)
             self.deleted(name).return_value.execute.assert_called_once_with()
         self.assertEqual(

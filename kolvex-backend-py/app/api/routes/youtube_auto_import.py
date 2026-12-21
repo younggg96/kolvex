@@ -3,10 +3,11 @@
 import asyncio
 import hmac
 import re
+from datetime import date
 from typing import Any, Dict, List, Literal, Optional
 from urllib.parse import unquote, urlparse
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Path, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.dependencies.auth import verify_admin
@@ -19,6 +20,7 @@ from app.services.youtube_channel_profiles import (
     parse_youtube_time,
 )
 from app.services.youtube_stock_opinions import YouTubeStockOpinionService
+from app.services.youtube_topic_views import CATEGORIES, TOPIC_KEYS, YouTubeTopicViewStore
 from supabase import Client
 
 # Mounted under /admin by app.api.routes.admin.
@@ -58,6 +60,41 @@ async def get_status(
         if "PGRST205" in str(e):
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "tables_missing") from e
         raise
+
+
+@admin_router.get("/topic-views")
+async def list_topic_views(
+    video_id: Optional[str] = Query(default=None, max_length=20),
+    channel_id: Optional[str] = Query(default=None, max_length=40),
+    topic_key: Optional[str] = Query(default=None, max_length=40),
+    category: Optional[str] = Query(default=None, max_length=20),
+    since: Optional[date] = None,
+    until: Optional[date] = None,
+    limit: int = Query(default=200, ge=1, le=500),
+    admin_id: str = Depends(verify_admin),
+    supabase: Client = Depends(get_supabase_service),
+) -> Dict[str, Any]:
+    """Stored topic views, newest first. Read-only; there is no reader page yet."""
+    if topic_key and topic_key not in TOPIC_KEYS:
+        raise HTTPException(422, "invalid_topic_key")
+    if category and category not in CATEGORIES:
+        raise HTTPException(422, "invalid_category")
+    try:
+        rows = await asyncio.to_thread(
+            YouTubeTopicViewStore(supabase).list,
+            video_id=video_id,
+            channel_id=channel_id,
+            topic_key=topic_key,
+            category=category,
+            since=since.isoformat() if since else None,
+            until=until.isoformat() if until else None,
+            limit=limit,
+        )
+    except Exception as e:
+        if "PGRST205" in str(e):
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "tables_missing") from e
+        raise
+    return {"topic_views": rows, "topic_keys": TOPIC_KEYS}
 
 
 @admin_router.post("/run")

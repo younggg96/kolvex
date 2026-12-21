@@ -23,6 +23,12 @@ import httpx
 
 from app.core.config import settings
 from app.services.youtube_stock_opinions import YouTubeStockOpinionService
+from app.services.youtube_topic_views import (
+    TOPIC_KEYS,
+    YouTubeTopicViewStore,
+    clean_topic_views,
+    rows_for_video,
+)
 from supabase import Client
 
 logger = logging.getLogger(__name__)
@@ -69,6 +75,19 @@ _TEMPLATE = {
             "price_targets": [{"label": "base", "value": 165}],
         }
     ],
+    "topic_views": [
+        {
+            "category": "rates",
+            "topic_key": "fed_policy",
+            "topic": "美联储 加息",
+            "claim": "CREATOR_CLAIM_WITH_NUMBERS_AND_CONDITIONS",
+            "stance": "偏鹰",
+            "market_impact": "negative",
+            "time_horizon": "1 月议息会议前",
+            "related_tickers": [],
+            "evidence_quote": "TRANSCRIPT_SENTENCE_VERBATIM",
+        }
+    ],
 }
 
 # Same contract as the admin page's Gemini prompt, adapted to a transcript with supplied metadata.
@@ -86,7 +105,20 @@ SYSTEM_PROMPT = (
     "Return no stock opinions that are not present in the video. "
     "Include a Chinese video-level summary in summary, covering macroeconomic or market views when present. "
     "For videos without explicit stock opinions, return opinions: [] and keep the video analysis in summary. "
-    "Never invent stock opinions to fill the array.\n\n"
+    "Never invent stock opinions to fill the array. "
+    "Also extract topic_views: judgments the creator explicitly expresses about subjects other than a single listed company "
+    "(macro data, the Fed and rates, Treasuries, the dollar, commodities, fund flows, sectors, the overall market, trading strategy, risks, upcoming events). "
+    "A judgment about one company belongs in opinions, never in topic_views. Restating news without a judgment is not a topic view. "
+    "category must be one of macro, rates, flows, sector, strategy, risk, event, other. "
+    "topic_key must be one of " + ", ".join(TOPIC_KEYS) + "; use other when none fits. "
+    "topic is a 2-12 character Chinese label. claim is one Chinese sentence of at most 80 characters "
+    "and must keep every number, condition or date the creator gives. "
+    "stance is a 2-8 character Chinese phrase. market_impact is the creator's stated effect on US stocks: "
+    "positive, negative, neutral or mixed (neutral when not stated). "
+    "related_tickers lists at most 5 tickers the creator names for this topic, only when confident. "
+    "evidence_quote copies one sentence from the transcript verbatim, in its original language, at most 120 characters. "
+    "Return at most 8 topic_views ordered by emphasis, merge views on the same topic, and return topic_views: [] when there are none. "
+    "Never invent a topic view to fill the array.\n\n"
     + json.dumps(_TEMPLATE, ensure_ascii=False, indent=2)
 )
 
@@ -492,6 +524,9 @@ async def import_video(
         )
         tickers = uploaded["videos"][0]["tickers"] if uploaded.get("videos") else []
         result.update(status="imported", tickers=tickers)
+        result.update(
+            await save_topic_views(opinions.supabase, uploaded, video, analysis, transcript, model)
+        )
     except asyncio.TimeoutError:
         minutes = ANALYSIS_TIMEOUT_SECONDS // 60
         result.update(status="failed", error=f"DeepSeek 分析超过 {minutes} 分钟，已放弃。")
@@ -502,6 +537,41 @@ async def import_video(
         result.update(status="failed", error="导入时出现未知错误，详见后端日志。")
     await asyncio.to_thread(store.append_video, run, result, _now())
     return result
+
+
+async def save_topic_views(
+    supabase: Client,
+    uploaded: Dict[str, Any],
+    video: Dict[str, Any],
+    analysis: Dict[str, Any],
+    transcript: str,
+    model: str,
+) -> Dict[str, Any]:
+    """Replace the video's topic views after its stock opinions were imported.
+
+    A failure here is logged and reported on the video's result; the stock opinions stay
+    imported, and re-importing the video writes its topic views again.
+    """
+    views, dropped = clean_topic_views(analysis.get("topic_views"), transcript)
+    stored = next(
+        (row for row in uploaded.get("rows") or [] if row.get("video_id") == video["video_id"]),
+        None,
+    )
+    if stored is None:
+        return {"topic_view_count": 0, "topic_view_dropped": dropped}
+    rows = rows_for_video(views, stored, model, stored.get("analyzed_at"))
+    try:
+        await asyncio.to_thread(
+            YouTubeTopicViewStore(supabase).replace_for_video, video["video_id"], rows
+        )
+    except Exception:
+        logger.exception("Could not save topic views of %s", video["video_id"])
+        return {
+            "topic_view_count": 0,
+            "topic_view_dropped": dropped,
+            "topic_view_error": "话题观点写入失败，详见后端日志。",
+        }
+    return {"topic_view_count": len(rows), "topic_view_dropped": dropped}
 
 
 # Analyses running in this process, by (run id, video id). Railway's edge ends any request after
