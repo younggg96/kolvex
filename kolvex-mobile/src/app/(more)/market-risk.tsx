@@ -1,7 +1,9 @@
+import { router } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { MarketRiskDashboard } from "../../components/MarketRiskDashboard";
 import {
+  Button,
   Page,
   Failure,
   LoadingStatus,
@@ -13,9 +15,11 @@ import {
   marketRiskHistory,
   type HistoryRange,
 } from "../../lib/marketRisk";
+import { useDesktop } from "../../lib/layout";
 import { useResource } from "../../lib/useResource";
 
 export default function MarketRiskScreen() {
+  const desktop = useDesktop();
   const [range, setRange] = useState<HistoryRange>("1Y");
   const latest = useResource("market-risk-latest:0", marketRiskLatest, 30_000, {
     cache: true,
@@ -30,6 +34,15 @@ export default function MarketRiskScreen() {
     <Page
       title="市场风险"
       beta
+      // The Web lists CTA flows beside market risk in its menu; the desktop sidebar has it,
+      // and on phones it is reached from here.
+      actions={
+        desktop ? undefined : (
+          <Button size="sm" onPress={() => router.push("/cta")}>
+            CTA 资金流
+          </Button>
+        )
+      }
       refreshing={latest.loading}
       onRefresh={() => {
         latest.refresh();

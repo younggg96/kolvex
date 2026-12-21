@@ -261,7 +261,7 @@ files changed or native tests ran.
 
 ## 2026-12-18 · CTA flows (Web first)
 
-Pending on App and Mac. Port Web `/dashboard/cta` under market risk using the authenticated `/api/v1/market-risk/cta/{symbol}` response for SPX, NDX and RUT. Keep daily model exposure separate from changes in percentage points. Include trigger levels, 5/21-session scenarios, history and backtest limitations. See [model notes](../docs/market-risk/README.md).
+Ported 2026-12-20 as `/cta` (`src/app/(more)/cta.tsx`, `components/CtaView.tsx`, `lib/cta.ts`): the three index cards, exposure over index close with 3M/1Y/3Y/10Y and press-to-read, next-close trend thresholds, 5/21-session scenarios, the 10-year backtest and the collapsed method notes. Each index loads on its own; an incomplete snapshot is unavailable, as on the Web. Differences: the unavailable card also names the request's own error (for example an expired session), and phones reach the page from a button beside the 市场风险 title while the desktop sidebar lists it under 资金动向 after market risk. `kolvex.app/dashboard/cta` opens it. See [model notes](../docs/market-risk/README.md).
 
 ## 2026-12-20 · Sign-up prompt (Web first)
 
