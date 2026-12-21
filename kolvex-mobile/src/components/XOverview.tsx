@@ -9,8 +9,10 @@ import { SymbolView } from "expo-symbols";
 import type { XPostAnalysis } from "../lib/contentTypes";
 import { apiRequest } from "../lib/http";
 import { safeExternal } from "../lib/links";
+import { useText } from "../lib/i18n";
 import { useTheme } from "../lib/theme";
 import { useResource } from "../lib/useResource";
+import { badgeText, loadXActivity, orderByActivity } from "../lib/xActivity";
 import { usePreferences } from "../state/Preferences";
 import { CompanyLogo } from "./CompanyLogo";
 import { Field, Pager } from "./Content";
@@ -149,6 +151,7 @@ function Creators({
   onAuthor: (username: string) => void;
 }) {
   const t = useTheme();
+  const text = useText();
   const { locale } = usePreferences();
   const creators = useResource(`x-overview-creators:${revision}`, (signal) =>
     apiRequest<{ creators: Creator[] }>("/x-content/creators", { signal }),
@@ -159,6 +162,11 @@ function Creators({
       { signal, timeout: 35_000 },
     ),
   );
+  // A failed request only hides the badges; it never shows a guessed count.
+  const activity = useResource(`x-activity:${revision}`, (signal) =>
+    loadXActivity(signal),
+  );
+  const counts = activity.data?.counts ?? {};
   const [open, setOpen] = useState<string | null>(null);
   const desktop = useDesktop();
   const ring = desktop ? 88 : 74;
@@ -200,30 +208,41 @@ function Creators({
             tintColor={t.text}
           />
         </RailItem>
-        {[...entries].map(([username, creator]) => {
-          const name = creator?.display_name || `@${username}`;
-          return (
-            <RailItem
-              key={username}
-              label={name}
-              localize={false}
-              selected={author === username}
-              size={ring}
-              onPress={() => onAuthor(username)}
-            >
-              {creator?.avatar_url ? (
-                <Image
-                  source={{ uri: creator.avatar_url }}
-                  style={{ width: "100%", height: "100%" }}
-                />
-              ) : (
-                <Copy size={18} bold localize={false}>
-                  {name.replace(/^@/, "").slice(0, 1).toUpperCase()}
-                </Copy>
-              )}
-            </RailItem>
-          );
-        })}
+        {orderByActivity([...entries], activity.data?.order ?? []).map(
+          ([username, creator]) => {
+            const name = creator?.display_name || `@${username}`;
+            const count = counts[username] ?? 0;
+            return (
+              <RailItem
+                key={username}
+                label={name}
+                localize={false}
+                selected={author === username}
+                size={ring}
+                badge={count}
+                hint={
+                  count === 1
+                    ? text("昨日至今 1 条新推文")
+                    : count
+                      ? text(`昨日至今 ${count} 条新推文`)
+                      : undefined
+                }
+                onPress={() => onAuthor(username)}
+              >
+                {creator?.avatar_url ? (
+                  <Image
+                    source={{ uri: creator.avatar_url }}
+                    style={{ width: "100%", height: "100%" }}
+                  />
+                ) : (
+                  <Copy size={18} bold localize={false}>
+                    {name.replace(/^@/, "").slice(0, 1).toUpperCase()}
+                  </Copy>
+                )}
+              </RailItem>
+            );
+          },
+        )}
       </ScrollView>
       {!!creators.error && !creators.data && (
         <Failure message="暂时无法加载博主列表。" retry={creators.refresh} />
@@ -331,6 +350,8 @@ export function RailItem({
   selected,
   size,
   localize = true,
+  badge = 0,
+  hint,
   onPress,
   children,
 }: {
@@ -338,6 +359,10 @@ export function RailItem({
   selected: boolean;
   size: number;
   localize?: boolean;
+  /** New posts since yesterday, shown as the Web's AvatarRail badge. */
+  badge?: number;
+  /** What the badge means, for VoiceOver. */
+  hint?: string;
   onPress: () => void;
   children: React.ReactNode;
 }) {
@@ -346,6 +371,7 @@ export function RailItem({
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
+      accessibilityHint={hint}
       onPress={onPress}
       style={({ pressed }) => ({
         width: size + 8,
@@ -362,7 +388,8 @@ export function RailItem({
           borderRadius: size / 2,
           padding: 3,
           borderWidth: 2,
-          borderColor: "transparent",
+          // The Web marks a creator with new posts by a primary ring as well as the badge.
+          borderColor: badge > 0 ? t.primary : "transparent",
         }}
       >
         <View
@@ -377,6 +404,34 @@ export function RailItem({
         >
           {children}
         </View>
+        {badge > 0 ? (
+          <View
+            style={{
+              position: "absolute",
+              top: -2,
+              right: -2,
+              minWidth: size > 80 ? 24 : 20,
+              height: size > 80 ? 24 : 20,
+              paddingHorizontal: 5,
+              borderRadius: 999,
+              borderWidth: 2,
+              borderColor: t.background,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: t.brand,
+            }}
+          >
+            <Copy
+              size={size > 80 ? 12 : 11}
+              lineHeight={size > 80 ? 15 : 13}
+              bold
+              color={t.onBrand}
+              localize={false}
+            >
+              {badgeText(badge)}
+            </Copy>
+          </View>
+        ) : null}
       </View>
       <Copy
         size={size > 80 ? 14 : 12}
