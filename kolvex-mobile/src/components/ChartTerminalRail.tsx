@@ -33,6 +33,7 @@ import { useWatchlist } from "../state/Watchlist";
 import { CompanyLogo } from "./CompanyLogo";
 import { Popover } from "./DesktopControls";
 import { LineIcon, type LineIconName } from "./LineIcon";
+import { PriceFlash } from "./PriceFlash";
 import { Copy, Failure, LoadingStatus, Skeleton } from "./UI";
 
 const PANELS: {
@@ -818,26 +819,37 @@ function WatchlistRow({
         )}
       </View>
       <Cell width={68}>
-        <Copy size={13} lines={1} localize={false}>
-          {live ? live.price.toFixed(2) : "—"}
-        </Copy>
+        <PriceFlash value={live?.price} identity={symbol}>
+          <Copy size={13} lines={1} localize={false}>
+            {live ? live.price.toFixed(2) : "—"}
+          </Copy>
+        </PriceFlash>
       </Cell>
       {showChange && (
         <Cell width={58}>
-          <Copy size={13} lines={1} localize={false} color={tone(live?.change)}>
-            {signedPrice(live?.change)}
-          </Copy>
+          <PriceFlash value={live?.price} identity={symbol}>
+            <Copy
+              size={13}
+              lines={1}
+              localize={false}
+              color={tone(live?.change)}
+            >
+              {signedPrice(live?.change)}
+            </Copy>
+          </PriceFlash>
         </Cell>
       )}
       <Cell width={66}>
-        <Copy
-          size={13}
-          lines={1}
-          localize={false}
-          color={tone(live?.changePercent)}
-        >
-          {signedPercent(live?.changePercent)}
-        </Copy>
+        <PriceFlash value={live?.price} identity={symbol}>
+          <Copy
+            size={13}
+            lines={1}
+            localize={false}
+            color={tone(live?.changePercent)}
+          >
+            {signedPercent(live?.changePercent)}
+          </Copy>
+        </PriceFlash>
       </Cell>
     </Pressable>
   );
@@ -913,15 +925,19 @@ function SymbolDetails({ symbol }: { symbol: string }) {
               columnGap: 8,
             }}
           >
-            <Copy size={24} bold localize={false}>
-              {live ? live.price.toFixed(2) : "—"}
-            </Copy>
+            <PriceFlash value={live?.price} identity={symbol}>
+              <Copy size={24} bold localize={false}>
+                {live ? live.price.toFixed(2) : "—"}
+              </Copy>
+            </PriceFlash>
             <Copy size={11} muted localize={false}>
               {data?.currency || "USD"}
             </Copy>
-            <Copy size={14} bold localize={false} color={tone(live?.change)}>
-              {`${signedPrice(live?.change)}${live?.changePercent == null ? "" : ` (${signedPercent(live.changePercent)})`}`}
-            </Copy>
+            <PriceFlash value={live?.price} identity={symbol}>
+              <Copy size={14} bold localize={false} color={tone(live?.change)}>
+                {`${signedPrice(live?.change)}${live?.changePercent == null ? "" : ` (${signedPercent(live.changePercent)})`}`}
+              </Copy>
+            </PriceFlash>
             {live && (
               <Copy size={11} muted>
                 {shortSessionLabels[live.session]}

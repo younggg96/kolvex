@@ -32,6 +32,7 @@ import { FollowedStockActivity } from "../../components/FollowedStockActivity";
 import { signedPercent } from "../../lib/format";
 import { useContentDimensions, useDesktop } from "../../lib/layout";
 import { SearchPill } from "../../components/SearchPill";
+import { PriceFlash } from "../../components/PriceFlash";
 import {
   groupBySector,
   sectorLabel,
@@ -562,9 +563,14 @@ export default function Watchlist() {
                                   <PendingValue height={phone(40)} />
                                 ) : (
                                   <>
-                                    <Copy localize={false}>
-                                      {money(latest?.price)}
-                                    </Copy>
+                                    <PriceFlash
+                                      value={latest?.price}
+                                      identity={symbol}
+                                    >
+                                      <Copy localize={false}>
+                                        {money(latest?.price)}
+                                      </Copy>
+                                    </PriceFlash>
                                     {/* Desktop: the session is a small chip beside the move, as on the Web. */}
                                     <View
                                       style={
@@ -575,20 +581,25 @@ export default function Watchlist() {
                                         }
                                       }
                                     >
-                                      <Copy
-                                        size={12}
-                                        bold
-                                        localize={false}
-                                        color={
-                                          !hasMove || move === 0
-                                            ? t.secondary
-                                            : move > 0
-                                              ? t.accent
-                                              : t.negative
-                                        }
+                                      <PriceFlash
+                                        value={latest?.price}
+                                        identity={symbol}
                                       >
-                                        {hasMove ? signedPercent(move) : "—"}
-                                      </Copy>
+                                        <Copy
+                                          size={12}
+                                          bold
+                                          localize={false}
+                                          color={
+                                            !hasMove || move === 0
+                                              ? t.secondary
+                                              : move > 0
+                                                ? t.accent
+                                                : t.negative
+                                          }
+                                        >
+                                          {hasMove ? signedPercent(move) : "—"}
+                                        </Copy>
+                                      </PriceFlash>
                                       {latest &&
                                         latest.session !== "regular" && (
                                           <View
