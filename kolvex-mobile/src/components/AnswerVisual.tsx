@@ -52,7 +52,7 @@ export function AnswerVisual({ text }: { text: string }) {
     accessibilityElementsHidden: true,
     importantForAccessibility: "no-hide-descendants" as const,
   };
-  const Icon = () => (
+  const symbol = (
     <SymbolView
       name={{ ...icon, web: icon.android } as never}
       size={16}
@@ -71,7 +71,7 @@ export function AnswerVisual({ text }: { text: string }) {
             gap: 8,
           }}
         >
-          <Icon />
+          {symbol}
           <Copy size={13} bold localize={false}>
             {data.label}
           </Copy>
@@ -136,7 +136,7 @@ export function AnswerVisual({ text }: { text: string }) {
   return (
     <View {...hidden} style={[frame, { gap: 10 }]}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <Icon />
+        {symbol}
         {split ? (
           <Copy size={13} bold>
             情绪占比
