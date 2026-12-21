@@ -94,6 +94,8 @@ export interface PortfolioPosition {
   market_value?: number; // Current market value
   /** Unrealised return in percent; only the community view fills it in. */
   return_percent?: number | null;
+  /** Short position; the community view sends it so an option's side shows with its size private. */
+  is_short?: boolean | null;
   /** "market": price is the latest exchange quote; "broker": the price the broker last reported. */
   price_source?: "market" | "broker" | null;
   /** When the shown price was observed (quote time, or the last broker sync). */

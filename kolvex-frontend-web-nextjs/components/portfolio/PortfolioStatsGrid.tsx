@@ -6,8 +6,8 @@ import { withSign } from "@/lib/format";
 
 interface PortfolioStatsGridProps {
   totalValue: number | string; // "***" if hidden
-  totalPnL: number | string; // "***" if hidden
-  pnlPercent: number | string; // "***" if hidden
+  totalPnL: number | string | null; // "***" if hidden, null if unknown
+  pnlPercent: number | string | null; // "***" if hidden, null if it can't be worked out
   totalPositions: number | string; // "***" if hidden
   accountsCount: number | string; // "***" if hidden
   /** Broker cash across accounts; negative is margin debt. Omitted when unknown. */
@@ -66,7 +66,8 @@ export function PortfolioStatsGrid({
   const { t } = useTranslation();
   const showCash = cashValue !== undefined && cashValue !== 0;
   const columns = (showTotalValue ? 1 : 0) + (showCash ? 1 : 0) + 3;
-  const pnlTone = isHidden(totalPnL) ? undefined : totalPnL >= 0 ? "positive" : "negative";
+  const pnlTone =
+    totalPnL == null || isHidden(totalPnL) ? undefined : totalPnL >= 0 ? "positive" : "negative";
   const hiddenNote = (count: number) =>
     count > 0 ? (
       <span className="inline-flex items-center gap-1">
@@ -92,8 +93,15 @@ export function PortfolioStatsGrid({
         className={columns % 2 === 1 ? "col-span-2 sm:col-span-1" : undefined}
         label={t("portfolio.stats.unrealizedPnl")}
         tone={pnlTone}
-        value={isHidden(totalPnL) ? totalPnL : withSign(totalPnL, formatCurrency)}
+        value={
+          totalPnL == null
+            ? "—"
+            : isHidden(totalPnL)
+              ? totalPnL
+              : withSign(totalPnL, formatCurrency)
+        }
         note={
+          pnlPercent != null &&
           !isHidden(pnlPercent) && (
             <>
               <span

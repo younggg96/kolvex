@@ -145,6 +145,9 @@ class PortfolioService:
         total_portfolio_value = 0.0
         gross_exposure = 0.0
         total_pnl = 0.0
+        # Cost of the positions whose P&L is known, each as a size (a short's is its credit).
+        total_cost = 0.0
+        pnl_known = False
         positions_count = 0
         hidden_positions_count = 0
 
@@ -158,7 +161,11 @@ class PortfolioService:
                 value = position_value(pos)
                 total_portfolio_value += value
                 gross_exposure += abs(value)
-                total_pnl += pos.get("open_pnl") or 0
+                pnl = pos.get("open_pnl")
+                if isinstance(pnl, (int, float)):
+                    total_pnl += pnl
+                    total_cost += abs(value - pnl)
+                    pnl_known = True
                 positions_count += 1
 
         # 为每个持仓计算权重百分比，并应用隐私设置
@@ -217,18 +224,16 @@ class PortfolioService:
                 account["cash_balance"] = "***"
                 account["cash_positions"] = []
 
+        # Unknown P&L stays unknown (None) rather than reading as 0.
         if privacy_settings.get("show_total_pnl"):
-            response["total_pnl"] = round(total_pnl, 2)
+            response["total_pnl"] = round(total_pnl, 2) if pnl_known else None
         else:
             response["total_pnl"] = "***"
 
         if privacy_settings.get("show_pnl_percent"):
-            if total_portfolio_value > total_pnl and total_portfolio_value > 0:
-                response["pnl_percent"] = round(
-                    (total_pnl / (total_portfolio_value - total_pnl)) * 100, 2
-                )
-            else:
-                response["pnl_percent"] = 0
+            response["pnl_percent"] = (
+                round(total_pnl / total_cost * 100, 2) if total_cost > 0 else None
+            )
         else:
             response["pnl_percent"] = "***"
 

@@ -32,7 +32,7 @@ interface PortfolioPerformanceChartProps {
   /** Live figures shown in the headline when the chart is not being scrubbed */
   liveValue?: number | string;
   livePnL?: number | string;
-  livePnlPercent?: number | string;
+  livePnlPercent?: number | string | null;
 }
 
 type ChartView = "value" | "pnl";

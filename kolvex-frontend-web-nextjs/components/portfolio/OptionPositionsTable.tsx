@@ -20,12 +20,9 @@ import { OPTION_CONTRACT_MULTIPLIER, optionCost, formatCurrency } from "@/lib/po
 import { marketStockHref } from "@/lib/stockLinks";
 import { useTranslation } from "@/lib/i18n";
 import { ReturnPercent } from "./ReturnPercent";
+import { isHiddenValue, unavailable } from "./unavailable";
 import { columnShown, type PositionColumn } from "./types";
 import type { OptionPositionsTableProps, PortfolioPosition } from "./types";
-
-// Helper to check if a value is hidden
-const isHiddenValue = (val: any): val is string =>
-  val === "***" || val === null || val === undefined;
 
 /** Contract count, cost, value and P&L for one option position (shared by table and phone cards). */
 function optionFigures(pos: PortfolioPosition) {
@@ -45,7 +42,11 @@ function optionFigures(pos: PortfolioPosition) {
   const marketValue = computedMarketValue || storedMarketValue;
   const canShowMarketValue = computedMarketValue > 0 || !isHiddenValue(pos.market_value);
   const totalCost = costPerContract * contracts;
-  const isShort = signedContracts < 0 || (!signedContracts && (pos.weight_percent ?? 0) < 0);
+  // With the contract count private, the direction comes from is_short (or a negative weight).
+  const isShort =
+    signedContracts < 0 ||
+    (!signedContracts &&
+      (pos.is_short ?? (typeof pos.weight_percent === "number" && pos.weight_percent < 0)));
   // Short options profit when the premium falls. Long options profit when it rises.
   const pnl = isShort ? totalCost - marketValue : marketValue - totalCost;
   const pnlPerShare = contracts > 0 ? pnl / (contracts * OPTION_CONTRACT_MULTIPLIER) : 0;
@@ -353,7 +354,9 @@ export function OptionPositionsTable({
                   {show("price") && (
                     <TableCell className="text-center tabular-nums font-medium">
                       {isSecretOption || isHiddenValue(pos.price) ? (
-                        <span className="text-muted-foreground">***</span>
+                        <span className="text-muted-foreground">
+                          {isSecretOption ? "***" : unavailable(pos.price)}
+                        </span>
                       ) : (
                         formatCurrency(safePrice)
                       )}
@@ -362,7 +365,9 @@ export function OptionPositionsTable({
                   {show("cost") && (
                     <TableCell className="text-center tabular-nums text-muted-foreground">
                       {isSecretOption || isHiddenValue(pos.average_purchase_price) ? (
-                        <span className="text-muted-foreground">***</span>
+                        <span className="text-muted-foreground">
+                          {isSecretOption ? "***" : unavailable(pos.average_purchase_price)}
+                        </span>
                       ) : (
                         formatCurrency(costPerContract)
                       )}
@@ -371,7 +376,9 @@ export function OptionPositionsTable({
                   {show("units") && (
                     <TableCell className="text-center tabular-nums">
                       {isSecretOption || isHiddenValue(pos.units) ? (
-                        <span className="text-muted-foreground">***</span>
+                        <span className="text-muted-foreground">
+                          {isSecretOption ? "***" : unavailable(pos.units)}
+                        </span>
                       ) : (
                         contracts
                       )}
@@ -380,7 +387,11 @@ export function OptionPositionsTable({
                   {show("value") && (
                     <TableCell className="text-center tabular-nums font-medium">
                       {isSecretOption || !canShowMarketValue ? (
-                        <span className="text-muted-foreground">***</span>
+                        <span className="text-muted-foreground">
+                          {isSecretOption
+                            ? "***"
+                            : unavailable(pos.market_value, pos.units, pos.price)}
+                        </span>
                       ) : (
                         formatCurrency(marketValue)
                       )}
@@ -392,7 +403,11 @@ export function OptionPositionsTable({
                       !showPnl ||
                       isHiddenValue(pos.average_purchase_price) ||
                       isHiddenValue(pos.price) ? (
-                        <span className="text-muted-foreground">***</span>
+                        <span className="text-muted-foreground">
+                          {isSecretOption || !showPnl
+                            ? "***"
+                            : unavailable(pos.average_purchase_price, pos.price)}
+                        </span>
                       ) : (
                         <span
                           className={`inline-flex items-center gap-0.5 tabular-nums font-medium ${
@@ -415,7 +430,11 @@ export function OptionPositionsTable({
                       !showPnlPerShare ||
                       isHiddenValue(pos.price) ||
                       isHiddenValue(pos.average_purchase_price) ? (
-                        <span className="text-muted-foreground">***</span>
+                        <span className="text-muted-foreground">
+                          {isSecretOption || !showPnlPerShare
+                            ? "***"
+                            : unavailable(pos.price, pos.average_purchase_price)}
+                        </span>
                       ) : (
                         <span
                           className={`inline-flex items-center gap-0.5 tabular-nums font-medium ${
@@ -442,7 +461,9 @@ export function OptionPositionsTable({
                   {show("weight") && (
                     <TableCell className={`text-right ${isOwner && isPublic ? "" : "pr-4"}`}>
                       {isSecretOption || isHiddenValue(pos.weight_percent) ? (
-                        <span className="text-muted-foreground">***</span>
+                        <span className="text-muted-foreground">
+                          {isSecretOption ? "***" : unavailable(pos.weight_percent)}
+                        </span>
                       ) : (
                         <WeightIndicator percent={Math.abs(pos.weight_percent || 0)} />
                       )}
@@ -510,8 +531,8 @@ function OptionPositionsCards({
           !showPnl ||
           isHiddenValue(pos.average_purchase_price) ||
           isHiddenValue(pos.price);
-        const money = (val: number, hidden: boolean) =>
-          isSecret || hidden ? "***" : formatCurrency(val);
+        const money = (val: number, raw: unknown) =>
+          isSecret ? "***" : isHiddenValue(raw) ? unavailable(raw) : formatCurrency(val);
 
         return (
           <li
@@ -554,12 +575,18 @@ function OptionPositionsCards({
                 </div>
                 {show("value") ? (
                   <span className="shrink-0 font-medium tabular-nums">
-                    {money(f.marketValue, !f.canShowMarketValue)}
+                    {isSecret
+                      ? "***"
+                      : f.canShowMarketValue
+                        ? formatCurrency(f.marketValue)
+                        : unavailable(pos.market_value, pos.units, pos.price)}
                   </span>
                 ) : weightOnTop ? (
                   <span className="shrink-0 font-medium tabular-nums">
                     {isSecret || isHiddenValue(pos.weight_percent)
-                      ? "***"
+                      ? isSecret
+                        ? "***"
+                        : unavailable(pos.weight_percent)
                       : `${Math.abs(pos.weight_percent || 0).toFixed(1)}%`}
                   </span>
                 ) : null}
@@ -584,7 +611,11 @@ function OptionPositionsCards({
                     </span>
                   )
                 ) : pnlHidden ? (
-                  <span className="shrink-0 text-muted-foreground">***</span>
+                  <span className="shrink-0 text-muted-foreground">
+                    {isSecret || !showPnl
+                      ? "***"
+                      : unavailable(pos.average_purchase_price, pos.price)}
+                  </span>
                 ) : (
                   <span
                     className={`inline-flex shrink-0 items-center gap-0.5 font-medium tabular-nums ${
@@ -605,18 +636,22 @@ function OptionPositionsCards({
                 {show("units") && (
                   <span>
                     {t("portfolio.table.contracts")}{" "}
-                    {isSecret || isHiddenValue(pos.units) ? "***" : f.contracts}
+                    {isSecret
+                      ? "***"
+                      : isHiddenValue(pos.units)
+                        ? unavailable(pos.units)
+                        : f.contracts}
                   </span>
                 )}
                 {show("price") && (
                   <span>
-                    {t("portfolio.table.price")} {money(f.safePrice, isHiddenValue(pos.price))}
+                    {t("portfolio.table.price")} {money(f.safePrice, pos.price)}
                   </span>
                 )}
                 {show("cost") && (
                   <span>
                     {t("portfolio.table.cost")}{" "}
-                    {money(f.costPerContract, isHiddenValue(pos.average_purchase_price))}
+                    {money(f.costPerContract, pos.average_purchase_price)}
                   </span>
                 )}
                 {show("return") && !returnOnRight && (

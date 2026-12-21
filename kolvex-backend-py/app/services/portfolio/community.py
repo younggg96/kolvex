@@ -47,10 +47,18 @@ def _round(value: Optional[float], digits: int = 2) -> Optional[float]:
     return None if value is None else round(value, digits)
 
 
+def _cost(pnl: float, value: float) -> float:
+    """The amount a position cost: what was paid for a long, what a short brought in.
+
+    ``value - pnl`` is negative for a short (it is a credit), so it is taken as a size.
+    """
+    return abs(value - pnl)
+
+
 def _return_percent(pnl: Optional[float], value: float) -> Optional[float]:
     if pnl is None:
         return None
-    cost = value - pnl
+    cost = _cost(pnl, value)
     if cost <= 0:
         return None
     return pnl / cost * 100
@@ -149,9 +157,9 @@ def build_member_portfolio(
     net = sum(row["_value"] for row in rows)
     known_pnl = [row for row in rows if row["_pnl_known"]]
     total_pnl = sum(row["_pnl"] for row in known_pnl) if known_pnl else None
-    total_return = (
-        _return_percent(total_pnl, sum(row["_value"] for row in known_pnl)) if known_pnl else None
-    )
+    # Over the summed size of each cost, so a short's credit never shrinks the base.
+    total_cost = sum(_cost(row["_pnl"], row["_value"]) for row in known_pnl)
+    total_return = total_pnl / total_cost * 100 if known_pnl and total_cost > 0 else None
 
     # Order by size only when the owner shares weights; otherwise the order would leak them.
     if visible["weight"]:
@@ -181,6 +189,8 @@ def build_member_portfolio(
                     _round(_return_percent(pnl, value)) if visible["return_percent"] else None
                 ),
                 "units": _round(units, 4) if visible["shares"] else None,
+                # Only the side, not the size: an option table needs it to say bought or sold.
+                "is_short": units < 0,
                 "market_value": _round(value) if visible["position_value"] else None,
                 "open_pnl": _round(pnl) if visible["position_pnl"] else None,
                 # The last synced market price is public information, so it is always shared.

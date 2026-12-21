@@ -10,6 +10,7 @@ function load(file) {
   const module = { exports: {} };
   const require = (name) => {
     if (name === "./clientCache") return { invalidateClientCache() {} };
+    if (name === "@/lib/format") return { signedPercent: String };
     throw new Error(`unexpected import ${name}`);
   };
   vm.runInNewContext(
@@ -21,6 +22,8 @@ function load(file) {
   return module.exports;
 }
 const community = load("lib/portfolioCommunity.ts");
+const portfolio = load("lib/portfolioApi.ts");
+const cells = load("components/portfolio/unavailable.ts");
 
 test("join form defaults to proportions only", () => {
   const settings = community.communitySettingsFrom(null);
@@ -179,4 +182,72 @@ test("managed comments link to the page they sit on", () => {
     community.commentPageHref({ owner: { user_id: "a b" } }),
     "/dashboard/community/a%20b",
   );
+});
+
+test("a shared field with no data stays empty, so the table shows a dash, not ***", () => {
+  const row = community.communityPosition(
+    {
+      symbol: "AAPL270115P00100000",
+      underlying_symbol: "AAPL",
+      position_type: "option",
+      weight_percent: -2.2,
+      return_percent: 90,
+      price: null,
+      units: 5,
+      market_value: null,
+      open_pnl: null,
+      average_purchase_price: null,
+      is_short: true,
+    },
+    {
+      visible: { ...PROPORTIONS_ONLY, position_cost: true, shares: true },
+      last_synced_at: null,
+    },
+  );
+  assert.equal(row.average_purchase_price, undefined);
+  assert.equal(row.price, undefined);
+  assert.equal(row.market_value, "***");
+  assert.equal(row.is_short, true);
+  assert.equal(cells.unavailable(row.average_purchase_price), "—");
+  assert.equal(cells.unavailable(row.market_value), "***");
+  // Private wins over missing when a cell needs both.
+  assert.equal(cells.unavailable(row.price, row.market_value), "***");
+});
+
+const position = (overrides) => ({
+  id: "p",
+  account_id: "a",
+  position_type: "equity",
+  symbol: "AAPL",
+  units: 100,
+  price: 110,
+  average_purchase_price: 100,
+  open_pnl: 1000,
+  created_at: "",
+  updated_at: "",
+  ...overrides,
+});
+const holdingsOf = (...positions) => ({ accounts: [{ portfolio_positions: positions }] });
+// Sold 5 puts for $5 a share ($2,500 in), now worth $0.50: +$2,250.
+const soldPuts = position({
+  position_type: "option",
+  symbol: "AAPL270115P00100000",
+  units: -5,
+  price: 0.5,
+  average_purchase_price: 5,
+  open_pnl: undefined,
+});
+
+test("portfolio return counts a short's credit as cost instead of shrinking the base", () => {
+  const holdings = holdingsOf(position({}), soldPuts);
+  assert.equal(portfolio.calculateTotalPnL(holdings), 3250);
+  assert.equal(portfolio.calculateReturnPercent(holdings), 26);
+  assert.equal(portfolio.calculateReturnPercent(holdingsOf(soldPuts)), 90);
+});
+
+test("portfolio return is unknown, not 0%, when no position has a cost", () => {
+  const noCost = position({ open_pnl: undefined, average_purchase_price: undefined });
+  assert.equal(portfolio.calculateReturnPercent(holdingsOf(noCost)), null);
+  // A position with unknown P&L is left out of both sides.
+  assert.equal(portfolio.calculateReturnPercent(holdingsOf(position({}), noCost)), 10);
 });

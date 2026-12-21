@@ -20,12 +20,9 @@ import { equityOpenPnl, formatCurrency } from "@/lib/portfolioApi";
 import { marketStockHref } from "@/lib/stockLinks";
 import { useTranslation } from "@/lib/i18n";
 import { ReturnPercent } from "./ReturnPercent";
+import { isHiddenValue, unavailable } from "./unavailable";
 import { columnShown, type PositionColumn } from "./types";
 import type { EquityPositionsTableProps, PortfolioPosition } from "./types";
-
-// Helper to check if a value is hidden
-const isHiddenValue = (val: any): val is string =>
-  val === "***" || val === null || val === undefined;
 
 function usePriceSource() {
   const { t, locale } = useTranslation();
@@ -289,7 +286,9 @@ export function EquityPositionsTable({
                   {show("price") && (
                     <TableCell className="text-right tabular-nums">
                       {isSecretStock || isHiddenValue(pos.price) ? (
-                        <span className="text-muted-foreground">***</span>
+                        <span className="text-muted-foreground">
+                          {isSecretStock ? "***" : unavailable(pos.price)}
+                        </span>
                       ) : (
                         (() => {
                           const source = priceSource(pos);
@@ -310,7 +309,9 @@ export function EquityPositionsTable({
                   {show("cost") && (
                     <TableCell className="text-right tabular-nums text-muted-foreground">
                       {isSecretStock || isHiddenValue(pos.average_purchase_price) ? (
-                        <span className="text-muted-foreground">***</span>
+                        <span className="text-muted-foreground">
+                          {isSecretStock ? "***" : unavailable(pos.average_purchase_price)}
+                        </span>
                       ) : (
                         formatCurrency(pos.average_purchase_price as number)
                       )}
@@ -325,7 +326,9 @@ export function EquityPositionsTable({
                           </Badge>
                         )}
                         {isSecretStock || isHiddenValue(pos.units) ? (
-                          <span className="text-muted-foreground">***</span>
+                          <span className="text-muted-foreground">
+                            {isSecretStock ? "***" : unavailable(pos.units)}
+                          </span>
                         ) : (
                           <span className="tabular-nums">{Math.abs(pos.units)}</span>
                         )}
@@ -335,7 +338,9 @@ export function EquityPositionsTable({
                   {show("value") && (
                     <TableCell className="text-right tabular-nums font-medium">
                       {isSecretStock || isHiddenValue(pos.market_value) ? (
-                        <span className="text-muted-foreground">***</span>
+                        <span className="text-muted-foreground">
+                          {isSecretStock ? "***" : unavailable(pos.market_value)}
+                        </span>
                       ) : (
                         formatCurrency(pos.market_value as number)
                       )}
@@ -369,7 +374,11 @@ export function EquityPositionsTable({
                       !showPnlPerShare ||
                       isHiddenValue(pos.price) ||
                       isHiddenValue(pos.average_purchase_price) ? (
-                        <span className="text-muted-foreground">***</span>
+                        <span className="text-muted-foreground">
+                          {isSecretStock || !showPnlPerShare
+                            ? "***"
+                            : unavailable(pos.price, pos.average_purchase_price)}
+                        </span>
                       ) : (
                         <span
                           className={`inline-flex items-center gap-0.5 tabular-nums font-medium ${
@@ -396,7 +405,9 @@ export function EquityPositionsTable({
                   {show("weight") && (
                     <TableCell className={`text-right ${isOwner && isPublic ? "" : "pr-4"}`}>
                       {isSecretStock || isHiddenValue(pos.weight_percent) ? (
-                        <span className="text-muted-foreground">***</span>
+                        <span className="text-muted-foreground">
+                          {isSecretStock ? "***" : unavailable(pos.weight_percent)}
+                        </span>
                       ) : (
                         <WeightIndicator percent={Math.abs(pos.weight_percent || 0)} />
                       )}
@@ -462,7 +473,11 @@ function EquityPositionsCards({
         const isShort = !isHiddenValue(pos.units) && (pos.units as number) < 0;
         const hiddenPnl = isSecretStock || (pos.open_pnl as unknown) === "***";
         const money = (val: unknown) =>
-          isSecretStock || isHiddenValue(val) ? "***" : formatCurrency(val as number);
+          isSecretStock
+            ? "***"
+            : isHiddenValue(val)
+              ? unavailable(val)
+              : formatCurrency(val as number);
 
         return (
           <li
@@ -506,7 +521,7 @@ function EquityPositionsCards({
                 ) : weightOnTop ? (
                   <span className="shrink-0 font-medium tabular-nums">
                     {isHiddenValue(pos.weight_percent)
-                      ? "***"
+                      ? unavailable(pos.weight_percent)
                       : `${Math.abs(pos.weight_percent || 0).toFixed(1)}%`}
                   </span>
                 ) : null}
@@ -545,7 +560,11 @@ function EquityPositionsCards({
                 {show("units") && (
                   <span>
                     {t("portfolio.table.shares")}{" "}
-                    {isSecretStock || isHiddenValue(pos.units) ? "***" : Math.abs(pos.units)}
+                    {isSecretStock
+                      ? "***"
+                      : isHiddenValue(pos.units)
+                        ? unavailable(pos.units)
+                        : Math.abs(pos.units)}
                   </span>
                 )}
                 {show("price") && (

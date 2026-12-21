@@ -37,6 +37,8 @@ export interface CommunityHolding {
   price_session?: "regular" | "pre" | "post" | null;
   /** Average cost per share (per underlying share for options); null unless shared. */
   average_purchase_price?: number | null;
+  /** Net short (sold) position. Only the side, not the size, so it is always shared. */
+  is_short?: boolean | null;
 }
 
 interface CommunityMemberBase {

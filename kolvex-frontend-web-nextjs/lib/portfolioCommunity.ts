@@ -35,6 +35,8 @@ export interface CommunityHolding {
   price_session?: "regular" | "pre" | "post" | null;
   /** Average cost per share (per underlying share for options); null unless shared. */
   average_purchase_price?: number | null;
+  /** Net short (sold) position. Only the side, not the size, so it is always shared. */
+  is_short?: boolean | null;
 }
 
 interface CommunityMemberBase {
@@ -217,7 +219,7 @@ export function communityColumns(
 
 const HIDDEN = "***";
 
-/** A community holding in the shape the Portfolio tables take; private fields read "***". */
+/** A community holding in the shape the Portfolio tables take; private fields read "***", missing ones stay empty. */
 export function communityPosition(
   holding: CommunityHolding,
   member: Pick<CommunityMemberBase, "visible" | "last_synced_at">,
@@ -236,12 +238,13 @@ export function communityPosition(
     strike_price: holding.strike_price ?? undefined,
     expiration_date: holding.expiration_date ?? undefined,
     units: or(visible.shares, holding.units),
-    price: holding.price ?? (HIDDEN as never),
+    price: holding.price ?? undefined,
     average_purchase_price: or(visible.position_cost, holding.average_purchase_price),
     market_value: or(visible.position_value, holding.market_value),
     open_pnl: or(visible.position_pnl, holding.open_pnl),
     weight_percent: or(visible.weight, holding.weight_percent),
     return_percent: holding.return_percent ?? null,
+    is_short: holding.is_short ?? null,
     price_source: holding.price_source ?? null,
     price_as_of: holding.price_as_of ?? null,
     price_session: holding.price_session ?? null,

@@ -514,23 +514,52 @@ export function calculateTotalPnL(holdings: PortfolioHoldings): number {
   let total = 0;
   for (const account of holdings.accounts || []) {
     for (const position of account.portfolio_positions || []) {
-      if (position.position_type === "option") {
-        // For options: calculate P&L from current value - cost basis
-        if (position.price && position.average_purchase_price) {
-          const contracts = Math.abs(position.units || 0);
-          const currentPremium = Math.abs(position.price || 0);
-          const currentValue = currentPremium * contracts * OPTION_CONTRACT_MULTIPLIER;
-          const { costPerContract } = optionCost(Math.abs(position.average_purchase_price || 0));
-          const costBasis = costPerContract * contracts;
-          const isShort = (position.units || 0) < 0;
-          total += isShort ? costBasis - currentValue : currentValue - costBasis;
-        }
-      } else {
-        total += equityOpenPnl(position) ?? 0;
-      }
+      total += positionOpenPnl(position) ?? 0;
     }
   }
   return total;
+}
+
+/**
+ * Open P&L of an option from its premiums: current value minus cost for a long, cost
+ * minus current value for a short. Null when the price or average cost is unknown.
+ */
+export function optionOpenPnl(position: PortfolioPosition): number | null {
+  if (!position.price || !position.average_purchase_price) return null;
+  const contracts = Math.abs(position.units || 0);
+  const currentValue = Math.abs(position.price) * contracts * OPTION_CONTRACT_MULTIPLIER;
+  const { costPerContract } = optionCost(Math.abs(position.average_purchase_price));
+  const costBasis = costPerContract * contracts;
+  return (position.units || 0) < 0 ? costBasis - currentValue : currentValue - costBasis;
+}
+
+function positionOpenPnl(position: PortfolioPosition): number | null {
+  return position.position_type === "option" ? optionOpenPnl(position) : equityOpenPnl(position);
+}
+
+/**
+ * Unrealised return of the whole portfolio, in percent: open P&L over the cost of the
+ * positions, each cost counted as an amount (a short's is the premium or proceeds it
+ * brought in), so shorts never shrink the base. Positions with unknown P&L are left out
+ * of both sides; null when nothing has a cost to measure against.
+ */
+export function calculateReturnPercent(holdings: PortfolioHoldings): number | null {
+  let pnl = 0;
+  let cost = 0;
+  for (const account of holdings.accounts || []) {
+    for (const position of account.portfolio_positions || []) {
+      const positionPnl = positionOpenPnl(position);
+      if (positionPnl === null || !position.price || !position.units) continue;
+      const multiplier = position.position_type === "option" ? OPTION_CONTRACT_MULTIPLIER : 1;
+      const value =
+        position.position_type === "option"
+          ? Math.abs(position.price) * position.units * multiplier
+          : position.price * position.units;
+      pnl += positionPnl;
+      cost += Math.abs(value - positionPnl);
+    }
+  }
+  return cost > 0 ? (pnl / cost) * 100 : null;
 }
 
 /**

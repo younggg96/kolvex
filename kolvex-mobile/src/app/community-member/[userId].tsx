@@ -114,20 +114,27 @@ function HoldingRow({
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         <CompanyLogo symbol={ticker} size={32} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Copy
-            size={15}
-            bold
-            role="link"
-            localize={false}
-            onPress={() =>
-              router.push({
-                pathname: "/stock/[symbol]",
-                params: { symbol: ticker },
-              })
-            }
-          >
-            {ticker}
-          </Copy>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <Copy
+              size={15}
+              bold
+              role="link"
+              localize={false}
+              onPress={() =>
+                router.push({
+                  pathname: "/stock/[symbol]",
+                  params: { symbol: ticker },
+                })
+              }
+            >
+              {ticker}
+            </Copy>
+            {option && holding.is_short != null ? (
+              <Copy size={12} muted>
+                {holding.is_short ? "卖出" : "买入"}
+              </Copy>
+            ) : null}
+          </View>
           <Copy size={12} muted lines={1} localize={false}>
             {option ? optionLabel(holding) : (holding.security_name ?? "")}
           </Copy>

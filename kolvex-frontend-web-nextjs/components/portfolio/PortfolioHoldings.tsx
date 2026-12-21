@@ -6,7 +6,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { EmptyState } from "@/components/common/EmptyState";
 import {
   calculateCashValue,
-  calculateSecuritiesValue,
+  calculateReturnPercent,
   calculateTotalValue,
   calculateTotalPnL,
 } from "@/lib/portfolioApi";
@@ -214,14 +214,13 @@ export default function PortfolioHoldings({
     ? holdings
       ? calculateTotalPnL(holdings)
       : 0
-    : (publicHoldings?.total_pnl ?? 0);
-  // P&L is measured against securities cost; broker cash has no cost basis.
-  const securitiesValue = isOwner && holdings ? calculateSecuritiesValue(holdings) : 0;
-  const pnlPercent = isOwner
-    ? securitiesValue - (totalPnL as number) > 0
-      ? ((totalPnL as number) / (securitiesValue - (totalPnL as number))) * 100
-      : 0
-    : (publicHoldings?.pnl_percent ?? 0);
+    : (publicHoldings?.total_pnl ?? null);
+  // P&L over the cost of the positions (broker cash has none); null when it can't be worked out.
+  const pnlPercent: number | string | null = isOwner
+    ? holdings
+      ? calculateReturnPercent(holdings)
+      : null
+    : (publicHoldings?.pnl_percent ?? null);
   const cashValue: number | string | undefined = isOwner
     ? holdings?.accounts?.some((account) => typeof account.cash_balance === "number")
       ? calculateCashValue(holdings!)
