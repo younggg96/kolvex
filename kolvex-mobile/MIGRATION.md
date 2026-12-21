@@ -2,7 +2,7 @@
 
 Reference: `../kolvex-frontend-web-nextjs` (routes, `lib/productFeatures.ts`) and `../kolvex-backend-py`. First audited against commit `839a958`; the rows marked 2026-11-09 below were added against `170a02a`. The Web keeps moving, so this records what was checked, not perpetual parity.
 
-AI chat — **Pending** Web inline visuals for scores, mentions, sentiment shares and earnings comparisons in completed prose. Explicit chart blocks already supported.
+AI chat — Web inline visuals ported 2026-12-21: saved answers draw the score, mentions, sentiment-share and earnings charts under the paragraph or list item that states them (`lib/answerVisual.ts` is the Web parser verbatim, held by `tests/answer-visual.test.ts`; `components/AnswerVisual.tsx`; `TextBody visuals`). As on the Web, none while streaming, none in an answer with a ```chart block, and none for a block holding inline code. Explicit chart blocks already supported.
 
 ## Login required
 
