@@ -1,9 +1,9 @@
 """Refresh Plaid portfolios daily and collect their history, under a Redis worker lease.
 
-After each US market close, every Plaid connection gets its daily value snapshot. Once
-Plaid's overnight holdings refresh is due (``holdings_refresh_time``) and before the next
-open, each connection that the user has not refreshed since then gets a full sync, so
-holdings, transactions and "updated N ago" move every trading day without a manual click.
+Every calendar day, once Plaid's overnight holdings refresh is due (``daily_refresh_time``,
+4am New York), each connection that has not been synced since then gets a full sync, so
+holdings, transactions and "synced on" move every day, weekends included, without a manual
+click. After each US market close, every Plaid connection also gets its daily value snapshot.
 """
 
 import asyncio
@@ -20,7 +20,7 @@ from app.services.plaid import (
     PlaidNotConnectedError,
     PlaidService,
 )
-from app.services.plaid_history import capture_session, holdings_refresh_time
+from app.services.plaid_history import capture_session, daily_refresh_time
 
 logger = logging.getLogger(__name__)
 POLL_SECONDS = 60
@@ -53,8 +53,9 @@ def _synced_since(connection: dict, moment: datetime) -> bool:
     return synced_at >= moment
 
 
-async def collect_snapshots(service: PlaidService, session: date, now: datetime) -> None:
-    refresh_at = holdings_refresh_time(session)
+async def collect_snapshots(service: PlaidService, session: date | None, now: datetime) -> None:
+    """Sync connections not yet synced today; snapshot the rest while a session's is open."""
+    refresh_at = daily_refresh_time(now)
     synced = saved = failed = 0
     cursor = None
     while True:
@@ -72,11 +73,11 @@ async def collect_snapshots(service: PlaidService, session: date, now: datetime)
         for connection in page:
             user_id = connection["user_id"]
             try:
-                if now >= refresh_at and not _synced_since(connection, refresh_at):
+                if not _synced_since(connection, refresh_at):
                     # A full sync also records the session snapshot when it is missing.
                     await service.sync(user_id, automated=True)
                     synced += 1
-                elif await service.capture_daily_snapshot(connection, session):
+                elif session and await service.capture_daily_snapshot(connection, session):
                     saved += 1
             except PlaidNotConnectedError:
                 # Every Plaid item of this user is disconnected; only the user can relink.
@@ -88,14 +89,18 @@ async def collect_snapshots(service: PlaidService, session: date, now: datetime)
             break
         cursor = page[-1]["id"]
     logger.info(
-        "Plaid daily %s: %d synced, %d snapshots saved, %d failed", session, synced, saved, failed
+        "Plaid daily %s (session %s): %d synced, %d snapshots saved, %d failed",
+        refresh_at.date(),
+        session,
+        synced,
+        saved,
+        failed,
     )
 
 
 async def run_snapshot_tick(now: datetime) -> None:
+    # None outside a session's snapshot window; the daily sync still runs then.
     session = capture_session(now)
-    if session is None:
-        return
     redis = get_redis()
     # At most one pass per two-hour UTC slot, across API replicas and restarts.
     slot = int(now.timestamp()) // (2 * 3600)

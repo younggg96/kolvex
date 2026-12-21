@@ -251,3 +251,24 @@ test("portfolio return is unknown, not 0%, when no position has a cost", () => {
   // A position with unknown P&L is left out of both sides.
   assert.equal(portfolio.calculateReturnPercent(holdingsOf(position({}), noCost)), 10);
 });
+
+test("sync label says whether the holdings update by themselves", () => {
+  const stamp = "2026-12-21T12:00:00Z";
+  assert.match(
+    community.memberSyncLabel({ last_synced_at: stamp, auto_sync: true }, true),
+    /^同步于 .+ · 每日自动更新$/,
+  );
+  assert.match(
+    community.memberSyncLabel({ last_synced_at: stamp, auto_sync: true }, false),
+    /^Synced Dec 21, 2026 · updates daily$/,
+  );
+  assert.match(
+    community.memberSyncLabel({ last_synced_at: stamp, auto_sync: false }, true),
+    /^手动导入于 .+ · 不自动更新$/,
+  );
+  assert.equal(community.memberSyncLabel({ last_synced_at: stamp }, false), "Synced Dec 21, 2026");
+  assert.equal(
+    community.memberSyncLabel({ last_synced_at: null, auto_sync: true }, true),
+    "尚未同步",
+  );
+});

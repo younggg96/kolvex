@@ -8,7 +8,7 @@ from app.services.plaid import PlaidService
 from app.services.plaid_history import (
     calculate_snapshot,
     capture_session,
-    holdings_refresh_time,
+    daily_refresh_time,
 )
 
 SESSION = date(2026, 11, 16)
@@ -185,11 +185,13 @@ def test_worker_runs_once_per_slot_and_retries_next_slot(monkeypatch):
         await worker.run_snapshot_tick(datetime(2026, 11, 17, 2, tzinfo=timezone.utc))
 
     asyncio.run(run())
+    # The daily sync also runs during the session (no snapshot window, so session None).
     assert collect.await_args_list == [
+        call(service, None, datetime(2026, 11, 16, 17, tzinfo=timezone.utc)),
         call(service, SESSION, datetime(2026, 11, 17, 0, tzinfo=timezone.utc)),
         call(service, SESSION, datetime(2026, 11, 17, 2, tzinfo=timezone.utc)),
     ]
-    assert redis.release_lock.await_count == 2
+    assert redis.release_lock.await_count == 3
 
 
 class FakeConnectionsQuery:
@@ -212,13 +214,32 @@ def worker_service(rows):
     return service
 
 
-def test_holdings_refresh_waits_for_plaid_overnight_update():
-    # The 2026-11-16 session closes at 21:00 UTC; Plaid's overnight refresh is due 12h later.
-    assert holdings_refresh_time(SESSION) == datetime(2026, 11, 17, 9, tzinfo=timezone.utc)
+def test_daily_refresh_is_4am_new_york_every_calendar_day():
+    # Winter (EST): 4am New York is 09:00 UTC; before it, the previous day's 4am still applies.
+    assert daily_refresh_time(datetime(2026, 11, 17, 10, tzinfo=timezone.utc)) == datetime(
+        2026, 11, 17, 9, tzinfo=timezone.utc
+    )
+    assert daily_refresh_time(datetime(2026, 11, 17, 8, 59, tzinfo=timezone.utc)) == datetime(
+        2026, 11, 16, 9, tzinfo=timezone.utc
+    )
+    # Weekends count too: Sunday 2026-12-20.
+    assert daily_refresh_time(datetime(2026, 12, 20, 12, tzinfo=timezone.utc)) == datetime(
+        2026, 12, 20, 9, tzinfo=timezone.utc
+    )
+    # Summer (EDT): 4am New York is 08:00 UTC.
+    assert daily_refresh_time(datetime(2026, 7, 1, 8, tzinfo=timezone.utc)) == datetime(
+        2026, 7, 1, 8, tzinfo=timezone.utc
+    )
 
 
-def test_worker_only_snapshots_before_the_refresh_is_due():
-    connection = {"id": "c1", "user_id": "user-one", "created_at": "2026-11-01T00:00:00Z"}
+def test_worker_only_snapshots_connections_already_synced_today():
+    connection = {
+        "id": "c1",
+        "user_id": "user-one",
+        "created_at": "2026-11-01T00:00:00Z",
+        # After 2026-11-16 4am New York (09:00 UTC), the refresh that applies at 21:00 New York.
+        "last_synced_at": "2026-11-16T10:00:00+00:00",
+    }
     service = worker_service([connection])
     now = datetime(2026, 11, 17, 2, tzinfo=timezone.utc)
     asyncio.run(worker.collect_snapshots(service, SESSION, now))
@@ -266,6 +287,22 @@ def test_worker_keeps_going_after_one_user_fails():
     now = datetime(2026, 11, 17, 10, tzinfo=timezone.utc)
     asyncio.run(worker.collect_snapshots(service, SESSION, now))
     assert service.sync.await_count == 3
+
+
+def test_worker_syncs_on_weekends_without_a_snapshot():
+    # Monday 2026-12-21: Friday's session window closed on Saturday, yet the sync still runs.
+    saturday = {
+        "id": "c1",
+        "user_id": "user-one",
+        "created_at": "2026-11-01T00:00:00Z",
+        "last_synced_at": "2026-12-19T10:00:00+00:00",
+    }
+    service = worker_service([saturday])
+    now = datetime(2026, 12, 21, 10, tzinfo=timezone.utc)
+    assert capture_session(now) is None
+    asyncio.run(worker.collect_snapshots(service, None, now))
+    assert service.sync.await_args_list == [call("user-one", automated=True)]
+    service.capture_daily_snapshot.assert_not_awaited()
 
 
 class RecordingTable:

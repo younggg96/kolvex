@@ -49,6 +49,8 @@ interface CommunityMemberBase {
   /** Whether the owner lets other members comment on their holdings. */
   allow_comments?: boolean;
   last_synced_at: string | null;
+  /** A connected Plaid link (re-synced every day); false when only manual imports are listed. */
+  auto_sync?: boolean;
   positions_count: number | null;
   return_percent: number | null;
   total_value: number | null;
@@ -187,6 +189,31 @@ export function memberName(
   if (member.display_name) return member.display_name;
   const tag = member.user_id.replace(/-/g, "").slice(0, 4).toUpperCase();
   return zh ? `Kolvex 用户 ${tag}` : `Kolvex user ${tag}`;
+}
+
+/** "Synced Dec 21, 2026 · updates daily", or when only a manual import is listed, "Imported …". */
+export function memberSyncLabel(
+  member: Pick<CommunityMemberBase, "last_synced_at" | "auto_sync">,
+  zh: boolean,
+) {
+  const date = member.last_synced_at ? new Date(member.last_synced_at) : null;
+  if (!date || Number.isNaN(date.getTime()))
+    return zh ? "尚未同步" : "Not synced yet";
+  const text = date.toLocaleDateString(zh ? "zh-CN" : "en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  if (member.auto_sync === false) {
+    return zh
+      ? `手动导入于 ${text} · 不自动更新`
+      : `Imported ${text} · not auto-updated`;
+  }
+  if (member.auto_sync)
+    return zh
+      ? `同步于 ${text} · 每日自动更新`
+      : `Synced ${text} · updates daily`;
+  return zh ? `同步于 ${text}` : `Synced ${text}`;
 }
 
 /** Table columns a member's privacy settings allow; private fields get no column at all. */

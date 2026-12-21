@@ -232,7 +232,7 @@ function MemberDetail({
             {memberName(member, locale !== "en")}
           </Copy>
           <Copy size={14} muted localize={false}>
-            {synced(member.last_synced_at)}
+            {synced(member)}
           </Copy>
         </View>
       </View>

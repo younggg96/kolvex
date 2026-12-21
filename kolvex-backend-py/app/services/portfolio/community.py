@@ -207,6 +207,10 @@ def build_member_portfolio(
         "visible": visible,
         "allow_comments": bool(settings.get("allow_comments")),
         "last_synced_at": max(stamps) if stamps else None,
+        # A connected Plaid link is re-synced every day; a manual import changes only on re-import.
+        "auto_sync": any(
+            c.get("provider", "plaid") == "plaid" and c.get("is_connected", True) for c in ordered
+        ),
         "positions_count": len(holdings) if visible["positions_count"] else None,
         "return_percent": _round(total_return) if visible["return_percent"] else None,
         "total_value": _round(net) if visible["total_value"] else None,
@@ -246,7 +250,7 @@ class PortfolioCommunityService:
             filters["user_id"] = user_id
         rows = await self._select(
             "portfolio_connections",
-            "id, user_id, provider, privacy_settings, last_synced_at",
+            "id, user_id, provider, is_connected, privacy_settings, last_synced_at",
             **filters,
         )
         grouped: Dict[str, List[Dict[str, Any]]] = defaultdict(list)

@@ -346,6 +346,7 @@ for (const [file, names] of [
       "sharesAmounts",
       "holdingTicker",
       "memberName",
+      "memberSyncLabel",
       "communityColumns",
       "COMMENT_MAX_LENGTH",
       "mergeCommentPages",

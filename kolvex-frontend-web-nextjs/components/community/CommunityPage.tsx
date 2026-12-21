@@ -158,7 +158,7 @@ function MemberRow({ member }: { member: CommunityMemberSummary }) {
           <span>
             {member.positions_count != null &&
               c(`${member.positions_count} holdings · `, `${member.positions_count} 只持仓 · `)}
-            {synced(member.last_synced_at)}
+            {synced(member)}
           </span>
         </span>
       </Link>

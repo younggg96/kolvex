@@ -52,7 +52,7 @@
 
 后端提供 `/api/v1/plaid/status`、`/link-token`、`/exchange-token`、`/sync`、`/transactions`、`/disconnect`。
 
-**每日自动更新**：后端 worker（`kolvex-backend-py/app/services/plaid_snapshot_worker.py`）每个美股交易日自动同步一次已连接的 Plaid：收盘后先采集收益快照；收盘 12 小时后（等 Plaid 隔夜更新持仓，正常交易日约纽约时间凌晨 4 点）到下一次开盘前，凡是在这之后用户没手动刷新过的连接，都跑一次与「刷新」按钮相同的完整同步（持仓、交易记录、`last_synced_at`），页面上的「Updated N ago」因此每天前移。自动同步某个机构失败时只记 `plaid_items.last_error`，不把连接标成断开（避免 Plaid 偶发错误让用户掉线），下一个 2 小时时段重试；需要重新授权的连接仍由用户点「刷新」时发现。任何一个机构都没同步成功时不更新 `last_synced_at`（手动刷新同样如此）。开关见后端 README 的 `PLAID_SNAPSHOT_WORKER_ENABLED`；手动导入的账户没有上游可同步，不受影响。
+**每日自动更新**：后端 worker（`kolvex-backend-py/app/services/plaid_snapshot_worker.py`）每个自然日（含周末、节假日，2026-12-21 起；之前只在交易日）自动同步一次已连接的 Plaid：每天纽约时间凌晨 4 点（等 Plaid 隔夜更新持仓）之后，凡是在这之后还没同步过的连接，都跑一次与「刷新」按钮相同的完整同步（持仓、交易记录、`last_synced_at`），页面上的「Updated N ago」和社区的「同步于」因此每天前移；周末同步拿到的持仓与周五收盘一致。另外每个交易日收盘后采集收益快照。自动同步某个机构失败时只记 `plaid_items.last_error`，不把连接标成断开（避免 Plaid 偶发错误让用户掉线），下一个 2 小时时段重试；需要重新授权的连接仍由用户点「刷新」时发现。任何一个机构都没同步成功时不更新 `last_synced_at`（手动刷新同样如此）。开关见后端 README 的 `PLAID_SNAPSHOT_WORKER_ENABLED`；手动导入的账户没有上游可同步，不受影响。
 
 ### Mac Catalyst 与原生 App 投资组合
 

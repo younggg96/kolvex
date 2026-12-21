@@ -112,7 +112,7 @@ cp .env.example .env
 | `OLLAMA_BASE_URL`、`OLLAMA_MODEL`、`OLLAMA_TIMEOUT` | 本地模型服务地址、已安装模型及超时；本地默认地址 `http://localhost:11434`，模型需配置 |
 | `PLAID_CLIENT_ID`、`PLAID_SECRET`、`PLAID_ENV`、`PLAID_CLIENT_NAME` | Plaid Investments；环境默认 `sandbox` |
 | `PLAID_REDIRECT_URI`、`PLAID_WEBHOOK_URL` | 可选，创建 Plaid Link Token 时使用 |
-| `PLAID_SNAPSHOT_WORKER_ENABLED` | 可选。控制 Plaid 每日任务：收盘后采集收益快照，收盘 12 小时后（正常交易日约纽约时间凌晨 4 点）到下一次开盘前，对当天之后没刷新过的连接做一次完整同步（持仓、交易记录、「Updated N ago」）。Railway 的 `production` 部署连接 Plaid production 时默认开启，其他环境默认关闭。需要共享 Redis 来避免多实例重复请求。 |
+| `PLAID_SNAPSHOT_WORKER_ENABLED` | 可选。控制 Plaid 每日任务：每个交易日收盘后采集收益快照；每天（含周末、节假日）纽约时间凌晨 4 点后，对当天还没同步过的连接做一次完整同步（持仓、交易记录、「Updated N ago」）。Railway 的 `production` 部署连接 Plaid production 时默认开启，其他环境默认关闭。需要共享 Redis 来避免多实例重复请求。 |
 | `YOUTUBE_DATA_API_KEY` | 获取 YouTube 公开频道资料；未配置时尝试使用 `GOOGLE_API_KEY` |
 
 `DATABASE_URL` 和 `POSTGRES_*` 用于仓库保留的本地数据库配置，不能替代 Supabase 配置。按需要检查 `tradingagents/dataflows/` 中的数据源配置。

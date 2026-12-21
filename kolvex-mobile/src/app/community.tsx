@@ -109,8 +109,8 @@ function MemberRow({
         </View>
         <Copy size={12} muted>
           {member.positions_count != null
-            ? `${member.positions_count} 只持仓 · ${synced(member.last_synced_at)}`
-            : synced(member.last_synced_at)}
+            ? `${member.positions_count} 只持仓 · ${synced(member)}`
+            : synced(member)}
         </Copy>
       </View>
     </Pressable>

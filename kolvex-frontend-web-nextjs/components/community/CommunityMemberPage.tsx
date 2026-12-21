@@ -124,7 +124,7 @@ function MemberDetail({ member }: { member: CommunityMember }) {
           <h1 className="truncate text-2xl font-semibold tracking-tight md:text-[2rem]">
             {memberName(member, locale === "zh")}
           </h1>
-          <p className="text-sm text-muted-foreground">{synced(member.last_synced_at)}</p>
+          <p className="text-sm text-muted-foreground">{synced(member)}</p>
         </div>
       </header>
 

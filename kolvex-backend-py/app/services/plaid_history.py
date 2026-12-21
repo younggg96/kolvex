@@ -3,7 +3,7 @@
 import asyncio
 import re
 from collections.abc import Awaitable, Callable, Iterable
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from functools import lru_cache
 from math import isfinite
 from zoneinfo import ZoneInfo
@@ -11,9 +11,9 @@ from zoneinfo import ZoneInfo
 import exchange_calendars
 
 NEW_YORK = ZoneInfo("America/New_York")
-# Plaid refreshes investment holdings about once a day, overnight. Waiting this long after
-# the close (about 4am New York on a normal day) picks up that refresh before the next open.
-HOLDINGS_REFRESH_DELAY = timedelta(hours=12)
+# Plaid refreshes investment holdings about once a day, overnight. From this hour in New York
+# (about 12h after a normal close) every calendar day's automatic sync picks up that refresh.
+DAILY_REFRESH_HOUR = 4
 US_EQUITY_MARKETS = {"XNYS", "XNAS", "XASE", "ARCX", "BATS", "IEXG"}
 CloseLookup = Callable[[str, date], Awaitable[float | None]]
 
@@ -38,9 +38,17 @@ def capture_session(now: datetime) -> date | None:
     return None
 
 
-def holdings_refresh_time(session: date) -> datetime:
-    """When the daily automatic sync for a session's holdings may start."""
-    return _calendar().session_close(session).to_pydatetime() + HOLDINGS_REFRESH_DELAY
+def daily_refresh_time(now: datetime) -> datetime:
+    """When today's automatic sync could start: the latest 4am New York at or before ``now``.
+
+    It is a calendar day, not a trading session, so holdings are also re-read on weekends and
+    holidays and "synced on" never falls more than a day behind.
+    """
+    local = now.astimezone(NEW_YORK)
+    day = local.date()
+    if local.hour < DAILY_REFRESH_HOUR:
+        day -= timedelta(days=1)
+    return datetime.combine(day, time(DAILY_REFRESH_HOUR), tzinfo=NEW_YORK)
 
 
 def _number(value) -> float | None:

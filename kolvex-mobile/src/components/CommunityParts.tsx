@@ -1,6 +1,6 @@
 // The Web's components/community/shared.tsx: the return figure, the synced label and the footer.
 import { signedPercent } from "../lib/format";
-import { useText } from "../lib/i18n";
+import { memberSyncLabel } from "../lib/portfolioCommunity";
 import { useTheme } from "../lib/theme";
 import { usePreferences } from "../state/Preferences";
 import { Copy } from "./UI";
@@ -36,19 +36,9 @@ export function ReturnValue({
 }
 
 export function useSyncedLabel() {
-  const text = useText();
   const { locale } = usePreferences();
-  return (stamp: string | null) => {
-    if (!stamp) return text("尚未同步");
-    const date = new Date(stamp);
-    if (Number.isNaN(date.getTime())) return text("尚未同步");
-    const day = date.toLocaleDateString(locale === "en" ? "en-US" : "zh-CN", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-    return text(`同步于 ${day}`);
-  };
+  return (member: Parameters<typeof memberSyncLabel>[0]) =>
+    memberSyncLabel(member, locale !== "en");
 }
 
 export function CommunityDisclaimer() {

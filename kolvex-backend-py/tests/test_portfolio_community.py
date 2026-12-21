@@ -174,6 +174,21 @@ class CommunityServiceTests(unittest.TestCase):
         assert member["holdings"][0]["price"] == 100
         assert DEFAULT_PRIVACY_SETTINGS["list_in_community"] is False
 
+    def test_auto_sync_only_for_a_connected_plaid_link(self):
+        db = seeded()
+        # Plaid plus a manual import: the Plaid link is re-synced daily.
+        assert run(service_for(db).get_member("alice", "dave"))["auto_sync"] is True
+        db.db["portfolio_connections"] = [
+            {**c, "provider": "manual"} if c["id"] == "c4" else c
+            for c in db.db["portfolio_connections"]
+        ]
+        assert run(service_for(db).get_member("dave", "alice"))["auto_sync"] is False
+        db.db["portfolio_connections"] = [
+            {**c, "provider": "plaid", "is_connected": False} if c["id"] == "c4" else c
+            for c in db.db["portfolio_connections"]
+        ]
+        assert run(service_for(db).get_member("dave", "alice"))["auto_sync"] is False
+
     def test_owner_can_share_amounts(self):
         member = run(service_for(seeded()).get_member("dave", "alice"))
         assert member["total_value"] == 200

@@ -4,7 +4,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useCopy } from "@/components/decision/shared";
 import { useTranslation } from "@/lib/i18n";
 import { signedPercent } from "@/lib/format";
-import { memberName } from "@/lib/portfolioCommunity";
+import { memberName, memberSyncLabel } from "@/lib/portfolioCommunity";
 import { cn } from "@/lib/utils";
 
 export function MemberAvatar({
@@ -49,19 +49,9 @@ export function ReturnValue({
 }
 
 export function useSyncedLabel() {
-  const c = useCopy();
   const { locale } = useTranslation();
-  return (stamp: string | null) => {
-    if (!stamp) return c("Not synced yet", "尚未同步");
-    const date = new Date(stamp);
-    if (Number.isNaN(date.getTime())) return c("Not synced yet", "尚未同步");
-    const text = date.toLocaleDateString(locale === "zh" ? "zh-CN" : "en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-    return c(`Synced ${text}`, `同步于 ${text}`);
-  };
+  return (member: Parameters<typeof memberSyncLabel>[0]) =>
+    memberSyncLabel(member, locale === "zh");
 }
 
 export function CommunityDisclaimer() {
