@@ -32,8 +32,10 @@ import {
   phone,
   useLiquidGlass,
 } from "./UI";
+import { visualText } from "../lib/answerVisual";
 import { textBlocks } from "../lib/markdownBlocks";
 import { parseChartSpec } from "../lib/markdownChart";
+import { AnswerVisual } from "./AnswerVisual";
 import { MarkdownChart } from "./MarkdownChart";
 import { MarkdownTable } from "./MarkdownTable";
 import {
@@ -369,8 +371,11 @@ export function TextBody({
   lineHeight,
   gap = 12,
   headingGap = 0,
+  visuals = false,
 }: {
   text: string;
+  /** Chat answers: small charts under blocks that state adjacent, labelled figures. */
+  visuals?: boolean;
   /** Body size in the Web's desktop px; chat prose uses 15 (text-[0.9375rem]). */
   size?: number;
   lineHeight?: number;
@@ -441,6 +446,10 @@ export function TextBody({
           );
         return <Text key={index}>{mentions(part, index)}</Text>;
       });
+  const visual = (markdown: string) => {
+    const plain = visuals ? visualText(markdown) : undefined;
+    return plain ? <AnswerVisual text={plain} /> : null;
+  };
   return (
     <View style={{ gap }}>
       {textBlocks(text).map((block, i) =>
@@ -460,16 +469,18 @@ export function TextBody({
             <Copy size={size} localize={false}>
               •
             </Copy>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, gap: 12 }}>
               <Copy size={size} lineHeight={lineHeight} selectable>
                 {inline(block.text)}
               </Copy>
+              {visual(block.text)}
             </View>
           </View>
         ) : (
           <View
             key={i}
             style={{
+              gap: 12,
               paddingTop: i && block.kind === "heading" ? headingGap : 0,
             }}
           >
@@ -481,6 +492,7 @@ export function TextBody({
             >
               {inline(block.text)}
             </Copy>
+            {block.kind === "paragraph" ? visual(block.text) : null}
           </View>
         ),
       )}

@@ -971,7 +971,12 @@ function SavedAnswer({
   run?: string;
 }) {
   const link = savedWorkspaceLink(content);
-  if (!link) return <TextBody text={content} symbols={symbols} {...prose} />;
+  // As on the Web: saved answers only, and none that already draw a ```chart block.
+  const visuals = !/```chart/i.test(content);
+  if (!link)
+    return (
+      <TextBody text={content} symbols={symbols} visuals={visuals} {...prose} />
+    );
   return (
     <View style={{ gap: 8 }}>
       {!!link.intro && (
