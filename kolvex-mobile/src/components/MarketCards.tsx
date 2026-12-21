@@ -42,6 +42,7 @@ import GlassTabs, { glassTabsAvailable } from "./native/GlassTabs";
 import { useResource } from "../lib/useResource";
 import { usePreferences } from "../state/Preferences";
 import { Copy, Glass, Skeleton, phone, useLiquidGlass } from "./UI";
+import { PriceFlash } from "./PriceFlash";
 import { signedPercent, withSign } from "../lib/format";
 
 export type RangeKey = (typeof MARKET_RANGES)[number]["key"];
@@ -333,6 +334,9 @@ export function InstrumentCard({
   const points = instrument.unit === "percent";
   const versusPriorClose = range === "1D" && !fred;
   const value = extended?.price ?? q.data?.current_price ?? last ?? null;
+  // Only live ticks flash, as on the Web: a closed daily series is not a price change.
+  const liveValue = fred || instrument.daily ? undefined : value;
+  const flashIdentity = `${instrument.symbol}:${range}`;
   const delta = versusPriorClose
     ? session && q.data && extended
       ? extended.price - (q.data.current_price ?? extended.price)
@@ -411,20 +415,30 @@ export function InstrumentCard({
         {value == null && q.loading ? (
           <Skeleton width="70%" height={18} style={{ marginTop: 6 }} />
         ) : (
-          <View style={{ marginTop: 6 }}>
+          <PriceFlash
+            value={liveValue}
+            identity={flashIdentity}
+            style={{ marginTop: 6, alignSelf: "flex-start" }}
+          >
             <Copy size={20} bold localize={false}>
               {value == null ? "—" : `${fmt(value)}${points ? "%" : ""}`}
             </Copy>
-          </View>
+          </PriceFlash>
         )}
         {changeText == null ? (
           <Copy size={12} muted>
             {q.loading || series.loading ? " " : "暂无涨跌数据"}
           </Copy>
         ) : (
-          <Copy size={12} color={color} lines={1} localize={false}>
-            {changeText}
-          </Copy>
+          <PriceFlash
+            value={liveValue}
+            identity={flashIdentity}
+            style={{ alignSelf: "flex-start" }}
+          >
+            <Copy size={12} color={color} lines={1} localize={false}>
+              {changeText}
+            </Copy>
+          </PriceFlash>
         )}
         {(session || rangeLabel) && (
           <Copy size={12} muted lines={1}>

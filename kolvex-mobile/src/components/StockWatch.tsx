@@ -40,6 +40,7 @@ import { CompanyLogo } from "./CompanyLogo";
 import { ToolbarSearch } from "./DesktopControls";
 import { OptionGroup, OptionSheet } from "./OptionSheet";
 import { MiniTrend, type RangeKey } from "./MarketCards";
+import { PriceFlash } from "./PriceFlash";
 import { CardsSkeleton } from "./Skeletons";
 import {
   Button,
@@ -699,9 +700,12 @@ function WatchRow({
             gap: desktop ? 4 : 1,
           }}
         >
-          <Copy size={16} localize={false}>
-            {money(value)}
-          </Copy>
+          {/* The live quote only: the list's own price is first data, not a tick. */}
+          <PriceFlash value={latest?.price} identity={symbol}>
+            <Copy size={16} localize={false}>
+              {money(value)}
+            </Copy>
+          </PriceFlash>
           <View
             style={{
               flexDirection: "row",
@@ -711,14 +715,16 @@ function WatchRow({
               gap: 4,
             }}
           >
-            <Copy
-              size={12}
-              bold
-              localize={false}
-              color={!move ? t.secondary : move < 0 ? t.negative : t.accent}
-            >
-              {move == null ? "—" : signedPercent(move)}
-            </Copy>
+            <PriceFlash value={latest?.price} identity={symbol}>
+              <Copy
+                size={12}
+                bold
+                localize={false}
+                color={!move ? t.secondary : move < 0 ? t.negative : t.accent}
+              >
+                {move == null ? "—" : signedPercent(move)}
+              </Copy>
+            </PriceFlash>
             {/* The Web's session tag: a small neutral badge beside the extended-hours move. */}
             {latest && latest.session !== "regular" && (
               <View
