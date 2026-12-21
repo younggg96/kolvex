@@ -146,27 +146,26 @@ export const RISK_STAGE_LABELS: Record<RiskStage, readonly [string, string]> = {
   post_stress_normalization: ["Post-stress normalization", "压力后修复"],
 };
 
-/** Display tone for a risk level; text always accompanies the colour. */
-export function levelTone(level: RiskLevel): "positive" | "muted" | "warning" | "negative" {
+export type RiskTone = "positive" | "warning" | "elevated" | "negative" | "recovery" | "muted";
+
+export function levelTone(level: RiskLevel): Exclude<RiskTone, "muted" | "recovery"> {
   if (level === "low") return "positive";
-  if (level === "moderate") return "muted";
-  if (level === "elevated") return "warning";
+  if (level === "moderate") return "warning";
+  if (level === "elevated") return "elevated";
   return "negative";
 }
 
-export function stageTone(stage: RiskStage): "positive" | "warning" | "negative" | "muted" {
+export function stageTone(stage: RiskStage): RiskTone {
   if (stage === "stable") return "positive";
   if (stage === "stress_build_up") return "warning";
   if (stage === "stress_acceleration") return "negative";
-  return "muted";
+  return "recovery";
 }
 
-export function statusTone(
-  status: MetricStatus | null,
-): "positive" | "muted" | "warning" | "negative" {
+export function statusTone(status: MetricStatus | null): RiskTone {
   if (status === "normal") return "positive";
-  if (status === "watch") return "muted";
-  if (status === "elevated") return "warning";
+  if (status === "watch") return "warning";
+  if (status === "elevated") return "elevated";
   if (status === "critical") return "negative";
   return "muted";
 }

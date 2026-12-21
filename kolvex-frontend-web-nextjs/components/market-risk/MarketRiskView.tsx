@@ -56,38 +56,13 @@ import {
   type MetricRow,
   type RiskLevel,
   type RiskStage,
+  type RiskTone as Tone,
 } from "@/lib/marketRisk";
 import { cn } from "@/lib/utils";
 
-type Copy = ReturnType<typeof useCopy>;
-type Tone = "positive" | "warning" | "negative" | "muted";
+import { riskColor, TONE_TEXT } from "./palette";
 
-const TONE_TEXT: Record<Tone, string> = {
-  positive: "text-positive",
-  warning: "text-warning",
-  negative: "text-negative",
-  muted: "text-muted-foreground",
-};
-/*
- * Colour is spent in one place: the current level / stage (score number, stage name, the current
- * stretch of the stage strip). Everything else is neutral and ordered by weight, so chips, gauges
- * and chart fills read calm → stressed as light → dark, and their text says which is which.
- */
-const TONE_CHIP: Record<Tone, string> = {
-  positive: "border-foreground/15 text-muted-foreground",
-  muted: "border-foreground/15 text-muted-foreground",
-  warning: "border-foreground/25 text-foreground",
-  negative: "border-foreground/40 bg-foreground/[0.07] font-semibold text-foreground",
-};
-/** Stage weight on the neutral ladder (foreground opacity): stable lightest, acceleration darkest. */
-const STAGE_WEIGHT: Record<RiskStage, number> = {
-  stable: 0.1,
-  post_stress_normalization: 0.18,
-  stress_build_up: 0.28,
-  stress_acceleration: 0.42,
-};
-const stageGray = (stage: RiskStage, scale = 1) =>
-  `rgb(var(--foreground) / ${(STAGE_WEIGHT[stage] * scale).toFixed(3)})`;
+type Copy = ReturnType<typeof useCopy>;
 
 function useDate() {
   const { locale } = useTranslation();
@@ -200,9 +175,10 @@ function Chip({
     <span
       className={cn(
         "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium",
-        TONE_CHIP[tone],
+        TONE_TEXT[tone],
         className,
       )}
+      style={{ borderColor: riskColor(tone, 0.32), backgroundColor: riskColor(tone, 0.08) }}
     >
       {children}
     </span>
@@ -420,12 +396,10 @@ function DataStatus({ latest }: { latest: MarketRiskLatest }) {
   );
 }
 
-const TONE_BG: Record<Tone, string> = {
-  positive: "bg-positive",
-  warning: "bg-warning",
-  negative: "bg-negative",
-  muted: "bg-foreground",
-};
+function bandFill(tone: ReturnType<typeof levelTone>, opacity = 0.6) {
+  return `rgb(var(--risk-${tone}-fill) / ${opacity})`;
+}
+
 /** Level bands of the 0–100 score, matching the backend (<40 low … ≥90 extreme). */
 const LEVEL_BANDS: { level: RiskLevel; from: number; to: number }[] = [
   { level: "low", from: 0, to: 40 },
@@ -434,7 +408,6 @@ const LEVEL_BANDS: { level: RiskLevel; from: number; to: number }[] = [
   { level: "high", from: 75, to: 90 },
   { level: "extreme", from: 90, to: 100 },
 ];
-const LEVEL_FILL = [0.07, 0.12, 0.2, 0.3, 0.42];
 
 /** The score on its own 0–100 scale: the level bands, today's position and the prior session's. */
 function ScoreScale({ latest }: { latest: MarketRiskLatest }) {
@@ -453,12 +426,12 @@ function ScoreScale({ latest }: { latest: MarketRiskLatest }) {
     >
       <div className="relative">
         <div className="flex h-2.5 gap-px overflow-hidden rounded-full">
-          {LEVEL_BANDS.map((item, i) => (
+          {LEVEL_BANDS.map((item) => (
             <span
               key={item.level}
               style={{
                 width: `${item.to - item.from}%`,
-                background: `rgb(var(--foreground) / ${LEVEL_FILL[i]})`,
+                background: bandFill(levelTone(item.level), item.level === "extreme" ? 0.95 : 0.6),
               }}
             />
           ))}
@@ -471,8 +444,9 @@ function ScoreScale({ latest }: { latest: MarketRiskLatest }) {
         )}
         <span
           className={cn(
-            "absolute top-1/2 h-5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card",
-            TONE_BG[tone],
+            "absolute top-1/2 h-5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full outline outline-2 outline-card",
+            TONE_TEXT[tone],
+            "bg-current",
           )}
           style={{ left: `${clamp(score.value)}%` }}
         />
@@ -485,7 +459,7 @@ function ScoreScale({ latest }: { latest: MarketRiskLatest }) {
               key={item.level}
               className={cn(
                 "min-w-0 truncate border-l border-border pl-1.5 first:border-l-0 first:pl-0",
-                current ? "font-semibold text-foreground" : "text-muted-foreground",
+                current ? cn("font-semibold", TONE_TEXT[tone]) : "text-muted-foreground",
               )}
               style={{ width: `${item.to - item.from}%` }}
             >
@@ -668,15 +642,6 @@ function StageCard({ latest }: { latest: MarketRiskLatest }) {
   );
 }
 
-// Strip fills: past stretches are quiet, the current one is solid. Swatches in the key match.
-// Only the current stretch carries the stage colour; past stretches sit on the neutral ladder.
-const STAGE_NOW: Record<RiskStage, string> = {
-  stable: "bg-positive text-background",
-  stress_build_up: "bg-warning text-background",
-  stress_acceleration: "bg-negative text-background",
-  post_stress_normalization: "bg-foreground/70 text-background",
-};
-
 /** Whole calendar days from `from` to `to` (both YYYY-MM-DD…). */
 function daysBetween(from: string, to: string) {
   const start = Date.parse(`${from.slice(0, 10)}T00:00:00Z`);
@@ -749,12 +714,12 @@ function StageTimeline({ latest }: { latest: MarketRiskLatest }) {
                   title={`${label} ${range}`}
                   className={cn(
                     "flex min-w-[6px] items-center overflow-hidden px-2 text-xs font-medium",
-                    now ? STAGE_NOW[stretch.stage] : "text-foreground/80",
+                    now && "font-bold underline underline-offset-4",
                   )}
                   style={{
                     flexGrow: share,
                     flexBasis: 0,
-                    background: now ? undefined : stageGray(stretch.stage),
+                    background: riskColor(stageTone(stretch.stage), now ? 0.38 : 0.16),
                   }}
                 >
                   <span className="sr-only">
@@ -785,18 +750,23 @@ function StageTimeline({ latest }: { latest: MarketRiskLatest }) {
             return (
               <div
                 key={key}
-                className={cn("border-t-2 pt-2.5", current ? "border-foreground" : "border-border")}
+                className="border-t-2 border-border pt-2.5"
+                style={{ borderColor: current ? riskColor(stageTone(key)) : undefined }}
               >
                 <dt className="flex items-center gap-2 text-sm font-semibold">
                   <span
-                    className={cn("h-2.5 w-2.5 shrink-0 rounded-sm", current && STAGE_NOW[key])}
-                    style={current ? undefined : { background: stageGray(key) }}
+                    className="h-2.5 w-2.5 shrink-0 rounded-sm"
+                    style={{ background: riskColor(stageTone(key)) }}
                     aria-hidden
                   />
                   <span className={current ? TONE_TEXT[stageTone(key)] : undefined}>
                     {item.label}
                   </span>
-                  {current && <span className="sr-only">{c("(current)", "（当前）")}</span>}
+                  {current && (
+                    <Chip tone={stageTone(key)} className="shrink-0">
+                      {c("Current", "当前")}
+                    </Chip>
+                  )}
                 </dt>
                 <dd className="mt-1 text-xs leading-5 text-muted-foreground">{item.description}</dd>
               </div>
@@ -851,7 +821,14 @@ function TermStructure({ latest }: { latest: MarketRiskLatest }) {
   const shape = termStructureShape(row("vix")?.value, row("vix3m")?.value);
   const reading = termReading(shape, c);
   const inverted = shape === "backwardation";
-  const todayColor = "rgb(var(--foreground))";
+  const curveTone = inverted
+    ? "negative"
+    : shape === "contango"
+      ? "positive"
+      : shape === "flat"
+        ? "warning"
+        : "muted";
+  const todayColor = riskColor(curveTone);
   const prior = row("vix")?.previous_date;
   return (
     <Card className="min-w-0 space-y-4 p-5">
@@ -866,7 +843,7 @@ function TermStructure({ latest }: { latest: MarketRiskLatest }) {
           </InfoTip>
         </h2>
         {reading && (
-          <Chip tone={inverted ? "negative" : "muted"}>
+          <Chip tone={curveTone}>
             {inverted && <AlertTriangle className="h-3.5 w-3.5" aria-hidden />}
             {reading.title}
           </Chip>
@@ -930,7 +907,7 @@ function TermStructure({ latest }: { latest: MarketRiskLatest }) {
       </div>
       <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-0.5 w-4 rounded-full bg-foreground" aria-hidden />
+          <span className="h-0.5 w-4 rounded-full" style={{ background: todayColor }} aria-hidden />
           {date(latest.as_of)}
         </span>
         {prior && (
@@ -963,14 +940,7 @@ function metricMeaning(key: string, c: Copy) {
   );
 }
 
-const BAND_TONES: Tone[] = ["positive", "muted", "warning", "negative"];
-// Bands on the neutral ladder, light → dark; the legend and the axis numbers name them.
-const BAND_FILL: Record<Tone, string> = {
-  positive: "bg-foreground/[0.08]",
-  muted: "bg-foreground/[0.18]",
-  warning: "bg-foreground/[0.32]",
-  negative: "bg-foreground/[0.5]",
-};
+const BAND_TONES = ["positive", "warning", "elevated", "negative"] as const;
 
 /**
  * Where a value sits against its fixed display bands: four zones (normal / watch / elevated /
@@ -992,14 +962,13 @@ function BandGauge({ row, label }: { row: MetricRow; label: string }) {
           {BAND_TONES.map((tone, i) => (
             <span
               key={tone}
-              className={BAND_FILL[tone]}
-              style={{ width: `${stops[i + 1] - stops[i]}%` }}
+              style={{ background: bandFill(tone), width: `${stops[i + 1] - stops[i]}%` }}
             />
           ))}
         </div>
         <span
-          className="absolute top-1/2 h-4 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground ring-2 ring-card"
-          style={{ left: `${at(row.value)}%` }}
+          className="absolute top-1/2 h-4 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full outline outline-2 outline-card"
+          style={{ background: riskColor(statusTone(row.status)), left: `${at(row.value)}%` }}
         />
       </div>
       <div className="figure relative mt-1 h-3.5 text-[0.625rem] text-muted-foreground" aria-hidden>
@@ -1044,7 +1013,11 @@ function Metrics({ latest }: { latest: MarketRiskLatest }) {
         >
           {BAND_TONES.map((tone, i) => (
             <li key={tone} className="inline-flex items-center gap-1">
-              <span className={cn("h-2 w-2 rounded-full", BAND_FILL[tone])} aria-hidden />
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ background: bandFill(tone, 1) }}
+                aria-hidden
+              />
               {
                 [
                   c("Normal", "正常"),
@@ -1264,7 +1237,7 @@ function HistorySection({
                       yAxisId="score"
                       x1={span.start}
                       x2={span.end}
-                      fill={stageGray(span.stage, 0.22)}
+                      fill={riskColor(stageTone(span.stage), 0.12)}
                       fillOpacity={1}
                       strokeOpacity={0}
                     />
@@ -1348,7 +1321,7 @@ function HistorySection({
                 <li key={stage} className="inline-flex items-center gap-1.5">
                   <span
                     className="h-2.5 w-2.5 rounded-sm"
-                    style={{ background: stageGray(stage) }}
+                    style={{ background: riskColor(stageTone(stage), 0.65) }}
                     aria-hidden
                   />
                   {stageCopy(stage, c).label}

@@ -17,12 +17,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useCopy } from "./shared";
 
-const TONE_TEXT = {
-  positive: "text-positive",
-  warning: "text-warning",
-  negative: "text-negative",
-  muted: "text-muted-foreground",
-} as const;
+import { TONE_TEXT } from "@/components/market-risk/palette";
 
 /** Rail summary of the market stress score; the full model lives on the market risk page. */
 export default function MarketRiskCard() {

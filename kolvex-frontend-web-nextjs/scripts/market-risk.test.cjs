@@ -44,12 +44,17 @@ test("stage spans merge consecutive sessions", () => {
   ]);
 });
 
-test("every level and stage has a tone", () => {
-  for (const level of ["low", "moderate", "elevated", "high", "extreme"])
-    assert.ok(risk.levelTone(level));
+test("indicator bands and score levels share the risk scale and recovery is distinct", () => {
+  const scale = ["positive", "warning", "elevated", "negative"];
+  assert.deepEqual(["normal", "watch", "elevated", "critical"].map(risk.statusTone), scale);
+  assert.equal(risk.statusTone(null), "muted");
+  assert.deepEqual(["low", "moderate", "elevated", "high", "extreme"].map(risk.levelTone), [
+    ...scale,
+    "negative",
+  ]);
   assert.deepEqual(
     [...risk.STAGE_ORDER.map((s) => risk.stageTone(s))],
-    ["positive", "warning", "negative", "muted"],
+    ["positive", "warning", "negative", "recovery"],
   );
 });
 

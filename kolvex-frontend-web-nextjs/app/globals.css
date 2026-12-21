@@ -181,6 +181,16 @@ html {
   --positive: var(--primary-hover);
   --negative: 180 35 50;
   --warning: 133 87 0;
+  --risk-positive: 20 115 66;
+  --risk-warning: 131 99 0;
+  --risk-elevated: 175 69 0;
+  --risk-negative: 185 28 45;
+  --risk-recovery: 29 92 190;
+  --risk-positive-fill: 32 176 105;
+  --risk-warning-fill: 241 196 16;
+  --risk-elevated-fill: 248 115 20;
+  --risk-negative-fill: 220 42 60;
+
   /* Fill direction colours (charts, dots, large numerals) */
   --positive-fill: var(--market-up);
   --negative-fill: var(--market-down);
@@ -299,6 +309,16 @@ html {
   --positive: 0 200 5;
   --negative: 255 80 0;
   --warning: 255 176 32;
+  --risk-positive: 74 222 145;
+  --risk-warning: 250 211 58;
+  --risk-elevated: 255 152 65;
+  --risk-negative: 255 103 116;
+  --risk-recovery: 104 173 255;
+  --risk-positive-fill: var(--risk-positive);
+  --risk-warning-fill: var(--risk-warning);
+  --risk-elevated-fill: var(--risk-elevated);
+  --risk-negative-fill: var(--risk-negative);
+
   --market-warning: var(--warning);
   --positive-fill: 0 200 5;
   --negative-fill: 255 80 0;
