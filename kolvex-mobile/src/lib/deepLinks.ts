@@ -94,6 +94,8 @@ export function nativePathFor(input: string): string {
     }
     case "market-risk":
       return "/market-risk";
+    case "cta":
+      return "/cta";
     case "search":
       return `/search${url.search}`;
     case "person-updates":

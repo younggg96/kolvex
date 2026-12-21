@@ -129,6 +129,7 @@ test("Website URLs resolve to the native screen for the same content", () => {
     ["/dashboard/chart?symbol=brk.b", "/chart?symbol=BRK.B"],
     ["/dashboard/chart?symbol=..%2Fusers", "/chart"],
     ["/dashboard/market-risk", "/market-risk"],
+    ["/dashboard/cta", "/cta"],
     ["/dashboard/person-updates", "/person-updates"],
     [
       "/dashboard/watchlist?q=NVDA&sort=gainers",

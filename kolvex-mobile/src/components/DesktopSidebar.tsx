@@ -22,7 +22,7 @@ import { Copy } from "./UI";
 const ICON = require("../../assets/brand/kolvex-icon-small.png");
 
 /** Pages the Web's navItems.ts marks with a Beta tag. */
-const BETA = new Set<string>(["/market-risk", "/trade-os"]);
+const BETA = new Set<string>(["/market-risk", "/cta", "/trade-os"]);
 
 /** The tab pages: reached by switching tabs, never pushed. */
 const TABS = new Set(["/", "/chat", "/opinions", "/search"]);
@@ -64,6 +64,15 @@ const MARKET_RISK: Item = {
     web: "speed",
   },
 };
+const CTA: Item = {
+  href: "/cta",
+  label: "CTA 资金流",
+  icon: {
+    ios: "chart.line.uptrend.xyaxis",
+    android: "show_chart",
+    web: "show_chart",
+  },
+};
 const OPINIONS: Item = {
   href: "/opinions",
   label: "KOL 观点",
@@ -93,6 +102,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
     items: [
       ...pick("/superinvestors", "/congress-trades", "/options-activity"),
       MARKET_RISK,
+      CTA,
     ],
   },
   { title: "交易", items: pick("/trade-os") },
