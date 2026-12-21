@@ -14,10 +14,13 @@ export function ResearchLibrary({
   items,
   total,
   page,
+  path,
 }: {
   items: TradingAnalysis[];
   total: number;
   page: number;
+  /** `/research` or `/en/research`: pagination stays on the route being read. */
+  path: string;
 }) {
   const c = useCopy();
   const [query, setQuery] = useState("");
@@ -100,7 +103,7 @@ export function ResearchLibrary({
         </p>
       )}
       {!filtering && (
-        <ReadingPagination page={page} total={total} size={PUBLIC_PAGE_SIZE} path="/research" />
+        <ReadingPagination page={page} total={total} size={PUBLIC_PAGE_SIZE} path={path} />
       )}
     </>
   );

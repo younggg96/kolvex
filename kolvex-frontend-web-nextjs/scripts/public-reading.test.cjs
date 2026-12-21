@@ -78,6 +78,31 @@ test("public route inputs reject path/query injection and normalize page boundar
   assert.equal(routes.validReportId("../private"), false);
 });
 
+test("English reading routes cover research and creator lists but not untranslated pages", () => {
+  for (const value of [
+    "/stocks",
+    "/stocks/NVDA/page/2",
+    "/daily/2026-12-15",
+    "/valuation",
+    "/research",
+    "/research/page/3",
+    "/research/" + id,
+    "/creators",
+    "/creators/page/2",
+  ])
+    assert.equal(routes.ENGLISH_READING_PATH.test(value), true, value);
+  for (const value of [
+    "/research/performance",
+    "/research/" + id + "/x",
+    "/creators/rankings",
+    "/share/creators/abc",
+    "/congress",
+    "/social",
+    "/en/research",
+  ])
+    assert.equal(routes.ENGLISH_READING_PATH.test(value), false, value);
+});
+
 test("only published completed reports are visible and every read is anonymous and cache-tagged", async () => {
   let record = published;
   const calls = [];
@@ -200,7 +225,8 @@ test("sitemap walks every report batch, adds opinion routes and pagination witho
   }).buildPublicSitemap();
   const urls = sitemap.map((entry) => entry.url);
   assert.deepEqual(offsets, [0, 100, 200]);
-  assert.equal(urls.filter((url) => /\/research\/[0-9]/.test(url)).length, 205);
+  assert.equal(urls.filter((url) => /app\/research\/[0-9]/.test(url)).length, 205);
+  assert.equal(urls.filter((url) => /app\/en\/research\/[0-9]/.test(url)).length, 205);
   assert.ok(urls.includes("https://kolvex.app/research/page/11"));
   assert.ok(urls.includes("https://kolvex.app/research/performance"));
   assert.ok(urls.includes("https://kolvex.app/compare/NVDA-vs-AMD"));
@@ -210,6 +236,10 @@ test("sitemap walks every report batch, adds opinion routes and pagination witho
   assert.ok(urls.includes("https://kolvex.app/social/trends"));
   assert.ok(urls.every((url) => !url.includes("?")));
   for (const path of [
+    "/en/research",
+    "/en/research/page/11",
+    "/en/research/" + reports[0].id,
+    "/en/creators",
     "/en/stocks/NVDA/page/3",
     "/en/daily/2026-12-15",
     "/daily/2026-12-15",
@@ -222,6 +252,12 @@ test("sitemap walks every report batch, adds opinion routes and pagination witho
   ])
     assert.ok(urls.includes(`https://kolvex.app${path}`), path);
   assert.ok(urls.includes("https://kolvex.app/share/creators/creator1"));
+  for (const path of [
+    "/en/research/performance",
+    "/en/creators/rankings",
+    "/en/share/creators/creator1",
+  ])
+    assert.ok(!urls.includes("https://kolvex.app" + path), path);
   assert.equal(urls.filter((url) => url === "https://kolvex.app/stocks/NVDA").length, 1);
   assert.ok(urls.every((url) => !/dashboard|auth|api\//.test(url)));
   assert.ok(
@@ -350,6 +386,16 @@ test("public stock aliases and reciprocal language metadata retain the page numb
   assert.equal(chineseName("NVDA", "NVIDIA"), "英伟达");
   assert.equal(chineseName("UNKNOWN", "source"), "source");
   const { localizedMetadata } = load("lib/publicSeo.ts");
+  for (const prefix of ["", "/en"]) {
+    const m = localizedMetadata(
+      prefix + "/research/" + id,
+      ["中文", "说明"],
+      ["English", "Description"],
+    );
+    assert.equal(m.openGraph.locale, prefix ? "en_US" : "zh_CN");
+    assert.equal(m.alternates.languages.en, "https://kolvex.app/en/research/" + id);
+    assert.equal(m.alternates.languages["x-default"], "https://kolvex.app/research/" + id);
+  }
   for (const prefix of ["", "/en"]) {
     const path = prefix + "/stocks/NVDA/page/2";
     const m = localizedMetadata(path, ["中文", "说明"], ["English", "Description"]);

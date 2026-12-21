@@ -104,7 +104,7 @@ export function OptionPositionsTable({
                 onSort={onSort}
                 align="left"
                 type="alpha"
-                className="w-[11.25rem] min-w-[11.25rem] pl-4"
+                className="w-[25%] min-w-[11.25rem] pl-4"
               />
               <SortableHeader
                 label={t("portfolio.table.expiration")}
@@ -114,7 +114,7 @@ export function OptionPositionsTable({
                 onSort={onSort}
                 align="center"
                 type="amount"
-                className="w-[5.625rem] min-w-[5.625rem]"
+                className="w-[6.25rem] min-w-[6.25rem]"
               />
               {show("chart") && (
                 <TableHead className="w-[5rem] min-w-[5rem] hidden sm:table-cell text-center">
@@ -131,7 +131,7 @@ export function OptionPositionsTable({
                 onSort={onSort}
                 align="center"
                 type="amount"
-                className="w-[10rem] min-w-[10rem]"
+                className="w-[8.75rem] min-w-[8.75rem]"
               />
               {show("price") && (
                 <SortableHeader
@@ -207,7 +207,7 @@ export function OptionPositionsTable({
               )}
               {show("return") && (
                 <TableHead
-                  className={`text-right ${show("weight") || (isOwner && isPublic) ? "" : "pr-4"}`}
+                  className={`w-[5.625rem] min-w-[5.625rem] text-right ${show("weight") || (isOwner && isPublic) ? "" : "pr-4"}`}
                 >
                   <span className="text-xs text-muted-foreground">
                     {t("portfolio.table.returnPercent")}
@@ -308,7 +308,7 @@ export function OptionPositionsTable({
                     {isSecretOption ? (
                       <span className="text-muted-foreground">***</span>
                     ) : (
-                      <span className="text-[0.75rem] text-muted-foreground">
+                      <span className="whitespace-nowrap text-[0.75rem] text-muted-foreground">
                         {pos.expiration_date ? pos.expiration_date : "-"}
                       </span>
                     )}
@@ -329,7 +329,7 @@ export function OptionPositionsTable({
                       </div>
                     </TableCell>
                   )}
-                  <TableCell className="text-center tabular-nums w-[10rem] min-w-[10rem]">
+                  <TableCell className="text-center tabular-nums w-[8.75rem] min-w-[8.75rem]">
                     <div className="flex justify-center items-center gap-1 whitespace-nowrap">
                       {isSecretOption ? (
                         <span className="text-muted-foreground">***</span>

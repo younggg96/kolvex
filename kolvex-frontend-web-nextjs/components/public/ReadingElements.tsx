@@ -210,7 +210,7 @@ export function ResearchList({
           {items.map((report) => (
             <ListRow key={report.id} data-reading-reveal data-reading-item="row">
               <Link
-                href={publicResearchPath(report.id)}
+                href={c("/en", "") + publicResearchPath(report.id)}
                 className={cn("flex min-w-0 items-center gap-3", listRowTargetClass)}
               >
                 <span className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -248,7 +248,7 @@ export function ResearchList({
             analysis={report}
             latest={latest && items[0].id === report.id}
             publicCard
-            href={publicResearchPath(report.id)}
+            href={c("/en", "") + publicResearchPath(report.id)}
             t={t}
             displayDate={
               formatOpinionDate(report.published_at || report.trade_date, t("common.intlLocale")) ||

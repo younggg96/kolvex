@@ -3,7 +3,7 @@ import { CreatorDirectory } from "@/components/public/ReadingDirectories";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getPublicOpinions } from "@/lib/publicContent";
 import { PUBLIC_PAGE_SIZE, publicPage, publicPagePath, validChannelId } from "@/lib/publicRoutes";
-import { readingMetadata } from "@/lib/publicSeo";
+import { localizedMetadata } from "@/lib/publicSeo";
 import {
   ReadingHeading,
   ReadingText,
@@ -11,29 +11,37 @@ import {
   ReadingSectionHeading,
 } from "@/components/public/ReadingElements";
 
-// Also served as `/creators/page/[page]`, which passes the page number in params.
-type Props = { params: { page?: string } };
+// Also served as `/creators/page/[page]` and `/en/creators`, which pass the page number and language in params.
+type Props = { params: { english?: boolean; page?: string } };
 
 export async function generateMetadata({ params }: Props) {
+  const path = params.english ? "/en/creators" : "/creators";
   const page = publicPage(params.page);
   if (!page) notFound();
-  if (params.page === "1") permanentRedirect("/creators");
+  if (params.page === "1") permanentRedirect(path);
   const data = await getPublicOpinions();
   const total = (data?.creators || []).filter(
     (item) => validChannelId(item.channel_id) && item.total_opinions > 0,
   ).length;
   if (page > 1 && (page - 1) * PUBLIC_PAGE_SIZE >= total) notFound();
-  return readingMetadata(
-    `美股博主观点${page > 1 ? ` — 第 ${page} 页` : ""} | Kolvex`,
-    "无需登录，阅读财经博主对美股的最新已收录观点。每位博主的股票观点保留美东日期与 YouTube 原视频来源。",
-    publicPagePath("/creators", page),
+  return localizedMetadata(
+    publicPagePath(path, page),
+    [
+      `美股博主观点${page > 1 ? ` — 第 ${page} 页` : ""} | Kolvex`,
+      "无需登录，阅读财经博主对美股的最新已收录观点。每位博主的股票观点保留美东日期与 YouTube 原视频来源。",
+    ],
+    [
+      `Finance creator stock opinions${page > 1 ? " — Page " + page : ""} | Kolvex`,
+      "Read the latest recorded US stock opinions from finance creators without signing in. Every opinion keeps its New York date and links to the original YouTube video.",
+    ],
   );
 }
 
 export default async function CreatorsPage({ params }: Props) {
+  const path = params.english ? "/en/creators" : "/creators";
   const page = publicPage(params.page);
   if (!page) notFound();
-  if (params.page === "1") permanentRedirect("/creators");
+  if (params.page === "1") permanentRedirect(path);
   const data = await getPublicOpinions();
   const creators = (data?.creators || []).filter(
     (creator) => validChannelId(creator.channel_id) && creator.total_opinions > 0,
@@ -62,12 +70,7 @@ export default async function CreatorsPage({ params }: Props) {
           />
         </p>
       )}
-      <ReadingPagination
-        page={page}
-        total={creators.length}
-        size={PUBLIC_PAGE_SIZE}
-        path="/creators"
-      />
+      <ReadingPagination page={page} total={creators.length} size={PUBLIC_PAGE_SIZE} path={path} />
     </>
   );
 }

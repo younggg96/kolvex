@@ -46,6 +46,13 @@ export async function GET() {
     `- [小红书每日情绪](${link("/social/xiaohongshu")}): 每天一份情绪分布、话题和传言`,
     `- [Sitemap](${link("/sitemap.xml")}): 全部公开页面`,
     "",
+    "## English",
+    "",
+    `- [Stock directory](${link("/en/stocks")}): creator opinions and published research by ticker`,
+    `- [Creator opinions](${link("/en/creators")}): latest recorded opinions by creator`,
+    `- [Stock research](${link("/en/research")}): published AI stock research reports`,
+    `- [Daily digest](${link("/en/daily")}): creator opinions recorded each day`,
+    "",
     "## 观点最多的股票",
     "",
     ...stocks.map(

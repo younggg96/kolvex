@@ -6,6 +6,7 @@ import { getPublicOpinions, getPublicResearchList, getPublicXhsDays } from "@/li
 import { SITE_URL } from "@/lib/seo";
 import { creatorSharePath } from "@/lib/creatorSharing";
 import {
+  ENGLISH_READING_PATH,
   PUBLIC_PAGE_SIZE,
   publicPagePath,
   publicResearchPath,
@@ -84,7 +85,7 @@ export async function buildPublicSitemap(): Promise<MetadataRoute.Sitemap> {
   // Fail visibly rather than emit an invalid oversized sitemap.
   for (const entry of Array.from(urls.values())) {
     const path = new URL(entry.url).pathname;
-    if (/^\/(stocks|daily|valuation)(\/|$)/.test(path)) {
+    if (ENGLISH_READING_PATH.test(path)) {
       const url = SITE_URL + "/en" + path;
       urls.set(url, { ...entry, url });
     }

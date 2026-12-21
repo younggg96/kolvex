@@ -42,7 +42,7 @@ export function ReportChanges({
         </div>
       </summary>
       <div className="mt-5 space-y-5 text-sm leading-6">
-        <Link className="text-primary hover:underline" href={publicResearchPath(prior.id)}>
+        <Link className="text-primary hover:underline" href={(locale === "en" ? "/en" : "") + publicResearchPath(prior.id)}>
           {c("Previous report", "上次报告")} · <ReadingDate value={prior.published_at!} /> →
         </Link>
         <p className="text-muted-foreground">

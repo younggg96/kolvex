@@ -71,7 +71,7 @@ export function ReportCard({
         <Link href={href} className="py-2 font-medium text-positive hover:underline">
           {c("Read report", "阅读全文")} →
         </Link>
-        <Link href={publicStockPath(r.ticker) + "#reports"} className="py-2 hover:underline">
+        <Link href={c("/en", "") + publicStockPath(r.ticker) + "#reports"} className="py-2 hover:underline">
           {c("History", "历史研究")}
         </Link>
         <button

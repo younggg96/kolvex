@@ -229,6 +229,17 @@ No account, scheduled publishing, saved daily archive or model call is involved.
   `/en/valuation` render English interface text in server HTML. The language switch
   navigates between paired paths. Each has a self canonical, reciprocal zh-CN and
   en alternatives, the base path as x-default and a sitemap entry.
+- Since 2026-12-21 the same applies to `/en/research` (with `/page/N`), every
+  report at `/en/research/{uuid}` and `/en/creators` (with `/page/N`). English
+  reports show the original text, with an English title, description and
+  `Article` data (`inLanguage: en`); the Chinese route keeps the stored
+  translation. `/research/performance`, `/creators/rankings` and
+  `/share/creators/{channelId}` have no English route yet: the header switch
+  stays on the same path there. `ENGLISH_READING_PATH` in `lib/publicRoutes.ts`
+  is the one list of paired paths, read by the header, the sitemap and links.
+  Research and stock links inside reading pages follow the reader's language,
+  so an English reader stays on `/en` paths. `/llms.txt` lists the English
+  entry pages.
 - `/valuation` is a browser-only manual calculator described in
   [stock valuation](stock-valuation/README.md). No financial feed or paid call is used.
 

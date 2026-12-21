@@ -153,7 +153,7 @@ export function EquityOverview({
       {report && (
         <Link
           className="block rounded-2xl bg-muted/50 px-4 py-3 text-sm leading-6"
-          href={publicResearchPath(report.id)}
+          href={c("/en", "") + publicResearchPath(report.id)}
         >
           <strong>
             {c("Latest AI research", "最新 AI 研究")} ·{" "}

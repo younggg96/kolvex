@@ -100,16 +100,16 @@ export function ResearchDetailView({
   return (
     <>
       <div className="mb-6 flex items-center gap-2">
-        <HeaderBackButton href="/research" label={c("Back to stock research", "返回股票研究")} />
+        <HeaderBackButton href={c("/en", "") + "/research"} label={c("Back to stock research", "返回股票研究")} />
         <nav
           aria-label={c("Breadcrumb", "面包屑")}
           className="flex flex-wrap gap-3 text-xs text-muted-foreground"
         >
-          <Link href="/research" className="hover:underline">
+          <Link href={c("/en", "") + "/research"} className="hover:underline">
             {c("Stock research", "股票研究")}
           </Link>
           <span aria-hidden="true">/</span>
-          <Link href={publicStockPath(report.ticker)} className="hover:underline">
+          <Link href={c("/en", "") + publicStockPath(report.ticker)} className="hover:underline">
             {report.ticker}
           </Link>
         </nav>
@@ -252,7 +252,7 @@ export function ResearchDetailView({
       </div>
       <div className="mt-12 border-t border-border pt-8">
         <Link
-          href={publicStockPath(report.ticker)}
+          href={c("/en", "") + publicStockPath(report.ticker)}
           className="inline-block py-3 text-positive underline underline-offset-4"
         >
           {c(

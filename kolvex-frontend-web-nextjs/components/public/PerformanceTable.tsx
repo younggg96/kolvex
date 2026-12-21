@@ -93,7 +93,7 @@ export function PerformanceTable({ data }: { data: PerformanceData }) {
           >
             <div className="grid grid-cols-3 gap-3 text-sm tabular-nums md:grid-cols-[2fr_repeat(5,1fr)] md:items-center">
               <Link
-                href={publicResearchPath(r.id)}
+                href={c("/en", "") + publicResearchPath(r.id)}
                 className="col-span-3 flex items-center gap-2 font-semibold hover:underline md:col-span-1"
               >
                 {r.ticker}

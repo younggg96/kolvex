@@ -2,33 +2,41 @@ import { ResearchLibrary } from "@/components/public/ResearchLibrary";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getPublicResearchList } from "@/lib/publicContent";
 import { PUBLIC_PAGE_SIZE, publicPage, publicPagePath } from "@/lib/publicRoutes";
-import { readingMetadata } from "@/lib/publicSeo";
+import { localizedMetadata } from "@/lib/publicSeo";
 import {
   ReadingHeading,
   ReadingText,
   ReadingSectionHeading,
 } from "@/components/public/ReadingElements";
 
-// Also served as `/research/page/[page]`, which passes the page number in params.
-type Props = { params: { page?: string } };
+// Also served as `/research/page/[page]` and `/en/research`, which pass the page number and language in params.
+type Props = { params: { english?: boolean; page?: string } };
 
 export async function generateMetadata({ params }: Props) {
+  const path = params.english ? "/en/research" : "/research";
   const page = publicPage(params.page);
   if (!page) notFound();
-  if (params.page === "1") permanentRedirect("/research");
+  if (params.page === "1") permanentRedirect(path);
   const data = await getPublicResearchList((page - 1) * PUBLIC_PAGE_SIZE);
   if (page > 1 && (page - 1) * PUBLIC_PAGE_SIZE >= data.total) notFound();
-  return readingMetadata(
-    `AI 股票研究报告${page > 1 ? ` — 第 ${page} 页` : ""} | Kolvex`,
-    "免费阅读已发布的美股 AI 研究报告，查看研究日期、市场与基本面证据、投资计划和多方讨论，无需登录。",
-    publicPagePath("/research", page),
+  return localizedMetadata(
+    publicPagePath(path, page),
+    [
+      `AI 股票研究报告${page > 1 ? ` — 第 ${page} 页` : ""} | Kolvex`,
+      "免费阅读已发布的美股 AI 研究报告，查看研究日期、市场与基本面证据、投资计划和多方讨论，无需登录。",
+    ],
+    [
+      `AI stock research reports${page > 1 ? " — Page " + page : ""} | Kolvex`,
+      "Read published AI research on US stocks for free: analysis dates, market and fundamental evidence, investment plans and the bull and bear debate. No sign-in needed.",
+    ],
   );
 }
 
 export default async function ResearchPage({ params }: Props) {
+  const path = params.english ? "/en/research" : "/research";
   const page = publicPage(params.page);
   if (!page) notFound();
-  if (params.page === "1") permanentRedirect("/research");
+  if (params.page === "1") permanentRedirect(path);
   const data = await getPublicResearchList((page - 1) * PUBLIC_PAGE_SIZE);
   if (page > 1 && (page - 1) * PUBLIC_PAGE_SIZE >= data.total) notFound();
   return (
@@ -39,7 +47,7 @@ export default async function ResearchPage({ params }: Props) {
         count={data.total}
       />
       {data.items.length ? (
-        <ResearchLibrary key={page} page={page} total={data.total} items={data.items} />
+        <ResearchLibrary key={page} page={page} path={path} total={data.total} items={data.items} />
       ) : (
         <p className="py-12 text-muted-foreground">
           <ReadingText

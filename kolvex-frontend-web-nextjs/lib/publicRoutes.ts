@@ -17,3 +17,6 @@ export function publicPagePath(path: string, page: number) {
 }
 /** Paths whose legacy `?page=N` links are redirected to `publicPagePath`. */
 export const PAGINATED_PUBLIC_PATH = /^\/(?:research|creators|stocks|stocks\/[^/]+)$/;
+/** Reading paths that also have an English route under `/en` (same path with the `/en` prefix). */
+export const ENGLISH_READING_PATH =
+  /^\/(?:(?:stocks|daily|valuation)(?:\/|$)|research(?:\/page\/\d+|\/[0-9a-f]{8}-[0-9a-f-]{27})?$|creators(?:\/page\/\d+)?$)/i;

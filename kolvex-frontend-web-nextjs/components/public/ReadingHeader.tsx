@@ -11,6 +11,7 @@ import { SUPPORTED_LOCALES, useTranslation } from "@/lib/i18n";
 import { isProductFeatureEnabled } from "@/lib/productFeatures";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useAuth } from "@/hooks/useAuth";
+import { ENGLISH_READING_PATH } from "@/lib/publicRoutes";
 import { SIGNUP_HREF } from "./SignupPrompt";
 
 const readingLocales = [...SUPPORTED_LOCALES].reverse();
@@ -34,7 +35,7 @@ export function ReadingHeader() {
   const router = useRouter();
   const current = usePathname();
   const pathname = current.replace(/^\/en\//, "/");
-  const paired = (url: string) => /^\/(stocks|daily|valuation)(\/|$)/.test(url);
+  const paired = (url: string) => ENGLISH_READING_PATH.test(url);
   const activeHref = links.find(
     ({ href }) =>
       pathname === href ||

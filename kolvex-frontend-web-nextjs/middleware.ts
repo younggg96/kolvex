@@ -6,7 +6,7 @@ import { PAGINATED_PUBLIC_PATH, publicPage, publicPagePath } from "@/lib/publicR
 
 // Anonymous, ISR-cached reading pages: no session work, so crawlers cost no auth round trip.
 const PUBLIC_READING_PATH =
-  /^\/(?:en\/(?:stocks|daily|valuation)|daily|valuation|earnings|compare|research|creators|stocks|tracker|share|congress|social)(?:\/|$)/;
+  /^\/(?:en\/(?:stocks|daily|valuation|research|creators)|daily|valuation|earnings|compare|research|creators|stocks|tracker|share|congress|social)(?:\/|$)/;
 
 export async function middleware(request: NextRequest) {
   if (isProductRouteDisabled(request.nextUrl.pathname)) {
