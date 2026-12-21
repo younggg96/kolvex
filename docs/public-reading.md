@@ -16,6 +16,27 @@ effective Mono palette are active, including when Follow the market selects Mono
 Desktop plays the exported animation. Touch and narrow screens use its opening
 frame. Desktop reduced motion also holds that frame.
 
+## Sign-up prompt (2026-12-20)
+
+Signed-out readers are invited to create a free account in three places:
+
+- The reading header's action reads 「免费注册」/"Sign up free" and opens
+  `/auth?mode=signup`. Signed-in readers see 「打开工作台」 linking to `/dashboard`.
+- Every reading page ends, above the footer, with `SignupPrompt`: a sign-up and
+  a sign-in button plus six things a free account opens (`SignupBenefits`):
+  every creator opinion, the stock workspace, watchlist and updates, AI chat
+  with the free weekly allowance, briefs / news / options activity, portfolio
+  and paper trading. Keep that list limited to features enabled for every
+  signed-in user in `lib/productFeatures.ts`.
+- `/auth?mode=signup` opens the sign-up tab, which lists the same six titles
+  under 「注册后免费可用」. Any other `/auth` link still opens on sign-in. The
+  homepage's main button now goes to sign-up as 「免费开始使用」.
+
+The session is read only in the browser (`useAuth`), so the cached ISR HTML is
+unchanged and always shows the signed-out header button; signed-in readers can
+see it switch after hydration, and the bottom prompt only appears once the
+browser confirms there is no session.
+
 ## Source and access rules
 
 - The server calls existing public FastAPI routes under `/api/v1`: trading-analysis

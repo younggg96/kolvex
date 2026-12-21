@@ -126,6 +126,7 @@
   "auth": {
     "welcomeBack": "欢迎回来",
     "createAccount": "创建账户",
+    "signupIncludes": "注册后免费可用",
     "loginSubtitle": "登录以访问您的投资仪表盘",
     "signupSubtitle": "加入我们，开始追踪您的投资",
     "completingSignIn": "正在完成登录...",

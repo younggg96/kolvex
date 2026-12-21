@@ -87,7 +87,7 @@ App 列：✅ 已移植 · ◐ 部分移植（差异见 MIGRATION.md）· — �
 
 | 功能 | ID | Web 入口 | App 入口 | 后端 | 文档 | App |
 | --- | --- | --- | --- | --- | --- | --- |
-| 登录注册、OAuth、找回密码 | — | `/auth/*` | `/sign-in`、`/auth/*` | `auth/` | — | ✅（App 必须登录） |
+| 登录注册、OAuth、找回密码（Web 公开阅读页对未登录用户显示「免费注册」入口和注册后可用功能说明，`/auth?mode=signup` 直接打开注册，见[公开阅读](../public-reading.md#sign-up-prompt-2026-12-20)） | — | `/auth/*` | `/sign-in`、`/auth/*` | `auth/` | — | ✅（App 必须登录） |
 | 个人资料、头像、主题、语言、模型 API Key、浅色 / 深色配色和「跟随大盘」自动配色（两端都有，仅存本机） | `settings` | `/dashboard/settings`、`/config` | `/account`、`/preferences`、`(more)/settings` | `users.py`、`upload/`、`user_api_keys/` | — | ✅ |
 | 管理后台（四个分区：系统＝自动任务 / [增长看板（含研究发布监测与 Search Console）](../public-reading.md#growth-dashboard) / 数据库 / 用户；博主内容＝YouTube 观点 / YouTube 导入 / X 内容 / 小红书情绪；市场数据＝重大事件 / 期权异动 / 恐慌与贪婪 / 动态 / 超级投资者；日报与邮件＝日报 / 邮件设置。旧的 `?tab=` 链接仍直达对应子页，切换时同步到网址） | `admin` | `/dashboard/admin` | `(more)/admin` | `admin/` 等 | [mcp-content-admin.md](../mcp-content-admin.md) | ◐ |
 | 自动任务监控（X、小红书、动态、YouTube、恐慌与贪婪、期权异动的排程和最近执行日志；含手动补 X 每日情绪的实时进度；除动态外每个任务可「立即运行」；X、小红书、恐慌与贪婪的页签顶部也有「自动采集」区块可立即运行，小红书手动启动可在定时时段外采集，运行记录显示采集后的分析失败原因） | `admin` | `/dashboard/admin?tab=automations` | — | `automation_runs.py` | [automation-runs.md](../automation-runs.md) | Web 运维 |

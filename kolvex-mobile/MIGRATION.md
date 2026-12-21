@@ -262,3 +262,11 @@ files changed or native tests ran.
 ## 2026-12-18 · CTA flows (Web first)
 
 Pending on App and Mac. Port Web `/dashboard/cta` under market risk using the authenticated `/api/v1/market-risk/cta/{symbol}` response for SPX, NDX and RUT. Keep daily model exposure separate from changes in percentage points. Include trigger levels, 5/21-session scenarios, history and backtest limitations. See [model notes](../docs/market-risk/README.md).
+
+## 2026-12-20 · Sign-up prompt (Web first)
+
+The Web now shows signed-out readers a 「免费注册」 header button, a bottom prompt listing six things a
+free account opens, and the same six titles on its sign-up tab (`/auth?mode=signup`). The App has no
+guest mode, so only the last part applies: optionally list those titles on the sign-up screen, copied
+from `components/auth/SignupBenefits.tsx`. Not ported; no App files changed. See
+[public reading](../docs/public-reading.md#sign-up-prompt-2026-12-20).

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import AuthForm from "@/components/auth/AuthForm";
 import AuthLayout, { AuthLayoutSkeleton } from "@/components/auth/AuthLayout";
+import { SignupBenefits } from "@/components/auth/SignupBenefits";
 import { createClient } from "@/lib/supabase/client";
 import { getAuthRedirect } from "@/lib/supabase/redirect";
 import { useTranslation } from "@/lib/i18n";
@@ -13,10 +14,13 @@ type AuthMode = "login" | "signup";
 
 export default function AuthPageClient() {
   const { t } = useTranslation();
-  const [mode, setMode] = useState<AuthMode>("login");
-  const [isProcessingOAuth, setIsProcessingOAuth] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
+  // Sign-up prompts link to `?mode=signup`; everything else opens on sign-in.
+  const [mode, setMode] = useState<AuthMode>(
+    searchParams.get("mode") === "signup" ? "signup" : "login",
+  );
+  const [isProcessingOAuth, setIsProcessingOAuth] = useState(false);
   const hasProcessedHash = useRef(false);
 
   // A cached login page can mount after a session has already been established.
@@ -25,7 +29,9 @@ export default function AuthPageClient() {
     const supabase = createClient();
     let redirectTimer: ReturnType<typeof setTimeout> | undefined;
     let cancelled = false;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "INITIAL_SESSION" && session) {
         // Run outside the auth callback's session lock.
         redirectTimer = setTimeout(async () => {
@@ -102,9 +108,12 @@ export default function AuthPageClient() {
               ?.split("=")[1];
 
             // Use window.location for a full page navigation
-            window.location.replace(getAuthRedirect(
-              searchParams.get("redirectTo") || (redirectTo ? decodeURIComponent(redirectTo) : null)
-            ));
+            window.location.replace(
+              getAuthRedirect(
+                searchParams.get("redirectTo") ||
+                  (redirectTo ? decodeURIComponent(redirectTo) : null),
+              ),
+            );
           } else {
             toast.error(t("auth.signInFailed"));
             setIsProcessingOAuth(false);
@@ -160,9 +169,7 @@ export default function AuthPageClient() {
 
   // Show loading state while processing OAuth
   if (isProcessingOAuth) {
-    return (
-      <AuthLayoutSkeleton label={t("auth.completingSignIn")} />
-    );
+    return <AuthLayoutSkeleton label={t("auth.completingSignIn")} />;
   }
 
   const title = mode === "login" ? t("auth.welcomeBack") : t("auth.createAccount");
@@ -170,6 +177,14 @@ export default function AuthPageClient() {
   return (
     <AuthLayout title={title}>
       <AuthForm mode={mode} onModeChange={setMode} />
+      {mode === "signup" && (
+        <section aria-labelledby="signup-includes" className="mt-7 border-t border-border pt-6">
+          <h2 id="signup-includes" className="mb-4 text-sm font-medium text-muted-foreground">
+            {t("auth.signupIncludes")}
+          </h2>
+          <SignupBenefits compact />
+        </section>
+      )}
     </AuthLayout>
   );
 }

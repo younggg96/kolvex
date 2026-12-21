@@ -8,6 +8,7 @@ import "@/lib/i18n/zhStatic";
 import { FixedLocale, useTranslation } from "@/lib/i18n";
 import { ReadingHeader } from "./ReadingHeader";
 import { ReadingMotion } from "./ReadingMotion";
+import { SignupPrompt } from "./SignupPrompt";
 
 /**
  * Reading motion, scoped to anonymous reading pages (shared workspace cards stay unchanged).
@@ -69,6 +70,7 @@ function ReadingShell({ children }: { children: React.ReactNode }) {
       >
         {children}
       </main>
+      <SignupPrompt />
       <Suspense fallback={null}>
         <ReadingMotion />
       </Suspense>

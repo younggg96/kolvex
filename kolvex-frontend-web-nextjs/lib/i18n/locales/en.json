@@ -126,6 +126,7 @@
   "auth": {
     "welcomeBack": "Welcome back",
     "createAccount": "Create account",
+    "signupIncludes": "Free with your account",
     "loginSubtitle": "Login to access your investment dashboard",
     "signupSubtitle": "Join us to start tracking your investments",
     "completingSignIn": "Completing sign in...",

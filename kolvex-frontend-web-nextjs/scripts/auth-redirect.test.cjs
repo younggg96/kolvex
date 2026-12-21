@@ -239,6 +239,7 @@ function renderCachedLoginPage(getUser) {
       ...componentMocks(effects),
       "@/components/auth/AuthForm": {},
       "@/components/auth/AuthLayout": {},
+      "@/components/auth/SignupBenefits": {},
       "@/lib/supabase/client": {
         createClient: () => ({
           auth: {
@@ -394,4 +395,36 @@ test("browser SDK persists chunked sessions beyond access-token expiry and serve
     if (oldDocument === undefined) delete global.document;
     else global.document = oldDocument;
   }
+});
+
+function renderAuthPage(query) {
+  const AuthForm = () => null;
+  const SignupBenefits = () => null;
+  const mocks = componentMocks();
+  mocks["next/navigation"] = {
+    ...mocks["next/navigation"],
+    useSearchParams: () => new URLSearchParams(query),
+  };
+  const page = load(
+    "components/auth/AuthPageClient.tsx",
+    {
+      ...mocks,
+      "@/components/auth/AuthForm": { default: AuthForm },
+      "@/components/auth/AuthLayout": { default: "AuthLayout" },
+      "@/components/auth/SignupBenefits": { SignupBenefits },
+      "@/lib/supabase/client": {},
+    },
+    { window: { location: { hash: "" } } },
+  );
+  const tree = page.default();
+  return { form: find(tree, AuthForm), benefits: find(tree, SignupBenefits) };
+}
+
+test("sign-up links open the sign-up tab with what a free account includes", () => {
+  const signup = renderAuthPage("mode=signup");
+  assert.equal(signup.form.props.mode, "signup");
+  assert.ok(signup.benefits);
+  const login = renderAuthPage("redirectTo=/dashboard");
+  assert.equal(login.form.props.mode, "login");
+  assert.equal(login.benefits, undefined);
 });

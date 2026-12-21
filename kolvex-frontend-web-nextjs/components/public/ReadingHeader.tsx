@@ -10,6 +10,8 @@ import { useCopy } from "@/components/decision/shared";
 import { SUPPORTED_LOCALES, useTranslation } from "@/lib/i18n";
 import { isProductFeatureEnabled } from "@/lib/productFeatures";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { useAuth } from "@/hooks/useAuth";
+import { SIGNUP_HREF } from "./SignupPrompt";
 
 const readingLocales = [...SUPPORTED_LOCALES].reverse();
 
@@ -41,6 +43,7 @@ export function ReadingHeader() {
   )?.href;
   const c = useCopy();
   const { locale, setLocale } = useTranslation();
+  const { isAuthenticated } = useAuth();
   const header = useRef<HTMLElement>(null);
   const toolbar = useRef<HTMLDivElement>(null);
   const indicator = useRef<HTMLSpanElement>(null);
@@ -133,12 +136,22 @@ export function ReadingHeader() {
               dark: c("Switch to dark mode", "切换到深色模式"),
             }}
           />
-          <Button asChild variant="outline" size="sm" className="max-[380px]:!px-2">
-            <Link href="/auth" aria-label={c("Open workspace", "打开工作台")}>
-              <span className="sm:hidden">{c("Workspace", "工作台")}</span>
-              <span className="hidden sm:inline">{c("Open workspace", "打开工作台")}</span>
-            </Link>
-          </Button>
+          {isAuthenticated ? (
+            <Button asChild variant="outline" size="sm" className="max-[380px]:!px-2">
+              <Link href="/dashboard" aria-label={c("Open workspace", "打开工作台")}>
+                <span className="sm:hidden">{c("Workspace", "工作台")}</span>
+                <span className="hidden sm:inline">{c("Open workspace", "打开工作台")}</span>
+              </Link>
+            </Button>
+          ) : (
+            // Cached HTML and the first paint assume a signed-out reader, the common case.
+            <Button asChild size="sm" className="max-[380px]:!px-2">
+              <Link href={SIGNUP_HREF} aria-label={c("Sign up free", "免费注册")}>
+                <span className="sm:hidden">{c("Sign up", "注册")}</span>
+                <span className="hidden sm:inline">{c("Sign up free", "免费注册")}</span>
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
       <div className="relative mx-auto flex max-w-[70rem] px-[16px] pb-3 md:px-8">

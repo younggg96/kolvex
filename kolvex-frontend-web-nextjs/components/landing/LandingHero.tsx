@@ -144,8 +144,8 @@ export default function LandingHero() {
                 size="lg"
                 className="min-h-12 !gap-6 !px-[1.625rem] !text-sm relative overflow-hidden after:pointer-events-none after:absolute after:-inset-x-[20%] after:-inset-y-[70%] after:-translate-x-full after:bg-[linear-gradient(110deg,transparent_40%,rgb(255_255_255/.33)_50%,transparent_60%)] after:content-[''] hover:after:translate-x-full hover:after:[transition:transform_700ms_var(--spring)]"
               >
-                <Link href="/auth">
-                  {c("Get started", "开始使用")}
+                <Link href="/auth?mode=signup">
+                  {c("Get started free", "免费开始使用")}
                   <ArrowUpRight size="1.125rem" aria-hidden="true" />
                 </Link>
               </Button>
