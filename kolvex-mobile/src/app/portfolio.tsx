@@ -27,6 +27,8 @@ import {
 import { Manage, type Action } from "../components/portfolio/Manage";
 import { Plan } from "../components/portfolio/Plan";
 import { Insights } from "../components/portfolio/Insights";
+import { Valuation } from "../components/portfolio/Valuation";
+import { heldStocks } from "../lib/holdingValuation";
 import { useNow } from "../lib/useNow";
 
 export default function Portfolio() {
@@ -101,7 +103,12 @@ function Positions() {
   ];
   const plaid = accounts.some((a) => a.source === "plaid");
   const manual = accounts.some((a) => a.source === "manual");
-  const view = tab === "transactions" && !plaid ? "holdings" : tab;
+  const valuationStocks = heldStocks(accounts);
+  const view =
+    (tab === "transactions" && !plaid) ||
+    (tab === "valuation" && !valuationStocks.length)
+      ? "holdings"
+      : tab;
   const busy = sync.busy || resource.loading;
   function reload() {
     resource.refresh();
@@ -244,6 +251,9 @@ function Positions() {
                 value={view}
                 values={[
                   ["holdings", "持仓"],
+                  ...(valuationStocks.length
+                    ? [["valuation", "估值"] as const]
+                    : []),
                   ["plan", "仓位管理"],
                   ...(plaid ? [["transactions", "交易记录"] as const] : []),
                   ["ai", "AI 洞察"],
@@ -275,6 +285,9 @@ function Positions() {
                 remove={() => open(a)}
               />
             ))}
+          {view === "valuation" && (
+            <Valuation stocks={valuationStocks} revision={revision} />
+          )}
           {view === "plan" && (
             <>
               <Plan accounts={accounts} />
