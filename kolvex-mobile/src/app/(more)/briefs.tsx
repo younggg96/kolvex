@@ -3,6 +3,7 @@ import { SymbolView } from "expo-symbols";
 import { useState } from "react";
 import { View } from "react-native";
 import { BriefArticle } from "../../components/BriefArticle";
+import { BriefCreatorViews } from "../../components/BriefCreatorViews";
 import { useNow } from "../../lib/useNow";
 import { BriefCalendar, BriefIconButton } from "../../components/BriefCalendar";
 import { ShareButton } from "../../components/ContentShare";
@@ -219,7 +220,13 @@ function Library() {
           </View>
         )}
         {!!resource.data && (
-          <BriefArticle key={id} document={resource.data.payload} />
+          <BriefArticle
+            key={id}
+            document={resource.data.payload}
+            afterSections={
+              <BriefCreatorViews brief={resource.data.payload.brief} />
+            }
+          />
         )}
       </View>
       {calendarOpen && (

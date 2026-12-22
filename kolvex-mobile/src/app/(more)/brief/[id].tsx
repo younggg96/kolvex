@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, View } from "react-native";
 import { BriefArticle } from "../../../components/BriefArticle";
+import { BriefCreatorViews } from "../../../components/BriefCreatorViews";
 import { ShareButton } from "../../../components/ContentShare";
 import { AuthGate, ResourceState } from "../../../components/Content";
 import { ArticleSkeleton, ChartSkeleton } from "../../../components/Skeletons";
@@ -120,7 +121,13 @@ function Reader() {
           </View>
         )}
         {!!resource.data && (
-          <BriefArticle key={id} document={resource.data.payload} />
+          <BriefArticle
+            key={id}
+            document={resource.data.payload}
+            afterSections={
+              <BriefCreatorViews brief={resource.data.payload.brief} />
+            }
+          />
         )}
         {(!!resource.data || resource.data === null) && (
           <View

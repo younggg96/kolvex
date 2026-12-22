@@ -4,7 +4,7 @@
 >
 > 依赖 [话题观点](topic-views.md) 和 [话题热度榜](topic-trending.md) 上线。个股部分只用已有的个股观点，不依赖它们。
 
-入口：Web `/dashboard/briefs`（每日阅读页）和 `/dashboard/briefs/[id]`（单期文章）· App 暂不提供 · 功能开关沿用 `briefs`，个股和话题链接只在 `youtubeOpinions` 开启时可点
+入口：Web `/dashboard/briefs`（每日阅读页）和 `/dashboard/briefs/[id]`（单期文章）· App `(more)/briefs`、`brief/[id]`（2026-12-21 移植，股票点开个股页，见 MIGRATION.md）· 功能开关沿用 `briefs`，个股和话题链接只在 `youtubeOpinions` 开启时可点
 
 ## 为什么做
 

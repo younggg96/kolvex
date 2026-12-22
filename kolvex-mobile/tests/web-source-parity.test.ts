@@ -209,6 +209,17 @@ for (const [file, names] of [
   ],
   ["tokenUsage.ts", ["formatTokens"]],
   [
+    "briefCreatorViews.ts",
+    [
+      "EDITION_TIME_ET",
+      "NEW_YORK",
+      "newYorkOffset",
+      "newYorkTimeToUtc",
+      "briefDigestUntil",
+      "topicsNotCollectedYet",
+    ],
+  ],
+  [
     "contentShare.ts",
     [
       "SHARE_ORIGIN",
