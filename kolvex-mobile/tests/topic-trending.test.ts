@@ -11,17 +11,15 @@ const topics = (locale: string) =>
   JSON.parse(readFileSync(new URL(`${locale}.json`, locales), "utf8"))
     .youtubeOpinions.topics as Record<string, unknown>;
 
-/** Dotted keys of a copy block; the market-data line is not ported yet. */
+/** Dotted keys of a copy block. */
 function flatten(
   block: Record<string, unknown>,
   prefix = "",
 ): [string, string][] {
   return Object.entries(block).flatMap(([key, value]) =>
-    key === "market" && !prefix
-      ? []
-      : typeof value === "string"
-        ? [[`${prefix}${key}`, value] as [string, string]]
-        : flatten(value as Record<string, unknown>, `${prefix}${key}.`),
+    typeof value === "string"
+      ? [[`${prefix}${key}`, value] as [string, string]]
+      : flatten(value as Record<string, unknown>, `${prefix}${key}.`),
   );
 }
 

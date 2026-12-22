@@ -209,6 +209,10 @@ for (const [file, names] of [
   ],
   ["tokenUsage.ts", ["formatTokens"]],
   [
+    "topicMarketData.ts",
+    ["TOPIC_MARKET_DATA", "indicatorFacts", "fedWatchFact"],
+  ],
+  [
     "briefCreatorViews.ts",
     [
       "EDITION_TIME_ET",

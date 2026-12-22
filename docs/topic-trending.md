@@ -4,7 +4,7 @@
 >
 > 依赖 [话题观点](topic-views.md) 第 1 步上线，并攒够数据：上线前导入的视频没有话题观点，第 1 步也不回填历史。
 
-入口：Web `/dashboard/youtube-opinions/topics`（观点页切换器新增「话题」）· App `opinion-topics`（YouTube 观点切换器「话题」，2026-12-21 移植；市场数据行未移植） · 功能开关沿用 `youtubeOpinions`
+入口：Web `/dashboard/youtube-opinions/topics`（观点页切换器新增「话题」）· App `opinion-topics`（YouTube 观点切换器「话题」，2026-12-21 移植，含市场数据行） · 功能开关沿用 `youtubeOpinions`
 
 ## 用户能做什么
 
@@ -118,7 +118,7 @@
 | 数据库 | `supabase/migrations/20261221100000_youtube_topic_views_published_idx.sql`：`youtube_topic_views (video_published_at desc)` 索引 |
 | 后端 | `app/services/youtube_topic_views.py`（`TOPIC_KEYS` 改为中英标签、`trending_topics`、`topic_creator_views`、分页读取 `rows_published_between`、`first_opinion_date`）；`app/api/routes/youtube_opinions.py` 两个接口；`app/core/public_read_cache.py` 公开路径 |
 | Web | `app/dashboard/youtube-opinions/topics/page.tsx`、`components/youtube/TopicTrending.tsx`、`lib/topicTrending.ts`、`lib/youtubeOpinionsApi.ts`（`getTrendingTopics`、`getTopicViews`）、代理 `app/api/youtube-opinions/[...path]/route.ts` 放行两个公开路径；`YouTubeOpinionExplorer.tsx` 和 `OpinionReview.tsx` 的切换器加「话题」；文案在 `lib/i18n/locales/*.json` 的 `youtubeOpinions.topics`；窗口写进 URL `?window=1d|30d`（默认 7 天不写） |
-| App | `kolvex-mobile/src/app/opinion-topics.tsx`；`src/lib/topicTrending.ts` 原样复制（`tests/web-source-parity.test.ts` 整文件比较）；`src/lib/topicTrendingApi.ts`（请求、Web `youtubeOpinions.topics` 中文文案，英文由 Web en.json 生成）；`YouTubeOverview.tsx` 切换器加「话题」；深链接 `/dashboard/youtube-opinions/topics?window=` → `/opinion-topics`。市场数据行未移植，见 `kolvex-mobile/MIGRATION.md` |
+| App | `kolvex-mobile/src/app/opinion-topics.tsx`；`src/lib/topicTrending.ts` 原样复制（`tests/web-source-parity.test.ts` 整文件比较）；`src/lib/topicTrendingApi.ts`（请求、Web `youtubeOpinions.topics` 中文文案，英文由 Web en.json 生成）；`YouTubeOverview.tsx` 切换器加「话题」；深链接 `/dashboard/youtube-opinions/topics?window=` → `/opinion-topics`；市场数据行 `src/lib/topicMarketData.ts`（Web 复制，声明比较），只对已登录用户显示 |
 
 ### 界面草图（桌面，手机同结构单列）
 
