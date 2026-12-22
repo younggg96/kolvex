@@ -174,12 +174,15 @@ export function YouTubeOverview({ revision }: { revision: number }) {
             values={[
               ["stocks", "按股票"],
               ["creators", "按博主"],
+              ["topics", "话题"],
               ["review", "回看"],
             ]}
             value={view}
             onChange={(next) => {
-              // 回看 is its own page, as on the Web (/dashboard/youtube-opinions/review).
-              if (next === "review") router.push("/opinion-review");
+              // 话题 and 回看 are their own pages, as on the Web
+              // (/dashboard/youtube-opinions/topics and /review).
+              if (next === "topics") router.push("/opinion-topics");
+              else if (next === "review") router.push("/opinion-review");
               else setView(next);
             }}
           />

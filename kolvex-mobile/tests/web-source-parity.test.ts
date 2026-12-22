@@ -86,6 +86,7 @@ for (const file of [
   "optionsActivity.ts",
   "paperTradingReviews.ts",
   "stockPaperTrading.ts",
+  "topicTrending.ts",
 ]) {
   test(`native ${file} retains Web catalogue/range semantics`, () => {
     assert.deepEqual(

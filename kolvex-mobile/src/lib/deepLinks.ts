@@ -133,6 +133,12 @@ export function nativePathFor(input: string): string {
     case "youtube-opinions": {
       const creator = query.get("creator");
       if (creator) return `/creator/youtube/${encoded(creator)}`;
+      if (c === "topics") {
+        const window = query.get("window");
+        return window === "1d" || window === "30d"
+          ? `/opinion-topics?window=${window}`
+          : "/opinion-topics";
+      }
       return c === "stocks" || query.get("tab") === "creators"
         ? "/creators"
         : "/opinions";
