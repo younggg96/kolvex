@@ -137,6 +137,12 @@ test("Website URLs resolve to the native screen for the same content", () => {
     ],
     ["/dashboard/chart/%E0%A4%A", "/"],
     ["/dashboard/youtube-opinions?creator=UC9", "/creator/youtube/UC9"],
+    ["/dashboard/youtube-opinions/topics", "/opinion-topics"],
+    [
+      "/dashboard/youtube-opinions/topics?window=30d",
+      "/opinion-topics?window=30d",
+    ],
+    ["/dashboard/youtube-opinions/topics?window=x", "/opinion-topics"],
     ["/dashboard/ai-research?view=authoring", "/research"],
     ["/auth/reset-password?code=1", "/auth/recovery?code=1"],
     ["/auth/callback?code=1", "/auth/callback?code=1"],
