@@ -4,7 +4,7 @@
 >
 > 依赖 [话题热度榜](topic-trending.md)。只用已有的宏观数据，不新增数据源、不改后端。
 
-入口：Web `/dashboard/youtube-opinions/topics` 展开某个话题时 · App 暂不提供 · 功能开关沿用 `youtubeOpinions`
+入口：Web `/dashboard/youtube-opinions/topics` 展开某个话题时 · App `opinion-topics` 展开话题时（2026-12-21 移植；未登录不显示这一行，「查看宏观指标」进 `/macro`）· 功能开关沿用 `youtubeOpinions`
 
 ## 为什么做
 

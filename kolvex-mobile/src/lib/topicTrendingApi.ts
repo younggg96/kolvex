@@ -1,6 +1,6 @@
 // Requests for trending topics (docs/topic-trending.md) and the `t` the screen takes.
-// TOPIC_TEXT is the Web's zh.json `youtubeOpinions.topics` block (without the market-data
-// line, not ported yet); English comes from the Web's en.json through the generated
+// TOPIC_TEXT is the Web's zh.json `youtubeOpinions.topics` block, flattened to dotted keys;
+// English comes from the Web's en.json through the generated
 // catalogue (src/lib/uiMessages.json), so both languages stay the Web's own wording.
 import { ApiError, apiRequest } from "./http";
 import type { TopicViews, TopicWindow, TrendingTopics } from "./topicTrending";
@@ -44,6 +44,18 @@ const TOPIC_TEXT: Record<string, string> = {
   coverage: "{creators} 位博主、{videos} 个视频谈到话题",
   since: "话题数据始于 {date}",
   asOf: "更新于 {time}",
+  "market.label": "市场数据",
+  "market.howLabel": "关于市场数据",
+  "market.how":
+    "与这个话题对应的最新官方数据或市场定价，只供对照，不代表博主观点对错。日期是数据的统计期，不是发布日期。来源：CME FedWatch；美联储、美国劳工统计局、美国经济分析局（经 FRED）。",
+  "market.nextMeeting": "下次会议 {date}",
+  "market.cut": "降息 {p}",
+  "market.unchanged": "维持 {p}",
+  "market.hike": "加息 {p}",
+  "market.change": "较前值 {change}",
+  "market.stale": "（可能过时）",
+  "market.unavailable": "市场数据暂不可用",
+  "market.open": "查看宏观指标",
 };
 
 export type TopicT = (key: string, params?: Record<string, string>) => string;

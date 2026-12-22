@@ -2,8 +2,9 @@
 // the topics most YouTube creators discussed in the last 1 / 7 / 30 days, the change against
 // the period before, each creator's stance, and an expandable list of each creator's view.
 // Opened from 「话题」 beside 按股票 / 按博主; ?window=1d|30d opens another period, as the
-// Web's query string does. Not ported yet: the market-data line under expanded topics.
-import { useState } from "react";
+// Web's query string does. An expanded topic with matching macro data shows it on one line
+// above the views (docs/topic-market-data.md), for signed-in readers only.
+import { useState, type ReactNode } from "react";
 import { Linking, Pressable, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -19,8 +20,16 @@ import {
   Page,
   Skeleton,
 } from "../components/UI";
+import { indicatorPeriod, indicatorValue } from "../lib/economicIndicators";
+import { indicators } from "../lib/featureApi";
+import { readFedWatch } from "../lib/fedwatch";
 import { formatOpinionDate } from "../lib/opinionDates";
 import { useTheme } from "../lib/theme";
+import {
+  TOPIC_MARKET_DATA,
+  fedWatchFact,
+  indicatorFacts,
+} from "../lib/topicMarketData";
 import {
   DEFAULT_TOPIC_WINDOW,
   TOPIC_WINDOWS,
@@ -39,6 +48,7 @@ import {
   type TopicT,
 } from "../lib/topicTrendingApi";
 import { useResource } from "../lib/useResource";
+import { useAuth } from "../state/Auth";
 import { usePreferences } from "../state/Preferences";
 
 const KEY = "youtubeOpinions.topics";
@@ -126,6 +136,189 @@ function ImpactSplit({ topic, t }: { topic: TrendingTopic; t: TopicT }) {
         {summary}
       </Text>
     </View>
+  );
+}
+
+const MARKET_KEY = `${KEY}.market`;
+
+/** One line of existing macro data under an expanded topic (the Web's MarketLine). */
+function MarketLine({
+  loading,
+  failed,
+  children,
+}: {
+  loading: boolean;
+  failed: boolean;
+  children: ReactNode;
+}) {
+  const { t } = useTopics();
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        flexWrap: "wrap",
+        alignItems: "center",
+        columnGap: 12,
+        rowGap: 4,
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+        <Text size={12} bold>
+          {t(`${MARKET_KEY}.label`)}
+        </Text>
+        <Info label={t(`${MARKET_KEY}.howLabel`)}>
+          {t(`${MARKET_KEY}.how`)}
+        </Info>
+      </View>
+      {loading ? (
+        <LoadingStatus>
+          <Skeleton width={192} height={16} />
+        </LoadingStatus>
+      ) : failed ? (
+        <Text size={12} muted>
+          {t(`${MARKET_KEY}.unavailable`)}
+        </Text>
+      ) : (
+        <>
+          {children}
+          <Copy
+            size={12}
+            muted
+            localize={false}
+            role="link"
+            onPress={() => router.push("/macro")}
+          >
+            {t(`${MARKET_KEY}.open`)}
+          </Copy>
+        </>
+      )}
+    </View>
+  );
+}
+
+/** A muted label with its figure in the text colour, as one wrapping run. */
+function Fact({ children }: { children: ReactNode }) {
+  return (
+    <Copy size={12} muted localize={false}>
+      {children}
+    </Copy>
+  );
+}
+
+function Strong({ children }: { children: string }) {
+  const theme = useTheme();
+  return (
+    <Copy size={12} color={theme.text} localize={false}>
+      {children}
+    </Copy>
+  );
+}
+
+function FedWatchLine({ user }: { user: string }) {
+  const { t, intl } = useTopics();
+  // The same key and cache as the macro page's FedWatch panel once opened.
+  const resource = useResource(
+    `fedwatch:${user}:true`,
+    (signal) => readFedWatch(user, signal),
+    35_000,
+    { cache: true },
+  );
+  const fact = fedWatchFact(resource.data);
+  const percent = (value: number) =>
+    new Intl.NumberFormat(intl, {
+      style: "percent",
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }).format(value / 100);
+  return (
+    <MarketLine loading={!fact && resource.loading} failed={!fact}>
+      {fact ? (
+        <>
+          <Fact>
+            {t(`${MARKET_KEY}.nextMeeting`, {
+              date: new Intl.DateTimeFormat(intl, {
+                month: "numeric",
+                day: "numeric",
+                timeZone: "UTC",
+              }).format(new Date(`${fact.meeting_date}T00:00:00Z`)),
+            })}
+          </Fact>
+          <Strong>{t(`${MARKET_KEY}.cut`, { p: percent(fact.cut) })}</Strong>
+          <Strong>
+            {t(`${MARKET_KEY}.unchanged`, { p: percent(fact.unchanged) })}
+          </Strong>
+          {fact.hike !== null ? (
+            <Strong>
+              {t(`${MARKET_KEY}.hike`, { p: percent(fact.hike) })}
+            </Strong>
+          ) : null}
+          <Fact>
+            {`CME FedWatch${
+              fact.as_of
+                ? ` ${new Intl.DateTimeFormat(intl, {
+                    month: "numeric",
+                    day: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    timeZone: "America/Chicago",
+                  }).format(new Date(fact.as_of))} CT`
+                : ""
+            }${fact.stale ? t(`${MARKET_KEY}.stale`) : ""}`}
+          </Fact>
+        </>
+      ) : null}
+    </MarketLine>
+  );
+}
+
+function IndicatorLine({ ids, user }: { ids: string[]; user: string }) {
+  const { t, locale, intl } = useTopics();
+  // The same key as the macro page; cached so a second topic does not refetch.
+  const resource = useResource(
+    `macro:${user}`,
+    (signal) => indicators(user, signal),
+    30_000,
+    { cache: true },
+  );
+  const facts = indicatorFacts(resource.data, ids);
+  return (
+    <MarketLine
+      loading={!facts.length && resource.loading}
+      failed={!facts.length}
+    >
+      {facts.map((fact) => (
+        <Fact key={fact.id}>
+          {`${locale === "en" ? fact.name_en : fact.name_zh} `}
+          <Strong>{indicatorValue(fact.value, fact.unit, intl)}</Strong>
+          {`${
+            fact.change !== null
+              ? ` (${t(`${MARKET_KEY}.change`, {
+                  change: indicatorValue(
+                    fact.change,
+                    fact.change_unit,
+                    intl,
+                    true,
+                  ),
+                })})`
+              : ""
+          } · ${indicatorPeriod(fact, fact.period, intl)}${
+            fact.stale ? t(`${MARKET_KEY}.stale`) : ""
+          }`}
+        </Fact>
+      ))}
+    </MarketLine>
+  );
+}
+
+/** Macro data for topics that have some; both endpoints need a signed-in reader. */
+function TopicMarketData({ topicKey }: { topicKey: string }) {
+  const user = useAuth().session?.user.id;
+  const mapping = TOPIC_MARKET_DATA[topicKey];
+  if (!mapping || !user) return null;
+  return mapping.source === "fedwatch" ? (
+    <FedWatchLine user={user} />
+  ) : (
+    <IndicatorLine ids={mapping.ids} user={user} />
   );
 }
 
@@ -357,7 +550,8 @@ function TopicRow({
         </Pressable>
       </View>
       {open ? (
-        <View style={{ paddingLeft: 30 }}>
+        <View style={{ paddingLeft: 30, gap: 12 }}>
+          <TopicMarketData topicKey={topic.topic_key} />
           <TopicViewsList topicKey={topic.topic_key} window={window} />
         </View>
       ) : null}
