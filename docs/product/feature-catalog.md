@@ -56,7 +56,7 @@ App 列：✅ 已移植 · ◐ 部分移植（差异见 MIGRATION.md）· — �
 | 博主分享（图片 / 社交平台） | `youtubeOpinions` | 博主页、`/share/creators/[channelId]` | 博主页 | — | — | ◐ |
 | 内容分享（AI 回答整条或选段、单条博主观点、同一视频内任选多条观点生成分享图和文案、X 动态、人物动态、期权异动候选、已发布 AI 研究、整期日报（复制文案为全文）；链接与对应社交预览 / 摘要文案 / 含头像和 Logo 的 4:5 分享图（两种图片跟随主题）（人物头像跟随时间线） / 紧凑社交平台入口，可随时停止分享；期权分享需登录查看） | 跟随所在功能 | 各卡片「分享」、视频标题行右侧分享图标（含视频概括）、`/share/[id]`、设置「我的分享」 | 博主观点卡片、股票页观点、X 动态、人物动态的分享图标（2026-12-10）；AI 回答（整条或选段，先预览再创建）、视频观点多选分享（含视频概括）、期权异动候选、已发布 AI 研究、日报（2026-12-11）；设置 → 偏好设置 →「我的分享」（2026-12-11） | `content_shares.py`（需迁移 `20261120090000_content_shares.sql`、`20261129090000_content_shares_brief.sql`） | [content-sharing.md](../content-sharing.md) | ✅ |
 | 观点更新 | `journal` | `/dashboard/journal` | `/updates` | `youtube_opinions.py` | `PRODUCT.md`「Reader Experience」 | ✅ |
-| 早晚报（Web 优先显示对应语言版本，缺版时标明并显示完整原版；Web 正文后附「博主怎么看」：这一期发布前 24 小时博主谈得最多的话题（最多 3 个）和股票（最多 5 只，至少 2 位博主），按界面语言显示，不调用模型） | `briefs` | `/dashboard/briefs`、`/dashboard/briefs/[id]` | `(more)/briefs`、`brief/[id]` | `briefs.py` | [daily-briefs.md](../daily-briefs.md)、[brief-creator-views.md](../brief-creator-views.md)、[prompts/daily-brief-generator.md](../prompts/daily-brief-generator.md) | ◐（「博主怎么看」待移植，见 MIGRATION.md） |
+| 早晚报（Web 优先显示对应语言版本，缺版时标明并显示完整原版；正文后附「博主怎么看」：这一期发布前 24 小时博主谈得最多的话题（最多 3 个）和股票（最多 5 只，至少 2 位博主），按界面语言显示，不调用模型） | `briefs` | `/dashboard/briefs`、`/dashboard/briefs/[id]` | `(more)/briefs`、`brief/[id]` | `briefs.py` | [daily-briefs.md](../daily-briefs.md)、[brief-creator-views.md](../brief-creator-views.md)、[prompts/daily-brief-generator.md](../prompts/daily-brief-generator.md) | ✅ |
 | 新闻终端（Web 优先读取后台中文译文） | `news` | `/dashboard/news` | `(more)/news` | `news_feed.py` | [news-feed.md](../news-feed.md)、[内容翻译](../content-translation.md) | ✅ |
 
 ### AI

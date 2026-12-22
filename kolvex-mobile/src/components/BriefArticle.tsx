@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Image, Linking, Pressable, StyleSheet, View } from "react-native";
 import { editionNames, isWeekendBriefDate } from "../lib/briefDates";
 import {
@@ -432,7 +432,14 @@ function BriefSectionContent({ section }: { section: BriefSection }) {
   );
 }
 
-export function BriefArticle({ document }: { document: DailyBrief }) {
+export function BriefArticle({
+  document,
+  afterSections,
+}: {
+  document: DailyBrief;
+  /** Kolvex content shown after the imported sections and before the disclaimer. */
+  afterSections?: ReactNode;
+}) {
   const t = useTheme();
   const desktop = useDesktop();
   const { locale } = usePreferences();
@@ -484,6 +491,7 @@ export function BriefArticle({ document }: { document: DailyBrief }) {
         .map((section) => (
           <BriefSectionContent key={section.section_id} section={section} />
         ))}
+      {afterSections}
       {!!disclaimer && (
         <View
           style={{
