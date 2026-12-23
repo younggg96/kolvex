@@ -2,11 +2,14 @@ import { router } from "expo-router";
 import { View } from "react-native";
 import { withSign } from "../lib/format";
 import {
+  levelTone,
   marketRiskLatest,
   RISK_LEVEL_LABELS,
   RISK_STAGE_LABELS,
+  stageTone,
   type RiskLevel,
   type RiskStage,
+  type RiskTone,
 } from "../lib/marketRisk";
 import { useTheme } from "../lib/theme";
 import { useResource } from "../lib/useResource";
@@ -21,23 +24,11 @@ export function MarketRiskCard({ revision }: { revision: number }) {
     30_000,
     { cache: true },
   );
-  // Text always accompanies the colour (the Web's levelTone / stageTone).
-  const levelColor = (level: RiskLevel) =>
-    level === "low"
-      ? t.accent
-      : level === "moderate"
-        ? t.secondary
-        : level === "elevated"
-          ? t.warning
-          : t.negative;
-  const stageColor = (stage: RiskStage) =>
-    stage === "stable"
-      ? t.accent
-      : stage === "stress_build_up"
-        ? t.warning
-        : stage === "stress_acceleration"
-          ? t.negative
-          : t.secondary;
+  // Text always accompanies the colour (the Web's TONE_TEXT for levelTone / stageTone).
+  const toneColor = (tone: RiskTone) =>
+    tone === "muted" ? t.secondary : t.risk[tone];
+  const levelColor = (level: RiskLevel) => toneColor(levelTone(level));
+  const stageColor = (stage: RiskStage) => toneColor(stageTone(stage));
   const data = r.data;
   const score = data?.score;
   const change =

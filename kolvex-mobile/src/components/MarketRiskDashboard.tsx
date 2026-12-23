@@ -25,6 +25,7 @@ import {
   stageSpans,
   stageStretches,
   stageTone,
+  statusTone,
   termStructureShape,
   type ChecklistItem,
   type HistoryRange,
@@ -33,6 +34,7 @@ import {
   type MetricRow,
   type RiskLevel,
   type RiskStage,
+  type RiskTone as Tone,
 } from "../lib/marketRisk";
 import { useTheme } from "../lib/theme";
 import { usePreferences } from "../state/Preferences";
@@ -40,16 +42,9 @@ import { Filters } from "./Content";
 import { Copy, Failure, Glass, LoadingStatus, Skeleton, phone } from "./UI";
 
 type Symbol = ComponentProps<typeof SymbolView>["name"];
-type Tone = "positive" | "warning" | "negative" | "muted";
 
-// As on the Web, colour is spent only on the current level and stage. Everything else sits
-// on a neutral ladder, calm → stressed as light → dark, and its text says which is which.
-const STAGE_WEIGHT: Record<RiskStage, number> = {
-  stable: 0.1,
-  post_stress_normalization: 0.18,
-  stress_build_up: 0.28,
-  stress_acceleration: 0.42,
-};
+// The Web's risk palette (components/market-risk/palette.ts): green / yellow / orange / red
+// for calm → stressed, blue for recovery. Text always says which is which.
 const STAGE_COPY: Record<RiskStage, string> = {
   stable: "没有持续、广泛的压力信号。",
   stress_build_up: "风险指标明显升高。",
@@ -91,7 +86,7 @@ const METRIC_STATUS = {
   critical: "高压",
 };
 const STATUS_ORDER = ["normal", "watch", "elevated", "critical"] as const;
-const BAND_FILL = [0.08, 0.18, 0.32, 0.5];
+const BAND_TONES = ["positive", "warning", "elevated", "negative"] as const;
 const METRIC_NAMES: Record<string, string> = {
   vix: "VIX",
   vvix: "VVIX",
@@ -136,7 +131,6 @@ const LEVEL_BANDS: { level: RiskLevel; from: number; to: number }[] = [
   { level: "high", from: 75, to: 90 },
   { level: "extreme", from: 90, to: 100 },
 ];
-const LEVEL_FILL = [0.07, 0.12, 0.2, 0.3, 0.42];
 const RANGE_LABELS: Record<HistoryRange, string> = {
   "1M": "1月",
   "3M": "3月",
@@ -155,14 +149,19 @@ const fade = (hex: string, opacity: number) =>
     .toString(16)
     .padStart(2, "0")}`;
 
+/** The Web's riskColor: each tone's text colour, muted text for "muted". */
 function useTones(): Record<Tone, string> {
   const t = useTheme();
-  return {
-    positive: t.chartUp,
-    negative: t.negative,
-    warning: t.warning,
-    muted: t.secondary,
-  };
+  return { ...t.risk, muted: t.secondary };
+}
+
+/** The Web's bandFill: the brighter fill behind a band, never under text. */
+function bandFill(
+  t: ReturnType<typeof useTheme>,
+  tone: ReturnType<typeof levelTone>,
+  opacity = 0.6,
+) {
+  return fade(t.risk[`${tone}Fill`], opacity);
 }
 
 /** Dates and the level / stage names, in the Web's wording for each language. */
@@ -241,7 +240,7 @@ function InfoTitle({
   );
 }
 
-/** Outlined status pill. Weight, not hue, says how stressed it is. */
+/** Outlined status pill in its tone's colour; the label names the status. */
 function Chip({
   tone,
   icon,
@@ -251,9 +250,7 @@ function Chip({
   icon?: Symbol;
   label: string;
 }) {
-  const t = useTheme();
-  const strong = tone === "negative";
-  const color = strong || tone === "warning" ? t.text : t.secondary;
+  const color = useTones()[tone];
   return (
     <View
       style={{
@@ -262,17 +259,14 @@ function Chip({
         gap: phone(4),
         borderRadius: 999,
         borderWidth: 1,
-        borderColor: fade(
-          t.text,
-          strong ? 0.4 : tone === "warning" ? 0.25 : 0.15,
-        ),
-        backgroundColor: strong ? fade(t.text, 0.07) : undefined,
+        borderColor: fade(color, 0.32),
+        backgroundColor: fade(color, 0.08),
         paddingHorizontal: phone(8),
         paddingVertical: phone(1),
       }}
     >
       {icon && <SymbolView name={icon} size={13} tintColor={color} />}
-      <Copy size={12} bold={strong} color={color}>
+      <Copy size={12} color={color}>
         {label}
       </Copy>
     </View>
@@ -480,12 +474,16 @@ function ScoreScale({ latest }: { latest: MarketRiskLatest }) {
             borderRadius: 5,
           }}
         >
-          {LEVEL_BANDS.map((band, index) => (
+          {LEVEL_BANDS.map((band) => (
             <View
               key={band.level}
               style={{
                 flex: band.to - band.from,
-                backgroundColor: fade(t.text, LEVEL_FILL[index]),
+                backgroundColor: bandFill(
+                  t,
+                  levelTone(band.level),
+                  band.level === "extreme" ? 0.95 : 0.6,
+                ),
               }}
             />
           ))}
@@ -508,19 +506,23 @@ function ScoreScale({ latest }: { latest: MarketRiskLatest }) {
           style={{
             position: "absolute",
             left: percentAt(score.value),
-            top: 0,
-            height: 20,
-            width: 6,
-            marginLeft: -3,
-            borderRadius: 3,
-            backgroundColor: tone === "muted" ? t.text : tones[tone],
+            // A 6 × 20 marker inside the Web's 2px outline in the card colour; a border
+            // sits inside the box in RN, so the box grows by the outline on each side.
+            top: -2,
+            height: 24,
+            width: 10,
+            marginLeft: -5,
+            borderRadius: 5,
+            borderWidth: 2,
+            borderColor: t.surface,
+            backgroundColor: tones[tone],
           }}
         />
       </View>
       <View style={{ flexDirection: "row", marginTop: 4 }}>
         {LEVEL_BANDS.map((band, index) => {
           const current = band.level === score.level;
-          const color = current ? t.text : t.secondary;
+          const color = current ? tones[tone] : t.secondary;
           return (
             <View
               key={band.level}
@@ -790,10 +792,6 @@ function StageTimeline({
   const stretches = stageStretches(latest);
   const from = stretches[0].start;
   const total = Math.max(1, daysBetween(from, latest.as_of) ?? 1);
-  const now = (stage: RiskStage) => {
-    const tone = stageTone(stage);
-    return tone === "muted" ? fade(t.text, 0.7) : tones[tone];
-  };
   return (
     <View style={{ gap: phone(16) }}>
       <InfoTitle
@@ -830,20 +828,25 @@ function StageTimeline({
                     minWidth: 6,
                     justifyContent: "center",
                     overflow: "hidden",
-                    backgroundColor: last
-                      ? now(stretch.stage)
-                      : fade(t.text, STAGE_WEIGHT[stretch.stage]),
+                    // The current stretch is deeper, past ones a light wash of their stage.
+                    backgroundColor: fade(
+                      tones[stageTone(stretch.stage)],
+                      last ? 0.38 : 0.16,
+                    ),
                   }}
                 >
                   {span / total >= 0.14 && (
-                    <View style={{ paddingHorizontal: 8 }}>
-                      <Copy
-                        size={12}
-                        bold
-                        lines={1}
-                        localize={false}
-                        color={last ? t.background : t.text}
-                      >
+                    <View
+                      style={{
+                        marginHorizontal: 8,
+                        alignSelf: "flex-start",
+                        maxWidth: "100%",
+                        // The Web underlines the current stretch's name.
+                        borderBottomWidth: last ? 1 : 0,
+                        borderColor: t.text,
+                      }}
+                    >
+                      <Copy size={12} bold={last} lines={1} localize={false}>
                         {label}
                       </Copy>
                     </View>
@@ -878,7 +881,7 @@ function StageTimeline({
                       gap: 4,
                       paddingTop: 10,
                       borderTopWidth: 2,
-                      borderColor: active ? t.text : t.border,
+                      borderColor: active ? tones[stageTone(stage)] : t.border,
                     }}
                   >
                     <View
@@ -893,9 +896,7 @@ function StageTimeline({
                           width: 10,
                           height: 10,
                           borderRadius: 2,
-                          backgroundColor: active
-                            ? now(stage)
-                            : fade(t.text, STAGE_WEIGHT[stage]),
+                          backgroundColor: tones[stageTone(stage)],
                         }}
                       />
                       <View style={{ flexShrink: 1 }}>
@@ -908,6 +909,7 @@ function StageTimeline({
                           {labels.stage(stage)}
                         </Copy>
                       </View>
+                      {active && <Chip tone={stageTone(stage)} label="当前" />}
                     </View>
                     <Copy size={12} lineHeight={20} muted>
                       {STAGE_COPY[stage]}
@@ -944,6 +946,14 @@ function TermStructure({ latest }: { latest: MarketRiskLatest }) {
   const shape = termStructureShape(row("vix")?.value, row("vix3m")?.value);
   const reading = shape && READINGS[shape];
   const inverted = shape === "backwardation";
+  const curveTone = inverted
+    ? "negative"
+    : shape === "contango"
+      ? "positive"
+      : shape === "flat"
+        ? "warning"
+        : "muted";
+  const todayColor = useTones()[curveTone];
   const prior = row("vix")?.previous_date;
   return (
     <Glass clear style={{ flexGrow: 1, padding: 20, gap: 16 }}>
@@ -953,7 +963,7 @@ function TermStructure({ latest }: { latest: MarketRiskLatest }) {
       >
         {reading && (
           <Chip
-            tone={inverted ? "negative" : "muted"}
+            tone={curveTone}
             icon={inverted ? WARNING_ICON : undefined}
             label={reading.title}
           />
@@ -968,6 +978,7 @@ function TermStructure({ latest }: { latest: MarketRiskLatest }) {
         <TermChart
           today={legs.map((leg) => leg?.value ?? null)}
           prior={legs.map((leg) => leg?.previous_value ?? null)}
+          color={todayColor}
         />
       ) : (
         <Copy muted>暂无波动率数据。</Copy>
@@ -981,7 +992,7 @@ function TermStructure({ latest }: { latest: MarketRiskLatest }) {
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <View style={{ width: 16, height: 2, backgroundColor: t.text }} />
+          <View style={{ width: 16, height: 2, backgroundColor: todayColor }} />
           <Copy size={12} muted localize={false}>
             {date(latest.as_of)}
           </Copy>
@@ -1012,9 +1023,12 @@ function TermStructure({ latest }: { latest: MarketRiskLatest }) {
 function TermChart({
   today,
   prior,
+  color,
 }: {
   today: (number | null)[];
   prior: (number | null)[];
+  /** Today's line: green when normal, yellow when flat, red when inverted. */
+  color: string;
 }) {
   const t = useTheme();
   const text = useText();
@@ -1072,7 +1086,7 @@ function TermChart({
           <Polyline
             points={line(today)}
             fill="none"
-            stroke={t.text}
+            stroke={color}
             strokeWidth={2.5}
           />
           {prior.map(
@@ -1095,7 +1109,7 @@ function TermChart({
                   cx={x(index)}
                   cy={y(value)}
                   r={4}
-                  fill={t.text}
+                  fill={color}
                 />
               ),
           )}
@@ -1160,7 +1174,7 @@ function Metrics({
                   width: 8,
                   height: 8,
                   borderRadius: 4,
-                  backgroundColor: fade(t.text, BAND_FILL[index]),
+                  backgroundColor: bandFill(t, BAND_TONES[index], 1),
                 }}
               />
               <Copy size={11} muted>
@@ -1230,13 +1244,7 @@ function Metric({
             </Copy>
             {!!metric.status && (
               <Chip
-                tone={
-                  metric.status === "critical"
-                    ? "negative"
-                    : metric.status === "elevated"
-                      ? "warning"
-                      : "muted"
-                }
+                tone={statusTone(metric.status)}
                 label={METRIC_STATUS[metric.status]}
               />
             )}
@@ -1294,6 +1302,7 @@ function Metric({
  */
 function BandGauge({ metric }: { metric: MetricRow }) {
   const t = useTheme();
+  const tones = useTones();
   const { bands, value } = metric;
   if (!bands || value === null) return null;
   const span = bands[2] - bands[0];
@@ -1314,12 +1323,12 @@ function BandGauge({ metric }: { metric: MetricRow }) {
             borderRadius: 4,
           }}
         >
-          {BAND_FILL.map((opacity, index) => (
+          {BAND_TONES.map((tone, index) => (
             <View
-              key={opacity}
+              key={tone}
               style={{
                 flex: stops[index + 1] - stops[index],
-                backgroundColor: fade(t.text, opacity),
+                backgroundColor: bandFill(t, tone),
               }}
             />
           ))}
@@ -1328,12 +1337,15 @@ function BandGauge({ metric }: { metric: MetricRow }) {
           style={{
             position: "absolute",
             left: percentAt(at(value)),
-            top: 0,
-            height: 16,
-            width: 4,
-            marginLeft: -2,
-            borderRadius: 2,
-            backgroundColor: t.text,
+            // A 6 × 16 marker in its status colour inside the Web's 2px card outline.
+            top: -2,
+            height: 20,
+            width: 10,
+            marginLeft: -5,
+            borderRadius: 5,
+            borderWidth: 2,
+            borderColor: t.surface,
+            backgroundColor: tones[statusTone(metric.status)],
           }}
         />
       </View>
@@ -1446,6 +1458,7 @@ function HistorySection({
   onRange: (range: HistoryRange) => void;
 }) {
   const t = useTheme();
+  const tones = useTones();
   const labels = useLabels();
   // A range just picked shows the placeholder, never the previous range's line.
   const data = history.data?.range === range ? history.data : undefined;
@@ -1517,7 +1530,7 @@ function HistorySection({
                         width: 10,
                         height: 10,
                         borderRadius: 2,
-                        backgroundColor: fade(t.text, STAGE_WEIGHT[stage]),
+                        backgroundColor: fade(tones[stageTone(stage)], 0.65),
                       }}
                     />
                   </LegendItem>
@@ -1604,6 +1617,7 @@ function LegendItem({
 /** The score line over the VIX area and the stage bands. A press reads out that session. */
 function HistoryChart({ data }: { data: MarketRiskHistory }) {
   const t = useTheme();
+  const tones = useTones();
   const text = useText();
   const labels = useLabels();
   const [width, setWidth] = useState(0);
@@ -1675,8 +1689,8 @@ function HistoryChart({ data }: { data: MarketRiskHistory }) {
                   y={top}
                   width={Math.max(1, to - from)}
                   height={bottom - top}
-                  fill={t.text}
-                  opacity={STAGE_WEIGHT[stage] * 0.22}
+                  fill={tones[stageTone(stage)]}
+                  opacity={0.12}
                 />
               );
             })}
