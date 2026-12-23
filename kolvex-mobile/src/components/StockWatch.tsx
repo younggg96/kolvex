@@ -3,7 +3,15 @@ import { useNow } from "../lib/useNow";
 import { useMarketPolling } from "../lib/useMarketPolling";
 // The Web's "Stock watch" panel (components/decision/StockObservationList.tsx) for the
 // market-wide lists: today's movers, volume surges and the curated core list.
-import { createContext, useContext, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import { SymbolView } from "expo-symbols";
 import { useDesktop } from "../lib/layout";
 import { MARKET_RANGES } from "../lib/marketObservations";
@@ -29,6 +37,11 @@ import {
   type BuzzSource,
 } from "../lib/creatorBuzz";
 import { useText } from "../lib/i18n";
+import {
+  reconcileStockObservationRanking,
+  type RankingSnapshot,
+  type StockObservationRanking,
+} from "../lib/stockDiscovery";
 import { matchesStock, searchTerm } from "../lib/stockSearch";
 import { useTheme } from "../lib/theme";
 import { useResource } from "../lib/useResource";
@@ -124,6 +137,38 @@ const HeldContext = createContext<readonly string[]>([]);
 
 const NO_MATCH = "没有符合条件的股票，试试其他关键词或重置筛选。";
 
+/** The Web's applied / pending ranking, kept by StockWatch so its header can offer 更新排名. */
+const RankingContext = createContext<{
+  key: string;
+  ranking: StockObservationRanking | null;
+  setRanking: Dispatch<SetStateAction<StockObservationRanking | null>>;
+}>({ key: "", ranking: null, setRanking: () => {} });
+
+/**
+ * The rows on show: the applied ranking, or `latest` until one is applied. A list passes null
+ * while its data or quotes are still loading, so a half-loaded order is never applied.
+ */
+function useAppliedRanking(latest: RankingSnapshot | null) {
+  const { key, ranking, setRanking } = useContext(RankingContext);
+  useEffect(() => {
+    if (latest)
+      setRanking((previous) =>
+        reconcileStockObservationRanking(previous, key, latest),
+      );
+  }, [key, latest, setRanking]);
+  return ranking?.key === key ? ranking.applied : latest;
+}
+
+/** Refetch when the page is pulled to refresh, keeping the current rows on show meanwhile. */
+function useRefreshOn(revision: number, refresh: () => void) {
+  const seen = useRef(revision);
+  useEffect(() => {
+    if (seen.current === revision) return;
+    seen.current = revision;
+    refresh();
+  }, [revision, refresh]);
+}
+
 /** The account's stock holdings, one request shared by the held marks and the holdings list. */
 function useHeldTickers(revision: number) {
   const user = useAuth().session?.user.id;
@@ -164,6 +209,16 @@ export function StockWatch({
   const [filtering, setFiltering] = useState(false);
   const [search, setSearch] = useState("");
   const held = useHeldTickers(revision);
+  const [ranking, setRanking] = useState<StockObservationRanking | null>(null);
+  // The Web's rankingKey: another list, sort, source or search applies its order at once.
+  const rankingKey = JSON.stringify([
+    scope,
+    sort,
+    sector,
+    source,
+    searchTerm(search),
+  ]);
+  const pending = ranking?.key === rankingKey ? ranking.pending : null;
   const changeSearch = (next: string) => {
     setSearch(next);
     setRows(PAGE);
@@ -213,6 +268,21 @@ export function StockWatch({
               desktop && { flex: 1, gap: 4, justifyContent: "flex-end" },
             ]}
           >
+            {pending && (
+              <GlassIconButton
+                bare={desktop}
+                icon="arrow.clockwise"
+                label="更新排名"
+                tint={desktop ? t.text : t.secondary}
+                onPress={() =>
+                  setRanking({
+                    key: rankingKey,
+                    applied: pending,
+                    pending: null,
+                  })
+                }
+              />
+            )}
             <GlassIconButton
               bare={desktop}
               icon="info.circle"
@@ -250,6 +320,11 @@ export function StockWatch({
             }}
           >
             <Copy size={12}>{description}</Copy>
+            {scope !== "core" && (
+              <Copy size={12} muted>
+                报价原位更新。名单或顺序有变化时，点「更新排名」应用。
+              </Copy>
+            )}
             {(scope === "movers" || scope === "active") && (
               <Copy size={12} muted>
                 来自 Yahoo Finance
@@ -267,52 +342,56 @@ export function StockWatch({
         {!!searchTerm(search) && (
           <SearchChip value={search.trim()} onRemove={() => changeSearch("")} />
         )}
-        <SearchContext.Provider value={search}>
-          <HeldContext.Provider
-            value={scope === "holdings" ? [] : (held.data ?? [])}
-          >
-            {scope === "watchlist" || scope === "holdings" ? (
-              <PersonalList
-                key={scope}
-                scope={scope}
-                held={held}
-                sort={sort}
-                rows={rows}
-                range={range}
-                revision={revision}
-                more={() => setRows((v) => v + PAGE)}
-              />
-            ) : scope === "creators" ? (
-              <BuzzList
-                source={source}
-                sort={
-                  sort === "latest" && source !== "reddit" ? "latest" : "heat"
-                }
-                rows={rows}
-                range={range}
-                revision={revision}
-                more={() => setRows((v) => v + PAGE)}
-              />
-            ) : scope === "core" ? (
-              <CoreList
-                sector={sector}
-                rows={rows}
-                range={range}
-                revision={revision}
-                more={() => setRows((v) => v + PAGE)}
-              />
-            ) : (
-              <DiscoveryList
-                scope={scope}
-                sort={sort}
-                rows={rows}
-                range={range}
-                revision={revision}
-                more={() => setRows((v) => v + PAGE)}
-              />
-            )}
-          </HeldContext.Provider>
-        </SearchContext.Provider>
+        <RankingContext.Provider
+          value={{ key: rankingKey, ranking, setRanking }}
+        >
+          <SearchContext.Provider value={search}>
+            <HeldContext.Provider
+              value={scope === "holdings" ? [] : (held.data ?? [])}
+            >
+              {scope === "watchlist" || scope === "holdings" ? (
+                <PersonalList
+                  key={scope}
+                  scope={scope}
+                  held={held}
+                  sort={sort}
+                  rows={rows}
+                  range={range}
+                  revision={revision}
+                  more={() => setRows((v) => v + PAGE)}
+                />
+              ) : scope === "creators" ? (
+                <BuzzList
+                  source={source}
+                  sort={
+                    sort === "latest" && source !== "reddit" ? "latest" : "heat"
+                  }
+                  rows={rows}
+                  range={range}
+                  revision={revision}
+                  more={() => setRows((v) => v + PAGE)}
+                />
+              ) : scope === "core" ? (
+                <CoreList
+                  sector={sector}
+                  rows={rows}
+                  range={range}
+                  revision={revision}
+                  more={() => setRows((v) => v + PAGE)}
+                />
+              ) : (
+                <DiscoveryList
+                  scope={scope}
+                  sort={sort}
+                  rows={rows}
+                  range={range}
+                  revision={revision}
+                  more={() => setRows((v) => v + PAGE)}
+                />
+              )}
+            </HeldContext.Provider>
+          </SearchContext.Provider>
+        </RankingContext.Provider>
         <OptionSheet
           title="筛选股票"
           visible={filtering}
@@ -780,7 +859,7 @@ function PersonalList({
   // These lists hold tickers only, so a search needs the quotes for the company names too.
   const needsQuotes = byQuote || !!searchTerm(search);
   const quotes = useResource(
-    `watch-personal-quotes:${scope}:${symbols.join(",")}:${needsQuotes}:${revision}`,
+    `watch-personal-quotes:${scope}:${symbols.join(",")}:${needsQuotes}`,
     async (signal) => {
       const moves = new Map<string, number>();
       const names = new Map<string, string>();
@@ -798,6 +877,9 @@ function PersonalList({
     },
     20_000,
   );
+  useRefreshOn(revision, quotes.refresh);
+  // The Web re-ranks from fresh quotes in the background; the rows wait for 更新排名.
+  useMarketPolling(quotes.refresh, 60_000, needsQuotes);
   const moves = quotes.data?.moves;
   // Stocks without a quote keep their list position after the ranked ones.
   const sorted =
@@ -828,6 +910,10 @@ function PersonalList({
       : held.loading && !held.data) ||
     // No match yet, while the names are still on their way.
     (!!symbols.length && !ranked.length && quotes.loading);
+  const shown =
+    useAppliedRanking(
+      loading || quotes.loading || !quotes.data ? null : { symbols: ranked },
+    )?.symbols ?? ranked;
   if (loading)
     return (
       <ListCard>
@@ -846,9 +932,9 @@ function PersonalList({
     return <Failure message="持仓暂时无法加载。" retry={held.refresh} />;
   if (scope === "watchlist" && saved.error && !saved.symbols.length)
     return <Failure message="自选股暂时无法加载。" retry={saved.refresh} />;
-  if (symbols.length && !ranked.length)
+  if (symbols.length && !shown.length)
     return <Empty title="暂无内容" message={NO_MATCH} />;
-  if (!ranked.length)
+  if (!shown.length)
     return (
       <View style={{ gap: 8 }}>
         <Empty title="暂无内容" message={EMPTY[scope]} />
@@ -867,12 +953,12 @@ function PersonalList({
     <View style={{ gap: 8 }}>
       <ListCard
         more={
-          ranked.length > rows && (
-            <LoadMore remaining={ranked.length - rows} onPress={more} />
+          shown.length > rows && (
+            <LoadMore remaining={shown.length - rows} onPress={more} />
           )
         }
       >
-        {ranked.slice(0, rows).map((symbol, index) => (
+        {shown.slice(0, rows).map((symbol, index) => (
           <WatchRow
             key={symbol}
             symbol={symbol}
@@ -907,8 +993,23 @@ function BuzzList({
   const { locale } = usePreferences();
   const search = useContext(SearchContext);
   const now = useNow();
-  const resource = useResource(`creator-buzz:${revision}`, loadBuzz, 45_000);
+  const resource = useResource("creator-buzz", loadBuzz, 45_000);
+  useRefreshOn(revision, resource.refresh);
   const data = resource.data;
+  const latest = data
+    ? buzzSymbols(data, source, sort, now).filter((symbol) =>
+        matchesStock(
+          search,
+          symbol,
+          CORE_STOCKS.find((stock) => stock.symbol === symbol)?.name,
+          data.youtube?.find((row) => row.ticker === symbol)?.company_name,
+          data.reddit?.find((row) => row.ticker === symbol)?.name,
+        ),
+      )
+    : [];
+  const list =
+    useAppliedRanking(data && !resource.loading ? { symbols: latest } : null)
+      ?.symbols ?? latest;
   if (resource.loading && !data)
     return (
       <ListCard>
@@ -925,15 +1026,6 @@ function BuzzList({
     );
   if (!data)
     return <Failure message="博主线索暂不可用。" retry={resource.refresh} />;
-  const list = buzzSymbols(data, source, sort, now).filter((symbol) =>
-    matchesStock(
-      search,
-      symbol,
-      CORE_STOCKS.find((stock) => stock.symbol === symbol)?.name,
-      data.youtube?.find((row) => row.ticker === symbol)?.company_name,
-      data.reddit?.find((row) => row.ticker === symbol)?.name,
-    ),
-  );
   const missing =
     (source === "all" || source === "youtube") && !data.youtube
       ? true
@@ -1060,10 +1152,13 @@ function DiscoveryList({
   const { locale } = usePreferences();
   const search = useContext(SearchContext);
   const resource = useResource(
-    `market-discovery:${revision}`,
+    "market-discovery",
     fetchMarketDiscovery,
     30_000,
   );
+  useRefreshOn(revision, resource.refresh);
+  // The Web's discovery board refreshes every minute while the page is visible.
+  useMarketPolling(resource.refresh, 60_000);
   const data = currentMarketDiscovery(resource.data, useNow());
   const board = data?.[scope];
   const items = (board?.items ?? [])
@@ -1085,6 +1180,19 @@ function DiscoveryList({
             ? a.changePercent - b.changePercent
             : Math.abs(b.changePercent) - Math.abs(a.changePercent),
     );
+  // An expired board is rebuilt on every render; like the Web, it never proposes an order.
+  const applied = useAppliedRanking(
+    board && !board.unavailable && !resource.loading
+      ? { symbols: items.map((item) => item.symbol), board }
+      : null,
+  );
+  const shownBoard = applied?.board ?? board;
+  const bySymbol = new Map(
+    (shownBoard?.items ?? []).map((item) => [item.symbol, item]),
+  );
+  const shown = applied
+    ? applied.symbols.flatMap((symbol) => bySymbol.get(symbol) ?? [])
+    : items;
   if (resource.loading && !resource.data)
     return (
       <ListCard>
@@ -1115,7 +1223,7 @@ function DiscoveryList({
           </Button>
         </Glass>
       )}
-      {!items.length ? (
+      {!shown.length ? (
         <Empty
           title="暂无内容"
           message={searchTerm(search) ? NO_MATCH : EMPTY[scope]}
@@ -1123,12 +1231,12 @@ function DiscoveryList({
       ) : (
         <ListCard
           more={
-            items.length > rows && (
-              <LoadMore remaining={items.length - rows} onPress={more} />
+            shown.length > rows && (
+              <LoadMore remaining={shown.length - rows} onPress={more} />
             )
           }
         >
-          {items.slice(0, rows).map((item, index) => (
+          {shown.slice(0, rows).map((item, index) => (
             <WatchRow
               key={item.symbol}
               symbol={item.symbol}
@@ -1148,7 +1256,7 @@ function DiscoveryList({
           ))}
         </ListCard>
       )}
-      {!!board.fetchedAt && <FetchedAt value={board.fetchedAt} />}
+      {!!shownBoard?.fetchedAt && <FetchedAt value={shownBoard.fetchedAt} />}
     </View>
   );
 }

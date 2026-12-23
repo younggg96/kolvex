@@ -2722,5 +2722,7 @@
   "估值数据暂时取不到。": "Valuation figures are unavailable.",
   "标签说明": "How the labels work",
   "所有行业用同一把尺子，软件股容易偏高，硬件股容易偏低。": "The same scale applies to every industry, so software tends to read high and hardware low.",
-  "EV = 市值 + 总债务 − 现金。外币财报按当前汇率换算。": "EV = market cap + total debt − cash. Foreign-currency statements are converted at the current rate."
+  "EV = 市值 + 总债务 − 现金。外币财报按当前汇率换算。": "EV = market cap + total debt − cash. Foreign-currency statements are converted at the current rate.",
+  "更新排名": "Update ranking",
+  "报价原位更新。名单或顺序有变化时，点「更新排名」应用。": "Quotes update in place. Use Update ranking to apply changes to the list."
 }

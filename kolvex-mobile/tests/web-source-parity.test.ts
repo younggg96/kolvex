@@ -208,6 +208,7 @@ for (const [file, names] of [
     ],
   ],
   ["tokenUsage.ts", ["formatTokens"]],
+  ["stockDiscovery.ts", ["sameOrder", "reconcileStockObservationRanking"]],
   [
     "topicMarketData.ts",
     ["TOPIC_MARKET_DATA", "indicatorFacts", "fedWatchFact"],
