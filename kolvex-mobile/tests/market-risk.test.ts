@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { daysBetween, stageStretches } from "../src/lib/marketRisk";
+import {
+  daysBetween,
+  levelTone,
+  STAGE_ORDER,
+  stageStretches,
+  stageTone,
+  statusTone,
+} from "../src/lib/marketRisk";
 import { translate } from "../src/lib/translation";
 
 const event = (
@@ -68,4 +75,25 @@ test("market risk sentences read as the Web's English", () => {
     ["来源失败：VIX, VVIX", "Source failed: VIX, VVIX"],
   ])
     assert.equal(translate(zh, "en"), en);
+});
+
+test("indicator bands and score levels share the risk scale and recovery is distinct", () => {
+  const scale = ["positive", "warning", "elevated", "negative"];
+  assert.deepEqual(
+    (["normal", "watch", "elevated", "critical"] as const).map(statusTone),
+    scale,
+  );
+  assert.equal(statusTone(null), "muted");
+  assert.deepEqual(
+    (["low", "moderate", "elevated", "high", "extreme"] as const).map(
+      levelTone,
+    ),
+    [...scale, "negative"],
+  );
+  assert.deepEqual(STAGE_ORDER.map(stageTone), [
+    "positive",
+    "warning",
+    "negative",
+    "recovery",
+  ]);
 });

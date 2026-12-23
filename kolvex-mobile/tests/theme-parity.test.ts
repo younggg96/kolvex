@@ -105,6 +105,17 @@ for (const mode of ["light", "dark"] as const) {
       );
     }
   });
+  test(`${mode} market risk colours match the Web's --risk-* tokens`, () => {
+    for (const [role, hex] of Object.entries(palette[mode].risk)) {
+      const name = `risk-${role.replace(/Fill$/, "-fill")}`;
+      assert.deepEqual(rgb(hex), token(mode, name), role);
+    }
+    // Every Web risk token has a native role.
+    const names = new Set(
+      [...block(":root").matchAll(/--(risk-[\w-]+):/g)].map((m) => m[1]),
+    );
+    assert.equal(Object.keys(palette[mode].risk).length, names.size);
+  });
   test(`${mode} heatmap tiles use the Web's fill strength`, () => {
     const strength = block(mode === "light" ? ":root" : ".dark").match(
       /--heat-strength:\s*([\d.]+);/,

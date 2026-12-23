@@ -40,6 +40,18 @@ export const palette = {
     warning: "#855700",
     // Web --compare-1: identity lines and heat cells (FedWatch), not a direction hue.
     compare: "#2A78D6",
+    // Web --risk-*: market risk text colours and the band fills (--risk-*-fill) behind them.
+    risk: {
+      positive: "#147342",
+      warning: "#836300",
+      elevated: "#AF4500",
+      negative: "#B91C2D",
+      recovery: "#1D5CBE",
+      positiveFill: "#20B069",
+      warningFill: "#F1C410",
+      elevatedFill: "#F87314",
+      negativeFill: "#DC2A3C",
+    },
     chartSeries: {
       ...chartSectors,
       "compare-1": "rgb(42,120,214)",
@@ -80,6 +92,18 @@ export const palette = {
     heatStrength: 0.65,
     warning: "#FFB020",
     compare: "#3987E5",
+    // Web .dark --risk-*; the fills reuse the text colours.
+    risk: {
+      positive: "#4ADE91",
+      warning: "#FAD33A",
+      elevated: "#FF9841",
+      negative: "#FF6774",
+      recovery: "#68ADFF",
+      positiveFill: "#4ADE91",
+      warningFill: "#FAD33A",
+      elevatedFill: "#FF9841",
+      negativeFill: "#FF6774",
+    },
     chartSeries: {
       ...chartSectors,
       "compare-1": "rgb(57,135,229)",

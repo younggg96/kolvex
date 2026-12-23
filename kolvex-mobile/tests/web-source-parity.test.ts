@@ -248,6 +248,22 @@ for (const [file, names] of [
   ],
   ["shareTheme.ts", ["themedShareId"]],
   [
+    "marketRisk.ts",
+    [
+      "HISTORY_RANGES",
+      "RISK_LEVEL_LABELS",
+      "RISK_STAGE_LABELS",
+      "STAGE_ORDER",
+      "formatMetric",
+      "levelTone",
+      "metricChange",
+      "stageSpans",
+      "stageTone",
+      "statusTone",
+      "termStructureShape",
+    ],
+  ],
+  [
     "themePalettes.ts",
     [
       "THEME_PALETTES",
