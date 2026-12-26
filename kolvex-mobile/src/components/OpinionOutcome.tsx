@@ -1,8 +1,8 @@
 // The Web's OpinionOutcomeLine (components/youtube/OpinionOutcome.tsx): one quiet line under
 // an opinion with how the stock moved after the video, next to the benchmark. Facts only;
-// it never says a call was right. The Web's ⓘ also links to the review page, which the App
-// does not have yet, so the note here is text only.
+// it never says a call was right. The expanded ⓘ note ends with the Web's link to the 回看 page.
 import { useState } from "react";
+import { router } from "expo-router";
 import { Pressable, View } from "react-native";
 import { SymbolView } from "expo-symbols";
 import {
@@ -95,9 +95,21 @@ export function OpinionOutcomeLine({
         ))}
       </View>
       {open && (
-        <Copy size={12} muted>
-          {`从视频发布后的第一个开盘价起算，到第 5 和第 20 个交易日收盘为止；还没满的，显示到最近一个收盘日为止的变化。使用复权价，并列出同期 ${benchmark} 的涨跌。不含交易成本。这只是事后的价格变化，不代表观点对错，也不预示未来走势。`}
-        </Copy>
+        <View style={{ gap: 6 }}>
+          <Copy size={12} muted>
+            {`从视频发布后的第一个开盘价起算，到第 5 和第 20 个交易日收盘为止；还没满的，显示到最近一个收盘日为止的变化。使用复权价，并列出同期 ${benchmark} 的涨跌。不含交易成本。这只是事后的价格变化，不代表观点对错，也不预示未来走势。`}
+          </Copy>
+          <View style={{ alignItems: "flex-start" }}>
+            <Copy
+              size={12}
+              bold
+              role="link"
+              onPress={() => router.push("/opinion-review")}
+            >
+              看全部观点之后的整体表现
+            </Copy>
+          </View>
+        </View>
       )}
     </View>
   );
