@@ -6,7 +6,7 @@ import { useDesktop } from "../lib/layout";
 import { SearchPill } from "./SearchPill";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import type { XPostAnalysis } from "../lib/contentTypes";
+import type { XMediaAsset, XPostAnalysis } from "../lib/contentTypes";
 import { apiRequest } from "../lib/http";
 import { safeExternal } from "../lib/links";
 import { useText } from "../lib/i18n";
@@ -28,6 +28,7 @@ import {
   styles,
 } from "./UI";
 import { XPostAnalysisNote } from "./XPostAnalysisNote";
+import { XPostMedia } from "./XPostMedia";
 import { ShareButton } from "./ContentShare";
 
 type Creator = {
@@ -52,6 +53,8 @@ type Post = {
   quoted_texts?: string[];
   ai_analysis?: XPostAnalysis | null;
   truncated?: boolean;
+  media_links?: string[];
+  media_assets?: XMediaAsset[];
   cashtags: string[];
   url: string;
   metrics: Record<string, number | null | undefined>;
@@ -644,6 +647,10 @@ function Posts({ revision, author }: { revision: number; author: string }) {
                 {post.quoted_texts?.map((text, i) => (
                   <TranslatableText key={i} text={text} size={14} muted />
                 ))}
+                <XPostMedia
+                  assets={post.media_assets}
+                  sourceLinks={post.media_links ?? []}
+                />
                 {post.truncated && (
                   <Copy size={12} muted>
                     正文不完整，请前往 X 阅读全文。

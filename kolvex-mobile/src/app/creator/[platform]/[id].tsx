@@ -12,6 +12,7 @@ import {
 import { useResource } from "../../../lib/useResource";
 import { XInsights } from "../../../components/XInsights";
 import { XPostAnalysisNote } from "../../../components/XPostAnalysisNote";
+import { XPostMedia } from "../../../components/XPostMedia";
 import { ShareButton } from "../../../components/ContentShare";
 import { isSymbol, number } from "../../../lib/models";
 import { View } from "react-native";
@@ -248,6 +249,7 @@ function XProfile({ id }: { id: string }) {
               {text}
             </Copy>
           ))}
+          <XPostMedia assets={p.media_assets} sourceLinks={p.media_links} />
           <XPostAnalysisNote analysis={p.ai_analysis} />
           {p.cashtags.map((t) => (
             <Button

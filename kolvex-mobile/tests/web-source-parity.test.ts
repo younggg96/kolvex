@@ -139,6 +139,19 @@ test("native chat questions drop old page context as the Web does", () => {
     assert.deepEqual(actual.get(name), expected.get(name), name);
   }
 });
+test("native X media assets keep the Web's shape", () => {
+  const find = (file: ts.SourceFile) => {
+    let found: unknown;
+    ts.forEachChild(file, (node) => {
+      if (ts.isInterfaceDeclaration(node) && node.name.text === "XMediaAsset")
+        found = canonical(node);
+    });
+    return found;
+  };
+  const expected = find(ast(new URL("lib/xContentApi.ts", web)));
+  assert.ok(expected);
+  assert.deepEqual(find(ast(new URL("contentTypes.ts", native))), expected);
+});
 for (const [file, names] of [
   [
     "economicIndicators.ts",
