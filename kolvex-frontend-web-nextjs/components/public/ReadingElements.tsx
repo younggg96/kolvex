@@ -87,7 +87,7 @@ export function ReadingSectionHeading({
     <h2
       data-reading-reveal
       id={id}
-      className="mb-4 border-b border-border pb-3 text-[1.0625rem] font-semibold text-foreground"
+      className="mb-4 pb-3 text-[1.0625rem] font-semibold text-foreground"
     >
       {title}
       {count !== undefined && (

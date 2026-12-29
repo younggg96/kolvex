@@ -34,7 +34,7 @@ import { cn } from "@/lib/utils";
 /** Rows shaped like the spotlight's holdings / disclosure list (min-h-12, logo + two lines + weight). */
 export function HoldingRowsSkeleton({ rows = 5 }: { rows?: number }) {
   return (
-    <div className="divide-y divide-border">
+    <div>
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="flex min-h-12 items-center justify-between gap-3 px-2 py-2">
           <span className="flex items-center gap-3">
@@ -256,7 +256,10 @@ function ReturnPlot({
       <figcaption className="space-y-1">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span
-            className={cn("figure text-2xl font-semibold", benchmark ? "text-foreground" : tone)}
+            className={cn(
+              "figure text-4xl font-semibold leading-none tracking-tight",
+              benchmark ? "text-foreground" : tone,
+            )}
           >
             {benchmark && <span className="mr-1.5 text-sm text-muted-foreground">{name}</span>}
             {signedPercent(last.value)}

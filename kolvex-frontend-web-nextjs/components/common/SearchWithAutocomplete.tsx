@@ -214,7 +214,7 @@ export default function SearchWithAutocomplete<T extends SearchItem>({
           )}
         >
           {!searchTerm && popularLabel && (
-            <div className="px-3 py-2 text-[0.625rem] font-medium text-muted-foreground border-b border-border">
+            <div className="px-3 py-2 text-xs font-medium text-muted-foreground">
               {popularLabel}
             </div>
           )}

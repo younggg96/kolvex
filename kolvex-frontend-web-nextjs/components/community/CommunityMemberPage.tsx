@@ -40,7 +40,7 @@ export default function CommunityMemberPage({ userId }: { userId: string }) {
   return (
     <DashboardLayout title={c("Community", "社区")}>
       <div className="min-h-0 flex-1 overflow-y-auto bg-background dark:bg-transparent">
-        <div className="mx-auto w-full min-w-0 px-[16px] pb-10 pt-4 md:px-8 md:py-8">
+        <div className="mx-auto w-full min-w-0 px-[16px] pb-16 pt-4 md:px-8 md:py-8">
           <Link
             href="/dashboard/community"
             className="mb-4 inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
@@ -132,7 +132,9 @@ function MemberDetail({ member }: { member: CommunityMember }) {
         {stats.map((stat) => (
           <div key={stat.label}>
             <dt className="text-xs text-muted-foreground">{stat.label}</dt>
-            <dd className="figure mt-1 text-xl font-semibold tabular-nums">{stat.value}</dd>
+            <dd className="figure mt-1 text-3xl font-semibold tabular-nums leading-none tracking-tight">
+              {stat.value}
+            </dd>
           </div>
         ))}
       </dl>

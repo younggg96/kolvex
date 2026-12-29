@@ -1,9 +1,4 @@
-import {
-  TrendingUp,
-  TrendingDown,
-  Minus,
-  Loader2,
-} from "lucide-react";
+import { TrendingUp, TrendingDown, Minus, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 function decisionConfig(decision: string, t: (key: string) => string) {
@@ -13,7 +8,6 @@ function decisionConfig(decision: string, t: (key: string) => string) {
       icon: TrendingUp,
       label: t("tradingAnalysis.decision.buy"),
       text: "text-positive",
-      fill: "bg-positive/10",
     };
   }
   if (d === "SELL") {
@@ -21,14 +15,12 @@ function decisionConfig(decision: string, t: (key: string) => string) {
       icon: TrendingDown,
       label: t("tradingAnalysis.decision.sell"),
       text: "text-negative",
-      fill: "bg-negative/10",
     };
   }
   return {
     icon: Minus,
     label: t("tradingAnalysis.decision.hold"),
     text: "text-foreground",
-    fill: "bg-muted",
   };
 }
 
@@ -43,13 +35,7 @@ export function DecisionBadge({
   const config = decisionConfig(decision, t);
   const Icon = config.icon;
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold",
-        config.fill,
-        config.text
-      )}
-    >
+    <span className={cn("inline-flex items-center gap-1 text-sm font-semibold", config.text)}>
       <Icon className="h-3 w-3" /> {config.label}
     </span>
   );
@@ -65,7 +51,11 @@ export function DecisionText({
 }) {
   if (!decision) return null;
   const config = decisionConfig(decision, t);
-  return <span className={cn("whitespace-nowrap text-sm font-semibold", config.text)}>{config.label}</span>;
+  return (
+    <span className={cn("whitespace-nowrap text-sm font-semibold", config.text)}>
+      {config.label}
+    </span>
+  );
 }
 
 export function DecisionBadgeLarge({
@@ -86,42 +76,29 @@ export function DecisionBadgeLarge({
   );
 }
 
-export function StatusBadge({
-  status,
-  t,
-}: {
-  status: string;
-  t: (key: string) => string;
-}) {
+export function StatusBadge({ status, t }: { status: string; t: (key: string) => string }) {
   const map: Record<string, { cls: string; labelKey: string }> = {
     running: {
-      cls: "bg-foreground/[0.06] text-foreground",
+      cls: "text-foreground",
       labelKey: "tradingAnalysis.statusRunning",
     },
     completed: {
-      cls: "bg-foreground/[0.06] text-muted-foreground",
+      cls: "text-muted-foreground",
       labelKey: "tradingAnalysis.statusCompleted",
     },
     failed: {
-      cls: "bg-negative/10 text-negative",
+      cls: "text-negative",
       labelKey: "tradingAnalysis.statusFailed",
     },
     pending: {
-      cls: "bg-foreground/[0.06] text-muted-foreground",
+      cls: "text-muted-foreground",
       labelKey: "tradingAnalysis.statusPending",
     },
   };
   const info = map[status] || map.pending;
   return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
-        info.cls
-      )}
-    >
-      {status === "running" && (
-        <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-      )}
+    <span className={cn("inline-flex items-center text-xs font-medium", info.cls)}>
+      {status === "running" && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
       {t(info.labelKey)}
     </span>
   );

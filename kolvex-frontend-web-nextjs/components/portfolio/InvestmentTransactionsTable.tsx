@@ -348,7 +348,7 @@ function TransactionCards({
   }
 
   return (
-    <ul className="divide-y divide-border sm:hidden">
+    <ul className="sm:hidden">
       {transactions.map((tx) => (
         <li key={tx.id || tx.investment_transaction_id} className="list-reveal px-4 py-3">
           <div className="flex items-baseline justify-between gap-3">

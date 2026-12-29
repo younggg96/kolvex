@@ -379,10 +379,7 @@ function ScannerLogicDialog({
         </div>
         <p
           id={`${id}-hint`}
-          className={cn(
-            "mt-1 text-[0.6875rem]",
-            errors[key] ? "text-negative" : "text-muted-foreground",
-          )}
+          className={cn("mt-1 text-xs", errors[key] ? "text-negative" : "text-muted-foreground")}
         >
           {errors[key] ??
             c(`Default ${shown(key, spec[key].default)}`, `默认 ${shown(key, spec[key].default)}`)}
@@ -431,9 +428,7 @@ function ScannerLogicDialog({
                   onChange={(event) => setDraft({ ...draft, name: event.target.value })}
                   className="mt-1 h-10 rounded-xl text-sm"
                 />
-                {errors.name && (
-                  <p className="mt-1 text-[0.6875rem] text-negative">{errors.name}</p>
-                )}
+                {errors.name && <p className="mt-1 text-xs text-negative">{errors.name}</p>}
               </div>
               {GROUPS.map((group) => (
                 <fieldset key={group.en} className="space-y-3">
@@ -458,7 +453,7 @@ function ScannerLogicDialog({
                 {errors.form}
               </p>
             )}
-            <div className="mt-3 flex shrink-0 justify-end gap-2 border-t border-border pt-3">
+            <div className="mt-3 flex shrink-0 justify-end gap-2 pt-3">
               <Button
                 type="button"
                 variant="ghost"
@@ -474,13 +469,13 @@ function ScannerLogicDialog({
           </>
         ) : (
           <>
-            <ul className="-mx-5 mt-3 min-h-0 flex-1 divide-y divide-border overflow-y-auto overscroll-contain px-5">
+            <ul className="-mx-5 mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain px-5">
               {logics.map((logic) => (
                 <li key={logic.key} className="py-3">
                   <div className="flex min-w-0 items-center gap-2">
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">{logicLabel(logic, c)}</p>
-                      <p className="text-[0.6875rem] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         {logic.builtin
                           ? c("Built in · read-only", "内置 · 只读")
                           : c(`Version ${logic.version}`, `第 ${logic.version} 版`)}
@@ -530,7 +525,7 @@ function ScannerLogicDialog({
                     <div
                       role="alertdialog"
                       aria-label={c("Confirm delete", "确认删除")}
-                      className="mt-2 rounded-xl border border-negative/30 bg-negative/10 p-3 text-xs"
+                      className="mt-2 rounded-xl bg-negative/10 p-3 text-xs"
                     >
                       <p>
                         {c(
@@ -568,7 +563,7 @@ function ScannerLogicDialog({
                 {errors.form}
               </p>
             )}
-            <div className="mt-3 flex shrink-0 justify-end border-t border-border pt-3">
+            <div className="mt-3 flex shrink-0 justify-end pt-3">
               <Button
                 type="button"
                 onClick={() => {

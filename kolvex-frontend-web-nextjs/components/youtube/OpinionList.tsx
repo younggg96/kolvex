@@ -94,7 +94,7 @@ export default function OpinionList() {
       }
     >
       <main className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[100rem] px-[16px] pb-10 pt-6 md:px-8 md:pt-8">
+        <div className="mx-auto max-w-[100rem] px-[16px] pb-16 pt-6 md:px-8 md:pt-8">
           <header className="mb-6">
             <h1 className="text-[1.75rem] font-semibold tracking-tight sm:text-[2rem]">
               {c("All opinions", "全部观点")}
@@ -105,7 +105,6 @@ export default function OpinionList() {
               {loading ? (
                 <>
                   <Skeleton className="mb-1 h-3.5 w-28 rounded-md" />
-                  <div className="border-t border-border" />
                   <VideoGroupsSkeleton showCreator label={t("common.loadingStatus")} />
                 </>
               ) : (
@@ -113,7 +112,7 @@ export default function OpinionList() {
                   {!error && (
                     <p
                       role="status"
-                      className="mb-1 border-b border-border pb-3 text-xs tabular-nums text-muted-foreground"
+                      className="mb-1 pb-3 text-xs tabular-nums text-muted-foreground"
                     >
                       {c(
                         `${videos.length} of ${total} videos`,

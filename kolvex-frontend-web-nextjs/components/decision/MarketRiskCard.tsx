@@ -2,17 +2,15 @@
 
 import { Button } from "@/components/ui/button";
 import { HeaderLink } from "@/components/ui/header-link";
-import { Card } from "@/components/ui/card";
+import { Card, quietCardClass } from "@/components/ui/card";
 import { ContentLoading } from "@/components/ui/content-loading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCachedResource } from "@/hooks/useCachedResource";
-import { withSign } from "@/lib/format";
 import {
   RISK_LEVEL_LABELS,
   RISK_STAGE_LABELS,
   fetchMarketRiskLatest,
   levelTone,
-  stageTone,
 } from "@/lib/marketRisk";
 import { cn } from "@/lib/utils";
 import { useCopy } from "./shared";
@@ -29,7 +27,6 @@ export default function MarketRiskCard() {
   );
   const noScore = (error as { code?: string } | null)?.code === "no_score";
   const score = data?.score;
-  const change = score && score.previous_value !== null ? score.value - score.previous_value : null;
 
   return (
     <section className="min-w-0" aria-labelledby="market-risk-card-title">
@@ -45,20 +42,13 @@ export default function MarketRiskCard() {
           {c("View details", "查看详情")}
         </HeaderLink>
       </header>
-      <Card className="p-4">
+      <Card className={cn(quietCardClass, "p-5 md:p-6")}>
         {loading && !data ? (
           <ContentLoading label={c("Loading market risk", "正在加载市场风险")}>
-            {/* Mirrors the loaded card: score row, then the stage / as-of rows. */}
-            <div className="space-y-3">
-              <Skeleton className="h-10 w-36 rounded-lg" />
-              <div className="space-y-1.5 border-t pt-3">
-                {[0, 1].map((i) => (
-                  <div key={i} className="flex justify-between gap-3">
-                    <Skeleton className="h-5 w-14 rounded-md" />
-                    <Skeleton className="h-5 w-24 rounded-md" />
-                  </div>
-                ))}
-              </div>
+            {/* Mirrors the loaded card: score, then the level and stage line. */}
+            <div className="space-y-4">
+              <Skeleton className="h-14 w-36 rounded-lg" />
+              <Skeleton className="h-6 w-40 rounded-md" />
             </div>
           </ContentLoading>
         ) : (
@@ -82,43 +72,29 @@ export default function MarketRiskCard() {
               </div>
             )}
             {data && score ? (
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <p className="figure leading-none">
-                    <span
-                      className={cn(
-                        "text-4xl font-semibold tracking-tight",
-                        TONE_TEXT[levelTone(score.level)],
-                      )}
-                    >
-                      {score.value.toFixed(1)}
-                    </span>
-                    <span className="ml-1 text-sm text-muted-foreground">/ 100</span>
-                  </p>
-                  <span className={cn("text-sm font-semibold", TONE_TEXT[levelTone(score.level)])}>
+              <div className="space-y-4">
+                <p
+                  className={cn(
+                    "figure text-6xl font-semibold leading-none tracking-tight",
+                    TONE_TEXT[levelTone(score.level)],
+                  )}
+                >
+                  {score.value.toFixed(1)}
+                </p>
+                <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span className="text-base font-semibold">
                     {c(...RISK_LEVEL_LABELS[score.level])}
                   </span>
-                  {change !== null && (
-                    <span className="figure text-xs text-muted-foreground">
-                      {withSign(change, (m) => m.toFixed(1), { digits: 1 })}
-                    </span>
-                  )}
-                </div>
-                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 border-t pt-3 text-sm">
-                  <dt className="text-muted-foreground">{c("Stage", "阶段")}</dt>
-                  <dd
-                    className={cn(
-                      "text-right font-medium",
-                      TONE_TEXT[stageTone(data.stage.current)],
-                    )}
-                  >
+                  <span className="text-sm text-muted-foreground">
                     {c(...RISK_STAGE_LABELS[data.stage.current])}
-                  </dd>
-                  <dt className="text-muted-foreground">{c("As of", "数据日期")}</dt>
-                  <dd className="figure text-right">
-                    <time dateTime={data.as_of}>{data.as_of.slice(0, 10)}</time>
-                  </dd>
-                </dl>
+                  </span>
+                  {/* The date only speaks up when the score is behind the last session. */}
+                  {data.freshness !== "fresh" && (
+                    <time dateTime={data.as_of} className="figure text-sm text-warning">
+                      {c(`As of ${data.as_of.slice(0, 10)}`, `截至 ${data.as_of.slice(0, 10)}`)}
+                    </time>
+                  )}
+                </p>
               </div>
             ) : noScore ? (
               <p className="text-sm text-muted-foreground">

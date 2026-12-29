@@ -45,7 +45,7 @@ export function ChartCardSkeleton({
   controls?: number[];
 }) {
   return (
-    <Card className="space-y-4 p-4 sm:p-5">
+    <Card className="space-y-4 p-5 sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
         {titled && (
           <div className="flex flex-col gap-2">
@@ -60,7 +60,7 @@ export function ChartCardSkeleton({
         </div>
       </div>
       <Skeleton className={cn("w-full rounded-2xl", plotClass)} />
-      <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
+      <div className="flex items-center justify-between gap-3 pt-4">
         <Skeleton className="h-4 w-56 rounded-md" />
         <div className="flex gap-2">
           <Skeleton className="h-9 w-20 rounded-full" />
@@ -85,9 +85,9 @@ export function MultipleChartSkeleton({ label }: { label: string }) {
 export function ValuationAnalysisSkeleton({ label }: { label: string }) {
   return (
     <ContentLoading label={label} className="min-h-0">
-      <div className="space-y-6">
+      <div className="space-y-10">
         <HeaderSkeleton />
-        <Card className="space-y-5 p-4 sm:p-5">
+        <Card className="space-y-5 p-5 sm:p-7">
           <div className="flex flex-wrap justify-between gap-4">
             <div className="flex flex-col gap-2">
               <Skeleton className="h-5 w-32 rounded-md" />
@@ -130,9 +130,9 @@ export function CalculatorSkeleton({ label }: { label: string }) {
   );
   return (
     <ContentLoading label={label} className="min-h-0">
-      <div className="space-y-6">
+      <div className="space-y-10">
         <HeaderSkeleton />
-        <Card className="space-y-4 p-4 sm:p-5">
+        <Card className="space-y-4 p-5 sm:p-7">
           {line("h-[1.375rem]", "h-4 w-28")}
           <div className="flex min-h-[4.25rem] flex-wrap items-end gap-3">
             <div className="w-full space-y-1.5 sm:w-72">
@@ -144,7 +144,7 @@ export function CalculatorSkeleton({ label }: { label: string }) {
           <div />
         </Card>
         <Segments count={3} large />
-        <Card className="space-y-4 p-4 sm:p-5">
+        <Card className="space-y-4 p-5 sm:p-7">
           <div className="flex h-[1.375rem] items-center justify-between gap-3">
             <Skeleton className="h-4 w-28 rounded-md" />
             <Skeleton className="h-3 w-16 rounded-md" />
@@ -172,7 +172,7 @@ export function CalculatorSkeleton({ label }: { label: string }) {
           </div>
           {line("h-4", "h-3 w-1/2")}
         </Card>
-        <Card className="space-y-5 p-4 sm:p-5">
+        <Card className="space-y-5 p-5 sm:p-7">
           <div className="flex h-9 items-center justify-between gap-3">
             <Skeleton className="h-4 w-20 rounded-md" />
             <Skeleton className="h-9 w-24 rounded-full" />
@@ -193,7 +193,7 @@ export function CalculatorSkeleton({ label }: { label: string }) {
               </div>
             ))}
           </div>
-          <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-3">
+          <div className="grid gap-4 pt-4 sm:grid-cols-3">
             {[0, 1, 2].map((i) => (
               <div key={i} className="h-[5.625rem] space-y-2">
                 {line("h-5", "h-3.5 w-20")}

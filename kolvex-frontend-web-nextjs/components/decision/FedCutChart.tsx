@@ -8,6 +8,7 @@ import { useCachedResource } from "@/hooks/useCachedResource";
 import { useVisiblePolling } from "@/hooks/useVisiblePolling";
 import { InfoTip } from "@/components/ui/info-tip";
 import { getFedWatch, meetingGrid } from "@/lib/fedwatch";
+import FedMeetingOddsList from "./FedMeetingOddsList";
 import FedRatePathChart from "./FedRatePathChart";
 import MarketOddsPanel, { OddsTile } from "./MarketOddsPanel";
 import { useCopy } from "./shared";
@@ -90,9 +91,9 @@ export default function FedCutChart({ toolbar }: { toolbar: HTMLElement | null }
             <Skeleton className="h-48 w-full rounded-xl md:h-56" />
           </div>
           <div className="space-y-0.5">
-            <Skeleton className="h-12 w-full rounded-md" />
+            <Skeleton className="h-12 w-full rounded-md max-md:h-5 max-md:w-28" />
             {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-              <Skeleton key={i} className="h-7 w-full rounded-md" />
+              <Skeleton key={i} className="h-7 w-full rounded-md max-md:h-[48px]" />
             ))}
           </div>
         </ContentLoading>
@@ -123,7 +124,13 @@ export default function FedCutChart({ toolbar }: { toolbar: HTMLElement | null }
               <FedRatePathChart meetings={data.meetings} current={data.current_target} />
             </section>
           )}
-          <div className="-mx-1 overflow-x-auto px-1">
+          <FedMeetingOddsList
+            columns={grid.columns}
+            rows={grid.rows}
+            currentLower={data.current_target?.lower_bp}
+            className="md:hidden"
+          />
+          <div className="-mx-1 overflow-x-auto px-1 max-md:hidden">
             <table className="w-full min-w-[20rem] border-separate border-spacing-0.5 text-xs">
               <caption className="sr-only">
                 {c("Target rate probability by meeting", "各次议息会议的目标利率概率")}

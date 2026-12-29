@@ -292,7 +292,7 @@ export default function TradingAnalysisDetailPage() {
       breadcrumb={breadcrumb}
     >
       <div className="relative flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[100rem] space-y-8 px-[16px] pb-10 pt-6 md:px-8 md:pt-8">
+        <div className="mx-auto w-full max-w-[100rem] space-y-12 px-[16px] pb-16 pt-6 md:px-8 md:pt-8">
           {/* Header */}
           <div className="animate-fade-in-up">
             <div>
@@ -318,7 +318,7 @@ export default function TradingAnalysisDetailPage() {
                   </span>
                 )}
                 {isFailed && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-negative/10 px-2.5 py-1 text-xs font-medium text-negative">
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-negative">
                     <XCircle className="w-3 h-3" />
                     {t("tradingAnalysis.statusFailed")}
                   </span>

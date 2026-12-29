@@ -5,13 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { useTranslation } from "@/lib/i18n";
-import {
-  Eye,
-  EyeOff,
-  Shield,
-  ChevronDown,
-  Building2,
-} from "lucide-react";
+import { Eye, EyeOff, Shield, ChevronDown, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -22,20 +16,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
-import {
-  getPrivacySettings,
-  updatePrivacySettings,
-  getMyHoldings,
-} from "@/lib/portfolioApi";
-import type {
-  PrivacySettings,
-  PortfolioAccount,
-} from "@/lib/supabase/database.types";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { getPrivacySettings, updatePrivacySettings, getMyHoldings } from "@/lib/portfolioApi";
+import type { PrivacySettings, PortfolioAccount } from "@/lib/supabase/database.types";
 
 type BooleanSettingKey = Exclude<keyof PrivacySettings, "hidden_accounts">;
 
@@ -50,12 +33,20 @@ const PRIVACY_SETTINGS: PrivacySettingItem[] = [
   { key: "show_total_value", labelKey: "portfolio.privacy.totalValue", category: "summary" },
   { key: "show_total_pnl", labelKey: "portfolio.privacy.totalPnl", category: "summary" },
   { key: "show_pnl_percent", labelKey: "portfolio.privacy.pnlPercent", category: "summary" },
-  { key: "show_positions_count", labelKey: "portfolio.privacy.positionsLabel", category: "summary" },
+  {
+    key: "show_positions_count",
+    labelKey: "portfolio.privacy.positionsLabel",
+    category: "summary",
+  },
   // Position settings
   { key: "show_shares", labelKey: "portfolio.privacy.sharesLabel", category: "position" },
   { key: "show_position_value", labelKey: "portfolio.privacy.valueLabel", category: "position" },
   { key: "show_position_pnl", labelKey: "portfolio.privacy.positionPnl", category: "position" },
-  { key: "show_position_pnl_per_share", labelKey: "portfolio.privacy.positionPnlPerShare", category: "position" },
+  {
+    key: "show_position_pnl_per_share",
+    labelKey: "portfolio.privacy.positionPnlPerShare",
+    category: "position",
+  },
   { key: "show_position_cost", labelKey: "portfolio.privacy.costLabel", category: "position" },
 ];
 
@@ -63,9 +54,7 @@ interface PrivacySettingsDialogProps {
   trigger?: React.ReactNode;
 }
 
-export default function PrivacySettingsDialog({
-  trigger,
-}: PrivacySettingsDialogProps) {
+export default function PrivacySettingsDialog({ trigger }: PrivacySettingsDialogProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -92,8 +81,7 @@ export default function PrivacySettingsDialog({
       setSettings(settingsData);
       setAccounts(holdingsData?.accounts || []);
     } catch (error: unknown) {
-      const message =
-        error instanceof Error ? error.message : "Failed to load";
+      const message = error instanceof Error ? error.message : "Failed to load";
       toast.error(message);
     } finally {
       setLoading(false);
@@ -110,8 +98,7 @@ export default function PrivacySettingsDialog({
       await updatePrivacySettings({ [key]: value });
     } catch (error: unknown) {
       setSettings((prev) => (prev ? { ...prev, [key]: !value } : null));
-      const message =
-        error instanceof Error ? error.message : "Failed to update";
+      const message = error instanceof Error ? error.message : "Failed to update";
       toast.error(message);
     } finally {
       setSaving(false);
@@ -126,34 +113,24 @@ export default function PrivacySettingsDialog({
       ? [...currentHidden, accountId]
       : currentHidden.filter((id) => id !== accountId);
 
-    setSettings((prev) =>
-      prev ? { ...prev, hidden_accounts: newHidden } : null
-    );
+    setSettings((prev) => (prev ? { ...prev, hidden_accounts: newHidden } : null));
 
     setSaving(true);
     try {
       await updatePrivacySettings({ hidden_accounts: newHidden });
     } catch (error: unknown) {
-      setSettings((prev) =>
-        prev ? { ...prev, hidden_accounts: currentHidden } : null
-      );
-      const message =
-        error instanceof Error ? error.message : "Failed to update";
+      setSettings((prev) => (prev ? { ...prev, hidden_accounts: currentHidden } : null));
+      const message = error instanceof Error ? error.message : "Failed to update";
       toast.error(message);
     } finally {
       setSaving(false);
     }
   };
 
-  const handleToggleAll = async (
-    category: "summary" | "position",
-    value: boolean
-  ) => {
+  const handleToggleAll = async (category: "summary" | "position", value: boolean) => {
     if (!settings) return;
 
-    const keys = PRIVACY_SETTINGS.filter((s) => s.category === category).map(
-      (s) => s.key
-    );
+    const keys = PRIVACY_SETTINGS.filter((s) => s.category === category).map((s) => s.key);
     const updates: Partial<PrivacySettings> = {};
     keys.forEach((key) => {
       (updates as any)[key] = value;
@@ -171,8 +148,7 @@ export default function PrivacySettingsDialog({
         (revertUpdates as any)[key] = !value;
       });
       setSettings((prev) => (prev ? { ...prev, ...revertUpdates } : null));
-      const message =
-        error instanceof Error ? error.message : "Failed to update";
+      const message = error instanceof Error ? error.message : "Failed to update";
       toast.error(message);
     } finally {
       setSaving(false);
@@ -184,35 +160,24 @@ export default function PrivacySettingsDialog({
 
     const newHidden = show ? [] : accounts.map((a) => a.id);
 
-    setSettings((prev) =>
-      prev ? { ...prev, hidden_accounts: newHidden } : null
-    );
+    setSettings((prev) => (prev ? { ...prev, hidden_accounts: newHidden } : null));
 
     setSaving(true);
     try {
       await updatePrivacySettings({ hidden_accounts: newHidden });
     } catch (error: unknown) {
-      setSettings((prev) =>
-        prev ? { ...prev, hidden_accounts: settings.hidden_accounts } : null
-      );
-      const message =
-        error instanceof Error ? error.message : "Failed to update";
+      setSettings((prev) => (prev ? { ...prev, hidden_accounts: settings.hidden_accounts } : null));
+      const message = error instanceof Error ? error.message : "Failed to update";
       toast.error(message);
     } finally {
       setSaving(false);
     }
   };
 
-  const summarySettings = PRIVACY_SETTINGS.filter(
-    (s) => s.category === "summary"
-  );
-  const positionSettings = PRIVACY_SETTINGS.filter(
-    (s) => s.category === "position"
-  );
+  const summarySettings = PRIVACY_SETTINGS.filter((s) => s.category === "summary");
+  const positionSettings = PRIVACY_SETTINGS.filter((s) => s.category === "position");
 
-  const summaryVisibleCount = settings
-    ? summarySettings.filter((s) => settings[s.key]).length
-    : 0;
+  const summaryVisibleCount = settings ? summarySettings.filter((s) => settings[s.key]).length : 0;
   const positionVisibleCount = settings
     ? positionSettings.filter((s) => settings[s.key]).length
     : 0;
@@ -228,12 +193,14 @@ export default function PrivacySettingsDialog({
       <div className="group flex items-center justify-between rounded-full py-2 px-3 transition-colors hover:bg-foreground/[0.06]">
         <div className="flex items-center gap-2.5">
           <div
-            className={`w-1.5 h-1.5 rounded-full transition-colors ${isVisible ? "bg-primary" : "bg-muted-foreground/30"
-              }`}
+            className={`w-1.5 h-1.5 rounded-full transition-colors ${
+              isVisible ? "bg-primary" : "bg-muted-foreground/30"
+            }`}
           />
           <span
-            className={`text-xs transition-colors ${isVisible ? "text-foreground" : "text-muted-foreground"
-              }`}
+            className={`text-xs transition-colors ${
+              isVisible ? "text-foreground" : "text-muted-foreground"
+            }`}
           >
             {t(item.labelKey)}
           </span>
@@ -256,26 +223,26 @@ export default function PrivacySettingsDialog({
       <div className="group flex items-center justify-between rounded-full py-2 px-3 transition-colors hover:bg-foreground/[0.06]">
         <div className="flex items-center gap-2.5">
           <Building2
-            className={`w-4 h-4 transition-colors ${isHidden ? "text-muted-foreground/30" : "text-primary"
-              }`}
+            className={`w-4 h-4 transition-colors ${
+              isHidden ? "text-muted-foreground/30" : "text-primary"
+            }`}
           />
           <div>
             <span
-              className={`text-xs transition-colors ${isHidden ? "text-muted-foreground" : "text-foreground"
-                }`}
+              className={`text-xs transition-colors ${
+                isHidden ? "text-muted-foreground" : "text-foreground"
+              }`}
             >
               {account.account_name || t("portfolio.holdings.brokerageAccount")}
             </span>
-            <p className="text-[0.625rem] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {t("portfolio.holdings.positions", { count: String(positionsCount) })}
             </p>
           </div>
         </div>
         <Switch
           checked={!isHidden}
-          onCheckedChange={(checked) =>
-            handleToggleAccount(account.id, !checked)
-          }
+          onCheckedChange={(checked) => handleToggleAccount(account.id, !checked)}
           disabled={saving}
           className="scale-90"
         />
@@ -335,8 +302,9 @@ export default function PrivacySettingsDialog({
                   )}
                 </Button>
                 <ChevronDown
-                  className={`w-4 h-4 text-muted-foreground transition-transform ${isOpen ? "rotate-180" : ""
-                    }`}
+                  className={`w-4 h-4 text-muted-foreground transition-transform ${
+                    isOpen ? "rotate-180" : ""
+                  }`}
                 />
               </div>
             </div>
@@ -391,8 +359,9 @@ export default function PrivacySettingsDialog({
                   )}
                 </Button>
                 <ChevronDown
-                  className={`w-4 h-4 text-muted-foreground transition-transform ${accountsOpen ? "rotate-180" : ""
-                    }`}
+                  className={`w-4 h-4 text-muted-foreground transition-transform ${
+                    accountsOpen ? "rotate-180" : ""
+                  }`}
                 />
               </div>
             </div>
@@ -427,18 +396,39 @@ export default function PrivacySettingsDialog({
       <DialogContent className="max-w-lg">
         <DialogHeader className="!border-0">
           <DialogTitle>{t("portfolio.privacy.title")}</DialogTitle>
-          <DialogDescription>
-            {t("portfolio.privacy.description")}
-          </DialogDescription>
+          <DialogDescription>{t("portfolio.privacy.description")}</DialogDescription>
         </DialogHeader>
 
         {loading ? (
           <ContentLoading label={t("common.loading")} className="min-h-0">
             <div className="space-y-4">
-              {[4, 3].map((rows, section) => <div key={section}>
-                <div className="flex items-center justify-between"><span className="flex items-center gap-2"><Skeleton className="h-4 w-32 rounded-md" /><Skeleton className="h-3 w-10 rounded-md" /></span><span className="flex items-center gap-2"><Skeleton className="h-6 w-16 rounded-full" /><Skeleton className="h-4 w-4 rounded" /></span></div>
-                <div className="mt-2 space-y-1">{Array.from({ length: rows }, (_, i) => <div key={i} className="flex items-center justify-between px-3 py-2"><span className="flex items-center gap-2.5"><Skeleton className="h-4 w-4 rounded" /><Skeleton className={i % 2 ? "h-4 w-24 rounded-md" : "h-4 w-32 rounded-md"} /></span><Skeleton className="h-5 w-9 rounded-full" /></div>)}</div>
-              </div>)}
+              {[4, 3].map((rows, section) => (
+                <div key={section}>
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <Skeleton className="h-4 w-32 rounded-md" />
+                      <Skeleton className="h-3 w-10 rounded-md" />
+                    </span>
+                    <span className="flex items-center gap-2">
+                      <Skeleton className="h-6 w-16 rounded-full" />
+                      <Skeleton className="h-4 w-4 rounded" />
+                    </span>
+                  </div>
+                  <div className="mt-2 space-y-1">
+                    {Array.from({ length: rows }, (_, i) => (
+                      <div key={i} className="flex items-center justify-between px-3 py-2">
+                        <span className="flex items-center gap-2.5">
+                          <Skeleton className="h-4 w-4 rounded" />
+                          <Skeleton
+                            className={i % 2 ? "h-4 w-24 rounded-md" : "h-4 w-32 rounded-md"}
+                          />
+                        </span>
+                        <Skeleton className="h-5 w-9 rounded-full" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
           </ContentLoading>
         ) : settings ? (

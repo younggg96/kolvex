@@ -165,10 +165,7 @@ export default async function StockReadingPage(props: Props) {
           )}
           <ReadingPagination page={page} total={total} size={PUBLIC_PAGE_SIZE} path={path} />
         </section>
-        <aside
-          id="reports"
-          className="scroll-mt-48 min-w-0 border-t border-border pt-8 lg:border-t-0 lg:pt-0"
-        >
+        <aside id="reports" className="scroll-mt-48 min-w-0 pt-8 lg:pt-0">
           <Link
             href="/social/trends"
             className="mb-6 inline-flex text-sm font-medium text-positive hover:underline"

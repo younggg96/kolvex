@@ -46,9 +46,7 @@ export function StatCard({
     <Card className={cn("relative overflow-hidden", className)}>
       <CardContent className="!p-4">
         <div className="flex items-center justify-between">
-          <p className="text-xs font-medium text-muted-foreground tracking-wide">
-            {label}
-          </p>
+          <p className="text-xs font-medium text-muted-foreground tracking-wide">{label}</p>
           {Icon && <Icon className="h-4 w-4 text-muted-foreground/50" />}
         </div>
         <div className="mt-2">
@@ -57,9 +55,9 @@ export function StatCard({
           ) : (
             <p
               className={cn(
-                "text-2xl font-bold tabular-nums",
+                "text-4xl font-bold tabular-nums leading-none tracking-tight",
                 valueColorClass,
-                valueClassName
+                valueClassName,
               )}
             >
               {value}

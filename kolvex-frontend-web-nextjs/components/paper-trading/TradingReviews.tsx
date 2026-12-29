@@ -19,19 +19,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  ListCard,
-  ListEmptyState,
-  ListLoadMore,
-} from "@/components/ui/list-card";
+import { ListCard, ListEmptyState, ListLoadMore } from "@/components/ui/list-card";
 import { ContentLoading, SkeletonRepeat } from "@/components/ui/content-loading";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  money,
-  signedMoney,
-  useCopy,
-  WorkspaceLink,
-} from "@/components/decision/shared";
+import { money, signedMoney, useCopy, WorkspaceLink } from "@/components/decision/shared";
 import { paperRequest, type Account, type Review } from "@/lib/paperTrading";
 import { paperTradingReviews } from "@/lib/paperTradingReviews";
 import { cn } from "@/lib/utils";
@@ -68,13 +59,10 @@ export default function TradingReviews({
   const closed = trades.filter((trade) => trade.completed);
   const selected = closed.find((trade) => trade.id === position);
   const publishedNote = items.find(
-    (item) =>
-      item.is_mine &&
-      item.snapshot.fills.some((f) => f.position_id === position),
+    (item) => item.is_mine && item.snapshot.fills.some((f) => f.position_id === position),
   )?.note;
   const note = drafts[position] ?? publishedNote ?? "";
-  const formatDate = (at: string) =>
-    new Date(at).toLocaleString(c("en-US", "zh-CN"));
+  const formatDate = (at: string) => new Date(at).toLocaleString(c("en-US", "zh-CN"));
   const latestErrorText = useRef(errorText);
   latestErrorText.current = errorText;
 
@@ -91,38 +79,26 @@ export default function TradingReviews({
     setPublishOpen(true);
   }
 
-  const applyPage = useCallback(
-    (page: { items: Review[]; has_more: boolean }, append: boolean) => {
-      setItems((current) =>
-        append
-          ? [
-              ...current,
-              ...page.items.filter(
-                (item) => !current.some((x) => x.id === item.id),
-              ),
-            ]
-          : page.items,
-      );
-      setHasMore(page.has_more);
-    },
-    [],
-  );
+  const applyPage = useCallback((page: { items: Review[]; has_more: boolean }, append: boolean) => {
+    setItems((current) =>
+      append
+        ? [...current, ...page.items.filter((item) => !current.some((x) => x.id === item.id))]
+        : page.items,
+    );
+    setHasMore(page.has_more);
+  }, []);
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setFeedError("");
-    paperRequest<{ items: Review[]; has_more: boolean }>(
-      `reviews?offset=${offset}`,
-      {
-        signal: controller.signal,
-      },
-    )
+    paperRequest<{ items: Review[]; has_more: boolean }>(`reviews?offset=${offset}`, {
+      signal: controller.signal,
+    })
       .then((page) => {
         if (!controller.signal.aborted) applyPage(page, offset > 0);
       })
       .catch((e) => {
-        if (!controller.signal.aborted)
-          setFeedError(latestErrorText.current(e));
+        if (!controller.signal.aborted) setFeedError(latestErrorText.current(e));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -147,9 +123,7 @@ export default function TradingReviews({
         return next;
       });
       refresh();
-      setMessage(
-        c("Review published to learners.", "复盘已向其他学习者公开。"),
-      );
+      setMessage(c("Review published to learners.", "复盘已向其他学习者公开。"));
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -159,13 +133,16 @@ export default function TradingReviews({
   }
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-10">
       <header className="flex flex-wrap justify-between gap-4">
         <div>
           <h2 className="flex items-center gap-2 text-xl font-semibold">
             {c("Learn from your trades", "从自己的交易中学习")}
             <InfoTip label={c("About trade reviews", "关于交易复盘")}>
-              {c("Review your entry thesis, executions and results while a trade is open. Once fully closed, you can choose to publish a review. Your ledger and account balance remain private.", "持仓中即可回看入场依据、成交与当前结果，完全平仓后可自愿公开复盘。个人账本和账户余额保持私密。")}
+              {c(
+                "Review your entry thesis, executions and results while a trade is open. Once fully closed, you can choose to publish a review. Your ledger and account balance remain private.",
+                "持仓中即可回看入场依据、成交与当前结果，完全平仓后可自愿公开复盘。个人账本和账户余额保持私密。",
+              )}
             </InfoTip>
           </h2>
         </div>
@@ -197,13 +174,11 @@ export default function TradingReviews({
             <ListEmptyState
               title={c("No executions to review yet", "还没有可复盘的成交")}
               action={
-                <Button onClick={onTrade}>
-                  {c("Go to trading desk", "前往交易工作台")}
-                </Button>
+                <Button onClick={onTrade}>{c("Go to trading desk", "前往交易工作台")}</Button>
               }
             />
           ) : (
-            <ul className="divide-y divide-border">
+            <ul>
               {trades.slice(0, tradeLimit).map((trade) => (
                 <li key={trade.id} className="space-y-4 px-2 py-4 sm:p-4">
                   <div className="flex flex-wrap items-start justify-between gap-4">
@@ -211,9 +186,7 @@ export default function TradingReviews({
                       <div className="flex flex-wrap items-center gap-3">
                         <WorkspaceLink ticker={trade.symbol} showLogo={false} />
                         <span className="text-sm">
-                          {trade.side === "long"
-                            ? c("Long", "多单")
-                            : c("Short", "空单")}
+                          {trade.side === "long" ? c("Long", "多单") : c("Short", "空单")}
                         </span>
                         <span className="text-xs text-muted-foreground">
                           {trade.completed
@@ -223,17 +196,12 @@ export default function TradingReviews({
                       </div>
                       <p className="mt-2 text-xs text-muted-foreground">
                         {c("Opened", "开仓于")}{" "}
-                        <time dateTime={trade.openedAt}>
-                          {formatDate(trade.openedAt)}
-                        </time>
+                        <time dateTime={trade.openedAt}>{formatDate(trade.openedAt)}</time>
                         {!trade.completed && (
                           <>
                             {" "}
                             ·{" "}
-                            {c(
-                              `${trade.remaining} shares remaining`,
-                              `剩余 ${trade.remaining} 股`,
-                            )}
+                            {c(`${trade.remaining} shares remaining`, `剩余 ${trade.remaining} 股`)}
                           </>
                         )}
                       </p>
@@ -241,34 +209,23 @@ export default function TradingReviews({
                     <div className="text-right">
                       <p
                         className={cn(
-                          "text-lg font-semibold tabular-nums",
-                          (trade.completed
-                            ? trade.realizedPnl
-                            : trade.unrealizedPnl) >= 0
+                          "text-2xl font-semibold tabular-nums",
+                          (trade.completed ? trade.realizedPnl : trade.unrealizedPnl) >= 0
                             ? "text-positive"
                             : "text-negative",
                         )}
                       >
-                        {signedMoney(
-                          trade.completed
-                            ? trade.realizedPnl
-                            : trade.unrealizedPnl,
-                        )}
+                        {signedMoney(trade.completed ? trade.realizedPnl : trade.unrealizedPnl)}
                       </p>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {trade.completed
                           ? c("Net P&L · virtual", "净盈亏 · 虚拟交易")
-                          : c(
-                              "Open P&L · before fees",
-                              "持仓浮盈亏 · 未计费用",
-                            )}
+                          : c("Open P&L · before fees", "持仓浮盈亏 · 未计费用")}
                       </p>
                     </div>
                   </div>
                   <div className="text-sm leading-6">
-                    <p className="text-xs text-muted-foreground">
-                      {c("Entry thesis", "入场依据")}
-                    </p>
+                    <p className="text-xs text-muted-foreground">{c("Entry thesis", "入场依据")}</p>
                     <p className="mt-1 whitespace-pre-wrap break-words">
                       {trade.thesis ||
                         c(
@@ -279,30 +236,22 @@ export default function TradingReviews({
                   </div>
                   <details className="text-sm">
                     <summary className="cursor-pointer text-muted-foreground">
-                      {c("Execution history", "查看成交记录")} ·{" "}
-                      {trade.fills.length} · {c("Fees", "费用")}{" "}
-                      {money(trade.fees)}
+                      {c("Execution history", "查看成交记录")} · {trade.fills.length} ·{" "}
+                      {c("Fees", "费用")} {money(trade.fees)}
                     </summary>
                     <ul className="mt-3 space-y-3">
                       {trade.fills.map((fill) => (
-                        <li
-                          key={fill.id}
-                          className="text-xs leading-6 tabular-nums"
-                        >
-                          <time dateTime={fill.at}>{formatDate(fill.at)}</time>{" "}
-                          ·{" "}
-                          {fill.effect === "open"
-                            ? c("Open", "开仓")
-                            : c("Close", "平仓")}{" "}
-                          · {fill.quantity} × {money(Number(fill.price))} ·{" "}
-                          {c("Fee", "费用")} {money(Number(fill.fee))}
+                        <li key={fill.id} className="text-xs leading-6 tabular-nums">
+                          <time dateTime={fill.at}>{formatDate(fill.at)}</time> ·{" "}
+                          {fill.effect === "open" ? c("Open", "开仓") : c("Close", "平仓")} ·{" "}
+                          {fill.quantity} × {money(Number(fill.price))} · {c("Fee", "费用")}{" "}
+                          {money(Number(fill.fee))}
                         </li>
                       ))}
                     </ul>
                     {!trade.completed && (
                       <p className="mt-3 text-xs text-muted-foreground">
-                        {c("Realized net P&L", "已实现净盈亏")}{" "}
-                        {signedMoney(trade.realizedPnl)}
+                        {c("Realized net P&L", "已实现净盈亏")} {signedMoney(trade.realizedPnl)}
                         {trade.markAt ? (
                           <>
                             {" "}
@@ -326,9 +275,7 @@ export default function TradingReviews({
                       variant="outline"
                       size="sm"
                       disabled={busy}
-                      onClick={(event) =>
-                        compose(trade.id, event.currentTarget)
-                      }
+                      onClick={(event) => compose(trade.id, event.currentTarget)}
                     >
                       {c("Write a public review", "撰写公开复盘")}
                     </Button>
@@ -361,15 +308,8 @@ export default function TradingReviews({
           >
             {c("Community reviews", "公开学习复盘")}
           </h3>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={loading}
-            onClick={refresh}
-          >
-            {loading
-              ? c("Refreshing…", "刷新中…")
-              : c("Refresh reviews", "刷新复盘")}
+          <Button variant="outline" size="sm" disabled={loading} onClick={refresh}>
+            {loading ? c("Refreshing…", "刷新中…") : c("Refresh reviews", "刷新复盘")}
           </Button>
         </header>
         {feedError && (
@@ -379,7 +319,12 @@ export default function TradingReviews({
         )}
         <ListCard aria-busy={loading}>
           {loading && !items.length ? (
-            <ContentLoading label={c("Loading public reviews", "正在加载公开复盘")} className="min-h-0"><ReviewRowsSkeleton rows={3} /></ContentLoading>
+            <ContentLoading
+              label={c("Loading public reviews", "正在加载公开复盘")}
+              className="min-h-0"
+            >
+              <ReviewRowsSkeleton rows={3} />
+            </ContentLoading>
           ) : !items.length ? (
             <ListEmptyState
               title={
@@ -391,50 +336,35 @@ export default function TradingReviews({
           ) : (
             <ul>
               {items.map((item) => (
-                <li
-                  key={item.id}
-                  className="space-y-4 border-b border-border p-4 last:border-0 sm:p-6"
-                >
+                <li key={item.id} className="space-y-4 p-5 sm:p-8">
                   <article className="space-y-4">
                     <header className="flex flex-wrap items-start justify-between gap-4">
                       <div>
                         <div className="flex items-center gap-3">
-                          <WorkspaceLink
-                            ticker={item.snapshot.symbol}
-                            showLogo={false}
-                          />
+                          <WorkspaceLink ticker={item.snapshot.symbol} showLogo={false} />
                           <span
                             className={cn(
                               "text-sm",
-                              item.snapshot.side === "long"
-                                ? "text-positive"
-                                : "text-negative",
+                              item.snapshot.side === "long" ? "text-positive" : "text-negative",
                             )}
                           >
-                            {item.snapshot.side === "long"
-                              ? c("Long", "多单")
-                              : c("Short", "空单")}
+                            {item.snapshot.side === "long" ? c("Long", "多单") : c("Short", "空单")}
                           </span>
                         </div>
                         <p className="mt-2 text-xs text-muted-foreground">
                           {item.is_mine
                             ? c("Your review", "我的复盘")
-                            : c(
-                                item.author,
-                                item.author.replace("Learner", "学习者"),
-                              )}{" "}
+                            : c(item.author, item.author.replace("Learner", "学习者"))}{" "}
                           ·{" "}
                           <time dateTime={item.published_at}>
-                            {new Date(item.published_at).toLocaleString(
-                              c("en-US", "zh-CN"),
-                            )}
+                            {new Date(item.published_at).toLocaleString(c("en-US", "zh-CN"))}
                           </time>
                         </p>
                       </div>
                       <div className="text-right">
                         <p
                           className={cn(
-                            "text-lg font-semibold tabular-nums",
+                            "text-2xl font-semibold tabular-nums",
                             Number(item.snapshot.realized_pnl) >= 0
                               ? "text-positive"
                               : "text-negative",
@@ -447,27 +377,19 @@ export default function TradingReviews({
                         </p>
                       </div>
                     </header>
-                    <p className="whitespace-pre-wrap break-words text-sm leading-7">
-                      {item.note}
-                    </p>
+                    <p className="whitespace-pre-wrap break-words text-sm leading-7">{item.note}</p>
                     <details className="text-sm">
                       <summary className="cursor-pointer text-muted-foreground">
-                        {c("View execution evidence", "查看成交依据")} ·{" "}
-                        {c("Fees", "费用")} {money(Number(item.snapshot.fees))}
+                        {c("View execution evidence", "查看成交依据")} · {c("Fees", "费用")}{" "}
+                        {money(Number(item.snapshot.fees))}
                       </summary>
                       <ul className="mt-3 space-y-3">
                         {item.snapshot.fills.map((f) => (
-                          <li
-                            key={f.id}
-                            className="text-xs leading-6 tabular-nums"
-                          >
-                            {new Date(f.at).toLocaleString(c("en-US", "zh-CN"))}{" "}
-                            ·{" "}
-                            {f.effect === "open"
-                              ? c("Open", "开仓")
-                              : c("Close", "平仓")}{" "}
-                            {f.quantity} × {money(Number(f.price))} ·{" "}
-                            {c("Fee", "费用")} {money(Number(f.fee))}
+                          <li key={f.id} className="text-xs leading-6 tabular-nums">
+                            {new Date(f.at).toLocaleString(c("en-US", "zh-CN"))} ·{" "}
+                            {f.effect === "open" ? c("Open", "开仓") : c("Close", "平仓")}{" "}
+                            {f.quantity} × {money(Number(f.price))} · {c("Fee", "费用")}{" "}
+                            {money(Number(f.fee))}
                             {f.note && (
                               <p className="whitespace-pre-wrap break-words text-muted-foreground">
                                 {f.note}
@@ -500,7 +422,11 @@ export default function TradingReviews({
           {hasMore && (
             <ListLoadMore
               loading={loading}
-              skeleton={<ContentLoading className="min-h-0"><ReviewRowsSkeleton rows={2} /></ContentLoading>}
+              skeleton={
+                <ContentLoading className="min-h-0">
+                  <ReviewRowsSkeleton rows={2} />
+                </ContentLoading>
+              }
               onClick={() => {
                 setOffset(items.length);
                 setAttempt((v) => v + 1);
@@ -527,9 +453,7 @@ export default function TradingReviews({
           }}
         >
           <DialogHeader>
-            <DialogTitle>
-              {c("Publish a trade review", "发布交易复盘")}
-            </DialogTitle>
+            <DialogTitle>{c("Publish a trade review", "发布交易复盘")}</DialogTitle>
             <DialogDescription>
               {c(
                 "Other signed-in learners can see your review, trade thesis, executions, fees and net P&L. Your account balance is excluded. You can withdraw this later.",
@@ -539,9 +463,7 @@ export default function TradingReviews({
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="review-position">
-                {c("Completed position", "已完成交易")}
-              </Label>
+              <Label htmlFor="review-position">{c("Completed position", "已完成交易")}</Label>
               <Select
                 value={position}
                 disabled={busy}
@@ -556,11 +478,8 @@ export default function TradingReviews({
                 <SelectContent>
                   {closed.map((f) => (
                     <SelectItem key={f.id} value={f.id}>
-                      {f.symbol} ·{" "}
-                      {f.side === "long"
-                        ? c("Long", "多单")
-                        : c("Short", "空单")}{" "}
-                      · {formatDate(f.lastAt)}
+                      {f.symbol} · {f.side === "long" ? c("Long", "多单") : c("Short", "空单")} ·{" "}
+                      {formatDate(f.lastAt)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -568,8 +487,8 @@ export default function TradingReviews({
             </div>
             {selected && (
               <p className="text-sm tabular-nums">
-                {c("Net P&L", "净盈亏")} {signedMoney(selected.realizedPnl)} ·{" "}
-                {c("Fees", "费用")} {money(selected.fees)}
+                {c("Net P&L", "净盈亏")} {signedMoney(selected.realizedPnl)} · {c("Fees", "费用")}{" "}
+                {money(selected.fees)}
               </p>
             )}
             <div className="space-y-2">
@@ -597,10 +516,7 @@ export default function TradingReviews({
                   "记录入场依据、退出原因与一个改进点，至少 10 个字。 ",
                 )}
               />
-              <p
-                id="review-note-help"
-                className="text-xs text-muted-foreground"
-              >
+              <p id="review-note-help" className="text-xs text-muted-foreground">
                 {c(
                   "At least 10 characters. Nothing is published until you confirm.",
                   "至少 10 个字，确认后才会公开。",
@@ -618,20 +534,14 @@ export default function TradingReviews({
             </p>
           </div>
           <DialogFooter>
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => setPublishOpen(false)}
-            >
+            <Button variant="outline" disabled={busy} onClick={() => setPublishOpen(false)}>
               {c("Cancel", "取消")}
             </Button>
             <Button
               disabled={busy || !selected || note.trim().length < 10}
               onClick={() => void publish()}
             >
-              {busy
-                ? c("Publishing…", "发布中…")
-                : c("Publish review", "公开复盘")}
+              {busy ? c("Publishing…", "发布中…") : c("Publish review", "公开复盘")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -654,9 +564,7 @@ export default function TradingReviews({
           }}
         >
           <DialogHeader>
-            <DialogTitle>
-              {c("Withdraw this review?", "撤回这篇公开复盘？")}
-            </DialogTitle>
+            <DialogTitle>{c("Withdraw this review?", "撤回这篇公开复盘？")}</DialogTitle>
             <DialogDescription>
               {c(
                 "The review will be removed from the learning feed. Your private execution ledger is preserved.",
@@ -668,11 +576,7 @@ export default function TradingReviews({
             {error}
           </p>
           <DialogFooter>
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => setWithdraw(null)}
-            >
+            <Button variant="outline" disabled={busy} onClick={() => setWithdraw(null)}>
               {c("Keep published", "保留公开")}
             </Button>
             <Button
@@ -686,9 +590,7 @@ export default function TradingReviews({
                   await paperRequest(`reviews/${withdraw.id}`, {
                     method: "DELETE",
                   });
-                  setItems((current) =>
-                    current.filter((item) => item.id !== withdraw.id),
-                  );
+                  setItems((current) => current.filter((item) => item.id !== withdraw.id));
                   setWithdraw(null);
                   refresh();
                   setMessage(c("Review withdrawn.", "已撤回复盘。"));
@@ -711,14 +613,32 @@ export default function TradingReviews({
 
 /** Mirrors a published review row: ticker + side, author/time, P&L, then the note and a details line. */
 function ReviewRowsSkeleton({ rows }: { rows: number }) {
-  return <ul>
-    <SkeletonRepeat count={rows}>{i => <li className="space-y-4 border-b border-border p-4 last:border-0 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-2"><span className="flex items-center gap-3"><Skeleton className="h-5 w-14 rounded-md" /><Skeleton className="h-4 w-10 rounded-md" /></span><Skeleton className="h-3 w-40 rounded-md" /></div>
-        <div className="flex flex-col items-end gap-2"><Skeleton className="h-6 w-20 rounded-md" /><Skeleton className="h-3 w-24 rounded-md" /></div>
-      </div>
-      <div className="flex flex-col gap-2.5"><Skeleton className="h-4 w-full rounded-md" /><Skeleton className={cn("h-4 rounded-md", i % 2 ? "w-1/2" : "w-3/4")} /></div>
-      <Skeleton className="h-4 w-24 rounded-md" />
-    </li>}</SkeletonRepeat>
-  </ul>;
+  return (
+    <ul>
+      <SkeletonRepeat count={rows}>
+        {(i) => (
+          <li className="space-y-4 p-5 sm:p-8">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex flex-col gap-2">
+                <span className="flex items-center gap-3">
+                  <Skeleton className="h-5 w-14 rounded-md" />
+                  <Skeleton className="h-4 w-10 rounded-md" />
+                </span>
+                <Skeleton className="h-3 w-40 rounded-md" />
+              </div>
+              <div className="flex flex-col items-end gap-2">
+                <Skeleton className="h-6 w-20 rounded-md" />
+                <Skeleton className="h-3 w-24 rounded-md" />
+              </div>
+            </div>
+            <div className="flex flex-col gap-2.5">
+              <Skeleton className="h-4 w-full rounded-md" />
+              <Skeleton className={cn("h-4 rounded-md", i % 2 ? "w-1/2" : "w-3/4")} />
+            </div>
+            <Skeleton className="h-4 w-24 rounded-md" />
+          </li>
+        )}
+      </SkeletonRepeat>
+    </ul>
+  );
 }

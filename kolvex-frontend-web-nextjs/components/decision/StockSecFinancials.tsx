@@ -83,7 +83,7 @@ export default function StockFinancialsTab({
   const [view, setView] = useState<"statements" | "history">("statements");
   const [visited, setVisited] = useState(false);
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <SegmentedControl
         label={c("Financial data view", "财务数据视图")}
         semantics="tabs"
@@ -167,7 +167,7 @@ function StockSecFinancials({ symbol }: { symbol: string }) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <h2 className="text-xl font-semibold">{c("Long-term financials", "长期财务")}</h2>
@@ -246,7 +246,7 @@ function StockSecFinancials({ symbol }: { symbol: string }) {
                 <tr>
                   <th
                     scope="col"
-                    className="sticky left-0 z-30 min-w-40 border-b border-r border-border bg-muted px-4 py-4 text-left font-medium text-muted-foreground sm:min-w-56"
+                    className="sticky left-0 z-30 min-w-40 bg-muted px-4 py-4 text-left font-medium text-muted-foreground sm:min-w-56"
                   >
                     {c("Period ending", "报告期截止日")}
                   </th>
@@ -254,7 +254,7 @@ function StockSecFinancials({ symbol }: { symbol: string }) {
                     <th
                       key={column.id}
                       scope="col"
-                      className="min-w-28 whitespace-nowrap border-b border-border bg-muted px-4 py-4 text-right font-medium text-muted-foreground"
+                      className="min-w-28 whitespace-nowrap bg-muted px-4 py-4 text-right font-medium text-muted-foreground"
                     >
                       {column.id === "ttm" ? (
                         <span title={f.date(column.row.period)}>
@@ -290,7 +290,7 @@ function StockSecFinancials({ symbol }: { symbol: string }) {
                     <th
                       scope="row"
                       className={cn(
-                        "sticky left-0 z-10 border-b border-r border-border bg-card px-4 py-3 text-left font-normal",
+                        "sticky left-0 z-10 bg-card px-4 py-3 text-left font-normal",
                         !metric.ratio && "font-medium",
                       )}
                     >
@@ -301,7 +301,7 @@ function StockSecFinancials({ symbol }: { symbol: string }) {
                       return (
                         <td
                           key={column.id}
-                          className="figure whitespace-nowrap border-b border-border px-4 py-3 text-right"
+                          className="figure whitespace-nowrap px-4 py-3 text-right"
                         >
                           {format(metric, value(column, metric))}
                           {source?.derived && column.id !== "ttm" && (

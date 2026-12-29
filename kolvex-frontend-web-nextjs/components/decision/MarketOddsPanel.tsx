@@ -56,7 +56,7 @@ export default function MarketOddsPanel({
         </div>
       </MarketToolbarControls>
       <ListCard>
-        <ListToolbar className="mb-3 border-b border-border pb-3 text-xs text-muted-foreground">
+        <ListToolbar className="mb-3 pb-3 text-xs text-muted-foreground">
           <p className="figure">{summary}</p>
           <p>{source.name}</p>
         </ListToolbar>
@@ -69,7 +69,7 @@ export default function MarketOddsPanel({
           </p>
         )}
         {children}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 border-t border-border/60 pt-1 text-xs text-muted-foreground">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 pt-1 text-xs text-muted-foreground">
           <a
             href={source.href}
             target="_blank"

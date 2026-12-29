@@ -13,7 +13,7 @@ export function RevenueEvidenceCard({ revenue }: { revenue: RevenueEvidence }) {
   const value = format.format(revenue.value);
 
   return (
-    <figure className="rounded-2xl border border-border bg-card px-3.5 py-3">
+    <figure className="rounded-2xl bg-card px-3.5 py-3">
       <figcaption className="text-xs font-medium text-muted-foreground">
         {t("chat.revenueEvidence.title")} ·{" "}
         {revenue.fiscal_label ?? t(`chat.revenueEvidence.${revenue.period_kind}`)}
@@ -25,7 +25,7 @@ export function RevenueEvidenceCard({ revenue }: { revenue: RevenueEvidence }) {
           <span className="text-xs font-medium text-muted-foreground">{revenue.currency}</span>
         </span>
       </div>
-      <div className="mt-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-1 border-t border-border pt-2 text-xs text-muted-foreground">
+      <div className="mt-2 flex flex-wrap items-end justify-between gap-x-4 gap-y-1 pt-2 text-xs text-muted-foreground">
         <dl className="space-y-1">
           <div className="flex flex-wrap gap-x-2">
             <dt>{t("chat.revenueEvidence.period")}</dt>

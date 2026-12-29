@@ -59,8 +59,8 @@ export function AccountSetup({
   };
 
   return (
-    <Card className="p-5 sm:p-6 space-y-4">
-      <div className="flex items-center justify-between pb-3 border-b border-border/50">
+    <Card className="p-6 sm:p-8 space-y-4">
+      <div className="flex items-center justify-between pb-3">
         <div>
           <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
             <Wallet className="h-4 w-4 text-primary" />
@@ -119,7 +119,7 @@ export function AccountSetup({
                     <span className="font-semibold text-sm text-foreground truncate">
                       {acc.account_name}
                     </span>
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground capitalize">
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground capitalize">
                       {acc.broker}
                     </span>
                   </div>
@@ -146,7 +146,7 @@ export function AccountSetup({
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-3xl border border-foreground/10 bg-card-glass glass-card p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-border/40 pb-3">
+            <div className="flex items-center justify-between pb-3">
               <h3 className="text-base font-semibold text-foreground">
                 {c("Create Trading Account", "新建交易账户")}
               </h3>
@@ -218,7 +218,7 @@ export function AccountSetup({
 
               {error && <p className="text-xs text-destructive">{error}</p>}
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-border/40">
+              <div className="flex justify-end gap-2 pt-2">
                 <Button
                   type="button"
                   variant="outline"

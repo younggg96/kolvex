@@ -25,8 +25,8 @@ export default function PublicCreatorShareView({ data }: { data: CreatorLatestVi
     channel_avatar_url: opinion.channel_avatar_url || creator.channel_avatar_url,
   }));
   return (
-    <div className="mx-auto max-w-[67.5rem] space-y-8">
-      <div className="space-y-4 border-b border-border pb-6">
+    <div className="mx-auto max-w-[67.5rem] space-y-12">
+      <div className="space-y-4 pb-6">
         <div className="flex items-center gap-4">
           <CreatorAvatar name={name} avatarUrl={creator.channel_avatar_url} size="lg" />
           <div className="min-w-0">

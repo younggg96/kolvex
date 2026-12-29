@@ -64,7 +64,7 @@ export default function NewsFeed() {
       >
         <div className="flex min-h-0 flex-1 flex-col md:px-8 md:pb-6 md:pt-6 max-lg:md:pb-0 max-lg:md:pt-0">
           <ListCard className="flex min-h-0 flex-1 flex-col overflow-hidden max-lg:pt-0 max-lg:md:rounded-none">
-            <FloatingBar className="justify-between gap-x-3 text-xs leading-5 text-muted-foreground lg:min-h-0 lg:border-b lg:border-border lg:px-0 lg:pb-3">
+            <FloatingBar className="justify-between gap-x-3 text-xs leading-5 text-muted-foreground lg:min-h-0 lg:px-0 lg:pb-3">
               <SearchInput
                 size="sm"
                 shortcut="mod+k"
@@ -136,7 +136,7 @@ export default function NewsFeed() {
               {needle && (
                 <p
                   role="status"
-                  className="shrink-0 border-b border-border/70 py-2 text-xs text-muted-foreground max-md:px-[16px]"
+                  className="shrink-0 py-2 text-xs text-muted-foreground max-md:px-[16px]"
                 >
                   {c(
                     `${matches.length} of ${articles.length} headlines match`,
@@ -147,10 +147,7 @@ export default function NewsFeed() {
                 </p>
               )}
               {(terminal.error || terminal.meta?.stale) && (
-                <p
-                  role="alert"
-                  className="shrink-0 border-b border-border/70 py-2 text-sm max-md:px-[16px]"
-                >
+                <p role="alert" className="shrink-0 py-2 text-sm max-md:px-[16px]">
                   {c(
                     "Refresh failed. Showing the last available headlines.",
                     "更新失败，正在显示最近可用的快讯。",
@@ -160,7 +157,7 @@ export default function NewsFeed() {
               {translation.failed > 0 && translation.pending === 0 && (
                 <div
                   role="status"
-                  className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/70 py-2 text-xs text-muted-foreground max-md:px-[16px]"
+                  className="flex shrink-0 flex-wrap items-center justify-between gap-2 py-2 text-xs text-muted-foreground max-md:px-[16px]"
                 >
                   <span>
                     {c(
@@ -174,10 +171,7 @@ export default function NewsFeed() {
                 </div>
               )}
               {terminal.feed.pending.length > 0 && (
-                <div
-                  aria-live="polite"
-                  className="shrink-0 border-b border-border/70 py-2 max-md:px-[16px]"
-                >
+                <div aria-live="polite" className="shrink-0 py-2 max-md:px-[16px]">
                   <Button
                     variant="secondary"
                     size="sm"

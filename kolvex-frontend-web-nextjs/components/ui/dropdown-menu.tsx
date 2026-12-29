@@ -58,7 +58,7 @@ const DropdownMenuSeparator = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DropdownMenuPrimitive.Separator
     ref={ref}
-    className={cn("h-px bg-border my-1", className)}
+    className={cn("my-1 h-px bg-transparent", className)}
     {...props}
   />
 ));

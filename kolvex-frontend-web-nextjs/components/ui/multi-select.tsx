@@ -104,7 +104,7 @@ export const MultiSelect = React.forwardRef<HTMLDivElement, MultiSelectProps>(
                     {selectedOptions.slice(0, maxVisibleTags).map((option) => (
                       <span
                         key={option.value}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-secondary text-foreground border border-border"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-secondary text-foreground"
                       >
                         {option.icon && <span className="flex items-center">{option.icon}</span>}
                         <span className="truncate max-w-[7.5rem]">{option.label}</span>

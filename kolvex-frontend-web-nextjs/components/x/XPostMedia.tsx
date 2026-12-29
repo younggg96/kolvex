@@ -6,7 +6,7 @@ import { useCopy } from "@/components/decision/shared";
 import type { XMediaAsset } from "@/lib/xContentApi";
 import { cn } from "@/lib/utils";
 
-const frame = "block overflow-hidden rounded-lg border border-border bg-muted";
+const frame = "block overflow-hidden rounded-lg bg-muted";
 const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary";
 
 function Attachment({

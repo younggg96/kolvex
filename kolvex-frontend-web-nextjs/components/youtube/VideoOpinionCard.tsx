@@ -200,7 +200,7 @@ export default function VideoOpinionCard({
                 : Math.round(opinion.confidence * 100);
             const summary = opinion.summary || opinion.thesis;
             return (
-              <li key={opinion.id} className="border-t border-border/70 first:border-t-0">
+              <li key={opinion.id}>
                 <button
                   type="button"
                   onClick={() => onStock?.(opinion.ticker)}

@@ -178,7 +178,7 @@ export function ChatWelcome({
               <Link
                 key={item.href}
                 href={item.href}
-                className="flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-[0.8125rem] text-muted-foreground transition-colors duration-150 hover:border-foreground/25 hover:text-foreground focus-visible:outline-none"
+                className="flex items-center gap-2 rounded-full px-3 py-1.5 text-[0.8125rem] text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none bg-foreground/[0.05]"
               >
                 <item.icon className="h-3.5 w-3.5" aria-hidden />
                 {item.label}
@@ -220,7 +220,7 @@ export function ChatWelcome({
       >
         {input}
 
-        <ul className="glass-card mt-6 divide-y divide-border rounded-3xl border border-foreground/10 bg-card-glass px-4">
+        <ul className="glass-card mt-6 rounded-3xl border border-foreground/10 bg-card-glass px-4">
           {suggestions.map((suggestion) => (
             <li key={suggestion.text}>
               <button

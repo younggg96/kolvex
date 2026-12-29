@@ -178,7 +178,7 @@ export default function AuthPageClient() {
     <AuthLayout title={title}>
       <AuthForm mode={mode} onModeChange={setMode} />
       {mode === "signup" && (
-        <section aria-labelledby="signup-includes" className="mt-7 border-t border-border pt-6">
+        <section aria-labelledby="signup-includes" className="mt-7 pt-6">
           <h2 id="signup-includes" className="mb-4 text-sm font-medium text-muted-foreground">
             {t("auth.signupIncludes")}
           </h2>

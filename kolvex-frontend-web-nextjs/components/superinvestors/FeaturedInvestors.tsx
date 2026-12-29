@@ -111,7 +111,7 @@ export default function FeaturedInvestors() {
 function InstitutionSpotlightSkeleton() {
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3 border-b border-border pb-4">
+      <div className="flex items-center justify-between gap-3 pb-4">
         <div className="flex items-center gap-3">
           <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
           <div>
@@ -133,7 +133,7 @@ function InstitutionSpotlightSkeleton() {
           </div>
           <HoldingRowsSkeleton />
         </div>
-        <div className="min-w-0 space-y-3 md:border-l md:border-border md:pl-5">
+        <div className="min-w-0 space-y-3 md:pl-5">
           <div className="flex items-center justify-between gap-2">
             <Skeleton className="h-5 w-40 rounded-md" />
             <Skeleton className="h-10 w-48 rounded-full" />
@@ -157,7 +157,7 @@ function SpotlightHeader({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
       <div className="flex min-w-0 items-center gap-3">
         {children}
         <div className="min-w-0">
@@ -238,7 +238,7 @@ function InstitutionSpotlight({
               retry={resource.refresh}
             />
           ) : rows.length ? (
-            <ul className="divide-y divide-border">
+            <ul>
               {rows.map((row) => (
                 <li
                   key={row.cusip}
@@ -281,7 +281,7 @@ function InstitutionSpotlight({
             />
           )}
         </div>
-        <div className="min-w-0 md:border-l md:border-border md:pl-5">
+        <div className="min-w-0 md:pl-5">
           <PortfolioReturnChart manager={manager.id} />
         </div>
       </div>
@@ -360,7 +360,7 @@ function PelosiSpotlight() {
               retry={resource.refresh}
             />
           ) : rows.length ? (
-            <ul className="divide-y divide-border">
+            <ul>
               {rows.map((row) => {
                 const source = houseDisclosureUrl(row.source_url);
                 return (
@@ -408,7 +408,7 @@ function PelosiSpotlight() {
             />
           )}
         </div>
-        <div className="min-w-0 md:border-l md:border-border md:pl-5">
+        <div className="min-w-0 md:pl-5">
           {resource.data && !resource.loading && !resource.error && (
             <StockReturnChart stock={ticker && path ? { ticker, path } : undefined} />
           )}

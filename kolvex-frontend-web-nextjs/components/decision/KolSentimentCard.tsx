@@ -3,21 +3,18 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { HeaderLink } from "@/components/ui/header-link";
-import { Card } from "@/components/ui/card";
+import { Card, quietCardClass, quietTrackClass } from "@/components/ui/card";
 import { ContentLoading } from "@/components/ui/content-loading";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
-import { StanceBar, STANCE_FILL, STANCE_TEXT, formatPtDate } from "@/components/xhs/XhsDayView";
+import { formatPtDate } from "@/components/xhs/XhsDayView";
 import { X_SENTIMENT_HREF } from "@/components/x/XViewTabs";
 import { useCachedResource } from "@/hooks/useCachedResource";
 import { X_DAYS_PATH, XSentimentNotFound, readXDays } from "@/lib/xSentiment";
 import {
   XHS_DAYS_PATH,
-  XHS_STANCES,
   XhsNotFound,
-  countsTotal,
   dominantStance,
-  negativeCount,
   readXhsDays,
   stanceLabel,
   stanceShares,
@@ -52,11 +49,8 @@ export default function KolSentimentCard() {
   });
   const day = latestDay(data);
   const counts = day?.sentiment.all;
-  const total = counts ? countsTotal(counts) : 0;
   const dominant = counts ? dominantStance(counts) : null;
   const shares = counts ? stanceShares(counts) : null;
-  const negative = counts && total ? Math.round((negativeCount(counts) / total) * 100) : 0;
-  const number = new Intl.NumberFormat(c("en-US", "zh-CN"));
   const platformName = platform === "x" ? "X" : c("RedNote", "小红书");
   // A missing digest (404) is "nothing yet", not a failure.
   const notFound = error instanceof XSentimentNotFound || error instanceof XhsNotFound;
@@ -75,13 +69,13 @@ export default function KolSentimentCard() {
           {c("View details", "查看详情")}
         </HeaderLink>
       </header>
-      <Card className="space-y-4 p-4">
+      <Card className={cn(quietCardClass, "space-y-6 p-5 md:p-6")}>
         <SegmentedControl
           label={c("Sentiment source", "情绪来源")}
           size="sm"
           value={platform}
           onChange={setPlatform}
-          className="w-full [&>*]:flex-1"
+          className={cn(quietTrackClass, "w-full [&>*]:flex-1")}
           options={[
             { value: "x", label: "X" },
             { value: "xhs", label: c("RedNote", "小红书") },
@@ -89,19 +83,10 @@ export default function KolSentimentCard() {
         />
         {loading && !data ? (
           <ContentLoading label={c("Loading KOL sentiment", "正在加载 KOL 情绪")}>
-            {/* Mirrors the loaded digest: lean + date, totals line, stance bar, breakdown grid. */}
-            <div className="space-y-3">
-              <div className="flex items-baseline justify-between gap-3">
-                <Skeleton className="h-8 w-20 rounded-lg" />
-                <Skeleton className="h-4 w-14 rounded-md" />
-              </div>
-              <Skeleton className="h-5 w-3/4 rounded-md" />
-              <Skeleton className="h-3 w-full rounded-full" />
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
-                {[0, 1, 2, 3, 4].map((i) => (
-                  <Skeleton key={i} className="h-4 rounded-md" />
-                ))}
-              </div>
+            {/* Mirrors the loaded digest: leading share, then its stance and date. */}
+            <div className="space-y-4">
+              <Skeleton className="h-14 w-32 rounded-lg" />
+              <Skeleton className="h-6 w-28 rounded-md" />
             </div>
           </ContentLoading>
         ) : (
@@ -128,42 +113,25 @@ export default function KolSentimentCard() {
               </div>
             )}
             {day && counts && shares ? (
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <p
-                    className={cn(
-                      "text-2xl font-semibold tracking-tight",
-                      dominant && STANCE_TEXT[dominant],
-                    )}
-                  >
-                    {dominant ? stanceLabel(dominant, locale) : c("No single lean", "没有单一倾向")}
+              <div className="space-y-4">
+                {dominant && (
+                  <p className="figure text-6xl font-semibold leading-none tracking-tight">
+                    {shares[dominant]}%
                   </p>
-                  <time dateTime={day.date_pt} className="figure text-xs text-muted-foreground">
+                )}
+                <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span className="text-base font-semibold">
+                    {dominant
+                      ? c(
+                          `${stanceLabel(dominant, "en")} posts`,
+                          `${stanceLabel(dominant, "zh")}帖子`,
+                        )
+                      : c("No single lean", "没有单一倾向")}
+                  </span>
+                  <time dateTime={day.date_pt} className="figure text-sm text-muted-foreground">
                     {formatPtDate(day.date_pt, locale, false)}
                   </time>
-                </div>
-                <p className="text-sm tabular-nums text-muted-foreground">
-                  {c(
-                    `Fear + bearish ${negative}% · ${number.format(total)} posts`,
-                    `恐慌 + 看空 ${negative}% · 共 ${number.format(total)} 条`,
-                  )}
                 </p>
-                <StanceBar counts={counts} />
-                <ul
-                  className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs"
-                  aria-label={c("Sentiment breakdown", "情绪分布")}
-                >
-                  {XHS_STANCES.map(({ key }) => (
-                    <li key={key} className="flex min-w-0 items-center gap-2">
-                      <span
-                        className={cn("h-2 w-2 shrink-0 rounded-full", STANCE_FILL[key])}
-                        aria-hidden
-                      />
-                      <span className="min-w-0 truncate">{stanceLabel(key, locale)}</span>
-                      <span className="ml-auto tabular-nums">{shares[key]}%</span>
-                    </li>
-                  ))}
-                </ul>
               </div>
             ) : !error || notFound ? (
               <p className="text-sm text-muted-foreground">

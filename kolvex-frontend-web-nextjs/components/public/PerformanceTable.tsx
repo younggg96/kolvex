@@ -41,7 +41,7 @@ export function PerformanceTable({ data }: { data: PerformanceData }) {
         ))}
       </div>
       <div className="my-6 flex flex-wrap items-baseline gap-3">
-        <span className="text-3xl font-bold tabular-nums">
+        <span className="text-5xl font-bold tabular-nums leading-none tracking-tight">
           {eligible.length ? ((100 * hits) / eligible.length).toFixed(1) + "%" : "—"}
         </span>
         <span className="text-sm">

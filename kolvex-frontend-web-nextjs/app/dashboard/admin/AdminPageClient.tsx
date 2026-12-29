@@ -176,23 +176,23 @@ export default function AdminPageClient({ initialTab }: { initialTab?: string })
       <DashboardLayout title="管理后台">
         <ContentLoading
           label="正在加载管理后台"
-          className="mx-auto min-h-0 w-full px-[16px] pb-8 pt-6 md:px-8 md:pt-8"
+          className="mx-auto min-h-0 w-full px-[16px] pb-16 pt-6 md:px-8 md:pt-8"
         >
           <div className="space-y-8">
             <div className="space-y-4">
               <Skeleton className="h-10 w-80 max-w-full rounded-full" />
-              <div className="flex gap-4 border-b border-border pb-3">
+              <div className="flex gap-4 pb-3">
                 {[0, 1, 2].map((i) => (
                   <Skeleton key={i} className="h-4 w-16 rounded-md" />
                 ))}
               </div>
             </div>
             <div>
-              <div className="border-b border-border py-2.5">
+              <div className="py-2.5">
                 <Skeleton className="h-3.5 w-full rounded-md" />
               </div>
               {[0, 1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="flex justify-between border-b border-border py-3">
+                <div key={i} className="flex justify-between py-3">
                   <Skeleton className={i % 2 ? "h-4 w-32 rounded-md" : "h-4 w-48 rounded-md"} />
                   <Skeleton className="h-4 w-12 rounded-md" />
                 </div>
@@ -214,7 +214,7 @@ export default function AdminPageClient({ initialTab }: { initialTab?: string })
 
   return (
     <DashboardLayout title="管理后台">
-      <div className="mx-auto min-h-0 w-full  flex-1 space-y-8 overflow-y-auto overscroll-contain px-[16px] pb-8 pt-6 md:px-8 md:pt-8">
+      <div className="mx-auto min-h-0 w-full flex-1 space-y-12 overflow-y-auto overscroll-contain px-[16px] pb-16 pt-6 md:px-8 md:pt-8">
         {error && (
           <p role="alert" className="rounded-3xl bg-negative/10 px-4 py-3 text-sm text-foreground">
             {error}
@@ -308,9 +308,7 @@ export default function AdminPageClient({ initialTab }: { initialTab?: string })
                 >
                   <span className="inline-flex items-center gap-2">
                     {user.is_admin && (
-                      <span className="rounded-full bg-positive/10 px-2 py-0.5 text-[0.6875rem] font-semibold text-positive">
-                        管理员
-                      </span>
+                      <span className="text-xs font-semibold text-positive">管理员</span>
                     )}
                     <Button
                       variant="ghost"

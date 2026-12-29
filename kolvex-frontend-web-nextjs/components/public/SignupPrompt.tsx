@@ -22,9 +22,9 @@ export function SignupPrompt() {
   return (
     <section
       aria-labelledby="signup-prompt-title"
-      className="mx-auto w-full max-w-[70rem] px-[16px] pb-10 md:px-8"
+      className="mx-auto w-full max-w-[70rem] px-[16px] pb-16 md:px-8"
     >
-      <div className="rounded-3xl border border-foreground/10 bg-card p-6 sm:p-8">
+      <div className="rounded-3xl bg-card p-6 sm:p-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <h2
             id="signup-prompt-title"

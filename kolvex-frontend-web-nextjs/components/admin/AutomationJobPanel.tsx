@@ -42,10 +42,10 @@ function Pill({ tone, children }: { tone: "ok" | "bad" | "muted"; children: Reac
   return (
     <span
       className={cn(
-        "rounded-full px-2.5 py-1 text-xs font-medium",
-        tone === "ok" && "bg-positive/10 text-positive",
-        tone === "bad" && "bg-negative/10 text-negative",
-        tone === "muted" && "bg-muted text-muted-foreground",
+        "text-xs font-medium",
+        tone === "ok" && "text-positive",
+        tone === "bad" && "text-negative",
+        tone === "muted" && "text-muted-foreground",
       )}
     >
       {children}
@@ -171,7 +171,7 @@ export default function AutomationJobPanel({
         />
       ) : (
         job && (
-          <div className="rounded-2xl border border-border bg-card px-2 py-2">
+          <div className="rounded-2xl bg-card px-2 py-2">
             <RecentRuns job={job} c={c} />
           </div>
         )

@@ -25,7 +25,7 @@ export default function Page() {
             <Link
               key={pair}
               href={"/compare/" + pair}
-              className="flex items-center justify-between gap-3 rounded-3xl border border-foreground/10 bg-card-glass p-5 hover:bg-muted"
+              className="flex items-center justify-between gap-3 rounded-3xl bg-card-glass p-5 hover:bg-muted"
             >
               {[a, b].map((ticker, i) => (
                 <div key={ticker} className="flex flex-1 items-center gap-3">

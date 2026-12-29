@@ -21,7 +21,7 @@ export function NotConnectedState({
       </h2>
 
       <ListCard className="mt-8 !p-0 sm:!p-0 max-md:-mx-[16px]">
-        <ListRows className="divide-y divide-border">
+        <ListRows>
           <li className="flex items-start gap-3 px-4 py-4">
             <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-foreground" />
             <div>

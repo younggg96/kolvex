@@ -134,7 +134,7 @@ function TrendTooltip({
       </p>
       <p className="text-xs text-muted-foreground">{c(`${d.total} posts`, `共 ${d.total} 条`)}</p>
       {marketState !== "hidden" && (
-        <div className="mt-1.5 space-y-0.5 border-t border-border pt-1.5 tabular-nums">
+        <div className="mt-1.5 space-y-0.5 pt-1.5 tabular-nums">
           {(["spy", "qqq"] as const).map((key) => (
             <p key={key} className="flex items-baseline justify-between gap-4">
               <span className="text-muted-foreground">{key.toUpperCase()}</span>
@@ -235,7 +235,7 @@ export function TrendChart({
   if (days.length < 2) return null;
 
   return (
-    <div className="mt-4 border-t border-border pt-4">
+    <div className="mt-4 pt-4">
       {/* Legend */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
         <span className="flex items-center gap-1.5">
@@ -443,8 +443,8 @@ function DayLoading() {
   const c = useCopy();
   return (
     <ContentLoading label={c("Loading the digest", "正在加载情绪日报")}>
-      <div className="space-y-6">
-        <Card className="space-y-4 p-4 md:p-5">
+      <div className="space-y-10">
+        <Card className="space-y-4 p-5 md:p-7">
           <div className="flex items-start justify-between gap-3">
             <div>
               <div className="flex h-5 items-center">
@@ -467,7 +467,7 @@ function DayLoading() {
               </div>
             ))}
           </div>
-          <div className="border-t border-border pt-4">
+          <div className="pt-4">
             <div className="flex h-4 items-center">
               <Skeleton className="h-3 w-48 rounded-md" />
             </div>
@@ -484,7 +484,7 @@ function DayLoading() {
           </div>
           <Card className="p-4">
             {[0, 1, 2].map((index) => (
-              <div key={index} className="border-b border-border py-3 last:border-b-0">
+              <div key={index} className="py-3">
                 <div className="flex items-start gap-3">
                   <Skeleton className="mt-0.5 h-3 w-5 shrink-0 rounded" />
                   <div className="min-w-0 flex-1">
@@ -527,7 +527,7 @@ function Retry({
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4 text-sm"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl p-4 text-sm bg-foreground/[0.05]"
     >
       <p>{message}</p>
       <Button variant="outline" size="sm" onClick={onRetry} disabled={busy}>
@@ -647,7 +647,7 @@ export default function XhsSentimentPage({
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-[100rem] space-y-5 px-[16px] pb-8 pt-[12px] md:px-8 md:py-8">
+      <div className="mx-auto max-w-[100rem] space-y-10 px-[16px] pb-16 pt-[12px] md:px-8 md:py-8">
         <div className="flex items-center justify-between gap-3">
           <h1 className="min-w-0 text-2xl font-semibold tracking-tight md:text-[2rem]">
             {title ?? c("Xiaohongshu sentiment", "小红书情绪")}

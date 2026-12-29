@@ -34,12 +34,12 @@ export default function MarketRiskScreen() {
     <Page
       title="市场风险"
       beta
-      // The Web lists CTA flows beside market risk in its menu; the desktop sidebar has it,
+      // The Web lists the CTA trend model beside market risk in its menu; the desktop sidebar has it,
       // and on phones it is reached from here.
       actions={
         desktop ? undefined : (
           <Button size="sm" onPress={() => router.push("/cta")}>
-            CTA 资金流
+            CTA 仓位
           </Button>
         )
       }

@@ -145,7 +145,7 @@ function EarningsRelease({
   const sourcesFailed = Boolean(history.error || opinions.error);
   return (
     <ListCard className="space-y-3">
-      <dl className="grid grid-cols-2 gap-3 border-b border-border p-2 pb-3 sm:grid-cols-3">
+      <dl className="grid grid-cols-2 gap-3 p-2 pb-3 sm:grid-cols-3">
         <div>
           <dt className="text-xs text-muted-foreground">{c("EPS estimate", "EPS 预期")}</dt>
           <dd className="figure mt-1 font-semibold">
@@ -216,10 +216,7 @@ function EarningsRelease({
       {!!comparisons.length && (
         <ListRows>
           {comparisons.slice(0, limit).map(([creator, pair]) => (
-            <ListRow
-              key={creator}
-              className="!block border-b border-border px-2 py-3 last:border-b-0"
-            >
+            <ListRow key={creator} className="!block px-2 py-3">
               <h3 className="mb-2 font-semibold">
                 {pair.after?.channel_title || pair.before?.channel_title || creator}
               </h3>

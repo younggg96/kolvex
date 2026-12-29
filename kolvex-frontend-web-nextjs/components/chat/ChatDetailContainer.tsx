@@ -943,7 +943,7 @@ export function ChatDetailContainer({
         <aside
           aria-label={copy("Workspace research", "工作区研究")}
           // relative keeps absolutely positioned content (sr-only text, menus) inside this scroller.
-          className="relative hidden w-[24rem] shrink-0 overflow-y-auto border-l border-border xl:block 2xl:w-[26rem]"
+          className="relative hidden w-[24rem] shrink-0 overflow-y-auto xl:block 2xl:w-[26rem]"
         >
           <WorkspacePanel
             workspace={workspace}

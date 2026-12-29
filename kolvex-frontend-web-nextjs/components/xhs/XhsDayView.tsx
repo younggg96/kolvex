@@ -115,7 +115,7 @@ function SentimentCard({
   const sample = day.sample;
 
   return (
-    <Card className="space-y-4 p-4 md:p-5">
+    <Card className="space-y-4 p-5 md:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs text-muted-foreground">
@@ -274,7 +274,7 @@ function TopicRow({
     .join(" · ");
 
   return (
-    <li className="border-b border-border py-3 last:border-b-0">
+    <li className="py-3">
       <button
         type="button"
         aria-expanded={open}
@@ -360,7 +360,7 @@ export default function XhsDayView({
   const locale = useLocale();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <section aria-label={c("Sentiment", "情绪")}>
         <SentimentCard key={day.date_pt} day={day} platform={platform} trendSlot={trendSlot} />
       </section>

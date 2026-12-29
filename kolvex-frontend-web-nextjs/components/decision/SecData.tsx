@@ -9,16 +9,14 @@ import { useCopy } from "./shared";
 
 /** SEC reads are rate limited and can take a while the first time; keep them cached. */
 export function useFreeResearch<T>(key: string) {
-  return useCachedResource(
-    key,
-    (signal) => loadFundamentals<T>(key, signal),
-    { ttl: 600_000, timeout: 50_000 },
-  );
+  return useCachedResource(key, (signal) => loadFundamentals<T>(key, signal), {
+    ttl: 600_000,
+    timeout: 50_000,
+  });
 }
 
 /** A 404 means the source has no such security, which is an empty state and not a failure. */
-export const isMissing = (error: unknown) =>
-  (error as { status?: number } | null)?.status === 404;
+export const isMissing = (error: unknown) => (error as { status?: number } | null)?.status === 404;
 
 export function SecState({
   loading,
@@ -53,9 +51,7 @@ export function SecState({
       role={failed ? "alert" : "status"}
       className="glass-card bg-card-glass rounded-3xl border border-foreground/10 px-6 py-12 text-center"
     >
-      <p className="text-sm text-muted-foreground">
-        {failed ? errorText : emptyText}
-      </p>
+      <p className="text-sm text-muted-foreground">{failed ? errorText : emptyText}</p>
       {failed && (
         <Button variant="outline" size="sm" className="mt-4" onClick={retry}>
           {c("Retry", "重试")}
@@ -91,20 +87,16 @@ export function SecLink({
 }
 
 export function SourceNote({ children }: { children: ReactNode }) {
-  return (
-    <p className="text-xs leading-5 text-muted-foreground">{children}</p>
-  );
+  return <p className="text-xs leading-5 text-muted-foreground">{children}</p>;
 }
 
 export function FactList({ items }: { items: [string, ReactNode][] }) {
   return (
-    <dl className="grid grid-cols-2 gap-6 border-b border-border pb-6 lg:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-6 pb-6 lg:grid-cols-4">
       {items.map(([label, value]) => (
         <div key={label} className="min-w-0">
           <dt className="text-xs text-muted-foreground">{label}</dt>
-          <dd className="figure mt-2 break-words text-lg font-semibold">
-            {value}
-          </dd>
+          <dd className="figure mt-2 break-words text-2xl font-semibold">{value}</dd>
         </div>
       ))}
     </dl>

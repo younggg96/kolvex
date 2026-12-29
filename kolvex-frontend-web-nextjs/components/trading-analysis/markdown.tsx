@@ -4,7 +4,12 @@ import type { ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import { cn } from "@/lib/utils";
 import { DataTable, RICH_MARKDOWN_COMPONENTS } from "@/components/markdown/rich-markdown";
-import { RICH_REMARK_PLUGINS, richRemarkPlugins, richUrlTransform, stripEmoji } from "@/lib/markdown/prose";
+import {
+  RICH_REMARK_PLUGINS,
+  richRemarkPlugins,
+  richUrlTransform,
+  stripEmoji,
+} from "@/lib/markdown/prose";
 
 export const PROSE_CLASSES = cn(
   "prose w-full min-w-0 max-w-none dark:prose-invert break-words text-base leading-[1.85] text-foreground/90 md:text-[1.0625rem]",
@@ -20,12 +25,18 @@ export const PROSE_CLASSES = cn(
   "prose-pre:bg-muted prose-pre:rounded-2xl prose-pre:text-sm",
   "prose-table:my-0 prose-table:w-full prose-table:text-sm prose-th:bg-muted/60 prose-th:px-4 prose-th:py-3 prose-th:font-semibold prose-td:px-4 prose-td:py-3 prose-td:align-top",
   "prose-a:text-foreground prose-a:decoration-border prose-a:underline-offset-4 hover:prose-a:decoration-foreground focus-visible:prose-a:outline focus-visible:prose-a:outline-2 focus-visible:prose-a:outline-offset-4 focus-visible:prose-a:outline-ring",
-  "prose-blockquote:font-normal prose-blockquote:not-italic prose-blockquote:border-l prose-blockquote:border-l-border prose-blockquote:bg-muted/50 prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg [&_blockquote_p:first-of-type]:before:content-none [&_blockquote_p:last-of-type]:after:content-none",
+  "prose-blockquote:font-normal prose-blockquote:not-italic prose-blockquote:border-l-border prose-blockquote:bg-muted/50 prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg [&_blockquote_p:first-of-type]:before:content-none [&_blockquote_p:last-of-type]:after:content-none",
   "prose-em:text-foreground/90 prose-pre:overflow-x-auto [overflow-wrap:anywhere]",
-  "[&>*:first-child]:mt-0 [&>*:last-child]:mb-0"
+  "[&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
 );
 
-export function MarkdownTable({ children, className }: { children?: ReactNode; className?: string }) {
+export function MarkdownTable({
+  children,
+  className,
+}: {
+  children?: ReactNode;
+  className?: string;
+}) {
   return <DataTable className={cn("my-6", className)}>{children}</DataTable>;
 }
 
@@ -43,7 +54,9 @@ export function MarkdownBody({ content, symbols }: { content: string; symbols?: 
           ...RICH_MARKDOWN_COMPONENTS,
           table: ({ children }) => <MarkdownTable>{children}</MarkdownTable>,
         }}
-      >{stripEmoji(content)}</ReactMarkdown>
+      >
+        {stripEmoji(content)}
+      </ReactMarkdown>
     </div>
   );
 }

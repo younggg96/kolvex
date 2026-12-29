@@ -67,7 +67,7 @@ export function ListColumnHeader({
     <div
       aria-hidden="true"
       className={cn(
-        "flex items-center gap-1 border-b border-border pr-2 mb-1 text-xs text-muted-foreground max-md:!px-0 max-md:[&>*]:!px-0",
+        "flex items-center gap-1 pr-2 mb-2 text-xs text-muted-foreground max-md:!px-0 max-md:[&>*]:!px-0",
         className,
       )}
     >
@@ -99,7 +99,7 @@ export function ListReveal({
   return <React.Fragment key={trigger}>{children}</React.Fragment>;
 }
 
-/** The list body. Rows control their own dividers; the canonical card keeps none. */
+/** The list body. Rows are separated by space, never by dividers. */
 export function ListRows({ className, ...props }: React.ComponentProps<"ul">) {
   return <ul className={cn("min-w-0", className)} {...props} />;
 }
@@ -135,12 +135,11 @@ export const listRowTargetClass =
   "list-control min-h-20 min-w-0 flex-1 items-center rounded-2xl px-2 py-2 max-md:min-h-0 max-md:px-0 max-md:py-2 outline-offset-2 focus-visible:bg-foreground/[0.06] focus-visible:outline-2 focus-visible:outline-primary";
 
 /**
- * Long-reading rows (opinions, posts) keep a hairline so prose stays scannable.
- * The hairline darkens and the row takes a faint neutral wash on hover or
- * keyboard focus, matching the compact list rows.
+ * Long-reading rows (opinions, posts) are separated by space, not a hairline. The row
+ * takes a faint neutral wash on hover or keyboard focus, matching the compact list rows.
  */
 export const listFeedRowClass =
-  "list-reveal list-row-interactive min-w-0 py-2.5 first:pt-2 last:border-0 [overflow-wrap:anywhere]";
+  "list-reveal list-row-interactive min-w-0 py-4 first:pt-2 [overflow-wrap:anywhere]";
 
 /**
  * Feed row that holds its own hoverable rows (e.g. a video with one row per
@@ -148,7 +147,7 @@ export const listFeedRowClass =
  */
 export const listFeedGroupRowClass = cn(listFeedRowClass, "list-row-group");
 
-/** Feed row whose body is read, not clicked (e.g. a full opinion card): keeps the hairline, no hover wash. */
+/** Feed row whose body is read, not clicked (e.g. a full opinion card): no hover wash. */
 export const listFeedStaticRowClass = cn(listFeedRowClass, "list-row-static");
 
 /** Centered "load more" footer of a list card. While `loading`, `skeleton` (rows shaped like the list's own) stands in for the next page and the button is disabled. */
@@ -178,7 +177,7 @@ export function ListLoadMore({
   );
 }
 
-/** Top-divided footer link inside a list card, e.g. "View all opinions". */
+/** Footer link inside a list card, e.g. "View all opinions". */
 export function ListFooterLink({
   href,
   children,
@@ -192,7 +191,7 @@ export function ListFooterLink({
     <Link
       href={href}
       className={cn(
-        "group/footer mt-2 flex min-h-11 items-center justify-between gap-3 border-t border-border px-1 pt-2 max-md:px-0 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:border-foreground/25 hover:text-foreground focus-visible:outline-none focus-visible:text-foreground",
+        "group/footer mt-4 flex min-h-11 items-center justify-between gap-3 px-1 max-md:px-0 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:text-foreground",
         className,
       )}
     >

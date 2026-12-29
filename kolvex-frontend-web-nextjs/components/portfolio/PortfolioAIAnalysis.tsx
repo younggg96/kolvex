@@ -278,7 +278,7 @@ function OverallAnalysisSection({ analysis, t }: { analysis: OverallAnalysis; t:
 
       <dl
         className={cn(
-          "grid grid-cols-1 divide-y divide-border rounded-2xl border border-border sm:divide-y-0 sm:divide-x",
+          "grid grid-cols-1 rounded-2xl bg-foreground/[0.05]",
           analysis.portfolio_style ? "sm:grid-cols-3" : "sm:grid-cols-2",
         )}
       >
@@ -353,7 +353,7 @@ function SuggestionsSection({
   return (
     <section>
       <h3 className="mb-3 text-sm font-semibold">{t("portfolio.ai.recommendations")}</h3>
-      <div className="divide-y divide-border">
+      <div>
         {activeSections.map((section) => {
           const Icon = section.icon;
           const items = suggestions[section.key as keyof typeof suggestions] ?? [];
@@ -380,7 +380,7 @@ function SuggestionsSection({
 /** Mirrors the result: summary, stat strip, strengths/risks, then flat per-stock rows. */
 function AnalysisLoadingState({ t }: { t: TFunction }) {
   return (
-    <div role="status" className="space-y-8">
+    <div role="status" className="space-y-12">
       <span className="sr-only">{t("portfolio.ai.analyzing")}</span>
       <div aria-hidden="true" className="space-y-5">
         <Skeleton className="h-4 w-24 rounded-md" />
@@ -389,7 +389,7 @@ function AnalysisLoadingState({ t }: { t: TFunction }) {
           <Skeleton className="h-4 w-full rounded-md" />
           <Skeleton className="h-4 w-2/3 rounded-md" />
         </div>
-        <div className="grid grid-cols-1 divide-y divide-border rounded-2xl border border-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        <div className="grid grid-cols-1 rounded-2xl sm:grid-cols-3 bg-foreground/[0.05]">
           {[0, 1, 2].map((i) => (
             <div key={i} className="space-y-2.5 px-4 py-3.5">
               <Skeleton className="h-3 w-14 rounded-md" />
@@ -414,7 +414,7 @@ function AnalysisLoadingState({ t }: { t: TFunction }) {
         {[0, 1, 2].map((i) => (
           <div
             key={i}
-            className="flex min-h-16 items-center justify-between gap-3 border-b border-border px-2 py-3 last:border-0 max-md:px-0"
+            className="flex min-h-16 items-center justify-between gap-3 px-2 py-3 max-md:px-0"
           >
             <span className="flex items-center gap-3">
               <Skeleton className="h-10 w-10 rounded-full max-md:h-8 max-md:w-8" />
@@ -731,7 +731,7 @@ export function PortfolioAIAnalysis({ className }: PortfolioAIAnalysisProps) {
 
             {/* Analysis Results */}
             {analysis && !loading && !error && (
-              <div className={cn("space-y-10 transition-opacity", openingId && "opacity-50")}>
+              <div className={cn("space-y-14 transition-opacity", openingId && "opacity-50")}>
                 {/* Overall Analysis */}
                 <section>
                   <h3 className="mb-3 text-sm font-semibold">
@@ -782,7 +782,7 @@ export function PortfolioAIAnalysis({ className }: PortfolioAIAnalysisProps) {
                 <SuggestionsSection suggestions={analysis.portfolio_suggestions} t={t} />
 
                 {/* Footer */}
-                <footer className="pt-4 border-t border-border">
+                <footer className="pt-4">
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
                     <span>
                       {t("portfolio.ai.positionsAnalyzed", {
@@ -798,7 +798,7 @@ export function PortfolioAIAnalysis({ className }: PortfolioAIAnalysisProps) {
           </div>
 
           {showHistory && (
-            <div className="mt-8 border-t border-border pt-6 lg:mt-0 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
+            <div className="mt-8 pt-6 lg:mt-0 lg:pt-0 lg:pl-6">
               <AnalysisHistory
                 runs={runs}
                 failed={historyFailed}

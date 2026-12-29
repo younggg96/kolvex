@@ -158,7 +158,7 @@ function RecentValues({
           .slice(-12)
           .reverse()
           .map((point) => (
-            <tr key={point.date} className="border-t border-border/50">
+            <tr key={point.date}>
               <th scope="row" className="figure whitespace-nowrap py-2 pr-3 text-left font-normal">
                 {indicatorPeriod(indicator, point.date, locale)}
               </th>
@@ -189,7 +189,7 @@ function IndicatorRow({
   useEffect(() => setScrub(null), [facts.history]);
   const signed = indicator.id === "payrolls" || indicator.id === "spread";
   return (
-    <li className="border-b border-border/60 last:border-b-0">
+    <li>
       <details
         className="group"
         onToggle={(event) => {
@@ -275,7 +275,7 @@ function IndicatorRow({
                 </p>
               )}
             </div>
-            <details className="mt-1 border-t border-border/60">
+            <details className="mt-1">
               <summary className="flex min-h-10 cursor-pointer list-none items-center font-medium focus-visible:outline-none focus-visible:underline [&::-webkit-details-marker]:hidden">
                 {c("Recent values", "近期数据")}
               </summary>
@@ -364,7 +364,7 @@ function IndicatorCard({
           </div>
         )}
       </div>
-      <details className="group mt-3 w-full min-w-0 border-t border-border/60 pt-1 text-xs text-muted-foreground">
+      <details className="group mt-3 w-full min-w-0 pt-1 text-xs text-muted-foreground">
         <summary className="flex min-h-10 w-full cursor-pointer list-none items-center justify-between gap-3 rounded-full px-2 font-medium transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none [&::-webkit-details-marker]:hidden">
           {c("Recent values", "近期数据")}
           <ChevronDown
@@ -535,11 +535,7 @@ export default function MacroIndicators({ toolbar }: { toolbar: HTMLElement | nu
         >
           {loading && !snapshot
             ? Array.from({ length: 9 }, (_, index) => (
-                <li
-                  key={index}
-                  aria-hidden="true"
-                  className="border-b border-border/60 last:border-b-0"
-                >
+                <li key={index} aria-hidden="true">
                   <div className="grid min-h-16 grid-cols-[minmax(0,1fr)_3.5rem_minmax(5rem,auto)_1rem] items-center gap-2 py-2">
                     <span className="flex flex-col gap-1.5">
                       <Skeleton className={cn("h-4 rounded-md", index % 2 ? "w-24" : "w-32")} />
@@ -596,7 +592,7 @@ export default function MacroIndicators({ toolbar }: { toolbar: HTMLElement | nu
                     <Skeleton className="h-3.5 w-36 rounded-md" />
                   </p>
                   <Skeleton className="mt-3 h-24 w-full rounded-xl" />
-                  <div className="mt-3 border-t border-border/60 pt-1">
+                  <div className="mt-3 pt-1">
                     <div className="flex min-h-10 items-center justify-between px-2">
                       <Skeleton className="h-3 w-20 rounded-md" />
                       <Skeleton className="h-3.5 w-3.5 rounded" />

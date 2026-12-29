@@ -217,7 +217,7 @@ export function ApprovalModal({ assessment, onClose }: ApprovalModalProps) {
           </details>
         </div>
 
-        <footer className="flex shrink-0 justify-end border-t border-border px-5 py-3 sm:px-6">
+        <footer className="flex shrink-0 justify-end px-5 py-3 sm:px-6">
           <DialogClose asChild>
             <Button
               type="button"

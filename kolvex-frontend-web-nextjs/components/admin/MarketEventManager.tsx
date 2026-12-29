@@ -182,11 +182,7 @@ export default function MarketEventManager() {
         </p>
       )}
       {error && (
-        <p
-          id="event-error"
-          role="alert"
-          className="rounded-2xl border border-border bg-card p-4 text-sm text-negative"
-        >
+        <p id="event-error" role="alert" className="rounded-2xl bg-card p-4 text-sm text-negative">
           {error}
         </p>
       )}

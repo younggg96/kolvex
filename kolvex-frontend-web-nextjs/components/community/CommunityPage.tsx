@@ -52,7 +52,7 @@ export default function CommunityPage() {
   return (
     <DashboardLayout title={c("Community", "社区")}>
       <div className="min-h-0 flex-1 overflow-y-auto bg-background dark:bg-transparent">
-        <div className="mx-auto max-w-[100rem] px-[16px] pb-10 pt-4 md:px-8 md:py-8">
+        <div className="mx-auto max-w-[100rem] px-[16px] pb-16 pt-4 md:px-8 md:py-8">
           <header className="mb-6 flex flex-wrap items-center justify-between gap-3 md:mb-8">
             <h1 className="text-2xl font-semibold tracking-tight md:text-[2rem]">
               {c("Community holdings", "持仓社区")}

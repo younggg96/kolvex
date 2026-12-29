@@ -84,9 +84,9 @@ export default function TradeOsTodayPage() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-12">
       {/* 1. Can I trade today? */}
-      <Card className="space-y-4 p-5 sm:p-6">
+      <Card className="space-y-4 p-6 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <RegimeBadge regime={regime?.regime} className="px-3 py-1 text-sm" />
           <AccountPicker accounts={accounts} accountId={accountId} onChange={setAccountId} />
@@ -126,7 +126,7 @@ export default function TradeOsTodayPage() {
           />
         </button>
         {showMarket && (
-          <div className="border-t border-border/50 pt-4">
+          <div className="pt-4">
             <MarketRegimeView />
           </div>
         )}
@@ -159,7 +159,7 @@ export default function TradeOsTodayPage() {
             {c("Risk data failed to load.", "风险数据加载失败。")}
           </Card>
         ) : !risk ? (
-          <div className="h-40 animate-pulse rounded-3xl border border-foreground/10 bg-card-glass" />
+          <div className="h-40 animate-pulse rounded-3xl bg-card-glass" />
         ) : (
           <>
             {risk.drawdownPct == null && (

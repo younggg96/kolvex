@@ -112,7 +112,7 @@ export function PortfolioBacktest() {
   );
 
   const row = (label: string, s: BacktestSummary, g?: ResearchGates) => (
-    <tr key={label} className="border-t border-border/40">
+    <tr key={label}>
       <td className="px-3 py-2.5 font-medium text-foreground">{label}</td>
       <td className="figure px-3 py-2.5">{s.total_trades}</td>
       <td className="figure px-3 py-2.5">{s.win_rate_pct.toFixed(1)}%</td>
@@ -142,7 +142,7 @@ export function PortfolioBacktest() {
 
   return (
     <div className="space-y-5">
-      <Card className="space-y-4 p-5 sm:p-6">
+      <Card className="space-y-4 p-6 sm:p-8">
         <div className="flex items-center gap-1.5">
           <h2 className="text-base font-semibold text-foreground">
             {c("Does Swing V3.1 have an edge?", "Swing V3.1 到底有没有优势？")}
@@ -203,11 +203,7 @@ export function PortfolioBacktest() {
         </div>
       </Card>
 
-      {error && (
-        <div className="rounded-2xl border border-negative/30 bg-negative/10 p-4 text-sm text-negative">
-          {error}
-        </div>
-      )}
+      {error && <div className="rounded-2xl bg-negative/10 p-4 text-sm text-negative">{error}</div>}
 
       {busy && (
         <Card className="p-5 text-sm text-muted-foreground">
@@ -227,7 +223,7 @@ export function PortfolioBacktest() {
 
       {job?.status === "completed" && summary && gates && (
         <>
-          <Card className="space-y-4 p-5 sm:p-6">
+          <Card className="space-y-4 p-6 sm:p-8">
             <p
               className={cn(
                 "text-xl font-semibold tracking-tight",
@@ -263,7 +259,7 @@ export function PortfolioBacktest() {
             </p>
           </Card>
 
-          <div className="overflow-x-auto rounded-3xl border border-foreground/10">
+          <div className="overflow-x-auto rounded-3xl bg-foreground/[0.05]">
             <table className="w-full min-w-[640px] text-left text-xs">
               <thead className="text-muted-foreground">
                 <tr>

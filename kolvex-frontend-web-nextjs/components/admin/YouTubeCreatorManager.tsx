@@ -456,9 +456,9 @@ export default function YouTubeCreatorManager() {
           </div>
 
           {formOpen && (
-            <form ref={formRef} onSubmit={save} className="space-y-4 border-t border-border pt-4">
+            <form ref={formRef} onSubmit={save} className="space-y-4 pt-4">
               <h4 className="font-semibold">{editingId ? "编辑观点" : "新增观点"}</h4>
-              <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+              <div className="overflow-hidden rounded-2xl bg-card">
                 <Field label="股票代码" id="opinion-ticker">
                   <Input
                     id="opinion-ticker"
@@ -582,7 +582,7 @@ export default function YouTubeCreatorManager() {
                   />
                 </Field>
               </div>
-              <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+              <div className="overflow-hidden rounded-2xl bg-card">
                 <Field label="视频标题" id="opinion-video-title">
                   <Input
                     id="opinion-video-title"
@@ -724,7 +724,7 @@ export default function YouTubeCreatorManager() {
                   </div>
                 ))}
               </div>
-              <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+              <div className="flex flex-wrap gap-2 pt-4">
                 <Button
                   type="submit"
                   disabled={saving || !draft.ticker.trim() || !draft.summary.trim()}

@@ -82,7 +82,7 @@ export function OptionPositionsTable({
 
   return (
     <>
-      <div className="px-4 py-4 bg-primary/5 text-xs font-medium text-primary dark:text-primary-dark flex items-center border-y border-primary/30 dark:border-border-dark">
+      <div className="px-4 py-4 bg-primary/5 text-xs font-medium text-primary dark:text-primary-dark flex items-center border-primary/30 dark:border-border-dark">
         {t("portfolio.table.optionsContracts")}
       </div>
       <OptionPositionsCards
@@ -520,7 +520,7 @@ function OptionPositionsCards({
   const returnOnRight = !show("pnl") && show("return");
 
   return (
-    <ul className="divide-y divide-border sm:hidden">
+    <ul className="sm:hidden">
       {positions.map((pos: PortfolioPosition) => {
         const isSecret = (pos.is_hidden || pos.units == null) && !isOwner;
         const f = optionFigures(pos);
@@ -567,7 +567,7 @@ function OptionPositionsCards({
                     <Badge
                       variant={f.isShort ? "outline" : "default"}
                       size="xxs"
-                      className="shrink-0 !text-[0.625rem]"
+                      className="shrink-0 !text-xs"
                     >
                       {f.isShort ? t("portfolio.table.optionSell") : t("portfolio.table.optionBuy")}
                     </Badge>

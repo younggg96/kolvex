@@ -89,7 +89,7 @@ export default function StockValuation({ symbol }: { symbol: string }) {
   const [mode, setMode] = useState(initial);
   const [visited, setVisited] = useState([initial]);
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <SegmentedControl
         label={c("Valuation workspace", "估值工作区")}
         value={mode}
@@ -177,7 +177,7 @@ function HistoricalValuation({ symbol }: { symbol: string }) {
     );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-xl font-semibold">
@@ -202,7 +202,7 @@ function HistoricalValuation({ symbol }: { symbol: string }) {
           )}
         </p>
       )}
-      <Card className="space-y-5 p-4 sm:p-5">
+      <Card className="space-y-5 p-5 sm:p-7">
         <div className="flex flex-wrap justify-between gap-4">
           <div>
             <h3 className="text-base font-semibold">
@@ -215,7 +215,9 @@ function HistoricalValuation({ symbol }: { symbol: string }) {
             </p>
           </div>
           <div className="text-right">
-            <div className="figure text-2xl font-semibold">{f.money(data.current.price)}</div>
+            <div className="figure text-4xl font-semibold leading-none tracking-tight">
+              {f.money(data.current.price)}
+            </div>
             <div className="text-xs text-muted-foreground">
               {c("TTM PE", "TTM 市盈率")} {f.number(data.current.pe)}×
             </div>
@@ -253,7 +255,7 @@ function HistoricalValuation({ symbol }: { symbol: string }) {
         </p>
       </Card>
 
-      <Card className="space-y-4 p-4 sm:p-5">
+      <Card className="space-y-4 p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SegmentedControl
             label={c("Valuation chart", "估值图表")}
@@ -291,7 +293,7 @@ function HistoricalValuation({ symbol }: { symbol: string }) {
           )}
         </p>
         {selected && (
-          <div className="space-y-3 border-t border-border pt-4">
+          <div className="space-y-3 pt-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm font-medium">
                 {c("Selected session", "选中交易日")} · {selected.date}
@@ -406,7 +408,7 @@ function ReferenceRange({
         {valuationScenarios.map((key) => (
           <div key={key}>
             <dt className="text-xs text-muted-foreground">{c(names[key][0], names[key][1])}</dt>
-            <dd className="figure mt-1 text-lg font-semibold sm:text-xl">
+            <dd className="figure mt-1 text-2xl font-semibold">
               {f.money(reference?.scenarios[key].reference_value)}
             </dd>
           </div>
@@ -556,7 +558,7 @@ function HistoryPlot({
                 const p = payload?.[0]?.payload as ValuationPoint | undefined;
                 if (!active || !p) return null;
                 return (
-                  <div className="rounded-2xl border border-border bg-card p-3 text-xs text-foreground">
+                  <div className="rounded-2xl bg-card p-3 text-xs text-foreground">
                     <p className="mb-2 font-medium">{p.date}</p>
                     <p>
                       {c("Price", "股价")}: {f.money(p.price)}
@@ -682,7 +684,7 @@ function SimulationPanel({
     data.current.status === "complete" && data.current.share_basis_status === "verified";
   if (!ready) return null;
   return (
-    <Card className="space-y-5 p-4 sm:p-5">
+    <Card className="space-y-5 p-5 sm:p-7">
       <div className="flex flex-wrap justify-between gap-3">
         <div>
           <h3 className="flex items-center gap-2 text-base font-semibold">
@@ -754,7 +756,7 @@ function SimulationPanel({
         >
           <table className="w-full min-w-[30rem] text-sm">
             <thead>
-              <tr className="border-b border-border text-xs text-muted-foreground">
+              <tr className="text-xs text-muted-foreground">
                 <th scope="col" className="py-3 text-left font-normal">
                   {c("Target date", "目标日期")}
                 </th>
@@ -767,7 +769,7 @@ function SimulationPanel({
             </thead>
             <tbody>
               {result.projections.map((row) => (
-                <tr key={row.target_date} className="border-b border-border last:border-0">
+                <tr key={row.target_date}>
                   <th scope="row" className="py-4 text-left font-normal">
                     {row.target_date}
                   </th>
@@ -790,7 +792,7 @@ function SimulationPanel({
           </table>
         </div>
       )}
-      <details className="border-t border-border pt-3">
+      <details className="pt-3">
         <summary className="cursor-pointer rounded-lg py-2 text-sm font-medium hover:bg-foreground/[0.04]">
           {c("Adjust assumptions", "调整假设")}
         </summary>

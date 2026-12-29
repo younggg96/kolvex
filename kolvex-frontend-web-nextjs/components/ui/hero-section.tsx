@@ -23,20 +23,12 @@ export function HeroSection({
   className = "",
 }: HeroSectionProps) {
   return (
-    <div
-      className={`relative overflow-hidden ${className} glass-card bg-card-glass p-4 border-b border-foreground/10`}
-    >
+    <div className={`relative overflow-hidden ${className} glass-card bg-card-glass p-4`}>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div>
-            <h1 className="text-xl font-bold text-foreground">
-              {title}
-            </h1>
-            {description && (
-              <p className="text-sm text-muted-foreground">
-                {description}
-              </p>
-            )}
+            <h1 className="text-xl font-bold text-foreground">{title}</h1>
+            {description && <p className="text-sm text-muted-foreground">{description}</p>}
           </div>
         </div>
         {/* Actions */}
@@ -51,12 +43,10 @@ export function HeroSection({
             return (
               <div
                 key={index}
-                className="flex items-center gap-1.5 px-3 py-1.5 border border-border rounded-full"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-foreground/[0.06] rounded-full"
               >
                 <Icon className={feature.iconClassName || "w-3.5 h-3.5"} />
-                <span className="text-xs font-medium text-muted-foreground">
-                  {feature.label}
-                </span>
+                <span className="text-xs font-medium text-muted-foreground">{feature.label}</span>
               </div>
             );
           })}

@@ -397,7 +397,7 @@ export default function DailyBriefImporter() {
       </section>
       {preview && (
         <div className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
             <h3 className="font-semibold">保存前预览</h3>
             <span className="text-xs text-muted-foreground">
               语言：{preview.language ?? "zh"}
@@ -409,7 +409,7 @@ export default function DailyBriefImporter() {
           <BriefContent document={preview} />
         </div>
       )}
-      <section className="space-y-4 border-t border-border pt-6" aria-busy={listBusy}>
+      <section className="space-y-4 pt-6" aria-busy={listBusy}>
         <div className="flex items-center justify-between gap-3">
           <h3 ref={listHeading} tabIndex={-1} className="text-lg font-semibold">
             已保存日报

@@ -50,12 +50,12 @@ function TrendTag({ direction, t }: { direction: "match" | "against" | "flat"; t
   return (
     <span
       className={cn(
-        "rounded px-1.5 py-px text-[0.6875rem] font-medium",
+        "text-xs font-medium",
         direction === "match"
-          ? "bg-positive/10 text-positive"
+          ? "text-positive"
           : direction === "against"
-            ? "bg-negative/10 text-negative"
-            : "bg-muted text-muted-foreground",
+            ? "text-negative"
+            : "text-muted-foreground",
       )}
     >
       {t(
@@ -95,7 +95,7 @@ function SinceFigure({
       <div className={cn("text-base font-semibold tabular-nums", toneClass(since.return_pct))}>
         {t("youtubeOpinions.review.actualMove", { value: signedPercent(since.return_pct) })}
       </div>
-      <div className="whitespace-nowrap text-[0.6875rem] text-muted-foreground tabular-nums">
+      <div className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
         <span className="block sm:inline">{sessions}</span>
         {call.ticker !== benchmark && since.benchmark_return_pct != null && (
           <span className="block sm:inline">
@@ -138,7 +138,7 @@ function CallRow({
           )}
         </div>
         {reached.length > 0 && (
-          <div className="mt-1 flex flex-wrap gap-x-3 text-[0.6875rem] text-muted-foreground tabular-nums">
+          <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground tabular-nums">
             {reached.map((days) => {
               const move = call.horizons[String(days)];
               return (
@@ -219,7 +219,7 @@ function StockRow({
       </button>
       {open && (
         <div id={panelId} className="mb-2 ml-2 rounded-xl bg-muted/40 px-3 py-1 sm:ml-11">
-          <ul className="divide-y divide-border">
+          <ul>
             {stock.calls.map((item) => (
               <CallRow key={item.id} call={item} horizons={horizons} benchmark={benchmark} t={t} />
             ))}
@@ -283,7 +283,7 @@ function FixedHorizonCalls({
       {calls.length === 0 ? (
         <ListEmptyState title={t("youtubeOpinions.review.rankingNoCalls")} />
       ) : (
-        <ul className="mt-2 divide-y divide-border">
+        <ul className="mt-2">
           {calls.slice(0, shown).map(({ call, move, result }) => (
             <li key={call.id} className="flex min-w-0 items-center gap-2 px-1 py-3 sm:gap-3">
               <CompanyLogo symbol={call.ticker} size="sm" />
@@ -318,7 +318,7 @@ function FixedHorizonCalls({
                         { value: `${Math.abs(move.return_pct).toFixed(1)}%` },
                       )}
                 </div>
-                <div className="text-[0.6875rem] text-muted-foreground">
+                <div className="text-xs text-muted-foreground">
                   {horizonLabel(Number(horizon), t)}
                 </div>
               </div>
@@ -472,7 +472,7 @@ function CreatorStocks({
             {stocks.length === 0 ? (
               <ListEmptyState title={t("youtubeOpinions.review.stocksEmpty")} />
             ) : (
-              <ul className="mt-2 divide-y divide-border">
+              <ul className="mt-2">
                 {stocks.slice(0, shown).map((stock) => (
                   <StockRow
                     key={stock.ticker}
@@ -531,7 +531,7 @@ function CreatorButton({
       <CreatorAvatar name={name} avatarUrl={creator.channel_avatar_url} size="sm" />
       <span className="min-w-0 flex-1">
         <span className={cn("block truncate text-sm", selected && "font-semibold")}>{name}</span>
-        <span className="block text-[0.6875rem] text-muted-foreground tabular-nums">
+        <span className="block text-xs text-muted-foreground tabular-nums">
           {t("youtubeOpinions.review.creatorListMeta", {
             count: String(creator.opinions),
             stocks: String(creator.stocks),
@@ -616,10 +616,8 @@ function CreatorStrip({
               aria-current={active ? "true" : undefined}
               onClick={() => onSelect(creator.channel_id)}
               className={cn(
-                "flex max-w-[11rem] items-center gap-1.5 rounded-full border py-1 pl-1 pr-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                active
-                  ? "border-primary/40 bg-primary/10 font-semibold"
-                  : "border-border hover:bg-muted/60",
+                "flex max-w-[11rem] items-center gap-1.5 rounded-full py-1 pl-1 pr-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                active ? "bg-foreground/[0.1] font-semibold" : "hover:bg-muted/60",
               )}
             >
               <CreatorAvatar name={name} avatarUrl={creator.channel_avatar_url} size="xs" />

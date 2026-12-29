@@ -229,11 +229,7 @@ export function ScannerView({ embedded = false }: { embedded?: boolean } = {}) {
         </div>
       </div>
 
-      {error && (
-        <div className="rounded-2xl border border-negative/30 bg-negative/10 p-4 text-sm text-negative">
-          {error}
-        </div>
-      )}
+      {error && <div className="rounded-2xl bg-negative/10 p-4 text-sm text-negative">{error}</div>}
 
       {data && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
@@ -312,9 +308,7 @@ export function ScannerView({ embedded = false }: { embedded?: boolean } = {}) {
               label: (
                 <span className="inline-flex items-center gap-1.5">
                   {name}
-                  <span className="figure text-[0.6875rem] text-muted-foreground">
-                    {counts[value]}
-                  </span>
+                  <span className="figure text-xs text-muted-foreground">{counts[value]}</span>
                 </span>
               ),
             }))}
@@ -439,7 +433,7 @@ export function ScannerView({ embedded = false }: { embedded?: boolean } = {}) {
             {/* Column headings (desktop) sort the list. Rows share the same grid so columns line up. */}
             <div
               className={cn(
-                "hidden gap-x-3 border-b border-border px-4 pb-2 pt-3 text-xs text-muted-foreground md:grid",
+                "hidden gap-x-3 px-4 pb-2 pt-3 text-xs text-muted-foreground md:grid",
                 GRID,
               )}
             >
@@ -498,7 +492,7 @@ export function ScannerView({ embedded = false }: { embedded?: boolean } = {}) {
                 return (
                   <li
                     key={r.symbol}
-                    className="list-reveal border-t border-border/40 px-3 py-3 first:border-t-0 hover:bg-foreground/[0.04] sm:px-4"
+                    className="list-reveal px-3 py-3 hover:bg-foreground/[0.04] sm:px-4"
                   >
                     <div
                       className={cn(
@@ -527,7 +521,7 @@ export function ScannerView({ embedded = false }: { embedded?: boolean } = {}) {
                             {money(r.current_price)}
                           </span>
                           {r.sources && r.sources.length > 0 && (
-                            <span className="mt-0.5 block truncate text-[0.6875rem] text-muted-foreground">
+                            <span className="mt-0.5 block truncate text-xs text-muted-foreground">
                               {r.sources.map((k) => sourceName[k] ?? k).join(" · ")}
                             </span>
                           )}

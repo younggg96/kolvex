@@ -45,7 +45,7 @@ export function ReportCard({
     }
   }
   return (
-    <article className="flex h-full min-w-0 flex-col rounded-3xl border border-foreground/10 bg-card-glass p-5 transition-colors hover:border-foreground/25">
+    <article className="flex h-full min-w-0 flex-col rounded-3xl bg-card-glass p-5 transition-colors">
       <Link href={href} className="block flex-1">
         <div className="flex items-center gap-3">
           <CompanyLogo symbol={r.ticker} size="md" />

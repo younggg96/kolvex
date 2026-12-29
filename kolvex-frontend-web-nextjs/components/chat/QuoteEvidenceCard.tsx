@@ -23,7 +23,7 @@ export function QuoteEvidenceGroup({ quotes }: { quotes: QuoteEvidence[] }) {
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
         aria-controls={panelId}
-        className="flex min-w-0 items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-left text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/60"
+        className="flex min-w-0 items-center gap-2 rounded-xl bg-card px-3 py-2 text-left text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/60"
       >
         <span className="shrink-0 font-medium">
           {t("chat.quoteEvidence.title")} · {quotes.length}
@@ -59,7 +59,7 @@ export function QuoteEvidenceCard({ quote }: { quote: QuoteEvidence }) {
   const quotedAt = quote.quoted_at ? new Date(quote.quoted_at) : null;
 
   return (
-    <figure className="rounded-2xl border border-border bg-card px-3.5 py-3">
+    <figure className="rounded-2xl bg-card px-3.5 py-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
         <span className="break-all text-sm font-semibold text-foreground">{quote.symbol}</span>
         <span className="text-sm font-semibold tabular-nums text-foreground">
@@ -69,7 +69,7 @@ export function QuoteEvidenceCard({ quote }: { quote: QuoteEvidence }) {
           </span>
         </span>
       </div>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border pt-2 text-xs text-muted-foreground">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-2 text-xs text-muted-foreground">
         {quotedAt ? (
           <time dateTime={quote.quoted_at ?? undefined}>
             {new Intl.DateTimeFormat(formatLocale, {

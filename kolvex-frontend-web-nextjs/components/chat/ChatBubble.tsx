@@ -35,7 +35,7 @@ const CHAT_PROSE_CLASSES = cn(
   "prose-a:text-foreground prose-a:decoration-border prose-a:underline-offset-4 hover:prose-a:decoration-foreground",
   "prose-code:text-[0.8125rem] prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-code:font-normal prose-code:before:content-none prose-code:after:content-none",
   "prose-pre:bg-muted prose-pre:text-foreground prose-pre:rounded-2xl prose-pre:text-[0.8125rem] prose-pre:overflow-x-auto",
-  "prose-blockquote:font-normal prose-blockquote:not-italic prose-blockquote:border-l prose-blockquote:border-l-border prose-blockquote:bg-muted/50 prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg [&_blockquote_p:first-of-type]:before:content-none [&_blockquote_p:last-of-type]:after:content-none",
+  "prose-blockquote:font-normal prose-blockquote:not-italic prose-blockquote:border-l-border prose-blockquote:bg-muted/50 prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg [&_blockquote_p:first-of-type]:before:content-none [&_blockquote_p:last-of-type]:after:content-none",
   "[&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
 );
 
@@ -109,7 +109,7 @@ export function ChatBubble({
             <p className="text-[0.9375rem] leading-relaxed whitespace-pre-wrap">{question}</p>
           </div>
           {timestamp && (
-            <p className="mt-1 px-1 text-right text-[0.6875rem] text-muted-foreground">
+            <p className="mt-1 px-1 text-right text-xs text-muted-foreground">
               {formatTime(timestamp)}
             </p>
           )}

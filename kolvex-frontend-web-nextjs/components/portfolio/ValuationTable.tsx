@@ -351,7 +351,7 @@ export function ValuationTable({ stocks }: { stocks: { symbol: string; name: str
       )}
 
       <ListCard className="overflow-hidden !p-0 sm:!p-0">
-        <ul className="divide-y divide-border sm:hidden">
+        <ul className="sm:hidden">
           {rows.map((line) => {
             const quote = quoteCells(line);
             return (

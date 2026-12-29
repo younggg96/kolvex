@@ -68,7 +68,7 @@ export default function InstitutionHoldings({ manager }: { manager: string }) {
     );
 
   return (
-    <div className="space-y-8 md:space-y-10">
+    <div className="space-y-12 md:space-y-14">
       <SecState
         loading={false}
         skeleton={null}
@@ -133,11 +133,11 @@ function Overview({
     ],
   ];
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-5 border-b border-border pb-6 sm:grid-cols-3 lg:grid-cols-5">
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-5 pb-6 sm:grid-cols-3 lg:grid-cols-5">
       {items.map(([label, value, hint]) => (
         <div key={label} className="min-w-0">
           <dt className="text-xs text-muted-foreground">{label}</dt>
-          <dd className="figure mt-1.5 break-words text-lg font-semibold md:text-xl">{value}</dd>
+          <dd className="figure mt-1.5 break-words text-2xl font-semibold">{value}</dd>
           {hint && <dd className="mt-0.5 min-w-0 text-xs text-muted-foreground">{hint}</dd>}
         </div>
       ))}
@@ -261,13 +261,13 @@ function MoveList({ title, rows, empty }: { title: string; rows: Holding[]; empt
   const f = useFinancialFormat();
   return (
     <div className="min-w-0">
-      <h3 className="border-b border-border pb-2 text-xs text-muted-foreground">{title}</h3>
+      <h3 className="pb-2 text-xs text-muted-foreground">{title}</h3>
       {rows.length ? (
         <ul>
           {rows.map((row) => (
             <li
               key={rowKey(row)}
-              className="list-reveal flex min-h-11 min-w-0 items-center gap-2 border-b border-border py-1.5 text-xs last:border-0"
+              className="list-reveal flex min-h-11 min-w-0 items-center gap-2 py-1.5 text-xs"
             >
               <HoldingName row={row} size="xs" className="flex-1" />
               <ActivityBadge kind={row.activity} />
@@ -442,7 +442,7 @@ function HoldingsTable({ data }: { data: Institution }) {
           role="region"
           tabIndex={0}
           aria-label={c("13F holdings, horizontally scrollable", "13F 持仓表，可横向滚动")}
-          className="max-h-[72vh] overflow-auto border-t border-border focus-visible:outline-none"
+          className="max-h-[72vh] overflow-auto focus-visible:outline-none"
         >
           <table className="w-full whitespace-nowrap text-sm">
             <thead className="sticky top-0 z-10 bg-card text-xs text-muted-foreground shadow-[inset_0_-1px_0_rgb(var(--border))]">
@@ -468,7 +468,7 @@ function HoldingsTable({ data }: { data: Institution }) {
               {rows.map((row) => (
                 <tr
                   key={rowKey(row)}
-                  className="list-reveal border-b border-border transition-colors last:border-0 hover:bg-foreground/[0.04] motion-reduce:transition-none"
+                  className="list-reveal transition-colors hover:bg-foreground/[0.04] motion-reduce:transition-none"
                 >
                   <td className="figure py-3 pl-4 pr-1 text-xs text-muted-foreground">
                     {ranks.get(rowKey(row)) ?? "—"}
@@ -548,7 +548,7 @@ function HoldingsTable({ data }: { data: Institution }) {
           )}
         </div>
         {filtered.length > visible && (
-          <div className="border-t border-border">
+          <div>
             <ListLoadMore onClick={() => setVisible((count) => count + PAGE)}>
               {c("Show more", "显示更多")} ({f.number(filtered.length - visible, false)})
             </ListLoadMore>
@@ -591,8 +591,8 @@ function HoldingsTable({ data }: { data: Institution }) {
 /** Mirrors the loaded page: overview stats, concentration + quarter-change cards, then the holdings table. */
 function InstitutionSkeleton() {
   return (
-    <div className="space-y-8 md:space-y-10">
-      <div className="grid grid-cols-2 gap-x-6 gap-y-5 border-b border-border pb-6 sm:grid-cols-3 lg:grid-cols-5">
+    <div className="space-y-12 md:space-y-14">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-5 pb-6 sm:grid-cols-3 lg:grid-cols-5">
         {[0, 1, 2, 3, 4].map((i) => (
           <div key={i} className="flex flex-col gap-2">
             <Skeleton className="h-3 w-20 rounded-md" />
@@ -653,14 +653,11 @@ function InstitutionSkeleton() {
             </div>
             <Skeleton className="h-11 w-full rounded-full md:w-64" />
           </div>
-          <div className="border-t border-border px-3 py-3 sm:px-4">
+          <div className="px-3 py-3 sm:px-4">
             <Skeleton className="h-3.5 w-full rounded-md" />
           </div>
           {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-            <div
-              key={i}
-              className="flex items-center gap-4 border-t border-border px-3 py-3 sm:px-4"
-            >
+            <div key={i} className="flex items-center gap-4 px-3 py-3 sm:px-4">
               <Skeleton className="h-4 w-14 rounded-md" />
               <Skeleton className={cn("h-3.5 rounded-md", i % 2 ? "w-28" : "w-40")} />
               <span className="ml-auto flex gap-6">

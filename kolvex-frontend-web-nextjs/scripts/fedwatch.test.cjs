@@ -56,6 +56,10 @@ function load(file, dependencies = {}) {
             ListEmptyState: ({ title, action }) => React.createElement("div", null, title, action),
           };
         if (name === "react/jsx-runtime" || name === "lucide-react") return require(name);
+        if (name === "react") return React;
+        if (name === "@/lib/utils") return { cn: (...names) => names.filter(Boolean).join(" ") };
+        if (name === "./FedMeetingOddsList")
+          return load("components/decision/FedMeetingOddsList.tsx", dependencies);
         if (name === "./shared")
           return { useCopy: () => (en, zh) => (dependencies.locale === "en" ? en : zh) };
         if (name === "@/hooks/useCachedResource")
@@ -211,6 +215,25 @@ test("meeting grid keeps every meeting and drops ranges no meeting prices", () =
     meetings: null,
   });
   assert.equal(fallback.rows.length, 1);
+});
+test("phone odds list drops zero and unpriced ranges and opens the next meeting", () => {
+  const { meetingOutcomes, meetingGrid } = load("lib/fedwatch.ts");
+  assert.deepEqual(
+    [...meetingOutcomes([375, 400, 425], [null, 0, 65.6])].map((item) => ({ ...item })),
+    [{ lower_bp: 425, upper_bp: 450, probability: 65.6 }],
+  );
+  const { default: List } = load("components/decision/FedMeetingOddsList.tsx", {});
+  const html = renderToStaticMarkup(
+    React.createElement(List, {
+      ...meetingGrid({ current_target: { lower_bp: 375, upper_bp: 400 }, outcomes: [], meetings }),
+      currentLower: 375,
+    }),
+  );
+  assert.equal(html.match(/aria-expanded="true"/g).length, 1);
+  assert.equal(html.match(/aria-expanded="false"/g).length, 1);
+  assert.match(html, /aria-expanded="true"[^>]*>.*?2026-12-09.*?最可能 4\.00–4\.25%.*?98\.4%/);
+  assert.match(html, /3\.75–4\.00%<span[^>]*>当前/);
+  assert.doesNotMatch(html, />0\.0%/);
 });
 test("panel shows the rate path and every meeting when CME lists them", () => {
   const data = {

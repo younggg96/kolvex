@@ -14,16 +14,14 @@ export function SettingsGroup({
   className?: string;
 }) {
   return (
-    <section className={cn("space-y-2", className)}>
+    <section className={cn("space-y-3", className)}>
       {(label || action) && (
         <div className="flex items-center justify-between gap-3 px-1">
           {label && <h3 className="text-[0.8125rem] font-medium text-muted-foreground">{label}</h3>}
           {action}
         </div>
       )}
-      <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
-        {children}
-      </div>
+      <div className="overflow-hidden rounded-3xl bg-card-glass py-1.5">{children}</div>
     </section>
   );
 }

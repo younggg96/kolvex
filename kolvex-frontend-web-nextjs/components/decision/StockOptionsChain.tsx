@@ -331,7 +331,7 @@ export default function StockOptionsChain({ symbol }: { symbol: string }) {
   const width = sides.length * keys.length + 1;
 
   return (
-    <section aria-labelledby="options-title" className="space-y-6">
+    <section aria-labelledby="options-title" className="space-y-10">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h2 id="options-title" className="text-xl font-semibold">
@@ -390,12 +390,9 @@ export default function StockOptionsChain({ symbol }: { symbol: string }) {
       {loading && !chain ? (
         <div role="status">
           <span className="sr-only">{c("Loading options…", "正在加载期权…")}</span>
-          <div aria-hidden="true" className="space-y-6">
+          <div aria-hidden="true" className="space-y-10">
             {[0, 1].map((group) => (
-              <div
-                key={group}
-                className="grid grid-cols-2 gap-6 border-b border-border pb-6 lg:grid-cols-4"
-              >
+              <div key={group} className="grid grid-cols-2 gap-6 pb-6 lg:grid-cols-4">
                 {[0, 1, 2, 3].map((i) => (
                   <div key={i}>
                     <Skeleton className="h-3 w-24 rounded-md" />
@@ -417,7 +414,7 @@ export default function StockOptionsChain({ symbol }: { symbol: string }) {
               {Array.from({ length: 10 }, (_, i) => (
                 <div
                   key={i}
-                  className="grid grid-cols-[1fr_1fr_1fr_5rem_1fr_1fr_1fr] items-center gap-3 border-t border-border px-3 py-3"
+                  className="grid grid-cols-[1fr_1fr_1fr_5rem_1fr_1fr_1fr] items-center gap-3 px-3 py-3"
                 >
                   {[0, 1, 2].map((j) => (
                     <Skeleton key={j} className="ml-auto h-4 w-12 rounded-md" />
@@ -549,13 +546,13 @@ export default function StockOptionsChain({ symbol }: { symbol: string }) {
                       <tr aria-hidden="true">
                         <td
                           colSpan={width}
-                          className="border-y border-primary/60 bg-primary/[0.08] px-4 py-1 text-center text-xs font-medium"
+                          className="border-primary/60 bg-primary/[0.08] px-4 py-1 text-center text-xs font-medium"
                         >
                           {c("Underlying", "标的价")} {f.price(spot)}
                         </td>
                       </tr>
                     )}
-                    <tr className="group border-t border-border">
+                    <tr className="group">
                       {layout === "both" ? (
                         <>
                           {sideCells("call", row.call, row.strike)}
@@ -612,7 +609,7 @@ function ChainMetrics({ chain }: { chain: OptionsChain }) {
   const m = chain.metrics;
   const move = m.expected_move;
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <FactList
         items={[
           [
@@ -830,7 +827,7 @@ function ContractDialog({
               {groups.map(([title, items]) => (
                 <section key={title} className="min-w-0">
                   <h3 className="mb-2 text-xs font-medium text-muted-foreground">{title}</h3>
-                  <dl className="divide-y divide-border text-sm">
+                  <dl className="text-sm">
                     {items.map(([name, content]) => (
                       <div key={name} className="flex items-baseline justify-between gap-4 py-1.5">
                         <dt className="text-muted-foreground">{name}</dt>

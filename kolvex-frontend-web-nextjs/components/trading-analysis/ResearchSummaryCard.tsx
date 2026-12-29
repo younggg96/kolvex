@@ -57,7 +57,7 @@ export function ResearchSummaryCard({
           <DecisionBadge decision={analysis.final_decision} t={t} />
         </span>
       </div>
-      <div className="mt-auto space-y-3 border-t border-border pt-4 text-xs text-muted-foreground">
+      <div className="mt-auto space-y-3 pt-4 text-xs text-muted-foreground">
         {analysis.author && (
           <span className="flex min-w-0 items-center gap-2">
             <Avatar className="h-5 w-5 shrink-0">

@@ -77,9 +77,9 @@ export function BacktestRunner() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       {/* Control Panel */}
-      <Card className="p-5 sm:p-6 space-y-4">
+      <Card className="p-6 sm:p-8 space-y-4">
         <div>
           <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
             <BarChart2 className="w-4 h-4 text-primary" />
@@ -162,7 +162,7 @@ export function BacktestRunner() {
       </Card>
 
       {error && (
-        <div className="p-4 rounded-2xl bg-destructive/10 border border-destructive/30 text-destructive text-xs flex items-center gap-2">
+        <div className="p-4 rounded-2xl bg-destructive/10 text-destructive text-xs flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -170,77 +170,77 @@ export function BacktestRunner() {
 
       {/* Results View */}
       {result && result.summary && (
-        <div className="space-y-6">
+        <div className="space-y-10">
           {/* Metrics Grid */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 sm:gap-4">
-            <Card className="p-4 sm:p-5 space-y-1">
+            <Card className="p-5 sm:p-7 space-y-1">
               <span className="text-xs text-muted-foreground block">{t.winRate}</span>
-              <div className="figure text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+              <div className="figure text-3xl font-semibold tracking-tight text-foreground leading-none">
                 {result.summary.win_rate_pct.toFixed(1)}%
               </div>
-              <span className="figure text-[11px] text-muted-foreground">
+              <span className="figure text-xs text-muted-foreground">
                 {result.summary.winning_trades}W / {result.summary.losing_trades}L
               </span>
             </Card>
 
-            <Card className="p-4 sm:p-5 space-y-1">
+            <Card className="p-5 sm:p-7 space-y-1">
               <span className="text-xs text-muted-foreground block">{t.profitFactor}</span>
-              <div className="figure text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+              <div className="figure text-3xl font-semibold tracking-tight text-foreground leading-none">
                 {result.summary.profit_factor == null
                   ? "—"
                   : result.summary.profit_factor.toFixed(2)}
               </div>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {c("Target ≥ 1.30", "研究门槛 ≥ 1.30")}
               </span>
             </Card>
 
-            <Card className="p-4 sm:p-5 space-y-1">
+            <Card className="p-5 sm:p-7 space-y-1">
               <span className="text-xs text-muted-foreground block">{t.expectancy}</span>
               <div
                 className={cn(
-                  "figure text-xl font-semibold tracking-tight sm:text-2xl",
+                  "figure text-3xl font-semibold tracking-tight leading-none",
                   result.summary.expectancy_r >= 0 ? "text-positive" : "text-negative",
                 )}
               >
                 {withSign(result.summary.expectancy_r, (m) => `${m.toFixed(2)}R`)}
               </div>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {c("Target ≥ +0.15R", "研究门槛 ≥ +0.15R")}
               </span>
             </Card>
 
-            <Card className="p-4 sm:p-5 space-y-1">
+            <Card className="p-5 sm:p-7 space-y-1">
               <span className="text-xs text-muted-foreground block">{t.maxDd}</span>
-              <div className="figure text-xl font-semibold tracking-tight text-negative sm:text-2xl">
+              <div className="figure text-3xl font-semibold tracking-tight text-negative leading-none">
                 {result.summary.max_drawdown_pct.toFixed(2)}%
               </div>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {c("Target ≤ 10%", "研究门槛 ≤ 10%")}
               </span>
             </Card>
 
-            <Card className="p-4 sm:p-5 space-y-1">
+            <Card className="p-5 sm:p-7 space-y-1">
               <span className="text-xs text-muted-foreground block">{t.netPnl}</span>
               <div
                 className={cn(
-                  "figure text-xl font-semibold tracking-tight sm:text-2xl",
+                  "figure text-3xl font-semibold tracking-tight leading-none",
                   parseFloat(result.summary.net_pnl) >= 0 ? "text-positive" : "text-negative",
                 )}
               >
                 {withSign(parseFloat(result.summary.net_pnl), (m) => `$${m.toFixed(2)}`)}
               </div>
-              <span className="figure text-[11px] text-muted-foreground">
+              <span className="figure text-xs text-muted-foreground">
                 {c("Return", "收益率")}: {result.summary.total_return_pct.toFixed(1)}%
               </span>
             </Card>
 
-            <Card className="p-4 sm:p-5 space-y-1">
+            <Card className="p-5 sm:p-7 space-y-1">
               <span className="text-xs text-muted-foreground block">{t.totalTrades}</span>
-              <div className="figure text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+              <div className="figure text-3xl font-semibold tracking-tight text-foreground leading-none">
                 {result.summary.total_trades}
               </div>
-              <span className="figure text-[11px] text-muted-foreground">
+              <span className="figure text-xs text-muted-foreground">
                 {result.summary.total_trades < 100
                   ? c("Under 100 trades: low confidence", "少于 100 笔：样本不足")
                   : `Sharpe ${result.summary.sharpe_ratio}`}
@@ -264,7 +264,7 @@ export function BacktestRunner() {
             <ListCard>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="text-muted-foreground border-b border-border/40">
+                  <thead className="text-muted-foreground">
                     <tr>
                       <th className="px-3 py-2.5 font-medium">
                         {c("Entry → Exit", "入场 → 出场")}
@@ -277,7 +277,7 @@ export function BacktestRunner() {
                       <th className="px-3 py-2.5 font-medium">{t.reason}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border/30 text-foreground font-mono">
+                  <tbody className="text-foreground font-mono">
                     {result.trades.map((tr: BacktestTrade, idx: number) => {
                       const pnlNum = parseFloat(tr.pnl);
                       return (
@@ -307,12 +307,12 @@ export function BacktestRunner() {
                           <td className="px-3 py-3 font-sans">
                             <span
                               className={cn(
-                                "px-2 py-0.5 rounded-full text-[11px] font-medium uppercase",
+                                "text-xs font-medium",
                                 tr.exit_reason === "TARGET"
-                                  ? "bg-positive/10 text-positive"
+                                  ? "text-positive"
                                   : tr.exit_reason === "STOP" || tr.exit_reason === "GAP_STOP"
-                                    ? "bg-negative/10 text-negative"
-                                    : "bg-muted text-muted-foreground",
+                                    ? "text-negative"
+                                    : "text-muted-foreground",
                               )}
                             >
                               {

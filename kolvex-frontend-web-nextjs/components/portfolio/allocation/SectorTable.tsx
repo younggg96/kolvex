@@ -39,7 +39,7 @@ export function SectorTable({
   return (
     <Table>
       <TableHeader>
-        <TableRow className="border-b border-border hover:bg-transparent">
+        <TableRow className="hover:bg-transparent">
           <TableHead className="text-left py-2 px-2">{t("portfolio.allocation.name")}</TableHead>
           {isOwner && (
             <>
@@ -182,7 +182,7 @@ export function SectorTable({
                   return (
                     <TableRow
                       key={`${sector.name}-${aggPos.displaySymbol}-${posIndex}`}
-                      className="border-b border-border/50 bg-muted/20 transition-colors hover:bg-foreground/[0.06] dark:bg-muted/10"
+                      className="bg-muted/20 transition-colors hover:bg-foreground/[0.06] dark:bg-muted/10"
                     >
                       <TableCell className="py-2 px-2 pl-12">
                         <div className="flex items-center gap-2">
@@ -207,7 +207,7 @@ export function SectorTable({
                                 <Badge
                                   size="xs"
                                   variant="secondary"
-                                  className="!text-[0.5625rem] sm:!text-[0.6875rem]"
+                                  className="!text-[0.5625rem] sm:!text-xs"
                                 >
                                   {t("portfolio.allocation.stockAndOption")}
                                 </Badge>
@@ -216,7 +216,7 @@ export function SectorTable({
                                 <Badge
                                   size="xs"
                                   variant="outline"
-                                  className="!text-[0.5625rem] sm:!text-[0.6875rem]"
+                                  className="!text-[0.5625rem] sm:!text-xs"
                                 >
                                   {optionLabel}
                                 </Badge>

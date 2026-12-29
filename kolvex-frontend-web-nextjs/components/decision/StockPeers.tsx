@@ -222,7 +222,7 @@ export default function StockPeers({ symbol }: { symbol: string }) {
   ];
   const unavailable = peers.filter((peer) => overviews[peer]?.status === "error");
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-xl font-semibold">
@@ -291,7 +291,7 @@ export default function StockPeers({ symbol }: { symbol: string }) {
 
       <section
         aria-labelledby="peer-returns-title"
-        className="rounded-3xl border border-foreground/10 glass-card bg-card-glass p-4 sm:p-6"
+        className="rounded-3xl border border-foreground/10 glass-card bg-card-glass p-5 sm:p-8"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 id="peer-returns-title" className="text-sm font-medium text-muted-foreground">
@@ -366,7 +366,7 @@ export default function StockPeers({ symbol }: { symbol: string }) {
                   }}
                   content={({ active, payload, label }) =>
                     active && payload?.length ? (
-                      <div className="min-w-40 rounded-3xl border border-border bg-card p-3 text-xs text-foreground">
+                      <div className="min-w-40 rounded-3xl bg-card p-3 text-xs text-foreground">
                         <p className="mb-2 font-semibold">{f.date(String(label))}</p>
                         <dl className="space-y-1">
                           {payload.map((entry) => (
@@ -443,7 +443,7 @@ export default function StockPeers({ symbol }: { symbol: string }) {
             <tr>
               <th
                 scope="col"
-                className="sticky left-0 z-20 min-w-36 border-b border-r border-border bg-muted px-4 py-4 text-left font-medium text-muted-foreground"
+                className="sticky left-0 z-20 min-w-36 bg-muted px-4 py-4 text-left font-medium text-muted-foreground"
               >
                 {c("Metric", "指标")}
               </th>
@@ -451,7 +451,7 @@ export default function StockPeers({ symbol }: { symbol: string }) {
                 <th
                   key={item}
                   scope="col"
-                  className="min-w-32 border-b border-border bg-muted px-4 py-3 text-right font-medium"
+                  className="min-w-32 bg-muted px-4 py-3 text-right font-medium"
                 >
                   <span className="inline-flex items-center justify-end gap-1">
                     <span
@@ -493,7 +493,7 @@ export default function StockPeers({ symbol }: { symbol: string }) {
                 <th
                   scope="rowgroup"
                   colSpan={symbols.length + 1}
-                  className="border-b border-border bg-muted/60 p-0 text-left"
+                  className="bg-muted/60 p-0 text-left"
                 >
                   <span className="sticky left-0 inline-block px-4 py-2 text-xs font-semibold">
                     {group.title}
@@ -504,14 +504,14 @@ export default function StockPeers({ symbol }: { symbol: string }) {
                 <tr key={row.label} className="transition-colors hover:bg-foreground/[0.06]">
                   <th
                     scope="row"
-                    className="sticky left-0 z-10 border-b border-r border-border bg-card px-4 py-3 text-left font-normal"
+                    className="sticky left-0 z-10 bg-card px-4 py-3 text-left font-normal"
                   >
                     {row.label}
                   </th>
                   {symbols.map((item) => {
                     const loaded = overviews[item];
                     return (
-                      <td key={item} className="figure border-b border-border px-4 py-3 text-right">
+                      <td key={item} className="figure px-4 py-3 text-right">
                         {!loaded || loaded.status === "loading" ? (
                           <PendingValue className="h-4" />
                         ) : loaded.overview ? (

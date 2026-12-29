@@ -80,7 +80,7 @@ export default function WorkspacesPage() {
   return (
     <DashboardLayout title={c("Workspaces", "工作区")}>
       <main className="flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[100rem] space-y-6 px-[16px] pb-10 pt-6 md:px-8 md:pt-8">
+        <div className="mx-auto max-w-[100rem] space-y-10 px-[16px] pb-16 pt-6 md:px-8 md:pt-8">
           <div className="flex items-center justify-between gap-4">
             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
               {c("Workspaces", "工作区")}

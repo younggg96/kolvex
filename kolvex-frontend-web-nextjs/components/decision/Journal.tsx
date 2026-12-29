@@ -51,14 +51,11 @@ export default function Journal() {
   const error = catalogue.error || (scope === "holdings" && held.error);
   const changesSkeleton = (
     <div role="status" aria-label={c("Loading updates", "正在加载动态")}>
-      <div className="border-b border-border px-1 py-3">
+      <div className="px-1 py-3">
         <Skeleton className="h-3.5 w-full rounded-md" />
       </div>
       {[0, 1, 2, 3].map((row) => (
-        <div
-          key={row}
-          className="flex items-center justify-between gap-4 border-b border-border px-1 py-4 last:border-0"
-        >
+        <div key={row} className="flex items-center justify-between gap-4 px-1 py-4">
           <div className="flex flex-col gap-2">
             <span className="flex items-center gap-2">
               <Skeleton className="h-6 w-6 rounded-full" />
@@ -99,8 +96,8 @@ export default function Journal() {
   return (
     <DashboardLayout title={c("Updates", "变化动态")}>
       <main className="flex-1 overflow-y-auto" aria-busy={loading}>
-        <div className="mx-auto  space-y-10 px-[16px] pb-10 pt-6 md:px-8 md:pt-8">
-          <section className="border-b border-border pb-7">
+        <div className="mx-auto space-y-12 px-[16px] pb-16 pt-6 md:px-8 md:pt-8">
+          <section className="pb-7">
             <h1 className="flex items-center gap-2 text-[1.75rem] font-semibold tracking-tight sm:text-[2rem]">
               {c("What changed in creator views", "博主观点有什么变化")}
               <InfoTip label={c("About this page", "说明")}>

@@ -22,10 +22,10 @@ export function regimeMeta(regime: MarketRegime | null | undefined, c: Copy) {
 }
 
 const TONE_CLASS = {
-  positive: "border-positive/30 bg-positive/10 text-positive",
-  warning: "border-warning/30 bg-warning/10 text-warning",
-  negative: "border-negative/30 bg-negative/10 text-negative",
-  muted: "border-foreground/15 bg-muted text-muted-foreground",
+  positive: "text-positive",
+  warning: "text-warning",
+  negative: "text-negative",
+  muted: "text-muted-foreground",
 };
 
 export function RegimeBadge({
@@ -40,7 +40,7 @@ export function RegimeBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold",
+        "inline-flex items-center gap-1.5 text-sm font-semibold",
         TONE_CLASS[tone],
         className,
       )}
@@ -80,7 +80,7 @@ export function StatusBadge({ status }: { status: ScannerStatus }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[0.6875rem] font-semibold",
+        "inline-flex items-center whitespace-nowrap text-xs font-semibold",
         TONE_CLASS[statusTone(status)],
       )}
     >

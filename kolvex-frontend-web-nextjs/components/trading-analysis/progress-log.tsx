@@ -141,7 +141,7 @@ function AgentStep({ group }: { group: AgentGroup }) {
             />
             <span className="min-w-0 break-words">{ev.message || ev.stage}</span>
             {ev.elapsed != null && (
-              <span className="ml-auto text-[0.6875rem] text-muted-foreground tabular-nums shrink-0">
+              <span className="ml-auto text-xs text-muted-foreground tabular-nums shrink-0">
                 {t("tradingAnalysis.durationSeconds", { seconds: String(ev.elapsed) })}
               </span>
             )}
@@ -152,7 +152,7 @@ function AgentStep({ group }: { group: AgentGroup }) {
   }
 
   return (
-    <div className="border-t border-border py-2 first:border-t-0 first:pt-0">
+    <div className="py-2 first:pt-0">
       <button
         type="button"
         onClick={toggleExpanded}
@@ -176,7 +176,7 @@ function AgentStep({ group }: { group: AgentGroup }) {
             : group.agentName}
         </span>
         {group.elapsed != null && (
-          <span className="ml-auto shrink-0 text-[0.6875rem] text-muted-foreground tabular-nums">
+          <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
             {t("tradingAnalysis.durationSeconds", { seconds: String(group.elapsed) })}
           </span>
         )}
@@ -213,7 +213,7 @@ function AgentStep({ group }: { group: AgentGroup }) {
 
           {group.latestDetail && (
             <div className="text-xs leading-6 text-muted-foreground">
-              <p className="mb-1 text-[0.6875rem] font-medium">
+              <p className="mb-1 text-xs font-medium">
                 {t(
                   group.latestDetailType === "report_preview"
                     ? "tradingAnalysis.activity.report"
@@ -260,7 +260,7 @@ export function ProgressLog({
           <span
             className={cn("h-1 w-1 rounded-full", isLive ? "bg-positive-fill" : "bg-warning")}
           />
-          <span className="text-[0.6875rem] text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             {t(isLive ? "tradingAnalysis.activity.live" : "tradingAnalysis.activity.syncing")}
           </span>
         </div>

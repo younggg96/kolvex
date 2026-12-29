@@ -76,6 +76,7 @@ export function Panel({
   description,
   className = "",
   headerClassName,
+  cardClassName,
   id,
   surface = "plain",
 }: {
@@ -85,6 +86,7 @@ export function Panel({
   description?: ReactNode;
   className?: string;
   headerClassName?: string;
+  cardClassName?: string;
   id?: string;
   surface?: "plain" | "card";
 }) {
@@ -97,10 +99,7 @@ export function Panel({
       <header
         className={cn(
           "flex flex-wrap items-end justify-between gap-x-4 gap-y-2",
-          title &&
-            (surface === "card"
-              ? "mb-3 min-h-14 items-center max-md:min-h-0"
-              : "border-b border-border pb-3"),
+          title && (surface === "card" ? "mb-3 min-h-14 items-center max-md:min-h-0" : "pb-3"),
           headerClassName,
         )}
       >
@@ -119,7 +118,11 @@ export function Panel({
         </div>
         {action}
       </header>
-      {surface === "card" ? <Card className="p-3 sm:p-4">{children}</Card> : children}
+      {surface === "card" ? (
+        <Card className={cn("p-3 sm:p-4", cardClassName)}>{children}</Card>
+      ) : (
+        children
+      )}
     </section>
   );
 }
@@ -158,7 +161,7 @@ export function TextLink({
 export function HeldMark() {
   const c = useCopy();
   return (
-    <span className="ml-1.5 inline-flex h-[1.125rem] items-center rounded-full border border-border px-1.5 align-middle text-[0.6875rem] font-medium text-muted-foreground">
+    <span className="ml-1.5 inline-flex h-[1.125rem] items-center rounded-full px-1.5 align-middle text-xs font-medium text-muted-foreground bg-foreground/[0.05]">
       {c("Held", "持有")}
     </span>
   );

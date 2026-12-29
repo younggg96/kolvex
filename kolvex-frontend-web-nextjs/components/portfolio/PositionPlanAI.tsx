@@ -114,7 +114,7 @@ export function PositionPlanAI({
   return (
     <section
       aria-labelledby="position-plan-ai"
-      className="space-y-4 rounded-lg border border-border p-4"
+      className="space-y-4 rounded-lg p-4 bg-foreground/[0.05]"
     >
       <h3 id="position-plan-ai" className="flex items-center gap-1.5 text-base font-semibold">
         <Sparkles className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
@@ -193,7 +193,7 @@ export function PositionPlanAI({
               <dt className="text-[0.8125rem] text-muted-foreground">
                 {t("portfolio.positionMgmt.ai.suggestedExposure")}
               </dt>
-              <dd className="figure mt-0.5 text-lg font-semibold">
+              <dd className="figure mt-0.5 text-2xl font-semibold">
                 {pct(result.target_exposure_pct)}
                 <span className="ml-2 text-xs font-normal text-muted-foreground">
                   {t("portfolio.positionMgmt.ai.currentExposure", {
@@ -206,7 +206,7 @@ export function PositionPlanAI({
               <dt className="text-[0.8125rem] text-muted-foreground">
                 {t("portfolio.positionMgmt.ai.suggestedCap")}
               </dt>
-              <dd className="figure mt-0.5 text-lg font-semibold">
+              <dd className="figure mt-0.5 text-2xl font-semibold">
                 {pct(result.max_position_pct)}
               </dd>
             </div>
@@ -214,7 +214,7 @@ export function PositionPlanAI({
 
           <p className="text-sm leading-6">{result.summary}</p>
 
-          <ul className="divide-y divide-border/60">
+          <ul>
             {result.targets.map((row) => (
               <li
                 key={row.symbol}

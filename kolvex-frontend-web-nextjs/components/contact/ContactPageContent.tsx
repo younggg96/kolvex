@@ -16,7 +16,7 @@ export default function ContactPageContent() {
     <BaseLayout>
       <div className="mx-auto w-full max-w-3xl px-4 py-12 md:px-8">
         <h1 className="mb-6 text-3xl font-bold tracking-tight">{title}</h1>
-        <div className="rounded-3xl border border-border bg-card p-6">
+        <div className="rounded-3xl bg-card p-6">
           <p className="mb-3 text-sm text-muted-foreground">{t("contact.support")}</p>
           <a
             href="mailto:support@kolvex.app"

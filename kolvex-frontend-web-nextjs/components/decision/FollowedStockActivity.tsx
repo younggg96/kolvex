@@ -107,7 +107,7 @@ function ActivityRow({ ticker, opinions, events }: StockActivity & { ticker: str
               const source = opinionVideoUrl(opinion);
               const previousSource = reversalFrom && opinionVideoUrl(reversalFrom);
               return (
-                <li key={opinion.id} className="border-t border-border py-3">
+                <li key={opinion.id} className="py-3">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                     <span className="font-medium">
                       {opinion.channel_title || opinion.channel_id}

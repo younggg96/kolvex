@@ -332,7 +332,7 @@ function CompareChart({
                 `Add instruments, up to ${SLOTS.length}`,
                 `添加对比标的，最多 ${SLOTS.length} 项`,
               )}
-              className="mt-2 flex shrink-0 gap-2 overflow-x-auto scrollbar-hide md:flex-wrap md:border-t md:border-border md:pt-3"
+              className="mt-2 flex shrink-0 gap-2 overflow-x-auto scrollbar-hide md:flex-wrap md:pt-3"
             >
               {addable.map((item) => {
                 const off = blocked(item);
@@ -355,7 +355,7 @@ function CompareChart({
                           : undefined
                     }
                     onClick={() => toggle(item.symbol)}
-                    className="inline-flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-border px-3 text-[0.8125rem] font-medium text-muted-foreground transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:underline focus-visible:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+                    className="inline-flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 text-[0.8125rem] font-medium text-muted-foreground transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:underline focus-visible:underline-offset-4 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none bg-foreground/[0.05]"
                   >
                     <Plus className="h-3.5 w-3.5" aria-hidden />
                     {c(item.en, item.zh)}

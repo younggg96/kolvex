@@ -118,7 +118,7 @@ function Claim({
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="min-w-0 border-t border-border pt-4">
+    <section className="min-w-0 pt-4">
       <h3 className="mb-2 text-sm font-semibold">{title}</h3>
       <ul className="space-y-3">{children}</ul>
     </section>
@@ -366,7 +366,7 @@ export default function CreatorDistillationCard({ channelId }: { channelId: stri
   return (
     <section className="min-w-0" aria-label={c("Creator profile", "博主画像")}>
       {heading}
-      <Card className="min-w-0 space-y-4 p-4 sm:p-5">
+      <Card className="min-w-0 space-y-4 p-5 sm:p-7">
         {!view && resource.error ? (
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <span className="text-muted-foreground">
@@ -415,7 +415,7 @@ export default function CreatorDistillationCard({ channelId }: { channelId: stri
             {adminControls}
             {view.profile && <ProfileBody data={view.profile} />}
             {view.profile && (
-              <p className="border-t border-border pt-3 text-xs text-muted-foreground tabular-nums">
+              <p className="pt-3 text-xs text-muted-foreground tabular-nums">
                 {view.profile.sampled_count < view.profile.opinion_count
                   ? c(
                       `Based on ${view.profile.sampled_count} of ${view.profile.opinion_count} opinions`,

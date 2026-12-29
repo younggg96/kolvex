@@ -66,7 +66,7 @@ export function AgentLaunchCard({
   const names = launch.request.agents.map((agent) => chatAgentName(agent, c)).join(c(", ", "、"));
 
   return (
-    <div className="pointer-events-auto mb-2 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card px-3 py-2">
+    <div className="pointer-events-auto mb-2 flex flex-wrap items-center gap-2 rounded-2xl bg-card px-3 py-2">
       <LayoutGrid className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <p role="status" className="min-w-0 flex-1 basis-32 text-sm text-foreground">
         {launch.status === "ask" &&

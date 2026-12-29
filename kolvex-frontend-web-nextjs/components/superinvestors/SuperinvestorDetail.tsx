@@ -47,7 +47,7 @@ export default function SuperinvestorDetail({ manager }: { manager: string }) {
       }
     >
       <div className="min-h-0 flex-1 overflow-y-auto bg-background dark:bg-transparent">
-        <div className="mx-auto max-w-[100rem] px-[16px] pb-10 pt-4 md:px-8 md:py-8">
+        <div className="mx-auto max-w-[100rem] px-[16px] pb-16 pt-4 md:px-8 md:py-8">
           {unknown ? (
             <Card className="px-5 py-2">
               <ListEmptyState
@@ -88,7 +88,7 @@ export default function SuperinvestorDetail({ manager }: { manager: string }) {
                   </p>
                 </div>
               </header>
-              <Card className="mb-6 p-4 sm:p-6">
+              <Card className="mb-6 p-5 sm:p-8">
                 <PortfolioReturnChart manager={manager} />
               </Card>
               <InstitutionHoldings manager={manager} />

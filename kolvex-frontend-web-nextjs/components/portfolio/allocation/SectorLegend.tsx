@@ -30,15 +30,13 @@ export function SectorLegend({
           >
             <div className="flex items-center justify-between mb-0.5">
               <span
-                className={`text-[0.625rem] truncate max-w-[3.75rem] ${
+                className={`text-xs truncate max-w-[3.75rem] ${
                   isHovered || isExpanded ? "text-foreground font-medium" : "text-muted-foreground"
                 }`}
               >
                 {sector.name}
               </span>
-              <span className="text-[0.625rem] text-muted-foreground">
-                {allocation.toFixed(0)}%
-              </span>
+              <span className="text-xs text-muted-foreground">{allocation.toFixed(0)}%</span>
             </div>
             <div className="h-2 w-full bg-muted/30 rounded-sm overflow-hidden">
               <div
@@ -55,7 +53,7 @@ export function SectorLegend({
         );
       })}
       {sectorData.length > 8 && (
-        <span className="text-[0.625rem] text-muted-foreground text-center">
+        <span className="text-xs text-muted-foreground text-center">
           +{sectorData.length - 8} more
         </span>
       )}

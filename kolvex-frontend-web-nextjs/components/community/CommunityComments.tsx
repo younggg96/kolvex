@@ -309,7 +309,7 @@ export function CommunityComments({ ownerId }: { ownerId: string }) {
           {c("Loading comments…", "正在加载留言…")}
         </p>
       ) : (
-        <ListCard className="space-y-6">
+        <ListCard className="space-y-10">
           {page.allow_comments ? (
             <Composer
               onSubmit={(text) => post(text)}
@@ -341,7 +341,7 @@ export function CommunityComments({ ownerId }: { ownerId: string }) {
                     onDelete={setPendingDelete}
                   />
                   {(comment.replies.length > 0 || replyTo === comment.id) && (
-                    <ul className="ml-12 space-y-4 border-l border-border pl-4">
+                    <ul className="ml-12 space-y-4 pl-4">
                       {comment.replies.map((replyItem) => (
                         <li key={replyItem.id}>
                           <CommentItem comment={replyItem} reply onDelete={setPendingDelete} />

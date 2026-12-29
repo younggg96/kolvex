@@ -66,7 +66,7 @@ function ReadingShell({ children }: { children: React.ReactNode }) {
       <ReadingHeader />
       <main
         id="public-content"
-        className="mx-auto w-full max-w-[70rem] px-[16px] pb-10 pt-6 md:px-8 md:pt-8"
+        className="mx-auto w-full max-w-[70rem] px-[16px] pb-16 pt-6 md:px-8 md:pt-8"
       >
         {children}
       </main>
@@ -74,7 +74,7 @@ function ReadingShell({ children }: { children: React.ReactNode }) {
       <Suspense fallback={null}>
         <ReadingMotion />
       </Suspense>
-      <footer className="mx-auto max-w-[70rem] space-y-4 border-t border-border px-[16px] py-8 text-xs text-muted-foreground md:px-8">
+      <footer className="mx-auto max-w-[70rem] space-y-10 px-[16px] py-8 text-xs text-muted-foreground md:px-8">
         <p>
           {c(
             "Research and opinions retain their original dates and sources. Read them in the context of the market at the time.",

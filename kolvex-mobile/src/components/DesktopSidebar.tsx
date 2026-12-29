@@ -66,7 +66,7 @@ const MARKET_RISK: Item = {
 };
 const CTA: Item = {
   href: "/cta",
-  label: "CTA 资金流",
+  label: "CTA 趋势仓位模型",
   icon: {
     ios: "chart.line.uptrend.xyaxis",
     android: "show_chart",

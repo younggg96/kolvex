@@ -15,7 +15,7 @@ export function FollowUpQuestions({ questions, onSelect, disabled }: FollowUpQue
   if (!questions.length) return null;
 
   return (
-    <nav aria-label={t("chat.followUps.label")} className="border-t border-border/60 pt-2">
+    <nav aria-label={t("chat.followUps.label")} className="pt-2">
       <ul className="flex flex-col">
         {questions.map((question) => (
           <li key={question}>

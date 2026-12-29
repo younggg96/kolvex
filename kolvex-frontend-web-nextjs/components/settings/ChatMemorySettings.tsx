@@ -123,7 +123,7 @@ export function ChatMemorySettings({ className }: { className?: string }) {
                 {memory.tickers.map((ticker) => (
                   <span
                     key={ticker}
-                    className="rounded-md border border-border bg-muted px-2 py-0.5 font-mono text-[0.8125rem] text-foreground"
+                    className="rounded-md bg-muted px-2 py-0.5 font-mono text-[0.8125rem] text-foreground"
                   >
                     {ticker}
                   </span>

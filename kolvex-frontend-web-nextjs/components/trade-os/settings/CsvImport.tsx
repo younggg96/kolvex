@@ -49,8 +49,8 @@ export function CsvImport({ accountId, accountName, onImportCompleted }: CsvImpo
   };
 
   return (
-    <Card className="p-5 sm:p-6 space-y-4">
-      <div className="flex items-center justify-between pb-3 border-b border-border/50">
+    <Card className="p-6 sm:p-8 space-y-4">
+      <div className="flex items-center justify-between pb-3">
         <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
           <UploadCloud className="h-4 w-4 text-primary" />
           {c("Import Robinhood Activity CSV", "导入 Robinhood 交易流水 CSV")}
@@ -128,7 +128,7 @@ export function CsvImport({ accountId, accountName, onImportCompleted }: CsvImpo
 
             {/* Error banner */}
             {error && (
-              <div className="rounded-2xl border border-destructive/20 bg-destructive/10 p-3.5 text-xs text-destructive flex items-center gap-2">
+              <div className="rounded-2xl bg-destructive/10 p-3.5 text-xs text-destructive flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 <span>{error}</span>
               </div>
@@ -136,38 +136,38 @@ export function CsvImport({ accountId, accountName, onImportCompleted }: CsvImpo
 
             {/* Success summary card */}
             {result && (
-              <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-xs text-foreground space-y-3">
+              <div className="rounded-2xl bg-emerald-500/10 p-4 text-xs text-foreground space-y-3">
                 <div className="flex items-center gap-2 text-positive font-semibold">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
                   <span>{c("Import Completed Successfully", "导入成功完成")}</span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
-                  <div className="rounded-xl bg-background/80 p-2.5 border border-foreground/5">
-                    <p className="text-[0.6875rem] text-muted-foreground">
+                  <div className="rounded-xl bg-background/80 p-2.5">
+                    <p className="text-xs text-muted-foreground">
                       {c("Imported Fills", "已入库成交")}
                     </p>
                     <p className="figure text-sm font-semibold text-positive mt-0.5">
                       {result.imported_executions_count}
                     </p>
                   </div>
-                  <div className="rounded-xl bg-background/80 p-2.5 border border-foreground/5">
-                    <p className="text-[0.6875rem] text-muted-foreground">
+                  <div className="rounded-xl bg-background/80 p-2.5">
+                    <p className="text-xs text-muted-foreground">
                       {c("Duplicates Skipped", "跳过重复")}
                     </p>
                     <p className="figure text-sm font-semibold text-muted-foreground mt-0.5">
                       {result.duplicate_executions_count}
                     </p>
                   </div>
-                  <div className="rounded-xl bg-background/80 p-2.5 border border-foreground/5">
-                    <p className="text-[0.6875rem] text-muted-foreground">
+                  <div className="rounded-xl bg-background/80 p-2.5">
+                    <p className="text-xs text-muted-foreground">
                       {c("Cash Movements", "资金流水")}
                     </p>
                     <p className="figure text-sm font-semibold text-foreground mt-0.5">
                       {result.cash_flows_count}
                     </p>
                   </div>
-                  <div className="rounded-xl bg-background/80 p-2.5 border border-foreground/5">
-                    <p className="text-[0.6875rem] text-muted-foreground">
+                  <div className="rounded-xl bg-background/80 p-2.5">
+                    <p className="text-xs text-muted-foreground">
                       {c("Trade Groups Formed", "生成交易组")}
                     </p>
                     <p className="figure text-sm font-semibold text-foreground mt-0.5">
@@ -176,7 +176,7 @@ export function CsvImport({ accountId, accountName, onImportCompleted }: CsvImpo
                   </div>
                 </div>
                 {result.issues_count > 0 && (
-                  <p className="text-amber-600 dark:text-amber-400 text-[0.6875rem] pt-1">
+                  <p className="text-amber-600 dark:text-amber-400 text-xs pt-1">
                     ⚠️ {result.issues_count}{" "}
                     {c("reconciliation issues flagged below.", "条对账异常已记录在下方。")}
                   </p>

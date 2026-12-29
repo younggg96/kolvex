@@ -539,7 +539,7 @@ function ResearchLauncher({
         )}
       </div>
 
-      <div className="rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-2 focus-within:border-foreground/25">
+      <div className="rounded-2xl bg-foreground/[0.04] p-2">
         <Textarea
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
@@ -551,7 +551,7 @@ function ResearchLauncher({
           aria-label={c("Research question", "研究问题")}
         />
         <div className="mt-1.5 flex items-center justify-between gap-3">
-          <span className="hidden text-[0.6875rem] text-muted-foreground sm:block">
+          <span className="hidden text-xs text-muted-foreground sm:block">
             {c("⌘Enter to start", "⌘Enter 开始")}
           </span>
           {error ? (

@@ -31,13 +31,13 @@ export default function TradeOsLayout({ children }: { children: React.ReactNode 
   return (
     <DashboardLayout title={c("Trade OS", "交易系统")}>
       <main className="flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[100rem] space-y-5 px-[16px] pb-14 pt-4 md:px-8 md:pt-6">
+        <div className="mx-auto w-full max-w-[100rem] space-y-10 px-[16px] pb-20 pt-4 md:px-8 md:pt-6">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
                 Trade OS
               </h1>
-              <span className="inline-flex items-center rounded-full border border-warning/30 bg-warning/10 px-2 py-0.5 text-xs font-semibold tracking-wide text-warning">
+              <span className="inline-flex items-center text-xs font-medium text-muted-foreground">
                 Beta
               </span>
               <InfoTip label={c("How Trade OS works", "Trade OS 怎么用")}>
@@ -54,7 +54,7 @@ export default function TradeOsLayout({ children }: { children: React.ReactNode 
               aria-label={c("Accounts & import", "账户与导入")}
               title={c("Accounts & import", "账户与导入")}
               className={cn(
-                "flex h-9 w-9 items-center justify-center rounded-full border border-foreground/10 text-muted-foreground hover:text-foreground",
+                "flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:text-foreground bg-foreground/[0.05]",
                 onSettings && "border-foreground/30 text-foreground",
               )}
             >

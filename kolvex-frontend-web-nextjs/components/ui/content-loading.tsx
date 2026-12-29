@@ -81,7 +81,7 @@ export function ListRowsSkeleton({
 }) {
   return (
     <ContentLoading label={label} className={cn("min-h-0", className)}>
-      <div className="divide-y divide-border">
+      <div>
         {Array.from({ length: rows }, (_, i) => (
           <div key={i} className="flex items-center gap-3 px-4 py-3">
             <div className="flex min-w-0 flex-1 flex-col gap-2">

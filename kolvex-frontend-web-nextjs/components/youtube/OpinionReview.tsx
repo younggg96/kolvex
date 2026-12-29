@@ -138,7 +138,7 @@ function Histogram({
             >
               <span
                 className={cn(
-                  "text-[0.6875rem] tabular-nums",
+                  "text-xs tabular-nums",
                   active ? "font-semibold text-foreground" : "text-muted-foreground",
                 )}
               >
@@ -165,7 +165,7 @@ function Histogram({
           style={{ left: `${zero}%` }}
         />
       </div>
-      <div className="mt-1 flex justify-between gap-2 text-[0.6875rem]">
+      <div className="mt-1 flex justify-between gap-2 text-xs">
         <span className="font-medium text-negative">← {t("youtubeOpinions.review.axisWorse")}</span>
         <span className="text-muted-foreground">{t("youtubeOpinions.review.axisSame")}</span>
         <span className="text-right font-medium text-positive">
@@ -215,10 +215,10 @@ function BinOpinions({
       <div className="flex items-start justify-between gap-3">
         <h3 className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm font-semibold tabular-nums">
           <SentimentBadge sentiment={sentiment} t={t} />
-          <span className="rounded bg-muted px-1.5 py-px text-[0.6875rem] font-medium">
+          <span className="rounded bg-muted px-1.5 py-px text-xs font-medium">
             {horizonLabel(horizon, t)}
           </span>
-          <span className="rounded bg-muted px-1.5 py-px text-[0.6875rem] font-medium">
+          <span className="rounded bg-muted px-1.5 py-px text-xs font-medium">
             {t("youtubeOpinions.review.binRangeBadge", { range: binLabel(bin, t) })}
           </span>
           <span className="ml-1">
@@ -247,7 +247,7 @@ function BinOpinions({
         <p className="mt-3 text-sm text-muted-foreground">{t("youtubeOpinions.review.binEmpty")}</p>
       ) : (
         <>
-          <ul className="mt-2 divide-y divide-border">
+          <ul className="mt-2">
             {data.opinions.slice(0, shown).map((item) => (
               <li key={item.id} className="min-w-0 py-3">
                 <div className="flex min-w-0 items-center gap-2 text-sm">
@@ -511,7 +511,7 @@ function MarketContext({ review, t }: { review: Review; t: T }) {
             strokeWidth={1.5}
           />
         </svg>
-        <div className="mt-1 flex justify-between text-[0.6875rem] text-muted-foreground tabular-nums">
+        <div className="mt-1 flex justify-between text-xs text-muted-foreground tabular-nums">
           <span>{day(first)}</span>
           <span>{day(last)}</span>
         </div>
@@ -550,10 +550,7 @@ function SegmentTable({
         </thead>
         <tbody>
           {segments.map((segment) => (
-            <tr
-              key={`${segment.low}-${segment.high}-${segment.unknown}`}
-              className="border-t border-border"
-            >
+            <tr key={`${segment.low}-${segment.high}-${segment.unknown}`}>
               <td className="py-2">{segmentLabel(segment, dimension, t)}</td>
               <td className="py-2 text-right tabular-nums">{segment.n}</td>
               {segment.enough && segment.mean_excess_pct !== undefined ? (
@@ -711,7 +708,7 @@ export default function OpinionReview() {
   return (
     <DashboardLayout title={t("youtubeOpinions.title")}>
       <div ref={scroller} className="relative min-h-0 min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full min-w-0 max-w-[100rem] px-[16px] pb-10 pt-[12px] md:px-8 md:pt-7">
+        <div className="mx-auto w-full min-w-0 max-w-[100rem] px-[16px] pb-16 pt-[12px] md:px-8 md:pt-7">
           <header className="mb-6 flex min-h-14 flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-1">
               <h2 className="text-xl font-semibold leading-tight tracking-[-0.02em] md:text-[1.75rem]">
@@ -844,7 +841,7 @@ export default function OpinionReview() {
                 </section>
               )}
 
-              <footer className="mt-10 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-4 text-xs leading-5 text-muted-foreground">
+              <footer className="mt-10 flex flex-wrap items-center gap-x-3 gap-y-1 pt-4 text-xs leading-5 text-muted-foreground">
                 <span className="flex items-center gap-1 tabular-nums">
                   {t("youtubeOpinions.review.coverageShort", {
                     kept: String(review.counts.after_dedupe),

@@ -277,7 +277,7 @@ function TopicViewsList({ topicKey, window, t }: { topicKey: string; window: Top
     );
   }
   return (
-    <ul className="mt-3 divide-y divide-border border-t border-border">
+    <ul className="mt-3">
       {views.map((view) => (
         <li key={view.id} className="flex gap-3 py-3">
           <CreatorAvatar
@@ -354,7 +354,7 @@ function TopicRow({
   const label = topicLabel(topic.label, locale);
   const panelId = `topic-views-${topic.topic_key}`;
   return (
-    <li className="border-b border-border px-4 py-4 last:border-b-0 md:px-5">
+    <li className="px-4 py-4 md:px-5">
       <div className="flex items-start gap-3">
         <span className="w-5 shrink-0 pt-0.5 text-sm tabular-nums text-muted-foreground">
           {rank}
@@ -450,7 +450,7 @@ export default function TopicTrending() {
   return (
     <DashboardLayout title={t("youtubeOpinions.title")}>
       <div className="relative min-h-0 min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full min-w-0 max-w-[100rem] px-[16px] pb-10 pt-[12px] md:px-8 md:pt-7">
+        <div className="mx-auto w-full min-w-0 max-w-[100rem] px-[16px] pb-16 pt-[12px] md:px-8 md:pt-7">
           <header className="mb-6 flex min-h-14 flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-1">
               <h2 className="text-xl font-semibold leading-tight tracking-[-0.02em] md:text-[1.75rem]">

@@ -61,7 +61,7 @@ export function CtaView({
   return (
     <View style={{ gap: phone(20) }}>
       <Copy size={13} muted>
-        模型估算，非实际订单 · 日变动单位为百分点
+        模型估算，非真实资金流，对后续涨跌无显著预测力 · 日变动单位为百分点
       </Copy>
       <View style={{ flexDirection: "row", gap: phone(8) }}>
         {CTA_SYMBOLS.map((id) => (
@@ -88,7 +88,7 @@ export function CtaView({
           </View>
         </Glass>
       ) : (
-        <LoadingStatus label="正在加载 CTA 资金流">
+        <LoadingStatus label="正在加载 CTA 趋势仓位模型">
           <Skeleton height={320} />
         </LoadingStatus>
       )}
@@ -112,7 +112,11 @@ function IndexCard({
   const flowColor = useFlowColor();
   const direction = row ? flowDirection(row.change) : "flat";
   const flow =
-    direction === "buy" ? "净买入" : direction === "sell" ? "净卖出" : "持平";
+    direction === "buy"
+      ? "模型加仓"
+      : direction === "sell"
+        ? "模型减仓"
+        : "持平";
   return (
     <Pressable
       accessibilityRole="button"
@@ -255,7 +259,7 @@ function Details({ data: d, name }: { data: CtaSnapshot; name: string }) {
           />
         ))}
         <Copy size={12} muted lineHeight={18}>
-          触发点只表示单个周期的趋势转向。净买卖还取决于其他周期和波动率。
+          触发点只表示单个周期的趋势转向。总仓位变化还取决于其他周期和波动率。
         </Copy>
       </Card>
 
@@ -283,7 +287,7 @@ function Details({ data: d, name }: { data: CtaSnapshot; name: string }) {
           />
         ))}
         <Copy size={12} muted lineHeight={18}>
-          假设每日等比例涨跌，正值为净买入，负值为净卖出。
+          假设每日等比例涨跌。正值为加仓（含空头回补），负值为减仓（含新增空头）。
         </Copy>
       </Card>
 
@@ -349,6 +353,11 @@ function Limitations() {
           <Copy size={13} muted lineHeight={20}>
             {
               "按次日开盘调仓，最后按收盘估值。未计交易成本、分红、融资及期货换月。回测无法验证真实 CTA 交易。"
+            }
+          </Copy>
+          <Copy size={13} muted lineHeight={20}>
+            {
+              "模型只用指数价格，不含基金持仓或成交数据。截至 2026-12-28 的十年检验中，仓位和日变动对之后 1、5、21 个交易日的涨跌均无统计显著的预测力。"
             }
           </Copy>
         </>

@@ -115,7 +115,10 @@ and allow descriptions to wrap.
 
 AppShell owns the viewport, desktop sidebar and mobile navigation. The desktop
 sidebar starts as a 56px icon-only rail (40px buttons, 18px icons, label in a
-tooltip and `sr-only`); the header toggle expands it to the labelled sidebar. DashboardLayout
+tooltip and `sr-only`); the header toggle expands it to the labelled sidebar. Expanded, its five
+groups fold (`NAV_GROUPS`): the current page's group opens on arrival, other groups stay closed until
+opened, and the choice is kept in `localStorage` (`kolvex:sidebar-groups`). The icon rail always shows
+every route. Spacing separates sidebar areas; it has no divider lines or edge border. DashboardLayout
 has no top header or duplicate page title. Its only optional row is the
 breadcrumb. Page actions belong in the page content, beside the heading or list
 they act on: report actions sit on the ticker row, the AI Research management
@@ -1144,8 +1147,11 @@ next meeting's cut/no-change/hike in three tiles and 25 bp / 50+ bp subtotals,
 then an expected rate path line chart (single `--compare-1` series, dashed
 current-rate reference, hover tooltip with the most likely range) and a meeting ×
 target-range table whose cells are shaded with `--compare-1` by probability. The
-table is the chart's accessible data view and scrolls inside the card on phones. Values
-use tabular figures.
+table is the chart's accessible data view. Below `md` the table becomes
+`FedMeetingOddsList`: one row per meeting with its most likely range and probability;
+tapping a row lists every range with a non-zero probability as a `--compare-1` bar with
+its value. One row is open at a time, starting with the next meeting. Values use tabular
+figures.
 Cold reads use ContentLoading, failed reads expose Retry, and retained stale
 snapshots carry a visible stale label. No external iframe or history of past
 probabilities is shown. Each panel loads only while its tab is open.
@@ -1444,7 +1450,17 @@ creator rail at 18px. Instrument names and controls use 14px, primary index valu
 24px, stock tickers and prices 16px, and metadata 12px. Numeric columns retain
 tabular figures.
 
-Market cards are 240px tall with 64px charts. Five equal columns fill the wide
+Overview cards lead with one number. Index cards show the name, a 28px value, the
+signed percent change and a 64px chart; the point change, symbol and date are left to the detail page
+(the date returns while scrubbing and on daily series). When the line is the tracking ETF's
+extended-hours trade, one muted label names the ETF, session and move. Fear & Greed, Market risk and
+KOL sentiment show a 60px number and its reading in words, on a neutral scale without red/green bands;
+Market risk shows its date only when the score is not fresh. These surfaces use `quietCardClass` and
+`quietTrackClass` from `components/ui/card.tsx`: a soft fill, no rim or shadow (the rim returns in
+high-contrast mode). Sections sit 48px apart and rail cards use 24px padding. This paragraph takes
+precedence over older card sizes, borders and band colours described elsewhere for the overview.
+
+Five equal columns fill the wide
 desktop overview; smaller screens retain a single horizontally scrollable row
 with 240px cards so the stock list stays close to the overview. The lower grid
 uses a flexible stock list and a 320px secondary rail with matching header height.

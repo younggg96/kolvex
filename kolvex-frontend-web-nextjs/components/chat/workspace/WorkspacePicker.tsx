@@ -153,7 +153,7 @@ export function WorkspacePicker({
                 </p>
               )
             )}
-            <div className="flex items-center justify-between gap-2 border-t border-border px-1 pt-2">
+            <div className="flex items-center justify-between gap-2 px-1 pt-2">
               <Button variant="ghost" size="xs" className="gap-2" onClick={startCreating}>
                 <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
                 {c("New workspace", "新建工作区")}

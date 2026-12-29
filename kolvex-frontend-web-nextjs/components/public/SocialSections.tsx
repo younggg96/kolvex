@@ -110,7 +110,7 @@ export function RedditTable({ ranking, limit, label }: { ranking: RedditRanking;
         </thead>
         <tbody>
           {ranking.results.slice(0, limit).map((row) => (
-            <tr key={row.ticker} className="border-t border-border/60">
+            <tr key={row.ticker}>
               <td className="px-2 py-2 tabular-nums text-muted-foreground">{row.rank}</td>
               <td className="min-w-0 px-2 py-2">
                 <span className="font-semibold">{row.ticker}</span>{" "}
@@ -138,7 +138,7 @@ export function XhsTeaser({ day }: { day: XhsDay }) {
   const dominant = dominantStance(counts);
   const negative = total ? Math.round((negativeCount(counts) / total) * 100) : 0;
   return (
-    <Card className="space-y-3 p-4 md:p-5">
+    <Card className="space-y-3 p-5 md:p-7">
       <p className="text-sm text-muted-foreground tabular-nums">{day.date_pt}</p>
       <p className={cn("text-xl font-semibold", dominant && STANCE_TEXT[dominant])}>
         {dominant ? `多数帖子：${stanceLabel(dominant, "zh")}` : "没有单一倾向"}

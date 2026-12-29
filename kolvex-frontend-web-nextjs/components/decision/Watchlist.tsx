@@ -168,7 +168,7 @@ export default function Watchlist() {
   return (
     <DashboardLayout title={c("Watchlist", "自选股")}>
       <main className="flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[100rem] space-y-6 px-[16px] pb-10 pt-6 md:px-8 md:pt-8">
+        <div className="mx-auto max-w-[100rem] space-y-10 px-[16px] pb-16 pt-6 md:px-8 md:pt-8">
           {ready && userId && !error && (
             <FollowedStockActivity key={userId} watchlist={watchlist} />
           )}
@@ -383,7 +383,7 @@ export default function Watchlist() {
                                                 className="text-xs font-semibold"
                                               />
                                               <span
-                                                className="whitespace-nowrap rounded bg-muted px-1 py-0.5 text-[10px] font-medium text-muted-foreground"
+                                                className="whitespace-nowrap rounded bg-muted px-1 py-0.5 text-xs font-medium text-muted-foreground"
                                                 title={c(
                                                   `Regular close: ${money(q.price)} (${signedPercent(q.changePercent)})`,
                                                   `收盘价: ${money(q.price)} (${signedPercent(q.changePercent)})`,
@@ -494,7 +494,7 @@ function WatchlistCardSkeleton() {
         </div>
       </div>
       <div className="mt-3">
-        <div aria-hidden="true" className="border-b border-border px-2 py-3">
+        <div aria-hidden="true" className="px-2 py-3">
           <Skeleton className="h-4 w-1/3 rounded-md" />
         </div>
         {/* The loaded list opens with a sector heading (自选 groups by sector). */}
@@ -519,7 +519,7 @@ export function WatchlistPageSkeleton({ noTransition = false }: { noTransition?:
     <DashboardLayout title={c("Watchlist", "自选股")} noTransition={noTransition}>
       <main className="flex-1 overflow-y-auto">
         {/* Same frame as the loaded page, which opens directly on the saved-stocks card. */}
-        <div className="mx-auto max-w-[100rem] space-y-6 px-[16px] pb-10 pt-6 md:px-8 md:pt-8">
+        <div className="mx-auto max-w-[100rem] space-y-10 px-[16px] pb-16 pt-6 md:px-8 md:pt-8">
           <WatchlistCardSkeleton />
         </div>
       </main>

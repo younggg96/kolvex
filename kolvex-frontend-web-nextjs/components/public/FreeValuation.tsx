@@ -146,7 +146,7 @@ export function FreeValuation() {
 
   return (
     <div className="grid max-w-5xl items-start gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-      <div className="space-y-6">
+      <div className="space-y-10">
         <div className="space-y-3">
           <StockPicker onPick={pick} />
           <div className="flex flex-wrap gap-2">
@@ -268,7 +268,7 @@ export function FreeValuation() {
         )}
       </div>
 
-      <Card className="min-w-0 p-4 sm:p-6">
+      <Card className="min-w-0 p-5 sm:p-8">
         <div className="flex items-center gap-1.5">
           <h2 className="text-[1.0625rem] font-semibold">
             {peg
@@ -311,7 +311,7 @@ export function FreeValuation() {
         {!hint && !loading && (
           <table className="mt-4 w-full text-sm">
             <thead>
-              <tr className="border-b border-border text-xs text-muted-foreground">
+              <tr className="text-xs text-muted-foreground">
                 <th scope="col" className="px-2 pb-2 text-left font-medium">
                   {peg ? "PEG" : c("P/E", "市盈率")}
                 </th>
@@ -325,7 +325,7 @@ export function FreeValuation() {
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody>
               {steps.map((step) => (
                 <tr
                   key={step.current ? "current" : step.multiple}

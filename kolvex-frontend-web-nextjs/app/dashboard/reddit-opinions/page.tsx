@@ -326,7 +326,7 @@ export default function RedditOpinionsPage() {
               {Boolean(error) && (
                 <div
                   role="alert"
-                  className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3 text-sm"
+                  className="mt-3 flex flex-wrap items-center justify-between gap-3 pt-3 text-sm"
                 >
                   <p>{t(data ? "redditOpinions.staleError" : "redditOpinions.error")}</p>
                   <Button variant="outline" size="sm" onClick={refresh} disabled={busy}>
@@ -340,7 +340,7 @@ export default function RedditOpinionsPage() {
                   (mentions over change, rank over upvotes), so its two sort
                   labels stack the same way; -mr-2 / -ml-2 cancel the buttons' own
                   px-2 so label text meets the column edge like the values. */}
-              <div className="mt-3 hidden items-center gap-3 border-b border-border pb-1 pr-2 text-xs text-muted-foreground lg:flex">
+              <div className="mt-3 hidden items-center gap-3 pb-1 pr-2 text-xs text-muted-foreground lg:flex">
                 <div className={cn(ROW_GRID, "px-2")}>
                   <span className="pl-8">{t("redditOpinions.stock")}</span>
                   <span className="-mr-2 flex flex-col items-end">

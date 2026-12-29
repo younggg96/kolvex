@@ -153,7 +153,7 @@ export default function SuperinvestorsDirectory() {
   return (
     <section
       aria-labelledby="superinvestors-list-title"
-      className="mt-10 min-w-0 space-y-6 border-t border-border pt-8 md:mt-12 md:space-y-8 md:pt-10"
+      className="mt-10 min-w-0 space-y-6 pt-8 md:mt-12 md:space-y-8 md:pt-10"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Landmark aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
@@ -167,7 +167,7 @@ export default function SuperinvestorsDirectory() {
         )}
       </div>
       {loading && !data ? (
-        <div className="space-y-6">
+        <div className="space-y-10">
           <ContentLoading
             className="min-h-0"
             label={c("Loading the latest 13F filings…", "正在加载最新 13F 申报…")}
@@ -191,7 +191,7 @@ export default function SuperinvestorsDirectory() {
         <>
           {lead && <LeadCard entry={lead} />}
 
-          <div className="space-y-6">
+          <div className="space-y-10">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div className="min-w-0">
                 {loaded.length > 0 && (
@@ -248,7 +248,7 @@ export default function SuperinvestorsDirectory() {
             {groups.map((group) => (
               <div key={group.key} className="space-y-3">
                 {group.label && (
-                  <h3 className="flex items-baseline justify-between gap-3 border-b border-border pb-2 text-sm font-medium text-muted-foreground">
+                  <h3 className="flex items-baseline justify-between gap-3 pb-2 text-sm font-medium text-muted-foreground">
                     <span>{group.label}</span>
                     <span className="figure text-xs font-normal">
                       {c(`${group.items.length} filed`, `${group.items.length} 份申报`)}
@@ -294,7 +294,7 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
   return (
     <div className="min-w-0">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="figure mt-1 text-lg font-semibold">{children}</dd>
+      <dd className="figure mt-1 text-2xl font-semibold">{children}</dd>
     </div>
   );
 }
@@ -309,7 +309,7 @@ function LeadCard({ entry }: { entry: Loaded }) {
   const changes = changeTotal(summary);
   return (
     <section aria-labelledby="superinvestor-lead-title">
-      <Card className="grid gap-6 p-5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-8 md:p-6">
+      <Card className="grid gap-6 p-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-8 md:p-8">
         <div className="flex min-w-0 flex-col gap-6">
           <div className="flex min-w-0 items-start gap-3">
             <InvestorAvatar id={entry.manager.id} name={entry.manager.name} size="lg" />
@@ -367,13 +367,13 @@ function LeadCard({ entry }: { entry: Loaded }) {
             </div>
           )}
 
-          <div className="mt-auto space-y-1.5 border-t border-border pt-4">
+          <div className="mt-auto space-y-1.5 pt-4">
             <p className="text-xs text-muted-foreground">{c("Vs prior quarter", "较上季")}</p>
             <ChangeBreakdown changes={summary.changes} className="text-sm" />
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-col md:border-l md:border-border md:pl-8">
+        <div className="flex min-w-0 flex-col md:pl-8">
           <h3 className="text-xs font-medium text-muted-foreground">
             {c(`Top ${summary.top.length} holdings`, `前 ${summary.top.length} 大持仓`)}
           </h3>
@@ -382,7 +382,7 @@ function LeadCard({ entry }: { entry: Loaded }) {
               <li
                 key={`${row.cusip}-${row.class}-${row.put_call}`}
                 className={cn(
-                  "grid min-h-12 grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-border py-2 text-sm last:border-0",
+                  "grid min-h-12 grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 py-2 text-sm",
                   listRevealClass,
                 )}
               >
@@ -431,7 +431,7 @@ function InvestorCard({ entry }: { entry: Loaded }) {
   return (
     <Link
       href={superinvestorHref(entry.manager.id)}
-      className="glass-card group flex h-full min-w-0 flex-col gap-4 rounded-3xl border border-foreground/10 bg-card-glass p-4 transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none active:bg-foreground/[0.07] sm:p-5"
+      className="glass-card group flex h-full min-w-0 flex-col gap-4 rounded-3xl border border-foreground/10 bg-card-glass p-5 transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none active:bg-foreground/[0.07] sm:p-7"
     >
       <div className="flex min-w-0 items-start gap-3">
         <InvestorAvatar id={entry.manager.id} name={entry.manager.name} />
@@ -454,7 +454,9 @@ function InvestorCard({ entry }: { entry: Loaded }) {
 
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="figure text-xl font-semibold tracking-tight">${f.number(summary.value)}</p>
+          <p className="figure text-3xl font-semibold tracking-tight leading-none">
+            ${f.number(summary.value)}
+          </p>
           <p className="text-xs text-muted-foreground">{c("Reported value", "申报市值")}</p>
         </div>
         <div className="text-right">
@@ -485,11 +487,7 @@ function InvestorCard({ entry }: { entry: Loaded }) {
         </div>
       )}
 
-      <ChangeBreakdown
-        compact
-        changes={summary.changes}
-        className="mt-auto border-t border-border pt-3"
-      />
+      <ChangeBreakdown compact changes={summary.changes} className="mt-auto pt-3" />
     </Link>
   );
 }
@@ -498,8 +496,8 @@ function InvestorCard({ entry }: { entry: Loaded }) {
 function DirectorySkeleton() {
   return (
     // Same spacing as the loaded section (space-y-6 md:space-y-8) between lead card and list.
-    <div className="space-y-6 md:space-y-8">
-      <Card className="grid gap-6 p-5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-8 md:p-6">
+    <div className="space-y-10 md:space-y-12">
+      <Card className="grid gap-6 p-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-8 md:p-8">
         <div className="flex min-w-0 flex-col gap-6">
           {/* Line boxes follow LeadCard: xs label, text-xl name, text-sm byline, xs filing line. */}
           <div className="flex items-start gap-3">
@@ -538,7 +536,7 @@ function DirectorySkeleton() {
             </div>
             <Skeleton className="h-2 w-full rounded-full" />
           </div>
-          <div className="mt-auto space-y-1.5 border-t border-border pt-4">
+          <div className="mt-auto space-y-1.5 pt-4">
             <div className="flex h-4 items-center">
               <Skeleton className="h-3 w-20 rounded-md" />
             </div>
@@ -547,7 +545,7 @@ function DirectorySkeleton() {
             </div>
           </div>
         </div>
-        <div className="flex min-w-0 flex-col md:border-l md:border-border md:pl-8">
+        <div className="flex min-w-0 flex-col md:pl-8">
           <div className="flex h-4 items-center">
             <Skeleton className="h-3 w-24 rounded-md" />
           </div>
@@ -555,7 +553,7 @@ function DirectorySkeleton() {
             {[0, 1, 2, 3, 4].map((i) => (
               <div
                 key={i}
-                className="grid min-h-12 grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-border py-2 last:border-0"
+                className="grid min-h-12 grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 py-2"
               >
                 <Skeleton className="h-3 w-5 rounded" />
                 <Skeleton className={cn("h-4 rounded-md", i % 2 ? "w-28" : "w-40")} />
@@ -575,7 +573,7 @@ function DirectorySkeleton() {
           </div>
         </div>
       </Card>
-      <div className="space-y-6">
+      <div className="space-y-10">
         <div className="flex items-end justify-between gap-3">
           <div className="flex flex-col gap-2">
             <Skeleton className="h-6 w-40 rounded-md" />
@@ -584,7 +582,7 @@ function DirectorySkeleton() {
           <Skeleton className="h-11 w-44 rounded-full" />
         </div>
         <div className="space-y-3">
-          <div className="flex h-[1.8125rem] items-center justify-between border-b border-border pb-2">
+          <div className="flex h-[1.8125rem] items-center justify-between pb-2">
             <Skeleton className="h-4 w-24 rounded-md" />
             <Skeleton className="h-3 w-12 rounded-md" />
           </div>
@@ -592,7 +590,7 @@ function DirectorySkeleton() {
             {[0, 1, 2, 3, 4, 5].map((i) => (
               <div
                 key={i}
-                className="glass-card flex flex-col gap-4 rounded-3xl border border-foreground/10 bg-card-glass p-4 sm:p-5"
+                className="glass-card flex flex-col gap-4 rounded-3xl border border-foreground/10 bg-card-glass p-5 sm:p-7"
               >
                 <div className="flex items-start gap-3">
                   <Skeleton className="h-10 w-10 shrink-0 rounded-full" />

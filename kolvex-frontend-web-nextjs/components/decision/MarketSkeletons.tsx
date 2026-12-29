@@ -60,7 +60,7 @@ export function MarketPageSkeleton({ noTransition = false }: { noTransition?: bo
       <main className="min-w-0 flex-1 overflow-y-auto">
         <ContentLoading
           label={c("Loading markets", "正在加载行情")}
-          className="mx-auto w-full min-w-0 max-w-[100rem] px-[16px] pb-10 pt-6 md:px-8 md:pt-8"
+          className="mx-auto w-full min-w-0 max-w-[100rem] px-[16px] pb-16 pt-6 md:px-8 md:pt-8"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex gap-1 max-md:w-full">
@@ -97,7 +97,7 @@ export function MarketPageSkeleton({ noTransition = false }: { noTransition?: bo
                     <Skeleton key={i} className="h-9 w-16 rounded-full" />
                   ))}
                 </div>
-                <div className="border-b border-border px-2 py-3">
+                <div className="px-2 py-3">
                   <Skeleton className="h-3.5 w-1/3 rounded-md" />
                 </div>
                 <StockRowsSkeleton
@@ -107,7 +107,7 @@ export function MarketPageSkeleton({ noTransition = false }: { noTransition?: bo
                 />
               </ListCard>
             </div>
-            <aside className="min-w-0 space-y-8">
+            <aside className="min-w-0 space-y-12">
               {[2, 1].map((ends, i) => (
                 <section key={i}>
                   <div className="mb-3 flex min-h-14 items-center gap-2">

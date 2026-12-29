@@ -246,10 +246,7 @@ export default function AddYouTubeCreator({ onQueued }: { onQueued: () => void }
         ))}
       </div>
       {rows.length > 0 && (
-        <ul
-          aria-label={c("Creators to add", "待添加的博主")}
-          className="divide-y divide-border rounded-2xl border border-border bg-card"
-        >
+        <ul aria-label={c("Creators to add", "待添加的博主")} className="rounded-2xl bg-card">
           {rows.map((row) => (
             <CreatorRow
               key={row.input}

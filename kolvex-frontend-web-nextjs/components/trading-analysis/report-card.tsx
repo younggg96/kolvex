@@ -1,12 +1,7 @@
 import { useState, useCallback } from "react";
 import { Download, Copy, Check, Share2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { MarkdownBody } from "./markdown";
 import { TranslateButton } from "./translate";
 import { useContentTranslation } from "./hooks";
@@ -39,7 +34,7 @@ export function ReportCard({
 
   const getText = useCallback(
     () => `# ${title}\n\n${displayContent || content || ""}`,
-    [title, displayContent, content]
+    [title, displayContent, content],
   );
 
   const handleCopy = useCallback(() => {
@@ -80,7 +75,7 @@ export function ReportCard({
   if (!content) return null;
   return (
     <TooltipProvider>
-      <section className={cn("min-w-0", bordered && "border-t border-border pt-6", className)}>
+      <section className={cn("min-w-0", bordered && "pt-6", className)}>
         {headerExtra && <div className="mb-6 overflow-x-auto pb-1">{headerExtra}</div>}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <h2 className="flex w-full items-center gap-2 text-xl font-semibold text-foreground sm:w-auto">
@@ -92,7 +87,11 @@ export function ReportCard({
                 <button
                   type="button"
                   onClick={handleCopy}
-                  aria-label={copied ? t("tradingAnalysis.debate.copied") : t("tradingAnalysis.debate.copyAll")}
+                  aria-label={
+                    copied
+                      ? t("tradingAnalysis.debate.copied")
+                      : t("tradingAnalysis.debate.copyAll")
+                  }
                   className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none"
                 >
                   {copied ? (

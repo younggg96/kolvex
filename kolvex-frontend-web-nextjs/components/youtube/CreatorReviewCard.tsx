@@ -63,7 +63,7 @@ function SentimentBlock({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="min-w-0 border-t border-border pt-4 first:border-t-0 first:pt-0">
+    <div className="min-w-0 pt-4 first:pt-0">
       <h4 className="text-sm font-medium">{title}</h4>
       <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
         {t("youtubeOpinions.review.sample", { count: String(group.n) })}
@@ -139,10 +139,7 @@ export default function CreatorReviewCard({
               <Skeleton className="h-8 w-40 rounded-[var(--radius-control)]" />
               <div className="mt-4 space-y-4">
                 {[0, 1].map((block) => (
-                  <div
-                    key={block}
-                    className="border-t border-border pt-4 first:border-t-0 first:pt-0"
-                  >
+                  <div key={block} className="pt-4 first:pt-0">
                     <Skeleton className="h-4 w-28 rounded-md" />
                     <Skeleton className="mt-1.5 h-3 w-16 rounded-full" />
                     <Skeleton className="mt-3 h-3 w-32 rounded-full" />

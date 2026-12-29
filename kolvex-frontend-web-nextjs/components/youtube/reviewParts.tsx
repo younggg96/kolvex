@@ -8,13 +8,13 @@ import { cn } from "@/lib/utils";
 
 type T = (key: string, params?: Record<string, string>) => string;
 
-/** 看多 / 看空 as a small tinted badge; the word carries the meaning, the tint only helps. */
+/** 看多 / 看空 as plain coloured text; the word carries the meaning. */
 export function SentimentBadge({ sentiment, t }: { sentiment: ReviewSentiment; t: T }) {
   return (
     <span
       className={cn(
-        "shrink-0 rounded px-1.5 py-px text-[0.6875rem] font-medium",
-        sentiment === "bullish" ? "bg-positive/10 text-positive" : "bg-negative/10 text-negative",
+        "shrink-0 text-xs font-medium",
+        sentiment === "bullish" ? "text-positive" : "text-negative",
       )}
     >
       {t(`youtubeOpinions.review.${sentiment}`)}
@@ -55,14 +55,14 @@ export function Tile({
   sub?: string;
 }) {
   return (
-    <div className="min-w-0 rounded-lg bg-muted/60 px-3 py-2">
-      <div className="flex min-w-0 items-center gap-1 text-[0.6875rem] text-muted-foreground">
+    <div className="min-w-0 py-2">
+      <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
         <span className="truncate">{label}</span>
         {tip}
       </div>
       <div
         className={cn(
-          "mt-0.5 text-sm font-semibold tabular-nums",
+          "mt-1 text-3xl font-semibold tracking-tight tabular-nums leading-none",
           tone === "positive" ? "text-positive" : tone === "negative" ? "text-negative" : "",
         )}
       >

@@ -77,9 +77,7 @@ export default function SectionCard({
       {/* Header */}
       {useSectionHeader &&
         (sectionHeaderIcon ? (
-          <div
-            className={`${headerPaddingClasses[padding]} ${headerClassName}`}
-          >
+          <div className={`${headerPaddingClasses[padding]} ${headerClassName}`}>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-3 sm:mb-4 gap-2">
               <div className="flex items-start gap-2">
                 <div className="w-7 h-7 rounded-2xl bg-primary/10 dark:bg-primary/20 flex items-center justify-center flex-shrink-0">
@@ -89,19 +87,15 @@ export default function SectionCard({
                   })()}
                 </div>
                 <div>
-                  <h3 className="text-sm sm:text-base font-semibold text-foreground">
-                    {title}
-                  </h3>
+                  <h3 className="text-sm sm:text-base font-semibold text-foreground">{title}</h3>
                   {sectionHeaderSubtitle && (
-                    <p className="text-[0.6875rem] sm:text-xs text-muted-foreground">
+                    <p className="text-xs sm:text-xs text-muted-foreground">
                       {sectionHeaderSubtitle}
                     </p>
                   )}
                 </div>
               </div>
-              {sectionHeaderAction && (
-                <div className="w-full sm:w-auto">{sectionHeaderAction}</div>
-              )}
+              {sectionHeaderAction && <div className="w-full sm:w-auto">{sectionHeaderAction}</div>}
             </div>
           </div>
         ) : (
@@ -115,20 +109,14 @@ export default function SectionCard({
             <div className="flex items-center gap-2">
               {icon && icon}
               {title && (
-                <h2
-                  className={`${titleSizeClasses[titleSize]} font-semibold text-foreground`}
-                >
+                <h2 className={`${titleSizeClasses[titleSize]} font-semibold text-foreground`}>
                   {title}
                 </h2>
               )}
-              {headerExtra && (
-                <div className="w-full sm:w-auto">{headerExtra}</div>
-              )}
+              {headerExtra && <div className="w-full sm:w-auto">{headerExtra}</div>}
             </div>
             <div className="flex items-center gap-4">
-              {headerRightExtra && (
-                <div className="w-full sm:w-auto">{headerRightExtra}</div>
-              )}
+              {headerRightExtra && <div className="w-full sm:w-auto">{headerRightExtra}</div>}
             </div>
           </div>
         ))}

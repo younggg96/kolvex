@@ -38,7 +38,7 @@ function TrendTooltip({
   const row = payload?.[0]?.payload as GrowthTrendRow | undefined;
   if (!active || !row) return null;
   return (
-    <div className="rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground">
+    <div className="rounded-xl bg-background px-3 py-2 text-xs text-foreground">
       <p className="mb-1 text-muted-foreground">
         {row.date}
         {row.date === today && ` · ${c("in progress", "进行中")}`}
@@ -164,10 +164,7 @@ export function GrowthTrend({ days }: { days: GrowthDay[] }) {
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <Disclosure
-        title={c("Daily figures", "每日明细")}
-        className="mt-2 border-t border-border pt-1"
-      >
+      <Disclosure title={c("Daily figures", "每日明细")} className="mt-2 pt-1">
         <div className="max-h-96 overflow-auto">
           <table className="w-full whitespace-nowrap text-right text-sm tabular-nums">
             <thead className="text-xs text-muted-foreground">

@@ -25,7 +25,7 @@ export default function CtaScreen() {
   const errors = { SPX: spx.error, NDX: ndx.error, RUT: rut.error };
   return (
     <Page
-      title="CTA 资金流"
+      title="CTA 趋势仓位模型"
       beta
       refreshing={all.some((r) => r.loading)}
       onRefresh={() => all.forEach((r) => r.refresh())}

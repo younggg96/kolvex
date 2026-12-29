@@ -426,7 +426,7 @@ export default function PrivacyPage() {
         </div>
       </section>
 
-      <div className="mt-12 pt-8 border-t border-border dark:border-gray-800">
+      <div className="mt-12 pt-8 dark:border-gray-800">
         <p className="text-sm text-muted-foreground dark:text-gray-400">
           By using Kolvex, you acknowledge that you have read and understood this Privacy Policy and
           agree to the collection, use, and disclosure of your information as described herein.

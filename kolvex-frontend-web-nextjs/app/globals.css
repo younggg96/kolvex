@@ -683,21 +683,18 @@ a {
     }
   }
 
-  /* Row of one collection: hairline between rows, and a neutral wash plus a
-     slightly darker hairline on hover or keyboard focus inside the row. The
-     feedback stays grey so a hovered row never reads as a direction signal. */
+  /* Row of one collection: space separates rows, and a neutral wash marks hover or
+     keyboard focus inside the row. The feedback stays grey so a hovered row never
+     reads as a direction signal. */
   .list-row-interactive {
     position: relative;
-    border-bottom: 1px solid rgb(var(--border));
-    transition:
-      background-color var(--spring-fast) var(--spring),
-      border-color var(--spring-fast) var(--spring);
+    border-radius: 1rem;
+    transition: background-color var(--spring-fast) var(--spring);
   }
 
   .list-row-interactive:hover,
   .list-row-interactive:focus-within {
     background-color: rgb(var(--foreground) / 0.04);
-    border-bottom-color: rgb(var(--foreground) / 0.14);
   }
 
   /* A row that groups its own hoverable rows (a video and its stock opinions)
@@ -705,7 +702,6 @@ a {
   .list-row-interactive:is(.list-row-group, .list-row-static):hover,
   .list-row-interactive:is(.list-row-group, .list-row-static):focus-within {
     background-color: transparent;
-    border-bottom-color: rgb(var(--border));
   }
 }
 
@@ -1831,14 +1827,26 @@ html[data-chat-history-open] .app-workbench .app-sidebar {
 }
 
 .dark {
-  --card-glass: rgba(0, 0, 0, 0.4);
+  --card-glass: rgb(var(--foreground) / 0.045);
   --card-glass-strong: rgb(30 30 32 / 0.78);
 }
 
-/* A card's own `border-foreground/10` utility is its rim (so hover borders still
-   work); the drop shadow and sheen are the shared ones. */
+/* Cards are rimless: a soft fill and spacing hold the group together. The resting
+   `border-foreground/10` utility is cleared here so hover and state borders still
+   work; high-contrast mode draws the rim back below. */
 .glass-card {
-  box-shadow: var(--glass-drop), var(--glass-sheen);
+  box-shadow: none;
+}
+
+:where(.glass-card)[class~="border-foreground/10"] {
+  border-color: transparent;
+}
+
+/* Controls sit on the page by their fill alone; focus and error edges still show. */
+@media (prefers-contrast: no-preference) {
+  :where(.dark) :is(.glass-button, .glass-button-ghost, .glass-track, .glass-field) {
+    box-shadow: none;
+  }
 }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

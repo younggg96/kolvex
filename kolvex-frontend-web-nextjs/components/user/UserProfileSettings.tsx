@@ -79,7 +79,7 @@ export default function UserProfileSettings() {
       <ContentLoading className="mx-auto min-h-0 max-w-[100rem] p-6">
         <Skeleton className="mb-8 h-9 w-36 rounded-lg" />
         {[3, 2, 1].map((fields, section) => (
-          <div key={section} className="mb-6 rounded-2xl border border-border p-6">
+          <div key={section} className="mb-6 rounded-2xl p-6 bg-foreground/[0.05]">
             <Skeleton className="mb-4 h-6 w-24 rounded-md" />
             <div className="space-y-4">
               {Array.from({ length: fields }, (_, i) => (
@@ -98,7 +98,7 @@ export default function UserProfileSettings() {
   if (error) {
     return (
       <div className="p-8">
-        <div className="bg-negative/10 border border-negative/30 rounded-2xl p-4">
+        <div className="bg-negative/10 rounded-2xl p-4">
           <h3 className="text-negative font-semibold">加载失败</h3>
           <p className="text-negative mt-2">{error}</p>
         </div>
@@ -134,7 +134,7 @@ export default function UserProfileSettings() {
               type="email"
               value={profile?.email || ""}
               disabled
-              className="w-full px-4 py-2 border border-border rounded-full bg-muted"
+              className="w-full px-4 py-2 rounded-full bg-muted"
             />
             <p className="text-sm text-muted-foreground mt-1">邮箱无法修改</p>
           </div>
@@ -147,7 +147,7 @@ export default function UserProfileSettings() {
               value={formData.username}
               onChange={handleInputChange}
               placeholder="输入用户名"
-              className="w-full px-4 py-2 border border-border rounded-full focus:border-transparent"
+              className="w-full px-4 py-2 rounded-full bg-foreground/[0.05]"
             />
           </div>
 
@@ -159,7 +159,7 @@ export default function UserProfileSettings() {
               value={formData.full_name}
               onChange={handleInputChange}
               placeholder="输入全名"
-              className="w-full px-4 py-2 border border-border rounded-full focus:border-transparent"
+              className="w-full px-4 py-2 rounded-full bg-foreground/[0.05]"
             />
           </div>
 
@@ -171,7 +171,7 @@ export default function UserProfileSettings() {
               value={formData.phone_e164}
               onChange={handleInputChange}
               placeholder="+1234567890"
-              className="w-full px-4 py-2 border border-border rounded-full focus:border-transparent"
+              className="w-full px-4 py-2 rounded-full bg-foreground/[0.05]"
             />
             <p className="text-sm text-muted-foreground mt-1">
               请使用 E.164 格式（如 +1234567890）

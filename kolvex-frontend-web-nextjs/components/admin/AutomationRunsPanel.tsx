@@ -144,11 +144,11 @@ export function Badge({ status, c }: { status: Status; c: Copy }) {
   return (
     <span
       className={cn(
-        "shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground",
-        ["idle", "online", "complete"].includes(status) && "bg-positive/10 text-positive",
-        ["running", "queued"].includes(status) && "bg-primary/10 text-primary",
+        "shrink-0 text-xs font-medium text-muted-foreground",
+        ["idle", "online", "complete"].includes(status) && "text-positive",
+        ["running", "queued"].includes(status) && "text-primary",
         ["failed", "partial", "offline", "unavailable", "stale", "not_loaded"].includes(status) &&
-          "bg-negative/10 text-negative",
+          "text-negative",
       )}
     >
       {c(english, chinese)}
@@ -356,10 +356,7 @@ export function RecentRuns({ job, c }: { job: Job; c: Copy }) {
               : c("No recent runs.", "暂无执行记录。")}
         </p>
       ) : (
-        <ul
-          aria-label={c("Recent runs", "最近执行")}
-          className="divide-y divide-border border-t border-border"
-        >
+        <ul aria-label={c("Recent runs", "最近执行")}>
           {job.runs.map((run) => {
             const at = run.started_at ?? run.finished_at;
             const duration =
@@ -402,7 +399,7 @@ export function RecentRuns({ job, c }: { job: Job; c: Copy }) {
                     </span>
                   </summary>
                   {run.events.length ? (
-                    <ul className="space-y-1.5 border-l border-border pb-2 pl-3 text-xs">
+                    <ul className="space-y-1.5 pb-2 pl-3 text-xs">
                       {run.events.map((event, index) => (
                         <li key={index} className="flex flex-wrap gap-x-2 text-muted-foreground">
                           {event.subject && (
@@ -462,7 +459,7 @@ export default function AutomationRunsPanel({
       <ListCard>
         {loading && (
           <ContentLoading label={c("Loading jobs", "正在加载自动任务")}>
-            <div className="divide-y divide-border">
+            <div>
               {Array.from({ length: 4 }, (_, i) => (
                 <div key={i} className="flex items-center gap-3 p-3">
                   <Skeleton className="h-4 w-4 shrink-0 rounded-full" />
@@ -490,7 +487,7 @@ export default function AutomationRunsPanel({
           />
         )}
         {data && (
-          <ul className="divide-y divide-border">
+          <ul>
             {jobs.map(([id, en, zh]) => {
               const job = data.jobs[id];
               const latest = job.runs[0];

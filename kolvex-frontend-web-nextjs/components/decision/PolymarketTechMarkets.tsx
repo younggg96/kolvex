@@ -59,9 +59,7 @@ function PredictionRow({ market, delayed }: { market: TechPredictionMarket; dela
               </div>
             ))}
             {(delayed || market.status === "stale") && (
-              <span className="rounded-full bg-warning/10 px-2 py-0.5 text-warning">
-                {c("Stale data", "数据已过期")}
-              </span>
+              <span className="text-warning">{c("Stale data", "数据已过期")}</span>
             )}
           </div>
           <a

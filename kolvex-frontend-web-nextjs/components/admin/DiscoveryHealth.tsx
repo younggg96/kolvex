@@ -171,7 +171,7 @@ export function DiscoveryHealth({ editorial, search }: DiscoveryMetrics) {
               </div>
             </dl>
             {/* Newest first on phones; oldest to newest from left to right when there is room. */}
-            <ol className="mt-4 flex flex-col border-t border-border pt-2 text-sm lg:flex-row-reverse lg:gap-2 lg:pt-4">
+            <ol className="mt-4 flex flex-col pt-2 text-sm lg:flex-row-reverse lg:gap-2 lg:pt-4">
               {editorial.days.map((day) => {
                 const { icon: Icon, tone } = stateLooks[day.state] ?? stateLooks.unknown;
                 return (

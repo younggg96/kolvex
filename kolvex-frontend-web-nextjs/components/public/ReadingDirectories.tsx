@@ -135,7 +135,7 @@ export function StockDirectory({ stocks }: { stocks: YouTubeStockSummary[] }) {
       </ListRows>
       {/* The stock rows above open their reading pages; this strip offers the same tickers
           as straight quotes-page shortcuts (each links to `/dashboard/market/<TICKER>`). */}
-      <div className="flex flex-wrap items-center gap-2 border-t border-border px-2 py-3">
+      <div className="flex flex-wrap items-center gap-2 px-2 py-3">
         <span className="text-xs text-muted-foreground">{c("Quotes", "直达行情")}</span>
         {stocks.map((stock) => {
           const quotesHref = marketStockUrl(stock.ticker);
@@ -144,7 +144,7 @@ export function StockDirectory({ stocks }: { stocks: YouTubeStockSummary[] }) {
               key={stock.ticker}
               href={quotesHref}
               aria-label={c(`${stock.ticker} quotes`, `${stock.ticker} 行情`)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-3 text-xs font-semibold transition-colors hover:border-foreground/25 hover:text-foreground focus-visible:outline-none "
+              className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-xs font-semibold transition-colors hover:text-foreground focus-visible:outline-none bg-foreground/[0.05] "
             >
               <CompanyLogo
                 symbol={stock.ticker}
@@ -156,7 +156,7 @@ export function StockDirectory({ stocks }: { stocks: YouTubeStockSummary[] }) {
           ) : (
             <span
               key={stock.ticker}
-              className="inline-flex min-h-11 items-center rounded-full border border-border px-3 text-xs text-muted-foreground"
+              className="inline-flex min-h-11 items-center rounded-full px-3 text-xs text-muted-foreground bg-foreground/[0.05]"
             >
               {stock.ticker}
             </span>

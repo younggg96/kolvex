@@ -210,7 +210,7 @@ export default function PriceChart({
   const rerunButton = showAi &&
     !hiddenAnalysis &&
     (versions.selected || aiJobs.analysis.status === "done") && (
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border py-3">
+      <div className="mt-4 flex flex-wrap items-center gap-2 py-3">
         <Button
           type="button"
           size="sm"

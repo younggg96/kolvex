@@ -185,11 +185,7 @@ export default function CongressTrades({
       </div>
       {rows.length > 0 && (
         <ListCard className="px-4 py-0 lg:hidden">
-          <ListRows
-            role="list"
-            aria-label={c("Congress trades", "国会议员交易")}
-            className="divide-y divide-border"
-          >
+          <ListRows role="list" aria-label={c("Congress trades", "国会议员交易")}>
             {rows.map((row) => (
               <li key={row.id} className="list-reveal py-3 text-sm">
                 <div className="flex items-center gap-3">
@@ -257,17 +253,14 @@ export default function CongressTrades({
             "Congress trades table, horizontally scrollable",
             "国会议员交易表，可横向滚动",
           )}
-          className={cn(
-            "overflow-x-auto focus-visible:outline-none",
-            toolbar && "border-t border-border",
-          )}
+          className={cn("overflow-x-auto focus-visible:outline-none", toolbar && "")}
         >
           {loading ? (
             <div role="status">
               <span className="sr-only">{c("Loading…", "正在加载…")}</span>
               {/* Same rows as the table: 40px header, then py-3 rows with a two-line security / member cell. */}
               <div aria-hidden className="min-w-[48rem]">
-                <div className="flex h-10 items-center gap-6 border-b border-border pl-4 pr-4">
+                <div className="flex h-10 items-center gap-6 pl-4 pr-4">
                   {["w-10", "w-10", "w-14", "ml-auto w-28", "w-14", "w-14", "w-8"].map(
                     (width, i) => (
                       <Skeleton key={i} className={cn("h-3 rounded-md", width)} />
@@ -275,10 +268,7 @@ export default function CongressTrades({
                   )}
                 </div>
                 {Array.from({ length: 8 }, (_, index) => (
-                  <div
-                    key={index}
-                    className="flex items-center gap-6 border-b border-border py-3 pl-4 pr-4 last:border-0"
-                  >
+                  <div key={index} className="flex items-center gap-6 py-3 pl-4 pr-4">
                     <div className="flex w-48 items-center gap-3">
                       <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
                       <div>
@@ -350,7 +340,7 @@ export default function CongressTrades({
                 {rows.map((row) => (
                   <tr
                     key={row.id}
-                    className="list-reveal border-b border-border transition-colors last:border-0 hover:bg-foreground/[0.04] motion-reduce:transition-none"
+                    className="list-reveal transition-colors hover:bg-foreground/[0.04] motion-reduce:transition-none"
                   >
                     <th scope="row" className="max-w-[18rem] py-3 pl-4 pr-3 text-left font-normal">
                       <div className="flex min-w-0 items-center gap-3">

@@ -88,9 +88,9 @@ export default function PublishedAnalysisDetailPage() {
       breadcrumb={breadcrumb}
     >
       <div className="relative flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[100rem] space-y-10 px-[16px] pb-10 pt-6 md:px-8 md:pt-8">
+        <div className="mx-auto w-full max-w-[100rem] space-y-12 px-[16px] pb-16 pt-6 md:px-8 md:pt-8">
           {/* Header */}
-          <div className="border-b border-border pb-6">
+          <div className="pb-6">
             <div>
               <div className="flex flex-wrap items-center gap-3">
                 <Link

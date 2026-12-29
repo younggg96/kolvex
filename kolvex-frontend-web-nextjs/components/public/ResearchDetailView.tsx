@@ -114,7 +114,7 @@ export function ResearchDetailView({
           </Link>
         </nav>
       </div>
-      <div className="mb-8 border-b border-border pb-6">
+      <div className="mb-8 pb-6">
         <ReadingHeading title={title} icon={<ReadingQuotesIcon ticker={report.ticker} />}>
           {c("Analysis date: ", "分析日期：")}
           <ReadingDate value={report.trade_date} />
@@ -188,7 +188,7 @@ export function ResearchDetailView({
             aria-label={c("Report contents", "报告目录")}
             className="min-w-0 lg:sticky lg:top-6 lg:self-start"
           >
-            <div className="flex gap-1 overflow-x-auto border-b border-border pb-3 lg:flex-col lg:gap-2 lg:border-b-0 lg:pb-0">
+            <div className="flex gap-1 overflow-x-auto pb-3 lg:flex-col lg:gap-2 lg:pb-0">
               {sections.map(([id, heading]) => (
                 <a key={id} href={`#${id}`} className={REPORT_READER_NAV}>
                   {heading}
@@ -207,7 +207,7 @@ export function ResearchDetailView({
                 className={
                   id === "conclusion"
                     ? REPORT_READER_CONCLUSION
-                    : "scroll-mt-6 border-t border-border pt-6"
+                    : "scroll-mt-6 pt-6"
                 }
               >
                 <h2 className="mb-6 flex items-center gap-2 text-xl font-semibold">
@@ -223,7 +223,7 @@ export function ResearchDetailView({
           {debates.map(
             ({ id, title: heading, data, labels }) =>
               data && (
-                <section key={id} className="space-y-5 border-t border-border pt-8">
+                <section key={id} className="space-y-5 pt-8">
                   <h2 className="text-xl font-semibold">{heading}</h2>
                   {Object.entries(labels).map(([key, label]) => {
                     const content = (data as unknown as Record<string, string>)[key];
@@ -231,7 +231,7 @@ export function ResearchDetailView({
                       <details
                         key={key}
                         open={key === "judge_decision"}
-                        className="border-b border-border pb-5"
+                        className="pb-5"
                       >
                         <summary className="cursor-pointer py-3 font-medium">{label}</summary>
                         <div lang={chineseTextLanguage(content) ?? "en"}>
@@ -250,7 +250,7 @@ export function ResearchDetailView({
           )}
         </article>
       </div>
-      <div className="mt-12 border-t border-border pt-8">
+      <div className="mt-12 pt-8">
         <Link
           href={c("/en", "") + publicStockPath(report.ticker)}
           className="inline-block py-3 text-positive underline underline-offset-4"

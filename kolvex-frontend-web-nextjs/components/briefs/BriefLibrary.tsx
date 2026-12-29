@@ -43,8 +43,8 @@ export default function BriefLibrary({ searchParams }: { searchParams?: BriefSea
 
   return (
     <DashboardLayout title={t("briefs.title")}>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[16px] pb-10 pt-3 md:px-8 md:pt-8">
-        <div className="mx-auto max-w-[100rem] space-y-6 max-md:space-y-[16px]">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[16px] pb-16 pt-3 md:px-8 md:pt-8">
+        <div className="mx-auto max-w-[100rem] space-y-10 max-md:space-y-[16px]">
           <div className="glass-track glass-track-strong flex flex-wrap items-center justify-between gap-3 max-md:sticky max-md:top-[max(0.75rem,env(safe-area-inset-top))] max-md:z-30 max-md:rounded-[28px] max-md:p-2 md:!bg-transparent md:!shadow-none md:![-webkit-backdrop-filter:none] md:![backdrop-filter:none]">
             <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
               <PopoverTrigger asChild>

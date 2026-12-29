@@ -227,7 +227,7 @@ export default function YouTubeOpinionImporter({ onImported }: { onImported?: ()
 
   return (
     <div className="min-w-0 space-y-6">
-      <div className="flex flex-wrap gap-2 border-b border-border pb-5">
+      <div className="flex flex-wrap gap-2 pb-5">
         <Button variant="outline" size="sm" onClick={() => downloadTemplate(false)}>
           <Download className="mr-2 h-4 w-4" />
           下载 JSON 模板
@@ -257,7 +257,7 @@ export default function YouTubeOpinionImporter({ onImported }: { onImported?: ()
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b">
+              <tr>
                 <th className="p-2">字段</th>
                 <th className="p-2">要求</th>
               </tr>
@@ -285,7 +285,7 @@ export default function YouTubeOpinionImporter({ onImported }: { onImported?: ()
                   "可选：要点字符串数组 / 风险字符串数组 / 目标价对象数组",
                 ],
               ].map(([field, description]) => (
-                <tr key={field} className="border-b border-border">
+                <tr key={field}>
                   <td className="max-w-32 break-all p-2 font-mono sm:max-w-none">{field}</td>
                   <td className="p-2">{description}</td>
                 </tr>
@@ -375,7 +375,7 @@ export default function YouTubeOpinionImporter({ onImported }: { onImported?: ()
         </div>
       )}
       {preview && (
-        <section className="space-y-4 border-t pt-4">
+        <section className="space-y-4 pt-4">
           <h3 className="text-sm font-medium">
             {preview.video_count} 个视频 · {preview.count} 条观点
             {preview.errors.length ? ` · ${preview.errors.length} 个视频未通过校验` : ""}
@@ -393,7 +393,7 @@ export default function YouTubeOpinionImporter({ onImported }: { onImported?: ()
             </ul>
           )}
           {preview.superseded?.length ? (
-            <ul className="space-y-1 rounded-md border border-border p-3 text-xs text-muted-foreground">
+            <ul className="space-y-1 rounded-md p-3 text-xs text-muted-foreground bg-foreground/[0.05]">
               {preview.superseded.map((item) => (
                 <li key={item.index} className="break-words">
                   <span className="font-mono">{videoLabel(item.index)}</span> 与{" "}
@@ -422,7 +422,7 @@ export default function YouTubeOpinionImporter({ onImported }: { onImported?: ()
                 <div className="max-h-64 min-w-0 overflow-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b">
+                      <tr>
                         <th className="p-2">股票</th>
                         <th className="p-2">观点</th>
                         <th className="p-2">分数</th>
@@ -432,7 +432,7 @@ export default function YouTubeOpinionImporter({ onImported }: { onImported?: ()
                     </thead>
                     <tbody>
                       {video.opinions.map((row) => (
-                        <tr key={row.ticker} className="border-b">
+                        <tr key={row.ticker}>
                           <td className="p-2 font-medium">
                             <Link
                               href={marketStockHref(row.ticker)}
@@ -469,7 +469,7 @@ export default function YouTubeOpinionImporter({ onImported }: { onImported?: ()
           </p>
         </section>
       )}
-      <div className="grid grid-cols-2 gap-2 border-t border-border bg-background py-4 sm:sticky sm:bottom-0 sm:flex sm:flex-wrap">
+      <div className="grid grid-cols-2 gap-2 bg-background py-4 sm:sticky sm:bottom-0 sm:flex sm:flex-wrap">
         <Button
           variant="outline"
           className="h-11 px-2 sm:px-4"

@@ -267,8 +267,8 @@ export default function StockWorkspace({
   return (
     <DashboardLayout title={c("Markets", "行情")}>
       <main className="flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[100rem] px-[16px] pb-10 pt-4 md:px-8 md:pt-6">
-          <div className="min-w-0 space-y-6">
+        <div className="mx-auto max-w-[100rem] px-[16px] pb-16 pt-4 md:px-8 md:pt-6">
+          <div className="min-w-0 space-y-10">
             <section className="min-w-0" aria-labelledby="stock-title">
               <PageBreadcrumb
                 className="mb-4 min-w-0 md:mb-6"
@@ -304,7 +304,7 @@ export default function StockWorkspace({
               >
                 <div>
                   <div className="flex flex-col flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <div className="figure text-2xl font-semibold tracking-tight sm:text-4xl">
+                    <div className="figure text-4xl font-semibold tracking-tight leading-none">
                       {loading && !quote ? (
                         <Skeleton className="h-10 w-40" />
                       ) : (
@@ -331,7 +331,7 @@ export default function StockWorkspace({
                   </div>
                   {/* Server and browser ICU can name the time zone differently. */}
                   <p
-                    className="mt-1 text-[0.6875rem] text-muted-foreground sm:mt-2 sm:text-xs"
+                    className="mt-1 text-xs text-muted-foreground sm:mt-2 sm:text-xs"
                     suppressHydrationWarning
                   >
                     {quote?.marketTime ? (
@@ -349,12 +349,12 @@ export default function StockWorkspace({
                   </p>
                 </div>
                 {latestQuote && latestQuote.session !== "regular" && (
-                  <div className="border-border sm:border-l sm:pl-6">
-                    <p className="figure text-xl font-semibold sm:text-2xl">
+                  <div className="sm:pl-6">
+                    <p className="figure text-3xl font-semibold leading-none tracking-tight">
                       {priceLabel(latestQuote.price)}
                     </p>
                     <p
-                      className="mt-1 text-[0.6875rem] text-muted-foreground sm:mt-2 sm:text-xs"
+                      className="mt-1 text-xs text-muted-foreground sm:mt-2 sm:text-xs"
                       suppressHydrationWarning
                     >
                       {sessionLabel(latestQuote.session, c("en", "zh"), latestQuote.delayMinutes)}
@@ -490,7 +490,7 @@ export default function StockWorkspace({
               </TabsList>
               <section
                 hidden={!["summary", "technical", "paper-trading"].includes(activeTab)}
-                className="mb-6 min-w-0 rounded-3xl border border-foreground/10 glass-card bg-card-glass p-4 sm:p-5"
+                className="mb-6 min-w-0 rounded-3xl border border-foreground/10 glass-card bg-card-glass p-5 sm:p-7"
                 aria-label={c("Price trend", "价格走势")}
               >
                 <div>
@@ -634,7 +634,7 @@ export default function StockWorkspace({
                 <TabsContent
                   value="summary"
                   forceMount
-                  className="stock-tab-panel space-y-6 data-[state=inactive]:hidden"
+                  className="stock-tab-panel space-y-10 data-[state=inactive]:hidden"
                 >
                   {!benchmark && (
                     <StockFundamentalOverview
@@ -652,11 +652,11 @@ export default function StockWorkspace({
                   forceMount
                   className="stock-tab-panel space-y-6 pt-2 data-[state=inactive]:hidden"
                 >
-                  <Card className="min-w-0 p-4 sm:p-5">
+                  <Card className="min-w-0 p-5 sm:p-7">
                     <div ref={setTechnicalContainer} className="flex min-w-0 flex-col" />
                   </Card>
                   {technicalBusy && !technical ? (
-                    <Card className="min-w-0 p-4 sm:p-5">
+                    <Card className="min-w-0 p-5 sm:p-7">
                       <div role="status">
                         <span className="sr-only">
                           {c("Loading technical analysis…", "正在加载技术分析…")}
@@ -684,7 +684,7 @@ export default function StockWorkspace({
                     </Card>
                   ) : technical?.setup ? (
                     <Card
-                      className="min-w-0 p-4 sm:p-5"
+                      className="min-w-0 p-5 sm:p-7"
                       role="region"
                       aria-labelledby="stock-setup-title"
                     >
@@ -736,7 +736,7 @@ export default function StockWorkspace({
                           ].map(([label, value]) => (
                             <div key={label}>
                               <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-                              <dd className="figure mt-1.5 text-lg font-semibold leading-tight tracking-tight">
+                              <dd className="figure mt-1.5 text-2xl font-semibold leading-tight tracking-tight">
                                 {value}
                               </dd>
                             </div>
@@ -746,10 +746,10 @@ export default function StockWorkspace({
                           <span>{c("Setup alignment", "计划证据一致性")}</span>
                           <span
                             className={cn(
-                              "rounded-full border px-2.5 py-1 text-xs font-semibold",
+                              "figure text-sm font-semibold",
                               technical.setup.score === null
-                                ? "border-border bg-muted/50 text-muted-foreground"
-                                : "border-positive/25 bg-positive/10 text-positive",
+                                ? "text-muted-foreground"
+                                : "text-positive",
                             )}
                           >
                             {technical.setup.score === null
@@ -757,7 +757,7 @@ export default function StockWorkspace({
                               : `${technical.setup.score}/100`}
                           </span>
                         </p>
-                        <details className="mt-3 text-[11px] text-muted-foreground">
+                        <details className="mt-3 text-xs text-muted-foreground">
                           <summary className="cursor-pointer">
                             {c("How the score works", "评分如何计算")}
                           </summary>
@@ -787,7 +787,7 @@ export default function StockWorkspace({
                       </div>
                     </Card>
                   ) : technical ? (
-                    <Card className="min-w-0 p-4 sm:p-5">
+                    <Card className="min-w-0 p-5 sm:p-7">
                       <h3 className="text-xs font-medium text-muted-foreground">
                         {c("Setup plan", "条件计划")}
                       </h3>
@@ -949,11 +949,11 @@ export default function StockWorkspace({
                           t={t}
                           bordered={false}
                         />
-                        <details className="mt-5 border-t border-border pt-4">
+                        <details className="mt-5 pt-4">
                           <summary className="cursor-pointer text-sm font-semibold">
                             {c("Why Kolvex sees it this way", "为什么得出这样的判断")}
                           </summary>
-                          <div className="mt-6 space-y-8">
+                          <div className="mt-6 space-y-12">
                             {[
                               {
                                 label: c("Technical", "技术面"),
@@ -986,11 +986,11 @@ export default function StockWorkspace({
                             ))}
                           </div>
                         </details>
-                        <details className="mt-4 border-t border-border pt-4">
+                        <details className="mt-4 pt-4">
                           <summary className="cursor-pointer text-sm">
                             {c("See how AI reached this conclusion", "查看 AI 的推理过程")}
                           </summary>
-                          <div className="mt-6 space-y-8">
+                          <div className="mt-6 space-y-12">
                             <ReportCard
                               key={`${research.id}-bull`}
                               title={t("tradingAnalysis.debate.bullResearcher")}
@@ -1016,7 +1016,7 @@ export default function StockWorkspace({
                           )}
                         </details>
                         {personalResearch.history.selected && (
-                          <details className="mt-4 border-t border-border pt-4">
+                          <details className="mt-4 pt-4">
                             <summary className="cursor-pointer text-sm font-semibold">
                               {c("Full saved research report", "完整历史研究报告")}
                             </summary>
@@ -1050,7 +1050,7 @@ export default function StockWorkspace({
                             ))}
                           </div>
                           {[0, 1].map((i) => (
-                            <div key={i} className="mt-5 border-t border-border pt-4">
+                            <div key={i} className="mt-5 pt-4">
                               <Skeleton className="h-4 w-48 rounded-md" />
                             </div>
                           ))}

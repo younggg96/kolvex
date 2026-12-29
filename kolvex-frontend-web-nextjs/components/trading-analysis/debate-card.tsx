@@ -10,12 +10,7 @@ import {
   Share2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { MarkdownBody } from "./markdown";
 import { TranslateButton } from "./translate";
 import { useDebateTranslation } from "./hooks";
@@ -36,13 +31,15 @@ function DebatePanel({
 }) {
   const isBull = variant === "bull";
   return (
-    <details className="group min-w-0 border-t border-border py-4">
+    <details className="group min-w-0 py-4">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-sm text-base font-semibold focus-visible:outline-none [&::-webkit-details-marker]:hidden">
         <Icon className={cn("h-5 w-5 shrink-0", isBull ? "text-positive" : "text-negative")} />
         <span className="flex-1">{label}</span>
         <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
       </summary>
-      <div className="pt-5"><MarkdownBody content={content} symbols={symbols} /></div>
+      <div className="pt-5">
+        <MarkdownBody content={content} symbols={symbols} />
+      </div>
     </details>
   );
 }
@@ -73,23 +70,15 @@ export function DebateCard({
 }) {
   const bullKey =
     debate &&
-    (Object.keys(debate).find(
-      (k) => k.includes("bull") || k.includes("aggressive")
-    ) ||
-      "");
+    (Object.keys(debate).find((k) => k.includes("bull") || k.includes("aggressive")) || "");
   const bearKey =
     debate &&
-    (Object.keys(debate).find(
-      (k) => k.includes("bear") || k.includes("conservative")
-    ) ||
-      "");
-  const judgeKey =
-    debate &&
-    (Object.keys(debate).find((k) => k.includes("judge")) || "");
+    (Object.keys(debate).find((k) => k.includes("bear") || k.includes("conservative")) || "");
+  const judgeKey = debate && (Object.keys(debate).find((k) => k.includes("judge")) || "");
 
   const debateKeys = useMemo(
     () => [bullKey || "", bearKey || "", judgeKey || ""].filter(Boolean),
-    [bullKey, bearKey, judgeKey]
+    [bullKey, bearKey, judgeKey],
   );
 
   const { showTranslated, isTranslating, translationError, toggle, getContent } =
@@ -158,12 +147,7 @@ export function DebateCard({
 
   return (
     <TooltipProvider>
-      <div
-        className={cn(
-          "min-w-0 border-t border-border pt-6",
-          className
-        )}
-      >
+      <div className={cn("min-w-0 pt-6", className)}>
         {/* Header */}
         <div className="mb-6 flex flex-wrap items-center gap-3">
           <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -176,7 +160,11 @@ export function DebateCard({
                 <button
                   type="button"
                   onClick={handleCopy}
-                  aria-label={copied ? t("tradingAnalysis.debate.copied") : t("tradingAnalysis.debate.copyAll")}
+                  aria-label={
+                    copied
+                      ? t("tradingAnalysis.debate.copied")
+                      : t("tradingAnalysis.debate.copyAll")
+                  }
                   className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none"
                 >
                   {copied ? (
@@ -245,12 +233,10 @@ export function DebateCard({
         {/* Judge Verdict */}
         {hasJudge && (
           <div className="mb-6">
-            <div className="rounded-3xl bg-muted/60 p-5 md:p-6">
+            <div className="rounded-3xl bg-muted/60 p-6 md:p-8">
               <div className="mb-4 flex flex-wrap items-center gap-2">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-foreground" />
-                <span className="flex-1 text-base font-semibold text-foreground">
-                  {judgeLabel}
-                </span>
+                <span className="flex-1 text-base font-semibold text-foreground">{judgeLabel}</span>
                 <TranslateButton
                   showTranslated={showTranslated}
                   isTranslating={isTranslating}
@@ -289,7 +275,6 @@ export function DebateCard({
             </div>
           </div>
         )}
-
       </div>
     </TooltipProvider>
   );

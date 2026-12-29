@@ -123,14 +123,14 @@ export default function CreatorIntelligence({
                 key={group.side}
                 className="min-w-0 rounded-3xl border border-foreground/10 glass-card bg-card-glass"
               >
-                <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-4">
+                <div className="flex items-center justify-between gap-2 px-4 py-4">
                   <span className="flex items-center gap-2">
                     <Skeleton className="h-2 w-2 rounded-full" />
                     <Skeleton className="h-4 w-12 rounded-md" />
                   </span>
                   <Skeleton className="h-3 w-14 rounded-md" />
                 </div>
-                <div className="divide-y divide-border">
+                <div>
                   {[0, 1].map((i) => (
                     <div key={i} className="px-4 py-4">
                       <span className="flex items-start gap-2.5">
@@ -214,7 +214,7 @@ export default function CreatorIntelligence({
                   aria-label={group.label}
                   className="min-w-0 rounded-3xl border border-foreground/10 glass-card bg-card-glass"
                 >
-                  <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-4">
+                  <header className="flex items-center justify-between gap-2 px-4 py-4">
                     <h3
                       className={cn(
                         "flex items-center gap-2 text-sm font-semibold",
@@ -235,7 +235,7 @@ export default function CreatorIntelligence({
                     </span>
                   </header>
                   {items.length ? (
-                    <ul className="divide-y divide-border">
+                    <ul>
                       {(expanded ? items : items.slice(0, 3)).map((opinion) => (
                         <li key={opinion.id}>
                           <button
@@ -285,7 +285,7 @@ export default function CreatorIntelligence({
                     </p>
                   )}
                   {items.length > 3 && (
-                    <div className="border-t border-border px-4 py-3">
+                    <div className="px-4 py-3">
                       <button
                         type="button"
                         aria-expanded={expanded}
@@ -423,7 +423,7 @@ export default function CreatorIntelligence({
               ref={detailRef}
               id={detailId}
               tabIndex={-1}
-              className="mt-6 scroll-mt-6 border-t border-border pt-6 focus-visible:outline-none "
+              className="mt-6 scroll-mt-6 pt-6 focus-visible:outline-none "
               aria-labelledby={`${detailId}-detail-title`}
             >
               <header className="flex flex-wrap items-start justify-between gap-4">

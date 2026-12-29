@@ -14,9 +14,9 @@ export function DetailSkeleton() {
     <div
       role="status"
       aria-label={t("tradingAnalysis.loadingReport")}
-      className="space-y-10 px-[16px] pb-10 pt-6 md:px-8 md:pt-8"
+      className="space-y-12 px-[16px] pb-16 pt-6 md:px-8 md:pt-8"
     >
-      <div aria-hidden="true" className="border-b border-border pb-6">
+      <div aria-hidden="true" className="pb-6">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex min-h-11 items-center gap-3 px-1">
             <Skeleton className="h-12 w-12 rounded-full" />
@@ -39,7 +39,7 @@ export function DetailSkeleton() {
         </div>
       </div>
       <div aria-hidden="true" className={REPORT_READER_GRID}>
-        <div className="flex gap-1 overflow-hidden border-b border-border pb-3 lg:flex-col lg:gap-2 lg:border-b-0 lg:pb-0">
+        <div className="flex gap-1 overflow-hidden pb-3 lg:flex-col lg:gap-2 lg:pb-0">
           {Array.from({ length: 6 }, (_, i) => (
             <div key={i} className="flex min-h-11 shrink-0 items-center px-3 py-2">
               <Skeleton className="h-4 w-20 rounded-md" />

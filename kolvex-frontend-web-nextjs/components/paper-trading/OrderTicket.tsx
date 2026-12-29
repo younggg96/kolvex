@@ -327,7 +327,9 @@ export default function OrderTicket({
             <p className="text-muted-foreground">{c("Loading quote…", "正在获取报价…")}</p>
           ) : quote ? (
             <>
-              <p className="text-xl font-semibold tabular-nums">{money(Number(quote.price))}</p>
+              <p className="text-3xl font-semibold tabular-nums leading-none tracking-tight">
+                {money(Number(quote.price))}
+              </p>
               <p className="mt-1 text-xs text-muted-foreground">
                 {c("Quote time", "报价时间")}：
                 {new Date(quote.at).toLocaleString(c("en-US", "zh-CN"))} ·{" "}
@@ -456,7 +458,7 @@ export default function OrderTicket({
             )}
           />
         </div>
-        <dl className="space-y-2 border-t border-border pt-4 text-sm">
+        <dl className="space-y-2 pt-4 text-sm">
           <div className="flex justify-between gap-4">
             <dt className="text-muted-foreground">{c("Available", "可用资金")}</dt>
             <dd className="tabular-nums">{money(Number(account.summary.available))}</dd>

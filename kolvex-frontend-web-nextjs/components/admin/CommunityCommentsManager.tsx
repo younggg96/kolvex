@@ -132,7 +132,7 @@ export default function CommunityCommentsManager() {
           <>
             <ManagedCommentList comments={page.comments} show="both" onChange={changed} />
             {page.next_cursor && (
-              <div className="flex justify-center border-t border-border px-4 py-3">
+              <div className="flex justify-center px-4 py-3">
                 <Button variant="outline" size="sm" disabled={loadingMore} onClick={loadMore}>
                   {c("Load more", "加载更多")}
                 </Button>

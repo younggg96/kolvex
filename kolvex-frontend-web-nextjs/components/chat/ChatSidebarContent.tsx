@@ -73,9 +73,7 @@ export function ChatSidebarContent({
   const pathname = usePathname();
   const copy = useCopy();
   const [conversations, setConversations] = useState<ChatHistoryItem[]>([]);
-  const [currentConversationId, setCurrentConversationId] = useState<
-    string | null
-  >(null);
+  const [currentConversationId, setCurrentConversationId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const needsRefresh = useRef(true);
   const inFlight = useRef(false);
@@ -96,17 +94,13 @@ export function ChatSidebarContent({
 
     try {
       const response = await chatApi.getConversations();
-      const apiConversations: ChatHistoryItem[] = response.conversations.map(
-        (conv) => ({
-          id: conv.id,
-          title: conv.title,
-          preview:
-            conv.messages[conv.messages.length - 1]?.content.slice(0, 100) ||
-            "",
-          updatedAt: new Date(conv.updated_at),
-          messageCount: conv.messages.length,
-        })
-      );
+      const apiConversations: ChatHistoryItem[] = response.conversations.map((conv) => ({
+        id: conv.id,
+        title: conv.title,
+        preview: conv.messages[conv.messages.length - 1]?.content.slice(0, 100) || "",
+        updatedAt: new Date(conv.updated_at),
+        messageCount: conv.messages.length,
+      }));
       setConversations(apiConversations);
     } catch (err) {
       needsRefresh.current = true;
@@ -133,24 +127,15 @@ export function ChatSidebarContent({
       if (enabledRef.current) void loadConversations();
     };
 
-    window.addEventListener(
-      "kolvex:currentChatChanged",
-      handleCurrentChatChange as EventListener
-    );
-    window.addEventListener(
-      "kolvex:conversationUpdated",
-      handleConversationUpdate
-    );
+    window.addEventListener("kolvex:currentChatChanged", handleCurrentChatChange as EventListener);
+    window.addEventListener("kolvex:conversationUpdated", handleConversationUpdate);
 
     return () => {
       window.removeEventListener(
         "kolvex:currentChatChanged",
-        handleCurrentChatChange as EventListener
+        handleCurrentChatChange as EventListener,
       );
-      window.removeEventListener(
-        "kolvex:conversationUpdated",
-        handleConversationUpdate
-      );
+      window.removeEventListener("kolvex:conversationUpdated", handleConversationUpdate);
     };
   }, [loadConversations]);
 
@@ -163,7 +148,7 @@ export function ChatSidebarContent({
       onNavigate?.();
       router.push(`/dashboard/chat/${id}`);
     },
-    [router, onNavigate]
+    [router, onNavigate],
   );
 
   // Handle delete conversation
@@ -192,7 +177,7 @@ export function ChatSidebarContent({
         console.error("Failed to delete conversation:", err);
       }
     },
-    [currentConversationId, conversations, router, onNavigate]
+    [currentConversationId, conversations, router, onNavigate],
   );
 
   const grouped = groupConversationsByDate(conversations);
@@ -208,17 +193,26 @@ export function ChatSidebarContent({
       <ContentLoading className="min-h-0 pl-3">
         <div className="space-y-1">
           <Skeleton className="mx-2 my-1.5 h-3 w-12 rounded-md" />
-          {[0, 1, 2, 3].map((i) => <div key={i} className="flex items-start gap-2 p-2">
-            <Skeleton className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded" />
-            <div className="flex min-w-0 flex-1 flex-col gap-1.5"><Skeleton className={i % 2 ? "h-3.5 w-3/5 rounded-md" : "h-3.5 w-4/5 rounded-md"} /><Skeleton className="h-2.5 w-12 rounded-md" /></div>
-          </div>)}
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="flex items-start gap-2 p-2">
+              <Skeleton className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded" />
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <Skeleton className={i % 2 ? "h-3.5 w-3/5 rounded-md" : "h-3.5 w-4/5 rounded-md"} />
+                <Skeleton className="h-2.5 w-12 rounded-md" />
+              </div>
+            </div>
+          ))}
         </div>
       </ContentLoading>
     );
   }
 
   if (conversations.length === 0) {
-    return <p className="px-5 py-2 text-sm text-muted-foreground">{copy("No conversations yet", "还没有对话")}</p>;
+    return (
+      <p className="px-5 py-2 text-sm text-muted-foreground">
+        {copy("No conversations yet", "还没有对话")}
+      </p>
+    );
   }
 
   return (
@@ -277,9 +271,7 @@ function ConversationSection({
 
   return (
     <div>
-      <h3 className="px-2 py-1 text-xs font-semibold text-muted-foreground">
-        {title}
-      </h3>
+      <h3 className="px-2 py-1 text-xs font-semibold text-muted-foreground">{title}</h3>
       {conversations.map((conv) => (
         <ConversationItem
           key={conv.id}
@@ -300,12 +292,7 @@ interface ConversationItemProps {
   onDelete: () => void;
 }
 
-function ConversationItem({
-  conversation,
-  isActive,
-  onSelect,
-  onDelete,
-}: ConversationItemProps) {
+function ConversationItem({ conversation, isActive, onSelect, onDelete }: ConversationItemProps) {
   const [showDelete, setShowDelete] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const copy = useCopy();
@@ -339,13 +326,13 @@ function ConversationItem({
         "group relative w-full flex items-start gap-2 p-2 rounded-2xl text-left transition-all duration-200 cursor-pointer",
         isActive
           ? "bg-foreground/10 text-foreground"
-          : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+          : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground",
       )}
     >
       <MessagesSquare className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
       <div className="flex-1 min-w-0 overflow-hidden pr-8 md:pr-0">
         <p className="text-[0.8125rem] font-medium truncate">{conversation.title}</p>
-        <p className="text-[0.6875rem] text-muted-foreground truncate">
+        <p className="text-xs text-muted-foreground truncate">
           {formatRelativeTime(new Date(conversation.updatedAt), copy, t("common.intlLocale"))}
         </p>
       </div>
@@ -353,8 +340,16 @@ function ConversationItem({
       {/* Touch screens have no hover, so phones always show the delete control. */}
       <button
         type="button"
-        aria-label={confirmingDelete ? copy("Tap again to delete", "再点一次删除") : copy("Delete conversation", "删除对话")}
-        title={confirmingDelete ? copy("Tap again to delete", "再点一次删除") : copy("Delete conversation", "删除对话")}
+        aria-label={
+          confirmingDelete
+            ? copy("Tap again to delete", "再点一次删除")
+            : copy("Delete conversation", "删除对话")
+        }
+        title={
+          confirmingDelete
+            ? copy("Tap again to delete", "再点一次删除")
+            : copy("Delete conversation", "删除对话")
+        }
         onClick={(e) => {
           e.stopPropagation();
           if (confirmingDelete) onDelete();
@@ -362,7 +357,7 @@ function ConversationItem({
         }}
         className={cn(
           "absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-negative/10 hover:text-negative md:h-7 md:w-7",
-          confirmingDelete && "bg-negative/15 text-negative",
+          confirmingDelete && "text-negative",
           !showDelete && !confirmingDelete && "md:hidden",
         )}
       >

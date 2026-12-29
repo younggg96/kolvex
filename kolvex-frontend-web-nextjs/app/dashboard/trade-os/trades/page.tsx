@@ -62,7 +62,7 @@ function TradesContent() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl
           label={c("Trade views", "交易视图")}
@@ -123,11 +123,7 @@ function TradesContent() {
 
 export default function TradeOsTradesPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="h-48 animate-pulse rounded-3xl border border-foreground/10 bg-card-glass" />
-      }
-    >
+    <Suspense fallback={<div className="h-48 animate-pulse rounded-3xl bg-card-glass" />}>
       <TradesContent />
     </Suspense>
   );

@@ -3,12 +3,7 @@
 import { Check, Loader2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ProgressEvent } from "@/lib/tradingAnalysisApi";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ProgressLog } from "./progress-log";
 
 interface AnalysisStage {
@@ -35,9 +30,7 @@ export function AnalysisProgress({
 }) {
   const activeStage = stages[activeStageIdx];
   const ActiveIcon = activeStage?.icon;
-  const progressPercent = Math.round(
-    (activeStageIdx / (stages.length - 1)) * 100,
-  );
+  const progressPercent = Math.round((activeStageIdx / (stages.length - 1)) * 100);
 
   return (
     <section
@@ -59,9 +52,7 @@ export function AnalysisProgress({
                 )}
               />
               {t(
-                isStreamConnected
-                  ? "tradingAnalysis.liveUpdates"
-                  : "tradingAnalysis.syncingStatus",
+                isStreamConnected ? "tradingAnalysis.liveUpdates" : "tradingAnalysis.syncingStatus",
               )}
             </span>
           </div>
@@ -100,7 +91,7 @@ export function AnalysisProgress({
                       <div
                         tabIndex={0}
                         className={cn(
-                          "flex h-full min-w-0 cursor-default items-center gap-2 border-b pb-3 text-xs outline-offset-4 transition-colors duration-200 motion-reduce:transition-none",
+                          "flex h-full min-w-0 cursor-default items-center gap-2 pb-3 text-xs outline-offset-4 transition-colors duration-200 motion-reduce:transition-none",
                           isActive
                             ? "border-foreground font-medium text-foreground"
                             : "border-border text-muted-foreground",
@@ -128,8 +119,11 @@ export function AnalysisProgress({
         </TooltipProvider>
 
         {activeStage && ActiveIcon && (
-          <div className="flex items-start gap-3 border-b border-border pb-5" role="status">
-            <ActiveIcon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+          <div className="flex items-start gap-3 pb-5" role="status">
+            <ActiveIcon
+              aria-hidden="true"
+              className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+            />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-foreground">
                 {t(`tradingAnalysis.stages.${activeStage.key}`)}
@@ -140,13 +134,14 @@ export function AnalysisProgress({
                   : t(`tradingAnalysis.stageDesc.${activeStage.key}`)}
               </p>
             </div>
-            <Loader2 aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground [animation-duration:1.5s] motion-reduce:animate-none" />
+            <Loader2
+              aria-hidden="true"
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground [animation-duration:1.5s] motion-reduce:animate-none"
+            />
           </div>
         )}
 
-        {events.length > 0 && (
-          <ProgressLog events={events} isLive={isStreamConnected} />
-        )}
+        {events.length > 0 && <ProgressLog events={events} isLive={isStreamConnected} />}
       </div>
     </section>
   );

@@ -99,21 +99,21 @@ export function PlanList({ plans, loading, onPlanUpdated }: PlanListProps) {
     switch (status) {
       case "approved":
         return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-positive/10 px-2 py-0.5 text-xs font-medium lg:text-[0.625rem] text-positive">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-positive">
             <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
             {c("Approved", "已批准")}
           </span>
         );
       case "blocked":
         return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-negative/10 px-2 py-0.5 text-xs font-medium lg:text-[0.625rem] text-negative">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-negative">
             <XCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
             {c("Blocked", "风控拒绝")}
           </span>
         );
       case "review_required":
         return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-warning-fill/15 px-2 py-0.5 text-xs font-medium lg:text-[0.625rem] text-warning">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-warning">
             <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
             {c("Needs Review", "待复核")}
           </span>
@@ -121,7 +121,7 @@ export function PlanList({ plans, loading, onPlanUpdated }: PlanListProps) {
       case "executed":
       case "open":
         return (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-xs font-medium lg:text-[0.625rem] text-foreground">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
             <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
             {c("Executed", "已成交")}
           </span>
@@ -136,7 +136,7 @@ export function PlanList({ plans, loading, onPlanUpdated }: PlanListProps) {
             cancelled: c("Cancelled", "已取消"),
           }[status] ?? status;
         return (
-          <span className="inline-flex items-center whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground lg:text-[0.625rem]">
+          <span className="inline-flex items-center whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground ">
             {label}
           </span>
         );
@@ -185,7 +185,7 @@ export function PlanList({ plans, loading, onPlanUpdated }: PlanListProps) {
           />
         ) : (
           <>
-            <ListRows role="list" className="divide-y divide-border/60 lg:hidden">
+            <ListRows role="list" className="lg:hidden">
               {filteredPlans.map((plan) => (
                 <li key={plan.id} className="space-y-3 py-4">
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -223,7 +223,7 @@ export function PlanList({ plans, loading, onPlanUpdated }: PlanListProps) {
             <div className="hidden overflow-x-auto lg:block">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-border/50 text-muted-foreground font-medium">
+                  <tr className="text-muted-foreground font-medium">
                     <th className="pb-3 px-3">{c("Symbol", "标的")}</th>
                     <th className="pb-3 px-3">{c("Status", "状态")}</th>
                     <th className="pb-3 px-3">
@@ -236,7 +236,7 @@ export function PlanList({ plans, loading, onPlanUpdated }: PlanListProps) {
                     <th className="pb-3 px-3 text-right">{c("Actions", "操作")}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border/40 font-mono">
+                <tbody className="font-mono">
                   {filteredPlans.map((p) => (
                     <tr key={p.id} className="hover:bg-muted/30 transition-colors">
                       <td className="py-3 px-3 font-semibold text-foreground text-sm tracking-tight">

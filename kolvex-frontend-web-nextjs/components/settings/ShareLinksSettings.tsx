@@ -70,10 +70,7 @@ export function ShareLinksSettings({ className }: { className?: string }) {
       ) : (
         <ul>
           {items.map((item) => (
-            <li
-              key={item.id}
-              className="flex items-center gap-3 border-t border-border px-4 py-3 first:border-t-0"
-            >
+            <li key={item.id} className="flex items-center gap-3 px-4 py-3">
               <Link
                 href={sharePath(item.id)}
                 target="_blank"

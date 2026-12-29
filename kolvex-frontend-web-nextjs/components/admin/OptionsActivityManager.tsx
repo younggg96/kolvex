@@ -104,7 +104,7 @@ export function ScannedSymbols({ run }: { run: LatestRun }) {
         {run.trade_date} {SESSION_LABEL[run.session]} · 共 {symbols.length} 个
         {missing.size > 0 && `，其中 ${missing.size} 个没有取到数据（划线）`}
       </p>
-      <dl className="divide-y divide-border rounded-2xl border border-border bg-card">
+      <dl className="rounded-2xl bg-card">
         {SOURCE_GROUPS.map(([source, label, hint]) => {
           const group = symbols.filter((symbol) => run.universe![symbol].includes(source));
           return (
@@ -172,12 +172,7 @@ const etTime = (iso: string | null) =>
 
 function Pill({ ok, children }: { ok: boolean; children: React.ReactNode }) {
   return (
-    <span
-      className={cn(
-        "rounded-full px-2.5 py-1 text-xs font-medium",
-        ok ? "bg-positive/10 text-positive" : "bg-muted text-muted-foreground",
-      )}
-    >
+    <span className={cn("text-xs font-medium", ok ? "text-positive" : "text-muted-foreground")}>
       {children}
     </span>
   );
@@ -409,11 +404,11 @@ export default function OptionsActivityManager() {
         {loading ? (
           <AdminRowsSkeleton label="正在读取运行记录" rows={3} actions={0} lines={2} />
         ) : !status?.runs.length ? (
-          <p className="rounded-lg border border-border px-4 py-6 text-center text-sm text-muted-foreground">
+          <p className="rounded-lg px-4 py-6 text-center text-sm text-muted-foreground bg-foreground/[0.05]">
             还没有运行记录。
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+          <div className="overflow-x-auto rounded-2xl bg-card">
             <table className="w-full min-w-[720px] text-sm">
               <thead className="bg-muted/50 text-xs text-muted-foreground">
                 <tr>
@@ -435,7 +430,7 @@ export default function OptionsActivityManager() {
               </thead>
               <tbody>
                 {status.runs.map((run) => (
-                  <tr key={run.id} className="border-t border-border">
+                  <tr key={run.id}>
                     <td className="figure px-3 py-2">{run.trade_date}</td>
                     <td className="px-3 py-2">{SESSION_LABEL[run.session]}</td>
                     <td className="px-3 py-2">

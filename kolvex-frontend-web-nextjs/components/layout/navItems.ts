@@ -267,6 +267,11 @@ export function isNavItemActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** The sidebar group that holds the current page, so it can be open on arrival. */
+export function activeNavGroup(pathname: string): NavGroupId | null {
+  return MAIN_NAV_ITEMS.find((item) => isMainNavItemActive(pathname, item))?.group ?? null;
+}
+
 export function isMainNavItemActive(pathname: string, item: MainNavItem) {
   return (
     isNavItemActive(pathname, item.href) ||

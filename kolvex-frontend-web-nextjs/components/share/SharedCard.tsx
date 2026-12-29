@@ -45,7 +45,7 @@ function Tickers({ tickers }: { tickers: string[] }) {
         <Link
           key={ticker}
           href={marketStockHref(ticker)}
-          className="figure inline-flex items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-xs font-semibold hover:bg-muted"
+          className="figure inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold hover:bg-muted bg-foreground/[0.05]"
         >
           <span aria-hidden="true">
             <CompanyLogo symbol={ticker} size="xs" />
@@ -83,7 +83,7 @@ function KindBody({ share }: { share: Pick<ContentShare, "kind" | "card"> }) {
       return (
         <div className="space-y-4">
           {question && (
-            <p className="ml-auto w-fit max-w-[88%] whitespace-pre-wrap rounded-3xl border border-foreground/10 bg-muted/60 px-4 py-2.5 text-[0.9375rem] leading-relaxed">
+            <p className="ml-auto w-fit max-w-[88%] whitespace-pre-wrap rounded-3xl bg-muted/60 px-4 py-2.5 text-[0.9375rem] leading-relaxed">
               {question}
             </p>
           )}
@@ -112,7 +112,7 @@ function KindBody({ share }: { share: Pick<ContentShare, "kind" | "card"> }) {
       return (
         <div className="space-y-4">
           <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className="figure text-lg font-semibold">{str(data.ticker)}</span>
+            <span className="figure text-2xl font-semibold">{str(data.ticker)}</span>
             {str(data.company_name) && (
               <span className="text-sm text-muted-foreground">{str(data.company_name)}</span>
             )}
@@ -138,7 +138,7 @@ function KindBody({ share }: { share: Pick<ContentShare, "kind" | "card"> }) {
           {list(data.quoted_texts).map((quote, index) => (
             <blockquote
               key={index}
-              className="whitespace-pre-wrap rounded-2xl border border-border px-4 py-3 text-sm leading-6 text-muted-foreground"
+              className="whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-6 text-muted-foreground bg-foreground/[0.05]"
             >
               {quote}
             </blockquote>
@@ -149,7 +149,7 @@ function KindBody({ share }: { share: Pick<ContentShare, "kind" | "card"> }) {
               src={image}
               alt=""
               loading="lazy"
-              className="max-h-96 w-full rounded-2xl border border-border object-cover"
+              className="max-h-96 w-full rounded-2xl object-cover bg-foreground/[0.05]"
             />
           )}
           {summary && (
@@ -173,7 +173,7 @@ function KindBody({ share }: { share: Pick<ContentShare, "kind" | "card"> }) {
               src={image}
               alt={str(data.image_alt)}
               loading="lazy"
-              className="max-h-96 w-full rounded-2xl border border-border object-cover"
+              className="max-h-96 w-full rounded-2xl object-cover bg-foreground/[0.05]"
             />
           )}
         </div>
@@ -197,7 +197,7 @@ function KindBody({ share }: { share: Pick<ContentShare, "kind" | "card"> }) {
       return (
         <div className="space-y-4">
           <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className="figure text-lg font-semibold">
+            <span className="figure text-2xl font-semibold">
               {str(data.underlying)} ${String(data.strike ?? "")}
             </span>
             <span className={cn("text-sm font-medium", call ? "text-positive" : "text-negative")}>
@@ -253,7 +253,7 @@ function KindBody({ share }: { share: Pick<ContentShare, "kind" | "card"> }) {
               src={hero.url}
               alt={hero.caption || ""}
               loading="lazy"
-              className="max-h-96 w-full rounded-2xl border border-border object-cover"
+              className="max-h-96 w-full rounded-2xl object-cover bg-foreground/[0.05]"
             />
           )}
           <div className="space-y-1.5">
@@ -321,7 +321,7 @@ export function SharedCard({
   return (
     <article
       className={cn(
-        "glass-card min-w-0 rounded-3xl border border-foreground/10 bg-card-glass p-5 md:p-6",
+        "glass-card min-w-0 rounded-3xl border border-foreground/10 bg-card-glass p-6 md:p-8",
         className,
       )}
     >
@@ -357,7 +357,7 @@ export function SharedCard({
       <div className="mt-5">
         <KindBody share={share} />
       </div>
-      <footer className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+      <footer className="mt-5 flex flex-wrap items-center justify-between gap-3 pt-4">
         <SourceLink card={card} kind={kind} />
         {(kind === "chat" || kind === "research" || kind === "options_candidate") && (
           <span className="text-xs text-muted-foreground">

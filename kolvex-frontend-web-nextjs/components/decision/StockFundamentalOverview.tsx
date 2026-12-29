@@ -279,7 +279,7 @@ export default function StockFundamentalOverview({
     <div className="space-y-4">
       <FinancialState skeleton={null} loading={false} error={error} empty={false} retry={retry} />
       <AiFundamentalAnalysis symbol={symbol} />
-      <section className="rounded-3xl border border-foreground/10 glass-card bg-card-glass p-4 sm:p-6">
+      <section className="rounded-3xl border border-foreground/10 glass-card bg-card-glass p-5 sm:p-8">
         <h2 className="text-sm font-medium text-muted-foreground">
           {c("Key indicators", "关键指标")}
         </h2>
@@ -367,13 +367,13 @@ export default function StockFundamentalOverview({
         {groups.map((group) => (
           <section
             key={group.title}
-            className="min-w-0 rounded-3xl border border-foreground/10 glass-card bg-card-glass p-4 sm:p-6"
+            className="min-w-0 rounded-3xl border border-foreground/10 glass-card bg-card-glass p-5 sm:p-8"
           >
             <h2 className="mb-3 flex items-center gap-2 text-sm font-medium text-muted-foreground">
               {group.title}
               {group.note && <InfoTip label={group.title}>{group.note}</InfoTip>}
             </h2>
-            <dl className="divide-y divide-border">
+            <dl>
               {group.rows.map(([label, value]) => (
                 <div key={label} className="flex items-baseline justify-between gap-4 py-3 text-sm">
                   <dt className="min-w-0 text-muted-foreground">{label}</dt>
@@ -433,7 +433,7 @@ export function StockCompanyProfile({
     /* Missing or invalid source URL. */
   }
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <h2 className="text-xl font-semibold">{c("Company profile", "公司资料")}</h2>
       <FinancialState
         skeleton={<ProfileSkeleton />}

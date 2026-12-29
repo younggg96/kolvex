@@ -155,7 +155,7 @@ export default function PaperTradingWorkspace() {
   return (
     <DashboardLayout title={c("Paper trading", "虚拟交易")}>
       <main className="flex-1 overflow-y-auto" aria-busy={loading}>
-        <div className="mx-auto max-w-[100rem] space-y-6 px-[16px] pb-10 pt-6 md:space-y-8 md:px-8 md:pt-8">
+        <div className="mx-auto max-w-[100rem] space-y-10 px-[16px] pb-16 pt-6 md:space-y-12 md:px-8 md:pt-8">
           <header className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -213,12 +213,12 @@ export default function PaperTradingWorkspace() {
             <div
               role="status"
               aria-label={c("Loading virtual account", "正在加载虚拟账户")}
-              className="space-y-6 md:space-y-8"
+              className="space-y-10 md:space-y-12"
             >
               {/* Line boxes follow the account cards: text-xs label, text-xl/2xl value, text-xs detail. */}
               <div aria-hidden="true" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
                 {[0, 1, 2, 3].map((i) => (
-                  <Card key={i} className="p-4 sm:p-6">
+                  <Card key={i} className="p-5 sm:p-8">
                     <div className="flex h-4 items-center">
                       <Skeleton className="h-3 w-24 rounded-md" />
                     </div>
@@ -237,7 +237,7 @@ export default function PaperTradingWorkspace() {
                   <Skeleton className="h-8 w-24 rounded-full sm:h-10" />
                 </div>
                 <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_24rem]">
-                  <div className="min-w-0 space-y-8">
+                  <div className="min-w-0 space-y-12">
                     <div>
                       <div className="mb-3 flex min-h-14 items-center max-md:min-h-0">
                         <div className="flex h-7 items-center">
@@ -264,7 +264,7 @@ export default function PaperTradingWorkspace() {
                       <div className="mb-3 flex h-7 items-center">
                         <Skeleton className="h-5 w-24 rounded-md" />
                       </div>
-                      <Card className="p-4 sm:p-6">
+                      <Card className="p-5 sm:p-8">
                         <Skeleton className="h-32 w-full rounded-2xl" />
                       </Card>
                     </div>
@@ -273,7 +273,7 @@ export default function PaperTradingWorkspace() {
                     <div className="mb-3 flex h-7 items-center">
                       <Skeleton className="h-5 w-24 rounded-md" />
                     </div>
-                    <Card className="space-y-4 p-4 sm:p-6">
+                    <Card className="space-y-4 p-5 sm:p-8">
                       {[
                         "h-[4.375rem]",
                         "h-11",
@@ -345,11 +345,11 @@ export default function PaperTradingWorkspace() {
                     Number(s!.realized_pnl),
                   ],
                 ].map(([label, value, detail, tone]) => (
-                  <Card key={String(label)} className="p-4 sm:p-6">
+                  <Card key={String(label)} className="p-5 sm:p-8">
                     <h2 className="text-xs text-muted-foreground">{label}</h2>
                     <p
                       className={cn(
-                        "mt-2 text-xl font-semibold tracking-tight tabular-nums sm:mt-3 sm:text-2xl",
+                        "mt-2 text-3xl font-semibold tracking-tight tabular-nums sm:mt-3 leading-none",
                         typeof tone === "number" &&
                           (tone > 0 ? "text-positive" : tone < 0 ? "text-negative" : ""),
                       )}
@@ -365,9 +365,9 @@ export default function PaperTradingWorkspace() {
                   <TabsTrigger value="trade">{c("Trading desk", "交易工作台")}</TabsTrigger>
                   <TabsTrigger value="reviews">{c("Learning reviews", "学习复盘")}</TabsTrigger>
                 </TabsList>
-                <TabsContent value="trade" className="space-y-8">
+                <TabsContent value="trade" className="space-y-12">
                   <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_24rem]">
-                    <div className="min-w-0 space-y-8">
+                    <div className="min-w-0 space-y-12">
                       <Panel title={c("Equity over time", "净值变化")} surface="card">
                         <EquityChart snapshots={account.state.snapshots} />
                       </Panel>
@@ -395,7 +395,7 @@ export default function PaperTradingWorkspace() {
                             >
                               <table className="w-full">
                                 <thead>
-                                  <tr className="border-b border-border">
+                                  <tr>
                                     {[
                                       c("Stock / side", "股票 / 方向"),
                                       c("Shares / entry", "股数 / 成本"),
@@ -532,7 +532,7 @@ export default function PaperTradingWorkspace() {
                               >
                                 <table className="w-full">
                                   <thead>
-                                    <tr className="border-b border-border">
+                                    <tr>
                                       {[
                                         c("Stock", "股票"),
                                         c("Order", "委托"),
@@ -632,7 +632,7 @@ export default function PaperTradingWorkspace() {
                       <h2 className="mb-3 text-xl font-semibold">
                         {c("Virtual order", "虚拟下单")}
                       </h2>
-                      <Card className="p-4 sm:p-6">
+                      <Card className="p-5 sm:p-8">
                         <OrderTicket
                           account={account}
                           closePosition={
@@ -671,7 +671,7 @@ export default function PaperTradingWorkspace() {
                           >
                             <table className="w-full">
                               <thead>
-                                <tr className="border-b border-border">
+                                <tr>
                                   {[
                                     c("Time / stock", "时间 / 股票"),
                                     c("Trade", "交易"),

@@ -29,7 +29,7 @@ export default function SharedPage({ share: initial }: { share: ContentShare }) 
 
   const ticker = share.card.tickers[0];
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6">
+    <div className="mx-auto w-full max-w-2xl space-y-10">
       {share.locked ? (
         <section className="glass-card rounded-3xl border border-foreground/10 bg-card-glass p-6 text-center">
           <Lock className="mx-auto h-5 w-5 text-muted-foreground" aria-hidden="true" />

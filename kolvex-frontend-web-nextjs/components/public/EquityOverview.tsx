@@ -87,7 +87,7 @@ export function EquityOverview({
       : [v.bullish, v.bearish].map((n) => ((100 * n) / v.total).toFixed(0) + "%").join(" / ");
   const pairs = comparisonPairs.filter((p) => p.split("-vs-").includes(ticker));
   return (
-    <section className="mb-10 space-y-6" aria-label={c("Stock overview", "个股概览")}>
+    <section className="mb-10 space-y-10" aria-label={c("Stock overview", "个股概览")}>
       {data ? (
         <div className="grid gap-x-12 gap-y-6 md:grid-cols-2">
           <div>

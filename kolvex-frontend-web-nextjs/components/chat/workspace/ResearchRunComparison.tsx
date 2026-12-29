@@ -141,7 +141,7 @@ function ComparisonBody({
   const { changedFigures, newSources } = compareResearchRuns(earlier, current);
   return (
     <div className="min-w-0 space-y-5">
-      <div className="grid gap-3 rounded-2xl border border-border p-3 sm:grid-cols-2">
+      <div className="grid gap-3 rounded-2xl p-3 sm:grid-cols-2 bg-foreground/[0.05]">
         {[earlier, current].map((run, index) => (
           <div key={run.id} className="min-w-0 space-y-1">
             <p className="text-xs text-muted-foreground">
@@ -165,7 +165,7 @@ function ComparisonBody({
           {c("Changes in verified figures", "已校验数字变化")}
         </h3>
         {!!changedFigures.length ? (
-          <ul className="divide-y divide-border text-sm">
+          <ul className="text-sm">
             {changedFigures.map((figure) => (
               <li
                 key={figure.key}
@@ -187,10 +187,7 @@ function ComparisonBody({
           </p>
         )}
       </section>
-      <details
-        className="group border-t border-border pt-2"
-        open={newSources.length > 0 || undefined}
-      >
+      <details className="group pt-2" open={newSources.length > 0 || undefined}>
         <summary className="cursor-pointer py-2 text-sm font-semibold">
           {c(`New source links (${newSources.length})`, `新增出处（${newSources.length}）`)}
         </summary>
@@ -211,7 +208,7 @@ function ComparisonBody({
           </ul>
         )}
       </details>
-      <details className="group border-t border-border pt-2">
+      <details className="group pt-2">
         <summary className="cursor-pointer py-2 text-sm font-semibold">
           {c("Read both conclusions", "查看两轮结论")}
         </summary>

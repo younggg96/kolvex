@@ -58,14 +58,16 @@ export default function MarketEventCalendar({ toolbar }: { toolbar: HTMLElement 
   const isCalendar = view === "calendar";
   const calendarRoot = useRef<HTMLElement>(null);
   const [scrollBounds, setScrollBounds] = useState({ left: false, right: false });
-  const { data, error, loading, refreshing, refresh, revalidate } = useCachedResource<MarketCalendar>(
-    "/api/market/events",
-    loadMarketCalendar,
-    { ttl: 60_000, maxAge: 5 * 60_000 },
-  );
+  const { data, error, loading, refreshing, refresh, revalidate } =
+    useCachedResource<MarketCalendar>("/api/market/events", loadMarketCalendar, {
+      ttl: 60_000,
+      maxAge: 5 * 60_000,
+    });
   useEffect(() => {
     // Recheck freshness on resume; keep the server-defined calendar window current.
-    const resume = () => { if (!document.hidden) revalidate(); };
+    const resume = () => {
+      if (!document.hidden) revalidate();
+    };
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("online", resume);
     const timer = setInterval(resume, 60_000);
@@ -86,7 +88,9 @@ export default function MarketEventCalendar({ toolbar }: { toolbar: HTMLElement 
         left: scroller.scrollLeft > 1,
         right: scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1,
       };
-      setScrollBounds(previous => previous.left === next.left && previous.right === next.right ? previous : next);
+      setScrollBounds((previous) =>
+        previous.left === next.left && previous.right === next.right ? previous : next,
+      );
     };
     measure();
     scroller.addEventListener("scroll", measure, { passive: true });
@@ -112,10 +116,12 @@ export default function MarketEventCalendar({ toolbar }: { toolbar: HTMLElement 
     });
   }
 
-  const weeks = data ? [0, 1, 2].map((index) => {
-    const days = calendarDays(data.start_date, index * 7);
-    return { days, events: data.events.filter((event) => days.includes(event.event_date)) };
-  }) : [];
+  const weeks = data
+    ? [0, 1, 2].map((index) => {
+        const days = calendarDays(data.start_date, index * 7);
+        return { days, events: data.events.filter((event) => days.includes(event.event_date)) };
+      })
+    : [];
   const activeWeek = weeks[Number(week)];
 
   return (
@@ -140,7 +146,11 @@ export default function MarketEventCalendar({ toolbar }: { toolbar: HTMLElement 
             { value: "list", label: c("List", "列表") },
           ]}
         />
-        <MarketRefreshButton refreshing={refreshing} disabled={loading || refreshing} onClick={refresh} />
+        <MarketRefreshButton
+          refreshing={refreshing}
+          disabled={loading || refreshing}
+          onClick={refresh}
+        />
       </MarketToolbarControls>
       {Boolean(error) && data && (
         <p role="status" className="mb-3 text-sm text-muted-foreground">
@@ -151,10 +161,7 @@ export default function MarketEventCalendar({ toolbar }: { toolbar: HTMLElement 
         {error && !data ? (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-3 p-2">
             <p className="text-sm">
-              {c(
-                "Calendar unavailable. Please retry.",
-                "暂时无法加载事件日历，请重试。",
-              )}
+              {c("Calendar unavailable. Please retry.", "暂时无法加载事件日历，请重试。")}
             </p>
             <Button variant="outline" size="sm" onClick={refresh}>
               {c("Retry", "重试")}
@@ -169,15 +176,17 @@ export default function MarketEventCalendar({ toolbar }: { toolbar: HTMLElement 
           <Tabs value={week} onValueChange={setWeek} className="min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1 pb-3 max-md:flex-nowrap max-md:px-0 max-md:pb-[16px]">
               <TabsList aria-label={c("Calendar week", "日历周")} className="min-w-0">
-                {[
-                  c("Last week", "上周"),
-                  c("This week", "本周"),
-                  c("Next week", "下周"),
-                ].map((label, i) => (
-                  <TabsTrigger key={i} value={String(i)} className="max-md:!min-h-8 max-md:!px-3 max-md:!text-[0.8125rem]">
-                    {label}
-                  </TabsTrigger>
-                ))}
+                {[c("Last week", "上周"), c("This week", "本周"), c("Next week", "下周")].map(
+                  (label, i) => (
+                    <TabsTrigger
+                      key={i}
+                      value={String(i)}
+                      className="max-md:!min-h-8 max-md:!px-3 max-md:!text-[0.8125rem]"
+                    >
+                      {label}
+                    </TabsTrigger>
+                  ),
+                )}
               </TabsList>
               <div className="ml-auto flex shrink-0 items-center gap-2">
                 {activeWeek && (
@@ -187,12 +196,19 @@ export default function MarketEventCalendar({ toolbar }: { toolbar: HTMLElement 
                       {" ~ "}
                       <time dateTime={activeWeek.days[6]}>{activeWeek.days[6]}</time>
                       {" · "}
-                      {c(`${activeWeek.events.length} ${activeWeek.events.length === 1 ? "event" : "events"}`, `${activeWeek.events.length} 个事件`)}
+                      {c(
+                        `${activeWeek.events.length} ${activeWeek.events.length === 1 ? "event" : "events"}`,
+                        `${activeWeek.events.length} 个事件`,
+                      )}
                     </p>
                     {isCalendar && (
                       <>
-                        <p className="max-md:hidden">{c("Scroll to see all days", "左右滑动查看全部日期")}</p>
-                        <p className="md:hidden">{c("Tap a date to see its events", "点选日期查看当天事件")}</p>
+                        <p className="max-md:hidden">
+                          {c("Scroll to see all days", "左右滑动查看全部日期")}
+                        </p>
+                        <p className="md:hidden">
+                          {c("Tap a date to see its events", "点选日期查看当天事件")}
+                        </p>
                       </>
                     )}
                   </MarketInfoButton>
@@ -225,33 +241,35 @@ export default function MarketEventCalendar({ toolbar }: { toolbar: HTMLElement 
                       aria-label={c("Scroll right one day", "向右滚动一天")}
                       title={c("Scroll right one day", "向右滚动一天")}
                     >
-                      <ChevronRight
-                        className="h-4 w-4"
-                        aria-hidden="true"
-                      />
+                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   </div>
                 )}
                 <div className="md:hidden">
-                  <MarketRefreshButton refreshing={refreshing} disabled={loading || refreshing} onClick={refresh} />
+                  <MarketRefreshButton
+                    refreshing={refreshing}
+                    disabled={loading || refreshing}
+                    onClick={refresh}
+                  />
                 </div>
               </div>
             </div>
             {weeks.map(({ days, events }, w) => {
               // Phones show one day at a time, opening on today within this week.
-              const activeDay = pickedDay && days.includes(pickedDay)
-                ? pickedDay
-                : days.includes(data.today)
-                  ? data.today
-                  : events.map((event) => event.event_date).sort()[0] ?? days[0];
+              const activeDay =
+                pickedDay && days.includes(pickedDay)
+                  ? pickedDay
+                  : days.includes(data.today)
+                    ? data.today
+                    : (events.map((event) => event.event_date).sort()[0] ?? days[0]);
               return (
-                <TabsContent
-                  key={w}
-                  value={String(w)}
-                  className="min-w-0 space-y-3"
-                >
+                <TabsContent key={w} value={String(w)} className="min-w-0 space-y-3">
                   {isCalendar && (
-                    <div role="group" aria-label={c("Choose a day", "选择日期")} className="grid grid-cols-7 gap-1 md:hidden">
+                    <div
+                      role="group"
+                      aria-label={c("Choose a day", "选择日期")}
+                      className="grid grid-cols-7 gap-1 md:hidden"
+                    >
                       {days.map((day) => {
                         const date = new Date(`${day}T12:00:00Z`);
                         const selected = day === activeDay;
@@ -264,12 +282,35 @@ export default function MarketEventCalendar({ toolbar }: { toolbar: HTMLElement 
                             onClick={() => setPickedDay(day)}
                             className={cn(
                               "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-2xl text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:underline focus-visible:underline-offset-4 motion-reduce:transition-none",
-                              selected ? "glass-thumb text-foreground" : "text-muted-foreground hover:bg-foreground/[0.06]",
+                              selected
+                                ? "glass-thumb text-foreground"
+                                : "text-muted-foreground hover:bg-foreground/[0.06]",
                             )}
                           >
-                            <span>{new Intl.DateTimeFormat(english ? "en-US" : "zh-CN", { timeZone: "UTC", weekday: "short" }).format(date)}</span>
-                            <span className={cn("figure text-sm font-semibold", !selected && (day === data.today ? "text-positive" : "text-foreground"))}>{date.getUTCDate()}</span>
-                            <span aria-hidden="true" className={cn("h-1 w-1 rounded-full", events.some((event) => event.event_date === day) ? "bg-current" : "bg-transparent")} />
+                            <span>
+                              {new Intl.DateTimeFormat(english ? "en-US" : "zh-CN", {
+                                timeZone: "UTC",
+                                weekday: "short",
+                              }).format(date)}
+                            </span>
+                            <span
+                              className={cn(
+                                "figure text-sm font-semibold",
+                                !selected &&
+                                  (day === data.today ? "text-positive" : "text-foreground"),
+                              )}
+                            >
+                              {date.getUTCDate()}
+                            </span>
+                            <span
+                              aria-hidden="true"
+                              className={cn(
+                                "h-1 w-1 rounded-full",
+                                events.some((event) => event.event_date === day)
+                                  ? "bg-current"
+                                  : "bg-transparent",
+                              )}
+                            />
                           </button>
                         );
                       })}
@@ -315,9 +356,7 @@ export default function MarketEventCalendar({ toolbar }: { toolbar: HTMLElement 
                           const items = events
                             .filter((event) => event.event_date === day)
                             .sort(
-                              (a, b) =>
-                                eventOrder(a) - eventOrder(b) ||
-                                a.id.localeCompare(b.id),
+                              (a, b) => eventOrder(a) - eventOrder(b) || a.id.localeCompare(b.id),
                             );
                           if (!items.length && !isCalendar) return null;
                           return (
@@ -328,33 +367,24 @@ export default function MarketEventCalendar({ toolbar }: { toolbar: HTMLElement 
                                 "flex min-w-0 flex-col overflow-hidden rounded-3xl border glass-card bg-card-glass",
                                 isCalendar ? "p-4" : "p-5",
                                 isCalendar && day !== activeDay && "max-md:hidden",
-                                day === data.today
-                                  ? "border-positive/70"
-                                  : "border-border",
+                                day === data.today ? "border-positive/70" : "border-border",
                               )}
                             >
                               <header className="mb-3 flex items-center justify-between gap-2">
                                 <h3 className="figure flex flex-wrap items-center gap-2 text-sm font-semibold">
                                   <time
                                     dateTime={day}
-                                    aria-current={
-                                      day === data.today ? "date" : undefined
-                                    }
+                                    aria-current={day === data.today ? "date" : undefined}
                                   >
-                                    {new Intl.DateTimeFormat(
-                                      english ? "en-US" : "zh-CN",
-                                      {
-                                        timeZone: "UTC",
-                                        month: "short",
-                                        day: "numeric",
-                                        weekday: "short",
-                                      },
-                                    ).format(new Date(`${day}T12:00:00Z`))}
+                                    {new Intl.DateTimeFormat(english ? "en-US" : "zh-CN", {
+                                      timeZone: "UTC",
+                                      month: "short",
+                                      day: "numeric",
+                                      weekday: "short",
+                                    }).format(new Date(`${day}T12:00:00Z`))}
                                   </time>
                                   {day === data.today && (
-                                    <span className="text-positive">
-                                      {c("Today", "今天")}
-                                    </span>
+                                    <span className="text-positive">{c("Today", "今天")}</span>
                                   )}
                                 </h3>
                                 {items.length > 0 && (
@@ -363,7 +393,7 @@ export default function MarketEventCalendar({ toolbar }: { toolbar: HTMLElement 
                                       `${items.length} events`,
                                       `${items.length} 个事件`,
                                     )}
-                                    className="figure shrink-0 rounded-full border border-border/80 bg-background/70 px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground"
+                                    className="figure shrink-0 rounded-full bg-background/70 px-2 py-0.5 text-xs font-medium text-muted-foreground"
                                   >
                                     {items.length}
                                   </span>
@@ -387,7 +417,7 @@ export default function MarketEventCalendar({ toolbar }: { toolbar: HTMLElement 
                                         key={event.id}
                                         className={cn(
                                           "-mx-2 rounded-2xl px-2 py-3 transition-colors duration-150 hover:bg-foreground/[0.06] motion-reduce:transition-none",
-                                          index > 0 && "border-t border-border/60",
+                                          index > 0 && "",
                                         )}
                                       >
                                         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -406,7 +436,7 @@ export default function MarketEventCalendar({ toolbar }: { toolbar: HTMLElement 
                                             </span>
                                           )}
                                           {event.is_hot && (
-                                            <span className="rounded-full bg-negative/10 px-2 py-0.5 text-negative">
+                                            <span className="text-negative">
                                               {c("Trending", "热门")}
                                             </span>
                                           )}
@@ -414,10 +444,7 @@ export default function MarketEventCalendar({ toolbar }: { toolbar: HTMLElement 
                                         {event.tickers.length > 0 && (
                                           <div className="mt-2.5 flex flex-wrap gap-1.5">
                                             {event.tickers.map((ticker) => (
-                                              <StockBadge
-                                                key={ticker}
-                                                symbol={ticker}
-                                              />
+                                              <StockBadge key={ticker} symbol={ticker} />
                                             ))}
                                           </div>
                                         )}
@@ -425,22 +452,17 @@ export default function MarketEventCalendar({ toolbar }: { toolbar: HTMLElement 
                                           {title}
                                         </h4>
                                         {summary && (
-                                          <EventSummary
-                                            text={summary}
-                                            collapsible={isCalendar}
-                                          />
+                                          <EventSummary text={summary} collapsible={isCalendar} />
                                         )}
                                         {event.source_url && (
-                                          <div className="mt-2 flex flex-wrap items-center gap-3 text-[0.6875rem] leading-4">
+                                          <div className="mt-2 flex flex-wrap items-center gap-3 text-xs leading-4">
                                             <a
                                               href={event.source_url}
                                               target="_blank"
                                               rel="noopener noreferrer"
                                               className="min-w-0 break-words [overflow-wrap:anywhere] rounded underline underline-offset-4 focus-visible:outline-none "
                                             >
-                                              {event.source_name ||
-                                                c("Source", "来源")}{" "}
-                                              ↗
+                                              {event.source_name || c("Source", "来源")} ↗
                                             </a>
                                           </div>
                                         )}

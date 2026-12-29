@@ -42,12 +42,12 @@ export function PortfolioSkeleton({
             <Skeleton className="h-10 w-32 rounded-full" />
           </div>
           <Skeleton className="mt-3 h-[180px] w-full rounded-2xl" />
-          <div className="mt-2 flex items-center justify-between gap-3 border-b border-border pb-3">
+          <div className="mt-2 flex items-center justify-between gap-3 pb-3">
             <Skeleton className="h-10 w-96 max-w-full rounded-full" />
             <Skeleton className="h-8 w-8 rounded-full" />
           </div>
         </div>
-        <div className="grid grid-cols-2 border-b border-border sm:grid-cols-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3">
           {[0, 1, 2].map((i) => (
             <div key={i} className={cn("py-3 pr-4 sm:pr-6", i === 0 && "col-span-2 sm:col-span-1")}>
               <div className="flex h-5 items-center">
@@ -67,7 +67,7 @@ export function PortfolioSkeleton({
               <Skeleton className="h-4 w-14 rounded-md" />
             </div>
             <Card className="p-3">
-              <div className="mb-1 flex h-[2.0625rem] items-center justify-between border-b border-border px-1">
+              <div className="mb-1 flex h-[2.0625rem] items-center justify-between px-1">
                 <Skeleton className="h-3 w-1/3 rounded-md" />
                 <Skeleton className="h-3 w-24 rounded-md" />
               </div>

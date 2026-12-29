@@ -52,7 +52,7 @@ function SectionBody({ section }: { section: BriefSection }) {
   const { t } = useTranslation();
   const paragraphs = Array.isArray(section.narrative) ? section.narrative : [section.narrative];
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       {[...paragraphs, ...section.paragraphs].filter(Boolean).map((text, i) => (
         <Markdown key={i}>{text}</Markdown>
       ))}
@@ -66,7 +66,7 @@ function SectionBody({ section }: { section: BriefSection }) {
               >
                 <dt className="font-medium">{index.name}</dt>
                 {index.close !== null && (
-                  <dd className="figure mt-2 text-2xl font-semibold">
+                  <dd className="figure mt-2 text-4xl font-semibold leading-none tracking-tight">
                     {index.close.toLocaleString("en-US", { maximumFractionDigits: 2 })}
                   </dd>
                 )}
@@ -114,7 +114,7 @@ function SectionBody({ section }: { section: BriefSection }) {
       {section.items.map((item, i) => (
         <article
           key={i}
-          className="glass-card bg-card-glass space-y-5 rounded-3xl border border-foreground/10 p-4 sm:p-6"
+          className="glass-card bg-card-glass space-y-5 rounded-3xl border border-foreground/10 p-5 sm:p-8"
         >
           {item.image && <ImageContent key={item.image.url} image={item.image} />}
           <div className="space-y-3">
@@ -143,7 +143,7 @@ function SectionBody({ section }: { section: BriefSection }) {
               {item.key_stats.map((stat, j) => (
                 <div key={j} className="min-w-0 rounded-3xl bg-muted p-3">
                   <dt className="text-xs text-muted-foreground">{stat.label}</dt>
-                  <dd className="figure mt-1 break-words text-lg font-semibold">{stat.value}</dd>
+                  <dd className="figure mt-1 break-words text-2xl font-semibold">{stat.value}</dd>
                 </div>
               ))}
             </dl>
@@ -213,7 +213,7 @@ function SectionBody({ section }: { section: BriefSection }) {
         </div>
       )}
       {section.events.length > 0 && (
-        <ol className="space-y-6 border-l border-border pl-5">
+        <ol className="space-y-6 pl-5">
           {section.events.map((event, i) => (
             <li key={i}>
               <p className="text-xs text-muted-foreground">{event.date_label}</p>
@@ -270,7 +270,7 @@ function BriefArticle({
   return (
     <article
       lang={(document.language ?? "zh") === "zh" ? "zh-CN" : "en"}
-      className="mx-auto space-y-10 break-words"
+      className="mx-auto space-y-14 break-words"
     >
       <header className="space-y-4">
         {brief.hero_image && <ImageContent key={brief.hero_image.url} image={brief.hero_image} />}
@@ -302,7 +302,7 @@ function BriefArticle({
       {[...document.sections]
         .sort((a, b) => a.order - b.order)
         .map((section) => (
-          <section key={section.section_id} className="space-y-5 border-t border-border pt-6">
+          <section key={section.section_id} className="space-y-5 pt-6">
             <div>
               <h2 className="text-xl font-semibold">{section.title}</h2>
               {section.subtitle && (
@@ -314,7 +314,7 @@ function BriefArticle({
         ))}
       {afterSections}
       {document.disclaimer && (
-        <footer className="border-t border-border pt-5 text-xs leading-6 text-muted-foreground">
+        <footer className="pt-5 text-xs leading-6 text-muted-foreground">
           {document.disclaimer}
         </footer>
       )}

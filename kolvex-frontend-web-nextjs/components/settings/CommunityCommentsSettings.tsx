@@ -95,7 +95,7 @@ export function CommunityCommentsSettings({ className }: { className?: string })
           />
         </SettingsRow>
       )}
-      <div className="border-t border-border px-4 py-3 first:border-t-0">
+      <div className="px-4 py-3">
         <SegmentedControl
           label={c("Which comments", "留言范围")}
           size="sm"
@@ -108,10 +108,7 @@ export function CommunityCommentsSettings({ className }: { className?: string })
         />
       </div>
       {failed ? (
-        <div
-          role="alert"
-          className="flex items-center justify-between gap-3 border-t border-border px-4 py-3 text-sm"
-        >
+        <div role="alert" className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
           <span className="text-muted-foreground">
             {c("Comments could not be loaded.", "留言加载失败。")}
           </span>
@@ -122,11 +119,11 @@ export function CommunityCommentsSettings({ className }: { className?: string })
       ) : page === null ? (
         <ListRowsSkeleton label={c("Loading comments", "正在加载留言")} rows={3} />
       ) : page.comments.length === 0 ? (
-        <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground">
+        <p className="px-4 py-3 text-sm text-muted-foreground">
           {c("No comments yet.", "还没有留言。")}
         </p>
       ) : (
-        <div className="border-t border-border">
+        <div>
           <ManagedCommentList
             comments={page.comments}
             show={scope === "received" ? "author" : "owner"}
@@ -139,7 +136,7 @@ export function CommunityCommentsSettings({ className }: { className?: string })
             }
           />
           {page.next_cursor && (
-            <div className="flex justify-center border-t border-border px-4 py-3">
+            <div className="flex justify-center px-4 py-3">
               <Button variant="outline" size="sm" disabled={loadingMore} onClick={loadMore}>
                 {c("Load more", "加载更多")}
               </Button>

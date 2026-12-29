@@ -325,7 +325,7 @@ function CreatorPicks({
                       <span className="block truncate text-xs font-medium lg:text-sm">
                         {creator.title}
                       </span>
-                      <span className="block truncate text-[0.6875rem] text-muted-foreground">
+                      <span className="block truncate text-xs text-muted-foreground">
                         {creator.detail}
                       </span>
                     </span>

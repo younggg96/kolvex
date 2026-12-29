@@ -214,7 +214,7 @@ export default function OptionsActivityPage() {
           </header>
 
           {data ? (
-            <div className="space-y-8 md:space-y-10">
+            <div className="space-y-12 md:space-y-14">
               <SummaryCard run={data} />
               <ResearchCandidates candidates={data.summary?.candidates} run={data} />
               <MarketOverview run={data} />
@@ -245,13 +245,13 @@ export default function OptionsActivityPage() {
             </div>
           ) : (
             <div
-              className="space-y-8 md:space-y-10"
+              className="space-y-12 md:space-y-14"
               aria-busy="true"
               role="status"
               aria-label={c("Loading options activity", "正在加载期权异动")}
             >
               {/* Mirrors SummaryCard: title row, four key points (leading-7), two meta lines. */}
-              <div className="rounded-3xl border border-foreground/10 glass-card bg-card-glass p-5 md:p-6">
+              <div className="rounded-3xl border border-foreground/10 glass-card bg-card-glass p-6 md:p-8">
                 <div className="flex h-7 items-center justify-between gap-2">
                   <Skeleton className="h-5 w-24 rounded-md" />
                   <Skeleton className="h-5 w-11 rounded-full" />
@@ -284,7 +284,7 @@ export default function OptionsActivityPage() {
                   {[0, 1, 2, 3].map((item) => (
                     <div
                       key={item}
-                      className="min-w-0 rounded-3xl border border-foreground/10 glass-card bg-card-glass p-4 md:p-5"
+                      className="min-w-0 rounded-3xl border border-foreground/10 glass-card bg-card-glass p-5 md:p-7"
                     >
                       <div className="flex items-center justify-between gap-3">
                         <span className="flex items-center gap-2">
@@ -300,7 +300,7 @@ export default function OptionsActivityPage() {
                       <div className="mt-1 flex h-4 items-center">
                         <Skeleton className="h-3 w-48 rounded-md" />
                       </div>
-                      <div className="mt-4 space-y-3 border-t border-border pt-4">
+                      <div className="mt-4 space-y-3 pt-4">
                         {[0, 1, 2].map((row) => (
                           <div key={row}>
                             <Skeleton className="h-4 w-16 rounded-md" />
@@ -324,8 +324,8 @@ export default function OptionsActivityPage() {
                 <div className="mb-3.5 flex h-7 items-center">
                   <Skeleton className="h-5 w-28 rounded-md" />
                 </div>
-                <div className="rounded-3xl border border-foreground/10 glass-card bg-card-glass p-5 md:p-6">
-                  <div className="grid grid-cols-2 gap-6 border-b border-border pb-4 sm:grid-cols-4">
+                <div className="rounded-3xl border border-foreground/10 glass-card bg-card-glass p-6 md:p-8">
+                  <div className="grid grid-cols-2 gap-6 pb-4 sm:grid-cols-4">
                     {[0, 1, 2, 3].map((item) => (
                       <div key={item} className="space-y-2">
                         <Skeleton className="h-4 w-20 rounded-md" />

@@ -50,9 +50,9 @@ export default function BriefState({
  */
 function BriefSkeleton() {
   return (
-    <div className="mx-auto w-full space-y-10">
+    <div className="mx-auto w-full space-y-14">
       <div className="space-y-4">
-        <div className="overflow-hidden rounded-3xl border border-foreground/10">
+        <div className="overflow-hidden rounded-3xl bg-foreground/[0.05]">
           <Skeleton className="aspect-video w-full rounded-none" />
           <div className="flex justify-between gap-2 px-3 py-2">
             <Skeleton className="h-5 w-2/5 rounded-md" />
@@ -73,14 +73,14 @@ function BriefSkeleton() {
         <Skeleton className="h-4 w-36 rounded-md" />
       </div>
       {[0, 1].map((i) => (
-        <div key={i} className="space-y-5 border-t border-border pt-6">
+        <div key={i} className="space-y-5 pt-6">
           <div>
             <Skeleton className="h-7 w-40 rounded-md" />
             <Skeleton className="mt-2 h-6 w-2/3 rounded-md" />
           </div>
-          <div className="space-y-6">
+          <div className="space-y-10">
             {[0, 1].map((j) => (
-              <div key={j} className="space-y-5 rounded-3xl border border-foreground/10 p-4 sm:p-6">
+              <div key={j} className="space-y-5 rounded-3xl p-5 sm:p-8 bg-foreground/[0.05]">
                 <div className="space-y-3">
                   <Skeleton className="h-6 w-16 rounded-full" />
                   <Skeleton className="h-8 w-3/4 rounded-md" />

@@ -64,7 +64,7 @@ export function AnalyticsView({ accountId }: { accountId: string | null }) {
   const maxRCount = data?.r_distribution ? Math.max(...Object.values(data.r_distribution), 1) : 1;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       {loading ? (
         <div className="flex items-center justify-center p-12 text-sm text-muted-foreground">
           <RefreshCw className="w-5 h-5 animate-spin mr-2" />
@@ -76,88 +76,88 @@ export function AnalyticsView({ accountId }: { accountId: string | null }) {
         <>
           {/* Top Metric Cards */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 sm:gap-4">
-            <Card className="p-4 sm:p-5 space-y-1">
+            <Card className="p-5 sm:p-7 space-y-1">
               <span className="text-xs text-muted-foreground block">{t.planCoverage}</span>
               <div
                 className={cn(
-                  "figure text-xl font-semibold tracking-tight sm:text-2xl",
+                  "figure text-3xl font-semibold tracking-tight leading-none",
                   data.plan_coverage_pct >= 80 ? "text-positive" : "text-amber-500",
                 )}
               >
                 {data.plan_coverage_pct.toFixed(1)}%
               </div>
-              <span className="figure text-[11px] text-muted-foreground">
+              <span className="figure text-xs text-muted-foreground">
                 {data.outside_plan_count} Outside Plan
               </span>
             </Card>
 
-            <Card className="p-4 sm:p-5 space-y-1">
+            <Card className="p-5 sm:p-7 space-y-1">
               <span className="text-xs text-muted-foreground block">{t.expectancy}</span>
               <div
                 className={cn(
-                  "figure text-xl font-semibold tracking-tight sm:text-2xl",
+                  "figure text-3xl font-semibold tracking-tight leading-none",
                   data.expectancy_r >= 0 ? "text-positive" : "text-negative",
                 )}
               >
                 {withSign(data.expectancy_r, (m) => `${m.toFixed(2)}R`)}
               </div>
-              <span className="text-[11px] text-muted-foreground">Avg Return / Risk</span>
+              <span className="text-xs text-muted-foreground">Avg Return / Risk</span>
             </Card>
 
-            <Card className="p-4 sm:p-5 space-y-1">
+            <Card className="p-5 sm:p-7 space-y-1">
               <span className="text-xs text-muted-foreground block">{t.winRate}</span>
-              <div className="figure text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+              <div className="figure text-3xl font-semibold tracking-tight text-foreground leading-none">
                 {data.win_rate_pct.toFixed(1)}%
               </div>
-              <span className="figure text-[11px] text-muted-foreground">
+              <span className="figure text-xs text-muted-foreground">
                 Total: {data.total_closed_trades} trades
               </span>
             </Card>
 
-            <Card className="p-4 sm:p-5 space-y-1">
+            <Card className="p-5 sm:p-7 space-y-1">
               <span className="text-xs text-muted-foreground block">{t.profitFactor}</span>
-              <div className="figure text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+              <div className="figure text-3xl font-semibold tracking-tight text-foreground leading-none">
                 {data.profit_factor.toFixed(2)}
               </div>
-              <span className="text-[11px] text-muted-foreground">Gross Win / Loss</span>
+              <span className="text-xs text-muted-foreground">Gross Win / Loss</span>
             </Card>
 
-            <Card className="p-4 sm:p-5 space-y-1">
+            <Card className="p-5 sm:p-7 space-y-1">
               <span className="text-xs text-muted-foreground block">{t.netPnl}</span>
               <div
                 className={cn(
-                  "figure text-xl font-semibold tracking-tight sm:text-2xl",
+                  "figure text-3xl font-semibold tracking-tight leading-none",
                   parseFloat(data.net_realized_pnl) >= 0 ? "text-positive" : "text-negative",
                 )}
               >
                 {withSign(parseFloat(data.net_realized_pnl), (m) => `$${m.toFixed(2)}`)}
               </div>
-              <span className="text-[11px] text-muted-foreground">Closed Gains</span>
+              <span className="text-xs text-muted-foreground">Closed Gains</span>
             </Card>
 
-            <Card className="p-4 sm:p-5 space-y-1">
+            <Card className="p-5 sm:p-7 space-y-1">
               <span className="text-xs text-muted-foreground block">Avg Win / Loss</span>
               <div className="figure text-sm font-semibold text-foreground">
                 ${data.average_win_pnl} / -${data.average_loss_pnl}
               </div>
-              <span className="text-[11px] text-muted-foreground">Dollar Payoff</span>
+              <span className="text-xs text-muted-foreground">Dollar Payoff</span>
             </Card>
           </div>
 
           {/* R-Multiple Distribution Chart */}
-          <Card className="p-5 sm:p-6 space-y-4">
+          <Card className="p-6 sm:p-8 space-y-4">
             <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
               <Target className="w-4 h-4 text-primary" />
               {t.rDistribution}
             </h3>
 
-            <div className="grid grid-cols-7 gap-2 pt-4 items-end h-44 border-b border-border/40 pb-2">
+            <div className="grid grid-cols-7 gap-2 pt-4 items-end h-44 pb-2">
               {Object.entries(data.r_distribution).map(([k, count]) => {
                 const info = R_BUCKET_LABELS[k] || { label: k, isWin: true };
                 const heightPct = Math.round((count / maxRCount) * 100);
                 return (
                   <div key={k} className="flex flex-col items-center justify-end h-full gap-1">
-                    <span className="figure text-[11px] font-semibold text-foreground">
+                    <span className="figure text-xs font-semibold text-foreground">
                       {count > 0 ? count : ""}
                     </span>
                     <div
@@ -171,7 +171,7 @@ export function AnalyticsView({ accountId }: { accountId: string | null }) {
                             : "bg-negative/80 hover:bg-negative",
                       )}
                     />
-                    <span className="figure text-[10px] text-muted-foreground text-center block whitespace-nowrap">
+                    <span className="figure text-xs text-muted-foreground text-center block whitespace-nowrap">
                       {info.label}
                     </span>
                   </div>
@@ -181,7 +181,7 @@ export function AnalyticsView({ accountId }: { accountId: string | null }) {
           </Card>
 
           {/* Mistake Attribution Breakdown */}
-          <Card className="p-5 sm:p-6 space-y-4">
+          <Card className="p-6 sm:p-8 space-y-4">
             <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-500" />
               {t.mistakeAnalysis}
@@ -195,17 +195,14 @@ export function AnalyticsView({ accountId }: { accountId: string | null }) {
             ) : (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
                 {Object.entries(data.mistake_tag_counts).map(([tag, count]) => (
-                  <div
-                    key={tag}
-                    className="p-3.5 rounded-2xl border border-foreground/5 bg-muted/20 space-y-1"
-                  >
+                  <div key={tag} className="p-3.5 rounded-2xl bg-muted/20 space-y-1">
                     <span className="text-xs font-semibold uppercase text-negative block">
                       {tag.replace("_", " ")}
                     </span>
-                    <div className="figure text-lg font-semibold text-foreground">
+                    <div className="figure text-2xl font-semibold text-foreground">
                       {count} times
                     </div>
-                    <span className="text-[10px] text-muted-foreground">Attributed in review</span>
+                    <span className="text-xs text-muted-foreground">Attributed in review</span>
                   </div>
                 ))}
               </div>

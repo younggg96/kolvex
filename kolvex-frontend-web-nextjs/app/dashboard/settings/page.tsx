@@ -104,7 +104,7 @@ function AccountSkeleton() {
       {[0, 1, 2].map((i) => (
         <div
           key={i}
-          className="grid gap-1.5 border-b border-border py-4 sm:grid-cols-[11.25rem_minmax(0,1fr)] sm:items-center sm:gap-6"
+          className="grid gap-1.5 py-4 sm:grid-cols-[11.25rem_minmax(0,1fr)] sm:items-center sm:gap-6"
         >
           <Skeleton className="h-4 w-24 rounded-md" />
           <Skeleton className={i === 1 ? "h-4 w-32 rounded-md" : "h-4 w-48 rounded-md"} />
@@ -120,7 +120,7 @@ function SettingsFallback() {
   return (
     <DashboardLayout title={t("settings.title")}>
       <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto w-full min-w-0 max-w-[47.5rem] px-[16px] pb-10 pt-6 md:px-8 md:pt-8">
+        <div className="mx-auto w-full min-w-0 max-w-[47.5rem] px-[16px] pb-16 pt-6 md:px-8 md:pt-8">
           <div className="flex flex-col gap-8">
             <div className="flex gap-1">
               {settingsTabDefs.map((tab) => (
@@ -614,7 +614,7 @@ function SettingsContent() {
   return (
     <DashboardLayout title={t("settings.title")}>
       <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto w-full min-w-0 max-w-[47.5rem] px-[16px] pb-10 pt-6 md:px-8 md:pt-8">
+        <div className="mx-auto w-full min-w-0 max-w-[47.5rem] px-[16px] pb-16 pt-6 md:px-8 md:pt-8">
           {/* Settings Tabs */}
           <Tabs value={activeTab} onValueChange={handleTabChange}>
             <div className="flex flex-col gap-8">
@@ -890,7 +890,7 @@ function SettingsContent() {
                           </DialogContent>
                         </Dialog>
 
-                        <div className="space-y-6">
+                        <div className="space-y-10">
                           <SettingsGroup>
                             <FieldRow icon={Mail} label={t("settings.account.emailAddress")}>
                               <p className="truncate" title={formData.email}>
@@ -1032,7 +1032,7 @@ function SettingsContent() {
                             <Skeleton className="h-3.5 w-full rounded-md" />
                             <Skeleton className="h-3.5 w-2/3 rounded-md" />
                           </div>
-                          <div className="divide-y divide-border">
+                          <div>
                             {[0, 1, 2, 3].map((i) => (
                               <div key={i} className="py-5">
                                 <div className="mb-3 flex items-start justify-between gap-4">
@@ -1060,7 +1060,7 @@ function SettingsContent() {
                           </div>
 
                           {/* Provider list */}
-                          <div className="mt-4 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+                          <div className="mt-4 overflow-hidden rounded-2xl bg-card">
                             {(supportedProviders.length > 0
                               ? supportedProviders
                               : Object.keys(PROVIDER_INFO)
@@ -1084,7 +1084,7 @@ function SettingsContent() {
                                           {info.name}
                                         </h3>
                                         {existingKey && (
-                                          <span className="rounded-full bg-positive/10 px-2 py-0.5 text-[0.6875rem] font-semibold text-positive">
+                                          <span className="text-xs font-semibold text-positive">
                                             {t("common.configured")}
                                           </span>
                                         )}

@@ -65,7 +65,7 @@ export default function TradeOsSettingsPage() {
   const selectedAccount = accounts.find((a) => a.id === selectedAccountId);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       {/* Account Setup */}
       <AccountSetup
         accounts={accounts}

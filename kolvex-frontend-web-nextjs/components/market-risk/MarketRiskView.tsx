@@ -20,6 +20,7 @@ import {
 import {
   AlertTriangle,
   Check,
+  ChevronDown,
   CircleDashed,
   Clock,
   Minus,
@@ -164,6 +165,7 @@ function ruleCopy(item: ChecklistItem, c: Copy) {
   );
 }
 
+/** A status in coloured words; the text always carries the meaning. */
 function Chip({
   tone,
   children,
@@ -176,11 +178,10 @@ function Chip({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium",
+        "inline-flex items-center gap-1 text-sm font-medium",
         TONE_TEXT[tone],
         className,
       )}
-      style={{ borderColor: riskColor(tone, 0.32), backgroundColor: riskColor(tone, 0.08) }}
     >
       {children}
     </span>
@@ -190,7 +191,10 @@ function Chip({
 function Status({ text, retry }: { text: string; retry?: () => void }) {
   const c = useCopy();
   return (
-    <div role={retry ? "alert" : "status"} className="space-y-3 rounded-2xl bg-muted/40 p-5">
+    <div
+      role={retry ? "alert" : "status"}
+      className="space-y-3 rounded-3xl bg-foreground/[0.05] p-6"
+    >
       <p className="text-sm text-muted-foreground">{text}</p>
       {retry && (
         <Button variant="outline" size="sm" onClick={retry}>
@@ -201,28 +205,27 @@ function Status({ text, retry }: { text: string; retry?: () => void }) {
   );
 }
 
-/** Mirrors MarketRiskContent: status line, score/stage panel, timeline, two-column panels, checklist. */
+/** Mirrors MarketRiskContent: score/stage panel, timeline, two-column panels, checklist. */
 function MarketRiskSkeleton() {
   const c = useCopy();
   return (
     <ContentLoading label={c("Loading market risk", "正在加载市场风险")}>
-      <div className="space-y-8">
-        <Skeleton className="h-6 w-48 rounded-full" />
-        <Card className="grid divide-y divide-border overflow-hidden md:grid-cols-2 md:divide-x md:divide-y-0">
+      <div className="space-y-12 md:space-y-16">
+        <Card className="grid gap-12 p-6 md:grid-cols-2 md:gap-16 md:p-10">
           {[0, 1].map((i) => (
-            <div key={i} className="space-y-3 p-5">
+            <div key={i} className="space-y-6">
               <Skeleton className="h-4 w-24 rounded-md" />
-              <Skeleton className="h-10 w-32 rounded-md" />
+              <Skeleton className="h-20 w-48 rounded-md" />
               <Skeleton className="h-4 w-full max-w-xs rounded-md" />
             </div>
           ))}
         </Card>
-        <Skeleton className="h-16 w-full rounded-xl" />
+        <Skeleton className="h-28 w-full rounded-3xl" />
         <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <Skeleton className="h-56 rounded-xl" />
-          <Skeleton className="h-56 rounded-xl" />
+          <Skeleton className="h-56 rounded-3xl" />
+          <Skeleton className="h-56 rounded-3xl" />
         </div>
-        <Skeleton className="h-40 w-full rounded-xl" />
+        <Skeleton className="h-40 w-full rounded-3xl" />
       </div>
     </ContentLoading>
   );
@@ -337,10 +340,10 @@ export function MarketRiskContent({
   const date = useDate();
   const [index, setIndex] = useState<IndexKey>("SPX");
   return (
-    <div className="space-y-8">
+    <div className="space-y-12 md:space-y-16">
       <DataStatus latest={latest} />
-      {/* One panel split by a rule: the score and the stage it puts the market in are read together. */}
-      <Card className="grid divide-y divide-border overflow-hidden md:grid-cols-2 md:divide-x md:divide-y-0">
+      {/* One panel: the score and the stage it puts the market in are read together. */}
+      <Card className="grid gap-12 p-6 md:grid-cols-2 md:gap-16 md:p-10">
         <ScoreCard latest={latest} />
         <StageCard latest={latest} />
       </Card>
@@ -353,7 +356,7 @@ export function MarketRiskContent({
         index={index}
         onIndex={setIndex}
       />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <TermStructure latest={latest} />
         <Metrics latest={latest} />
       </div>
@@ -370,7 +373,7 @@ export function MarketRiskContent({
         index={index}
         onIndex={setIndex}
       />
-      <footer className="space-y-1 border-t border-border pt-4 text-xs leading-5 text-muted-foreground">
+      <footer className="space-y-1 text-xs leading-5 text-muted-foreground">
         <p>
           {c(
             "Model estimate, not yet validated by backtests. Not investment advice. Levels describe stress, not the odds of a decline.",
@@ -384,6 +387,9 @@ export function MarketRiskContent({
               "Cboe 日终收盘；大盘状态来自 Yahoo Finance 与 CNN",
             )}
           </span>
+          {latest.data_source === "live" && (
+            <span>{c("Read directly from Cboe", "直接读取 Cboe")}</span>
+          )}
           <span>
             {c("Data through", "数据截至")} {date(latest.as_of)}
           </span>
@@ -396,30 +402,24 @@ export function MarketRiskContent({
   );
 }
 
+/** Shown only when something is off; a normal day's date sits in the footer. */
 function DataStatus({ latest }: { latest: MarketRiskLatest }) {
   const c = useCopy();
   const date = useDate();
   const errors = Object.keys(latest.source_errors);
-  const tone: Tone =
-    latest.freshness === "fresh"
-      ? "positive"
-      : latest.freshness === "delayed"
-        ? "warning"
-        : "negative";
-  const label = {
-    fresh: c("End of day", "日终"),
-    delayed: c("Awaiting update", "待更新"),
-    stale: c("Stale", "已过期"),
-  }[latest.freshness];
+  const late = latest.freshness !== "fresh";
+  if (!late && !latest.unscored_latest_date && !errors.length) return null;
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
-      <Chip tone={tone}>
-        <Clock className="h-3.5 w-3.5" aria-hidden />
-        {label}
-      </Chip>
-      <span className="figure">
-        {c("As of", "截至")} {date(latest.as_of)}
-      </span>
+    <div role="status" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium">
+      {late && (
+        <Chip tone={latest.freshness === "delayed" ? "warning" : "negative"}>
+          <Clock className="h-4 w-4" aria-hidden />
+          {latest.freshness === "delayed" ? c("Awaiting update", "待更新") : c("Stale", "已过期")}
+          <span className="figure">
+            {c("as of", "截至")} {date(latest.as_of)}
+          </span>
+        </Chip>
+      )}
       {latest.unscored_latest_date && (
         <span className="text-warning">
           {c(
@@ -433,9 +433,6 @@ function DataStatus({ latest }: { latest: MarketRiskLatest }) {
           {c("Source failed:", "来源失败：")}{" "}
           {errors.map((k) => metricName({ metric_key: k }, c)).join(", ")}
         </span>
-      )}
-      {latest.data_source === "live" && (
-        <Chip tone="muted">{c("Read directly from Cboe", "直接读取 Cboe")}</Chip>
       )}
     </div>
   );
@@ -476,7 +473,10 @@ function ScoreScale({ latest }: { latest: MarketRiskLatest }) {
               key={item.level}
               style={{
                 width: `${item.to - item.from}%`,
-                background: bandFill(levelTone(item.level), item.level === "extreme" ? 0.95 : 0.6),
+                background:
+                  item.level === score.level
+                    ? bandFill(tone, 0.8)
+                    : "rgb(var(--foreground) / 0.12)",
               }}
             />
           ))}
@@ -496,19 +496,18 @@ function ScoreScale({ latest }: { latest: MarketRiskLatest }) {
           style={{ left: `${clamp(score.value)}%` }}
         />
       </div>
-      <div className="mt-2 flex text-[0.6875rem] leading-4" aria-hidden>
+      <div className="mt-3 flex text-xs leading-4" aria-hidden>
         {LEVEL_BANDS.map((item) => {
           const current = item.level === score.level;
           return (
             <span
               key={item.level}
               className={cn(
-                "min-w-0 truncate border-l border-border pl-1.5 first:border-l-0 first:pl-0",
-                current ? cn("font-semibold", TONE_TEXT[tone]) : "text-muted-foreground",
+                "min-w-0 truncate",
+                current ? "font-semibold text-foreground" : "text-muted-foreground",
               )}
               style={{ width: `${item.to - item.from}%` }}
             >
-              <span className="figure block">{item.from}</span>
               {levelLabel(item.level, c)}
             </span>
           );
@@ -532,9 +531,11 @@ function ScoreCard({ latest }: { latest: MarketRiskLatest }) {
       term_structure: c("Term structure", "期限结构"),
     })[key] ?? key;
   return (
-    <section className="min-w-0 space-y-5 p-5 sm:p-6">
+    <section className="min-w-0 space-y-8">
       <div className="flex items-center gap-1.5">
-        <h2 className="text-base font-semibold">{c("Market stress score", "市场压力评分")}</h2>
+        <h2 className="text-base font-medium text-muted-foreground">
+          {c("Market stress score", "市场压力评分")}
+        </h2>
         <InfoTip label={c("How the score works", "评分说明")}>
           {c(
             `Each input is ranked against its own last ${score.history_window} sessions (at least ${score.min_history}); the score is their weighted average, 0–100. It is relative: a high score means high versus the recent past, not a fixed VIX level. Put/call and tail risk are not in v1.0.`,
@@ -542,20 +543,15 @@ function ScoreCard({ latest }: { latest: MarketRiskLatest }) {
           )}
         </InfoTip>
       </div>
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span
-          className={cn(
-            "figure text-5xl font-semibold leading-none tracking-tight",
-            TONE_TEXT[tone],
-          )}
-        >
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-3">
+        <span className="figure text-7xl font-semibold leading-none tracking-tighter md:text-8xl">
           {score.value.toFixed(1)}
         </span>
-        <span className={cn("text-lg font-semibold", TONE_TEXT[tone])}>
+        <span className={cn("text-2xl font-semibold", TONE_TEXT[tone])}>
           {levelLabel(score.level, c)}
         </span>
         {change !== null && (
-          <span className="figure text-sm text-muted-foreground">
+          <span className="figure w-full text-sm text-muted-foreground">
             {c(
               `${withSign(change, (m) => m.toFixed(1), { digits: 1 })} from ${date(score.previous_date, true)}`,
               `较 ${date(score.previous_date, true)} ${withSign(change, (m) => m.toFixed(1), { digits: 1 })}`,
@@ -572,44 +568,53 @@ function ScoreCard({ latest }: { latest: MarketRiskLatest }) {
         </p>
       )}
       <ScoreScale latest={latest} />
-      <table className="w-full text-sm">
-        <caption className="sr-only">{c("Score contributions", "评分构成")}</caption>
-        <thead>
-          <tr className="text-left text-[0.6875rem] text-muted-foreground">
-            <th scope="col" className="pb-1.5 font-normal">
-              {c("Input", "指标")}
-            </th>
-            <th scope="col" className="pb-1.5 text-right font-normal">
-              {c("Weight", "权重")}
-            </th>
-            <th scope="col" className="pb-1.5 text-right font-normal">
-              {c("Percentile", "分位")}
-            </th>
-            <th scope="col" className="pb-1.5 text-right font-normal">
-              {c("Points", "贡献")}
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border border-t border-border">
-          {top.map((component) => (
-            <tr key={component.metric_key}>
-              <th scope="row" className="py-2 pr-3 text-left font-normal">
-                <span className="font-medium">{metricName(component, c)}</span>
-                <span className="block text-xs text-muted-foreground">
-                  {dimension(component.dimension)}
-                </span>
+      <details className="group">
+        <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+          {c("Show what makes up the score", "查看评分构成")}
+          <ChevronDown
+            className="h-4 w-4 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+            aria-hidden
+          />
+        </summary>
+        <table className="mt-4 w-full text-sm">
+          <caption className="sr-only">{c("Score contributions", "评分构成")}</caption>
+          <thead>
+            <tr className="text-left text-xs text-muted-foreground">
+              <th scope="col" className="pb-1.5 font-normal">
+                {c("Input", "指标")}
               </th>
-              <td className="figure py-2 text-right text-muted-foreground">
-                {Math.round(component.weight * 100)}%
-              </td>
-              <td className="figure py-2 pl-3 text-right">{component.percentile.toFixed(0)}</td>
-              <td className="figure py-2 pl-3 text-right font-medium">
-                +{component.contribution.toFixed(1)}
-              </td>
+              <th scope="col" className="pb-1.5 text-right font-normal">
+                {c("Weight", "权重")}
+              </th>
+              <th scope="col" className="pb-1.5 text-right font-normal">
+                {c("Percentile", "分位")}
+              </th>
+              <th scope="col" className="pb-1.5 text-right font-normal">
+                {c("Points", "贡献")}
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {top.map((component) => (
+              <tr key={component.metric_key}>
+                <th scope="row" className="py-2.5 pr-3 text-left font-normal">
+                  <span className="font-medium">{metricName(component, c)}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {dimension(component.dimension)}
+                  </span>
+                </th>
+                <td className="figure py-2.5 text-right text-muted-foreground">
+                  {Math.round(component.weight * 100)}%
+                </td>
+                <td className="figure py-2.5 pl-3 text-right">{component.percentile.toFixed(0)}</td>
+                <td className="figure py-2.5 pl-3 text-right font-medium">
+                  +{component.contribution.toFixed(1)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
     </section>
   );
 }
@@ -624,9 +629,11 @@ function StageCard({ latest }: { latest: MarketRiskLatest }) {
   const met = conditions.filter(([, value]) => value === true).length;
   const days = daysBetween(stage.since, latest.as_of);
   return (
-    <section className="min-w-0 space-y-4 p-5 sm:p-6">
+    <section className="min-w-0 space-y-8">
       <div className="flex items-center gap-1.5">
-        <h2 className="text-base font-semibold">{c("Risk stage", "风险阶段")}</h2>
+        <h2 className="text-base font-medium text-muted-foreground">
+          {c("Risk stage", "风险阶段")}
+        </h2>
         <InfoTip label={c("How stages change", "阶段如何切换")}>
           {c(
             `Build-up from a score of ${stage.rules.build_up_enter} (back to stable below ${stage.rules.build_up_exit}). Acceleration needs ${stage.rules.acceleration_enter}+ and at least ${stage.rules.min_stress_conditions} of the stress conditions. Normalization: ${stage.rules.peak_drop}+ below the ${stage.rules.peak_window}-session peak with ${stage.rules.min_recovery_conditions} recovery conditions. Every change needs ${stage.rules.confirm_sessions} sessions in a row (${stage.rules.confirm_normalized_to_stable} to return to stable). Initial rules, not yet backtested.`,
@@ -634,9 +641,9 @@ function StageCard({ latest }: { latest: MarketRiskLatest }) {
           )}
         </InfoTip>
       </div>
-      <div className="space-y-1">
-        <p className={cn("flex items-center gap-2 text-2xl font-semibold", TONE_TEXT[tone])}>
-          <meta.Icon className="h-6 w-6" aria-hidden />
+      <div className="space-y-3">
+        <p className="flex items-center gap-3 text-4xl font-semibold tracking-tight md:text-5xl">
+          <meta.Icon className={cn("h-9 w-9 shrink-0", TONE_TEXT[tone])} aria-hidden />
           {meta.label}
         </p>
         <p className="figure text-sm text-muted-foreground">
@@ -653,14 +660,14 @@ function StageCard({ latest }: { latest: MarketRiskLatest }) {
           )}
         </p>
       )}
-      <div className="space-y-2">
+      <div className="space-y-4">
         <h3 className="text-sm font-medium text-muted-foreground">
           {c(
             `Stress conditions: ${met} of ${conditions.length} met`,
             `压力条件：${conditions.length} 条中 ${met} 条成立`,
           )}
         </h3>
-        <ul className="grid gap-1.5 sm:grid-cols-2">
+        <ul className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
           {conditions.map(([key, isMet]) => (
             <li key={key} className="flex items-center gap-2 text-sm">
               {isMet === null ? (
@@ -724,27 +731,36 @@ function StageTimeline({ latest }: { latest: MarketRiskLatest }) {
   const c = useCopy();
   const date = useDate();
   const { stage } = latest;
-  const meta = stageCopy(stage.current, c);
-  const days = daysBetween(stage.since, latest.as_of);
   const stretches = stageStretches(latest);
   const from = stretches[0].start;
   const total = Math.max(1, daysBetween(from, latest.as_of) ?? 1);
   return (
-    <section className="space-y-4">
-      <h2 className="flex items-center gap-1.5 text-lg font-semibold">
+    <section className="space-y-5">
+      <h2 className="flex items-center gap-1.5 text-xl font-semibold">
         {c("Stages", "四个阶段")}
         <InfoTip label={c("About the stages", "阶段说明")}>
           {c(
             "Stress usually moves stable → build-up → acceleration → normalization, then back to stable. It can also step back early, e.g. from build-up straight to stable. The strip shows the switches recorded so far.",
             "压力通常按 平稳 → 压力积累 → 压力加速 → 压力后修复 → 平稳 的顺序变化，也可能中途回退（例如压力积累直接回到平稳）。色带显示目前记录到的阶段切换。",
           )}
+          <span className="mt-3 block space-y-1.5">
+            {STAGE_ORDER.map((key) => {
+              const item = stageCopy(key, c);
+              return (
+                <span key={key} className="block">
+                  <span className="font-medium text-foreground">{item.label}</span>{" "}
+                  {item.description}
+                </span>
+              );
+            })}
+          </span>
         </InfoTip>
       </h2>
 
-      <Card className="space-y-5 p-5 sm:p-6">
+      <Card className="space-y-8 p-6 md:p-8">
         <div>
           <ol
-            className="flex h-9 gap-0.5 overflow-hidden rounded-lg bg-card"
+            className="flex h-11 gap-0.5 overflow-hidden rounded-xl"
             aria-label={c("Stage history", "阶段历史")}
           >
             {stretches.map((stretch, i) => {
@@ -780,7 +796,7 @@ function StageTimeline({ latest }: { latest: MarketRiskLatest }) {
             })}
           </ol>
           <div
-            className="figure mt-1.5 flex justify-between text-[0.6875rem] text-muted-foreground"
+            className="figure mt-3 flex justify-between text-xs text-muted-foreground"
             aria-hidden
           >
             <span>{date(from, true)}</span>
@@ -788,36 +804,28 @@ function StageTimeline({ latest }: { latest: MarketRiskLatest }) {
           </div>
         </div>
 
-        <dl className="grid grid-cols-2 gap-x-5 gap-y-4 lg:grid-cols-4">
+        <ul className="flex flex-wrap gap-x-8 gap-y-3" aria-label={c("Legend", "图例")}>
           {STAGE_ORDER.map((key) => {
-            const item = stageCopy(key, c);
             const current = key === stage.current;
             return (
-              <div
+              <li
                 key={key}
-                className="border-t-2 border-border pt-2.5"
-                style={{ borderColor: current ? riskColor(stageTone(key)) : undefined }}
+                aria-current={current ? "true" : undefined}
+                className={cn(
+                  "flex items-center gap-2 text-sm",
+                  current ? "font-semibold" : "text-muted-foreground",
+                )}
               >
-                <dt className="flex items-center gap-2 text-sm font-semibold">
-                  <span
-                    className="h-2.5 w-2.5 shrink-0 rounded-sm"
-                    style={{ background: riskColor(stageTone(key)) }}
-                    aria-hidden
-                  />
-                  <span className={current ? TONE_TEXT[stageTone(key)] : undefined}>
-                    {item.label}
-                  </span>
-                  {current && (
-                    <Chip tone={stageTone(key)} className="shrink-0">
-                      {c("Current", "当前")}
-                    </Chip>
-                  )}
-                </dt>
-                <dd className="mt-1 text-xs leading-5 text-muted-foreground">{item.description}</dd>
-              </div>
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ background: riskColor(stageTone(key)) }}
+                  aria-hidden
+                />
+                {stageCopy(key, c).label}
+              </li>
             );
           })}
-        </dl>
+        </ul>
       </Card>
     </section>
   );
@@ -876,9 +884,9 @@ function TermStructure({ latest }: { latest: MarketRiskLatest }) {
   const todayColor = riskColor(curveTone);
   const prior = row("vix")?.previous_date;
   return (
-    <Card className="min-w-0 space-y-4 p-5">
+    <Card className="min-w-0 space-y-6 p-6 md:p-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1.5 text-base font-semibold">
+        <h2 className="flex items-center gap-1.5 text-lg font-semibold">
           {c("Volatility curve", "波动率期限结构")}
           <InfoTip label={c("About the term structure", "期限结构说明")}>
             {c(
@@ -895,14 +903,14 @@ function TermStructure({ latest }: { latest: MarketRiskLatest }) {
         )}
       </div>
       {reading && <p className="text-sm leading-6 text-foreground/90">{reading.body}</p>}
-      <div className="h-44 min-w-0">
+      <div className="h-56 min-w-0">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart
             data={data}
             margin={{ top: 22, right: 24, bottom: 0, left: 24 }}
             accessibilityLayer
           >
-            <CartesianGrid vertical={false} stroke="rgb(var(--border))" />
+            <CartesianGrid vertical={false} stroke="rgb(var(--foreground) / 0.06)" />
             <XAxis
               dataKey="name"
               tickLine={false}
@@ -939,7 +947,7 @@ function TermStructure({ latest }: { latest: MarketRiskLatest }) {
                 position="top"
                 offset={10}
                 formatter={(value: number | null) => (value == null ? "" : value.toFixed(2))}
-                style={{ fill: "rgb(var(--foreground))", fontSize: 12, fontWeight: 600 }}
+                style={{ fill: "rgb(var(--foreground))", fontSize: 16, fontWeight: 600 }}
               />
             </Line>
           </ComposedChart>
@@ -1002,7 +1010,13 @@ function BandGauge({ row, label }: { row: MetricRow; label: string }) {
           {BAND_TONES.map((tone, i) => (
             <span
               key={tone}
-              style={{ background: bandFill(tone), width: `${stops[i + 1] - stops[i]}%` }}
+              style={{
+                background:
+                  statusTone(row.status) === tone
+                    ? bandFill(tone, 0.8)
+                    : "rgb(var(--foreground) / 0.12)",
+                width: `${stops[i + 1] - stops[i]}%`,
+              }}
             />
           ))}
         </div>
@@ -1011,7 +1025,7 @@ function BandGauge({ row, label }: { row: MetricRow; label: string }) {
           style={{ background: riskColor(statusTone(row.status)), left: `${at(row.value)}%` }}
         />
       </div>
-      <div className="figure relative mt-1 h-3.5 text-[0.625rem] text-muted-foreground" aria-hidden>
+      <div className="figure relative mt-1.5 h-4 text-xs text-muted-foreground" aria-hidden>
         {bands.map((band, i) => (
           <span key={i} className="absolute -translate-x-1/2" style={{ left: `${stops[i + 1]}%` }}>
             {band.toFixed(digits)}
@@ -1036,9 +1050,9 @@ function Metrics({ latest }: { latest: MarketRiskLatest }) {
         }[status]
       : null;
   return (
-    <Card className="min-w-0 space-y-3 p-5">
+    <Card className="min-w-0 space-y-6 p-6 md:p-8">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-        <h2 className="flex items-center gap-1.5 text-base font-semibold">
+        <h2 className="flex items-center gap-1.5 text-lg font-semibold">
           {c("Indicators", "指标")}
           <InfoTip label={c("About indicator status", "指标状态说明")}>
             {c(
@@ -1047,30 +1061,8 @@ function Metrics({ latest }: { latest: MarketRiskLatest }) {
             )}
           </InfoTip>
         </h2>
-        <ul
-          className="flex flex-wrap gap-x-3 gap-y-1 text-[0.6875rem] text-muted-foreground"
-          aria-label={c("Bands", "区间")}
-        >
-          {BAND_TONES.map((tone, i) => (
-            <li key={tone} className="inline-flex items-center gap-1">
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{ background: bandFill(tone, 1) }}
-                aria-hidden
-              />
-              {
-                [
-                  c("Normal", "正常"),
-                  c("Watch", "观察"),
-                  c("Elevated", "偏高"),
-                  c("Critical", "高压"),
-                ][i]
-              }
-            </li>
-          ))}
-        </ul>
       </div>
-      <ul className="divide-y divide-border">
+      <ul className="space-y-3">
         {latest.metrics.map((row) => {
           const change = metricChange(row);
           const digits = row.unit === "ratio" ? 3 : 2;
@@ -1080,36 +1072,27 @@ function Metrics({ latest }: { latest: MarketRiskLatest }) {
           return (
             <li
               key={row.metric_key}
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3 sm:grid-cols-[minmax(0,1.15fr)_minmax(7rem,1fr)_auto]"
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-3 py-3 sm:grid-cols-[minmax(0,1.15fr)_minmax(7rem,1fr)_auto]"
             >
               <div className="min-w-0">
-                <p className="flex items-center gap-2">
-                  <span className="font-semibold">{name}</span>
+                <p className="flex items-baseline gap-2.5">
+                  <span className="text-base font-semibold">{name}</span>
                   {row.status && <Chip tone={statusTone(row.status)}>{status}</Chip>}
                 </p>
                 <p className="text-xs leading-5 text-muted-foreground">
                   {metricMeaning(row.metric_key, c)}
                 </p>
-                <p className="figure text-[0.6875rem] leading-4 text-muted-foreground">
-                  {row.percentile !== null
-                    ? c(
-                        `Higher than ${row.percentile.toFixed(0)}% of the last ${sessions} sessions`,
-                        `高于过去 ${sessions} 个交易日中 ${row.percentile.toFixed(0)}% 的时候`,
-                      )
-                    : c("Not in the score", "不计入评分")}
-                  {row.quality === "suspect" && (
-                    <span className="text-warning"> · {c("Suspect value", "可疑值")}</span>
-                  )}
-                  {row.value === null && (
-                    <span className="text-warning"> · {c("Missing", "缺失")}</span>
-                  )}
-                  {lagging && (
-                    <span>
-                      {" "}
-                      · {c("Latest", "最新")} {date(row.latest_date)}
-                    </span>
-                  )}
-                </p>
+                {(row.quality === "suspect" || row.value === null || lagging) && (
+                  <p className="figure flex flex-wrap gap-x-3 text-xs leading-5 text-warning">
+                    {row.quality === "suspect" && <span>{c("Suspect value", "可疑值")}</span>}
+                    {row.value === null && <span>{c("Missing", "缺失")}</span>}
+                    {lagging && (
+                      <span>
+                        {c("Latest", "最新")} {date(row.latest_date)}
+                      </span>
+                    )}
+                  </p>
+                )}
               </div>
               <div className="col-span-2 row-start-2 min-w-0 sm:col-span-1 sm:col-start-2 sm:row-start-1">
                 <BandGauge
@@ -1121,8 +1104,10 @@ function Metrics({ latest }: { latest: MarketRiskLatest }) {
                 />
               </div>
               <div className="col-start-2 row-start-1 text-right sm:col-start-3">
-                <p className="figure font-semibold">{formatMetric(row.value, row.unit)}</p>
-                <p className="figure text-xs text-muted-foreground">
+                <p className="figure text-2xl font-semibold leading-none tracking-tight">
+                  {formatMetric(row.value, row.unit)}
+                </p>
+                <p className="figure mt-1.5 text-xs text-muted-foreground">
                   {change === null ? "—" : withSign(change, (m) => m.toFixed(digits), { digits })}
                 </p>
               </div>
@@ -1159,9 +1144,9 @@ function Checklist({ latest }: { latest: MarketRiskLatest }) {
     }
   };
   const column = (type: ChecklistItem["rule_type"], title: string) => (
-    <div className="min-w-0 space-y-1 p-5 sm:p-6">
-      <h3 className="text-base font-semibold">{title}</h3>
-      <ul className="divide-y divide-border">
+    <div className="min-w-0 space-y-4">
+      <h3 className="text-base font-medium text-muted-foreground">{title}</h3>
+      <ul className="space-y-2">
         {latest.checklist
           .filter((item) => item.rule_type === type)
           .map((item) => {
@@ -1171,7 +1156,7 @@ function Checklist({ latest }: { latest: MarketRiskLatest }) {
               <li
                 key={item.rule_key}
                 className={cn(
-                  "flex items-start justify-between gap-3 py-2.5",
+                  "flex items-start justify-between gap-4 py-2.5",
                   item.status === "disabled" && "opacity-60",
                 )}
               >
@@ -1199,8 +1184,8 @@ function Checklist({ latest }: { latest: MarketRiskLatest }) {
     </div>
   );
   return (
-    <section className="space-y-3">
-      <h2 className="flex items-center gap-1.5 text-lg font-semibold">
+    <section className="space-y-5">
+      <h2 className="flex items-center gap-1.5 text-xl font-semibold">
         {c("Checklist", "风险检查")}
         <InfoTip label={c("About the checklist", "风险检查说明")}>
           {c(
@@ -1209,7 +1194,7 @@ function Checklist({ latest }: { latest: MarketRiskLatest }) {
           )}
         </InfoTip>
       </h2>
-      <Card className="grid divide-y divide-border overflow-hidden md:grid-cols-2 md:divide-x md:divide-y-0">
+      <Card className="grid gap-10 p-6 md:grid-cols-2 md:gap-16 md:p-8">
         {column("escalation", c("Escalation signals", "风险升级信号"))}
         {column("recovery", c("Recovery signals", "风险修复信号"))}
       </Card>
@@ -1309,9 +1294,9 @@ function HistorySection({
   };
   const events = history?.range === range ? history.events.slice(-6).reverse() : [];
   return (
-    <section className="space-y-3">
+    <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">{c("History", "历史")}</h2>
+        <h2 className="text-xl font-semibold">{c("History", "历史")}</h2>
         <SegmentedControl
           size="sm"
           label={c("History range", "历史区间")}
@@ -1320,7 +1305,7 @@ function HistorySection({
           onChange={onRange}
         />
       </div>
-      <Card className="min-w-0 space-y-4 p-5">
+      <Card className="min-w-0 space-y-8 p-6 md:p-8">
         {error ? (
           <Status text={c("History failed to load.", "历史数据加载失败。")} retry={onRetry} />
         ) : history?.range !== range ? (
@@ -1348,7 +1333,7 @@ function HistorySection({
                       strokeOpacity={0}
                     />
                   ))}
-                  <CartesianGrid vertical={false} stroke="rgb(var(--border))" />
+                  <CartesianGrid vertical={false} stroke="rgb(var(--foreground) / 0.06)" />
                   <XAxis
                     dataKey="date"
                     tickLine={false}
@@ -1423,10 +1408,7 @@ function HistorySection({
                 {c("Score", "评分")}
               </li>
               <li className="inline-flex items-center gap-1.5">
-                <span
-                  className="h-2.5 w-4 rounded-sm border border-muted-foreground/60 bg-muted-foreground/10"
-                  aria-hidden
-                />
+                <span className="h-2.5 w-4 rounded-sm bg-muted-foreground/40" aria-hidden />
                 VIX
               </li>
               {STAGE_ORDER.map((stage) => (
@@ -1475,11 +1457,11 @@ function HistorySection({
               <HistorySkeleton />
             )}
             {events.length > 0 && (
-              <div className="space-y-1">
+              <div className="space-y-3">
                 <h3 className="text-sm font-medium text-muted-foreground">
                   {c("Stage changes", "阶段变化")}
                 </h3>
-                <ul className="divide-y divide-border">
+                <ul>
                   {events.map((event) => (
                     <li
                       key={`${event.effective_date}-${event.new_stage}`}

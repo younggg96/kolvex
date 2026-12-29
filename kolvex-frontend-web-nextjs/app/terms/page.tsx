@@ -237,7 +237,7 @@ export default function TermsPage() {
         </p>
       </section>
 
-      <div className="mt-12 pt-8 border-t border-border dark:border-gray-800">
+      <div className="mt-12 pt-8 dark:border-gray-800">
         <p className="text-sm text-muted-foreground dark:text-gray-400">
           By using Kolvex, you acknowledge that you have read, understood, and agree to be bound by
           these Terms of Service.

@@ -139,7 +139,7 @@ function SheetBody({
               : c("No creator calls yet.", "暂无博主观点。")}
           </p>
         ) : (
-          <ul className="divide-y divide-border">
+          <ul>
             {calls.map((call) => {
               const tone = sentiment[call.sentiment] ?? sentiment.neutral;
               const date = formatOpinionDateShort(

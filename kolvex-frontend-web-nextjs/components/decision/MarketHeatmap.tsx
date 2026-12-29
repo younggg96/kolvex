@@ -84,7 +84,7 @@ const HeatmapTiles = memo(function HeatmapTiles({
                 type="button"
                 onClick={() => onIndustry(industry.key)}
                 title={name}
-                className="absolute truncate rounded-t-md bg-foreground/[0.06] px-1.5 text-left text-[11px] font-medium leading-5 text-foreground transition-colors hover:bg-foreground/[0.14] focus-visible:bg-foreground/[0.14] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                className="absolute truncate rounded-t-md bg-foreground/[0.06] px-1.5 text-left text-xs font-medium leading-5 text-foreground transition-colors hover:bg-foreground/[0.14] focus-visible:bg-foreground/[0.14] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                 style={place({ ...box, h: header })}
               >
                 {name}

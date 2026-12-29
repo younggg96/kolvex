@@ -48,7 +48,7 @@ export default function BriefReader({
         />
       }
     >
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[16px] pb-10 pt-6 md:px-8 md:pt-8">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[16px] pb-16 pt-6 md:px-8 md:pt-8">
         <div className="mx-auto max-w-[67.5rem]">
           {loading || (error && !data) ? (
             <>
@@ -90,7 +90,7 @@ export default function BriefReader({
                   document={data.payload}
                   afterSections={<BriefCreatorViews brief={data.payload.brief} />}
                 />
-                <div className="mt-10 border-t border-border pt-6">
+                <div className="mt-10 pt-6">
                   <Button asChild variant="outline">
                     <Link href={back}>{t("briefs.back")}</Link>
                   </Button>

@@ -260,7 +260,7 @@ export function DrawingVersionSelector({
     if (item && !options.some((option) => option.id === item.id)) options.push(item);
   }
   return (
-    <div className="mt-3 min-w-0 border-t border-border pt-3">
+    <div className="mt-3 min-w-0 pt-3">
       <p className="mb-2 text-sm font-medium">
         {c("Saved AI drawings", "已保存的 AI 画线")}
         {!history.busy && ` (${history.total})`}
@@ -418,7 +418,7 @@ export default function AnalysisHistory<T>({
           (drawings ? c("AI drawing history", "AI 画线历史") : c("Analysis history", "分析历史"))
         }
         count={!history.busy ? history.total : undefined}
-        className="mt-4 border-t border-border pt-3"
+        className="mt-4 pt-3"
       >
         <HistoryScope history={history} />
         <p className="mt-2 text-xs leading-5 text-muted-foreground">
@@ -523,7 +523,7 @@ export default function AnalysisHistory<T>({
             </ListReveal>
             {(history.selected?.is_owner && history.selected.id !== history.current?.id) ||
             (history.current && history.selected?.id !== history.current.id) ? (
-              <div className="mt-1 flex flex-wrap gap-2 border-t border-border px-1 pt-3">
+              <div className="mt-1 flex flex-wrap gap-2 px-1 pt-3">
                 {history.selected?.is_owner && history.selected.id !== history.current?.id && (
                   <Button
                     variant="outline"

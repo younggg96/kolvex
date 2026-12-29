@@ -113,7 +113,7 @@ function ComparisonRow({ instrument, attempt }: { instrument: MarketInstrument; 
     >
       <th
         scope="row"
-        className="sticky left-0 z-10 border-b border-r border-border/40 bg-card px-3 py-2.5 text-left align-middle font-normal transition-colors group-hover:border-foreground/25 group-hover:bg-card"
+        className="sticky left-0 z-10 bg-card px-3 py-2.5 text-left align-middle font-normal transition-colors group-hover:bg-card"
       >
         <Link
           href={
@@ -126,7 +126,7 @@ function ComparisonRow({ instrument, attempt }: { instrument: MarketInstrument; 
           <span className="block truncate text-[0.8125rem] font-semibold" title={name}>
             {name}
           </span>
-          <span className="mt-0.5 block text-[0.6875rem] text-muted-foreground">
+          <span className="mt-0.5 block text-xs text-muted-foreground">
             {instrument.symbol} ·{" "}
             {showValues && result.date ? (
               <time dateTime={result.date}>{result.date.slice(5)}</time>
@@ -139,7 +139,7 @@ function ComparisonRow({ instrument, attempt }: { instrument: MarketInstrument; 
           <Button
             size="xs"
             variant="ghost"
-            className="mt-0.5 h-5 px-0 text-[0.6875rem]"
+            className="mt-0.5 h-5 px-0 text-xs"
             aria-label={c(`Retry ${name} comparison`, `重试${name}对比数据`)}
             onClick={() => setRetry((value) => value + 1)}
           >
@@ -149,7 +149,7 @@ function ComparisonRow({ instrument, attempt }: { instrument: MarketInstrument; 
           instrument.note &&
           instrument.source !== "fred" && (
             <span
-              className="mt-0.5 block truncate text-[0.6875rem] text-muted-foreground"
+              className="mt-0.5 block truncate text-xs text-muted-foreground"
               title={c(instrument.note.en, instrument.note.zh)}
             >
               {c(instrument.note.en, instrument.note.zh)}
@@ -157,7 +157,7 @@ function ComparisonRow({ instrument, attempt }: { instrument: MarketInstrument; 
           )
         )}
       </th>
-      <td className="figure border-b border-border/40 px-3 py-3 text-right text-sm font-semibold">
+      <td className="figure px-3 py-3 text-right text-sm font-semibold">
         {state === "loading" ? (
           <PendingValue className="h-5" />
         ) : !showValues || result.value === null ? (
@@ -177,10 +177,7 @@ function ComparisonRow({ instrument, attempt }: { instrument: MarketInstrument; 
         const unit =
           result.unit === "percent" ? "%" : result.unit === "pp" ? " pp" : c(" pts", " 点");
         return (
-          <td
-            key={period.key}
-            className="figure border-b border-border/40 px-3 py-3 text-right text-[0.8125rem] font-normal"
-          >
+          <td key={period.key} className="figure px-3 py-3 text-right text-[0.8125rem] font-normal">
             {state === "loading" ? (
               <PendingValue className="h-4" />
             ) : value === null || rounded === null ? (
@@ -242,10 +239,7 @@ export default function MarketComparison({
         </colgroup>
         <thead className="text-xs text-muted-foreground">
           <tr>
-            <th
-              scope="col"
-              className="sticky left-0 z-20 border-r border-border/40 bg-muted px-3 py-4 text-left font-medium"
-            >
+            <th scope="col" className="sticky left-0 z-20 bg-muted px-3 py-4 text-left font-medium">
               {c("Instrument / Date", "标的 / 日期")}
             </th>
             <th scope="col" className="bg-muted px-3 py-4 text-right font-medium">

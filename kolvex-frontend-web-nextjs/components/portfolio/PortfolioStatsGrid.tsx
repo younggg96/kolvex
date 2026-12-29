@@ -40,7 +40,7 @@ function Stat({
       <dt className="text-[0.8125rem] text-muted-foreground">{label}</dt>
       <dd
         className={cn(
-          "figure mt-0.5 truncate text-lg font-semibold",
+          "figure mt-1.5 truncate text-3xl font-semibold leading-tight tracking-tight",
           tone === "positive" && "text-positive",
           tone === "negative" && "text-negative",
         )}
@@ -78,7 +78,7 @@ export function PortfolioStatsGrid({
   return (
     <dl
       className={cn(
-        "grid grid-cols-2 border-b border-border",
+        "grid grid-cols-2",
         columns === 5 ? "sm:grid-cols-5" : columns === 4 ? "sm:grid-cols-4" : "sm:grid-cols-3",
       )}
     >

@@ -70,7 +70,7 @@ export default function StockAnalyst({ symbol, currency }: { symbol: string; cur
     hasRange && finite(currentPrice) && (currentPrice < low! || currentPrice > high!);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <h2 className="text-xl font-semibold">{c("Analyst price targets", "分析师目标价")}</h2>
       <FinancialState
         loading={resource.loading}
@@ -82,7 +82,7 @@ export default function StockAnalyst({ symbol, currency }: { symbol: string; cur
       {data && !empty && (
         <div className="grid gap-4 xl:grid-cols-2">
           <section
-            className="min-w-0 rounded-3xl border border-foreground/10 glass-card bg-card-glass p-4 sm:p-6"
+            className="min-w-0 rounded-3xl border border-foreground/10 glass-card bg-card-glass p-5 sm:p-8"
             aria-labelledby="analyst-price-heading"
           >
             <div className="flex flex-wrap items-start justify-between gap-4">
@@ -90,7 +90,7 @@ export default function StockAnalyst({ symbol, currency }: { symbol: string; cur
                 <h3 id="analyst-price-heading" className="text-sm text-muted-foreground">
                   {c("Mean analyst target", "分析师平均目标价")}
                 </h3>
-                <p className="figure mt-3 text-3xl font-semibold sm:text-4xl">
+                <p className="figure mt-3 text-5xl font-semibold leading-none tracking-tight">
                   {f.number(data.target_mean_price, false)}{" "}
                   <span className="text-sm font-normal text-muted-foreground">{currency}</span>
                 </p>
@@ -101,7 +101,7 @@ export default function StockAnalyst({ symbol, currency }: { symbol: string; cur
                 </p>
                 <p
                   className={cn(
-                    "figure mt-3 text-xl font-semibold",
+                    "figure mt-3 text-3xl font-semibold leading-none tracking-tight",
                     finite(difference) && (difference >= 0 ? "text-positive" : "text-negative"),
                   )}
                 >
@@ -109,7 +109,7 @@ export default function StockAnalyst({ symbol, currency }: { symbol: string; cur
                 </p>
               </div>
             </div>
-            <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-border pt-5">
+            <dl className="mt-6 grid grid-cols-2 gap-4 pt-5">
               <div>
                 <dt className="text-xs text-muted-foreground">
                   {c("Reference price", "参考股价")}
@@ -187,7 +187,7 @@ export default function StockAnalyst({ symbol, currency }: { symbol: string; cur
           </section>
           {consensus && (
             <section
-              className="min-w-0 rounded-3xl border border-foreground/10 glass-card bg-card-glass p-4 sm:p-6"
+              className="min-w-0 rounded-3xl border border-foreground/10 glass-card bg-card-glass p-5 sm:p-8"
               aria-labelledby="analyst-ratings-heading"
             >
               <div className="mb-6 flex flex-wrap items-baseline justify-between gap-3">
@@ -230,7 +230,7 @@ export default function StockAnalyst({ symbol, currency }: { symbol: string; cur
                   );
                 })}
               </ul>
-              <p className="mt-6 border-t border-border pt-4 text-xs leading-5 text-muted-foreground">
+              <p className="mt-6 pt-4 text-xs leading-5 text-muted-foreground">
                 {c(
                   "Rating sample size and analyst coverage follow separate source fields and may differ.",
                   "评级样本数与覆盖分析师数来自不同字段，可能并不一致。",

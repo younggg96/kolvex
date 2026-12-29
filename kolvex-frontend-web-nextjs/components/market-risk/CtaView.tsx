@@ -75,8 +75,8 @@ export function CtaView() {
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
         <span>
           {c(
-            "Model estimates only · Daily changes in percentage points",
-            "模型估算，非实际订单 · 日变动单位为百分点",
+            "Model estimates, not actual fund flows, with no significant power to predict returns · Daily changes in percentage points",
+            "模型估算，非真实资金流，对后续涨跌无显著预测力 · 日变动单位为百分点",
           )}
         </span>
         <Button variant="outline" size="sm" onClick={() => setRefresh((v) => v + 1)}>
@@ -108,8 +108,8 @@ export function CtaView() {
                     {Math.abs(d.change) < 0.005
                       ? c("Flat", "持平")
                       : d.change > 0
-                        ? c("Buy", "净买入")
-                        : c("Sell", "净卖出")}{" "}
+                        ? c("Model adds", "模型加仓")
+                        : c("Model trims", "模型减仓")}{" "}
                     <span className={tone(d.change)}>{delta(d.change)}</span>
                   </div>
                 </>
@@ -271,8 +271,8 @@ function Details({ data: d, name }: { data: Snapshot; name: string }) {
           ))}
           <p className="text-xs leading-relaxed text-muted-foreground">
             {c(
-              "Each threshold changes one trend signal. Net buying or selling also depends on volatility and the other signals.",
-              "触发点只表示单个周期的趋势转向。净买卖还取决于其他周期和波动率。",
+              "Each threshold changes one trend signal. The total exposure change also depends on volatility and the other signals.",
+              "触发点只表示单个周期的趋势转向。总仓位变化还取决于其他周期和波动率。",
             )}
           </p>
         </Card>
@@ -297,8 +297,8 @@ function Details({ data: d, name }: { data: Snapshot; name: string }) {
           ))}
           <p className="text-xs text-muted-foreground">
             {c(
-              "Constant daily returns. Positive means buying, negative means selling.",
-              "假设每日等比例涨跌，正值为净买入，负值为净卖出。",
+              "Constant daily returns. Positive means adding exposure (including covering shorts), negative means trimming it (including new shorts).",
+              "假设每日等比例涨跌。正值为加仓（含空头回补），负值为减仓（含新增空头）。",
             )}
           </p>
         </Card>
@@ -336,6 +336,12 @@ function Details({ data: d, name }: { data: Snapshot; name: string }) {
             {c(
               "Trades at the next open, marked to the last close. Excludes costs, dividends, financing and futures rolls. This simulation cannot verify actual CTA trades.",
               "按次日开盘调仓，最后按收盘估值。未计交易成本、分红、融资及期货换月。回测无法验证真实 CTA 交易。",
+            )}
+          </p>
+          <p className="mt-2">
+            {c(
+              "The model uses index prices only, with no fund holdings or trading data. In a ten-year test through 2026-12-28, neither exposure nor its daily change significantly predicted returns over the next 1, 5 or 21 sessions.",
+              "模型只用指数价格，不含基金持仓或成交数据。截至 2026-12-28 的十年检验中，仓位和日变动对之后 1、5、21 个交易日的涨跌均无统计显著的预测力。",
             )}
           </p>
         </details>

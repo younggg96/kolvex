@@ -631,7 +631,7 @@ export default function YouTubeOpinionExplorer({ allStocks = false }: { allStock
   // Interactive rows signal hover with a neutral foreground wash so green stays
   // reserved for direction semantics rather than interaction.
   const rowClass =
-    "group grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-border py-3.5 transition-colors duration-150 hover:border-foreground/25 hover:bg-foreground/[0.06] focus-visible:bg-foreground/[0.06] focus-visible:outline-none sm:-mx-3 sm:rounded-3xl sm:border-transparent sm:px-3 sm:hover:border-transparent";
+    "group grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3.5 transition-colors duration-150 hover:bg-foreground/[0.06] focus-visible:bg-foreground/[0.06] focus-visible:outline-none sm:-mx-3 sm:rounded-3xl sm:px-3";
   // The link in rowClass already washes (wider than its ListRow), so the ListRow
   // around it stays flat; otherwise a hovered row shows two stacked greys.
   const flatListRowClass = "hover:bg-transparent active:bg-transparent";
@@ -1206,7 +1206,7 @@ export default function YouTubeOpinionExplorer({ allStocks = false }: { allStock
             role="status"
             className="sticky top-0 z-20 flex h-0 justify-end overflow-visible px-[16px] md:px-8"
           >
-            <span className="mt-2 inline-flex items-center gap-2 rounded-full border border-border bg-background px-3 py-1.5 text-xs text-muted-foreground shadow-sm">
+            <span className="mt-2 inline-flex items-center gap-2 rounded-full bg-background px-3 py-1.5 text-xs text-muted-foreground shadow-sm">
               <Loader2
                 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
                 aria-hidden="true"
@@ -1258,7 +1258,7 @@ export default function YouTubeOpinionExplorer({ allStocks = false }: { allStock
                         <Skeleton className="hidden h-11 w-64 rounded-full lg:block xl:w-72" />
                         <Skeleton className="ml-auto hidden h-11 w-36 rounded-full lg:block" />
                       </div>
-                      <div className="mt-3 border-b border-border px-2 py-3">
+                      <div className="mt-3 px-2 py-3">
                         <Skeleton className="h-3.5 w-1/3 rounded-md" />
                       </div>
                       {route.tab === "creators" ? (
@@ -1289,7 +1289,7 @@ export default function YouTubeOpinionExplorer({ allStocks = false }: { allStock
                   allStocks ? "mx-auto" : "xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:gap-x-12",
                 )}
               >
-                <div className="min-w-0 space-y-8">
+                <div className="min-w-0 space-y-12">
                   <div>
                     <header className="mb-3 flex min-h-14 max-md:min-h-0 items-center justify-between gap-3">
                       <div className="min-w-0">
@@ -1564,7 +1564,7 @@ export default function YouTubeOpinionExplorer({ allStocks = false }: { allStock
                   )}
                 </div>
                 {!allStocks && (
-                  <aside className="min-w-0 space-y-8">
+                  <aside className="min-w-0 space-y-12">
                     {changeList(true)}
                     {isProductFeatureEnabled("portfolio") && (
                       <section aria-labelledby="creator-holdings-title" className="min-w-0">
@@ -1856,7 +1856,7 @@ export default function YouTubeOpinionExplorer({ allStocks = false }: { allStock
                             </div>
                           )}
 
-                          <div className="mt-4 space-y-6">
+                          <div className="mt-4 space-y-10">
                             {route.ticker && chartView === "price" ? (
                               <Card className="min-w-0 p-3 sm:p-4">
                                 <PriceChart
@@ -1872,7 +1872,7 @@ export default function YouTubeOpinionExplorer({ allStocks = false }: { allStock
                                 />
                               </Card>
                             ) : chartPoints.length > 0 ? (
-                              <Card className="min-w-0 p-4 sm:p-5">
+                              <Card className="min-w-0 p-5 sm:p-7">
                                 <StrengthChart
                                   points={chartPoints}
                                   tone={overallTone}
@@ -1884,7 +1884,7 @@ export default function YouTubeOpinionExplorer({ allStocks = false }: { allStock
                             ) : null}
 
                             {overview && overview.total_opinions > 0 && (
-                              <Card className="min-w-0 p-4 sm:p-5">
+                              <Card className="min-w-0 p-5 sm:p-7">
                                 <OpinionDistribution summary={overview} className="pt-0" />
                               </Card>
                             )}
@@ -2095,11 +2095,10 @@ export default function YouTubeOpinionExplorer({ allStocks = false }: { allStock
                   </section>
                   <aside
                     className={cn(
-                      "min-w-0 space-y-10",
+                      "min-w-0 space-y-14",
                       !creatorOverview &&
                         "xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:sticky xl:top-6 xl:self-start",
-                      focused &&
-                        "order-last space-y-8 border-t border-border pt-8 xl:order-none xl:border-0 xl:pt-1",
+                      focused && "order-last space-y-8 pt-8 xl:order-none xl:pt-1",
                     )}
                   >
                     {focused && context && (

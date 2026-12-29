@@ -470,7 +470,7 @@ function Calculator({
   const lossMaking = data.inputs.eps != null && data.inputs.eps <= 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold">
@@ -497,7 +497,7 @@ function Calculator({
           )}
         </p>
       )}
-      <Card className="space-y-4 p-4 sm:p-5">
+      <Card className="space-y-4 p-5 sm:p-7">
         <div>
           <h3 className="flex items-center gap-2 font-semibold">
             {c("AI valuation", "AI 一键估值")}
@@ -619,7 +619,7 @@ function Calculator({
           )}
         </p>
       )}
-      <Card className="space-y-4 p-4 sm:p-5">
+      <Card className="space-y-4 p-5 sm:p-7">
         <div className="flex flex-wrap justify-between gap-3">
           <h3 className="font-semibold">{c("Valuation results", "估值结果")}</h3>
           <p role="status" aria-live="polite" className="text-xs text-muted-foreground">
@@ -665,7 +665,9 @@ function Calculator({
               return (
                 <div key={name} className="min-w-0 space-y-2 rounded-2xl bg-muted/60 p-4">
                   <p className="text-sm font-medium">{c(names[name][0], names[name][1])}</p>
-                  <p className="figure text-2xl font-semibold">{money(row?.fair_price)}</p>
+                  <p className="figure text-4xl font-semibold leading-none tracking-tight">
+                    {money(row?.fair_price)}
+                  </p>
                   <p className="text-xs text-muted-foreground">
                     {c("Model value per share", "模型每股价值")}
                   </p>
@@ -731,7 +733,7 @@ function Calculator({
       </Card>
 
       {ai && (
-        <Card className="space-y-4 p-4 sm:p-5">
+        <Card className="space-y-4 p-5 sm:p-7">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="font-semibold">
               {c("Why AI chose these assumptions", "AI 的假设依据")}
@@ -812,7 +814,7 @@ function Calculator({
       )}
       {ai && <ValuationHistoryCard symbol={data.symbol} />}
 
-      <Card className="space-y-5 p-4 sm:p-5">
+      <Card className="space-y-5 p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="flex items-center gap-2 font-semibold">
             {c("Scenario assumptions", "情景假设")}
@@ -872,7 +874,7 @@ function Calculator({
           ))}
         </div>
         {model === "dcf" && (
-          <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-3">
+          <div className="grid gap-4 pt-4 sm:grid-cols-3">
             <div className="space-y-2">
               <p className="text-sm font-medium">{c("Forecast period", "预测期")}</p>
               <SegmentedControl
@@ -924,7 +926,7 @@ function Calculator({
         )}
       </Card>
 
-      <Card className="p-4 sm:p-5">
+      <Card className="p-5 sm:p-7">
         <details open={inputKeys.some((key) => data.inputs[key] == null)}>
           <summary className="cursor-pointer font-semibold">
             {c("Financial inputs & sources", "财务输入与来源")}
@@ -981,7 +983,7 @@ function Calculator({
       </Card>
 
       {model === "dcf" && base?.enterprise_value != null && (
-        <Card className="space-y-4 p-4 sm:p-5">
+        <Card className="space-y-4 p-5 sm:p-7">
           <h3 className="font-semibold">
             {c("Base case · enterprise to equity", "基准情景 · 企业价值到股权价值")}
           </h3>
@@ -1031,11 +1033,7 @@ function Calculator({
                         "FCFF",
                         c("Present value", "现值"),
                       ].map((v) => (
-                        <th
-                          key={v}
-                          scope="col"
-                          className="whitespace-nowrap border-b border-border p-2 font-medium"
-                        >
+                        <th key={v} scope="col" className="whitespace-nowrap p-2 font-medium">
                           {v}
                         </th>
                       ))}
@@ -1052,7 +1050,7 @@ function Calculator({
                           row.fcff / 1e9,
                           row.present_value / 1e9,
                         ].map((v, i) => (
-                          <td key={i} className="figure border-b border-border p-2">
+                          <td key={i} className="figure p-2">
                             {i === 0 ? v : v.toLocaleString(region, { maximumFractionDigits: 2 })}
                           </td>
                         ))}

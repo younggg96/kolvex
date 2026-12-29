@@ -357,10 +357,10 @@ function AgentPanel({
 
   return (
     <article
-      className="flex h-[32rem] min-w-0 flex-col overflow-hidden rounded-2xl border border-foreground/10 bg-card"
+      className="flex h-[32rem] min-w-0 flex-col overflow-hidden rounded-2xl bg-card"
       aria-label={chatAgentName(chat.agent, c)}
     >
-      <header className="flex items-center gap-2 border-b border-foreground/10 px-3 py-2">
+      <header className="flex items-center gap-2 px-3 py-2">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-foreground/[0.06]">
           <Icon className="h-3.5 w-3.5 text-foreground" aria-hidden="true" />
         </span>
@@ -441,7 +441,7 @@ function AgentPanel({
       </div>
 
       <form
-        className="border-t border-foreground/10 p-2"
+        className="p-2"
         onSubmit={(event) => {
           event.preventDefault();
           submit();

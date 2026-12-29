@@ -296,7 +296,7 @@ export function EquityPositionsTable({
                             <span title={source?.hint} className="inline-flex flex-col items-end">
                               {formatCurrency(pos.price as number)}
                               {source?.label && (
-                                <span className="text-[11px] font-normal text-muted-foreground">
+                                <span className="text-xs font-normal text-muted-foreground">
                                   {source.label}
                                 </span>
                               )}
@@ -321,7 +321,7 @@ export function EquityPositionsTable({
                     <TableCell className="text-center tabular-nums">
                       <div className="inline-flex items-center justify-center gap-1">
                         {isShort && (
-                          <Badge variant="destructive" size="xxs" className="!text-[0.625rem]">
+                          <Badge variant="destructive" size="xxs" className="!text-xs">
                             {t("portfolio.table.short")}
                           </Badge>
                         )}
@@ -465,7 +465,7 @@ function EquityPositionsCards({
   const returnOnRight = !show("pnl") && show("return");
 
   return (
-    <ul className="divide-y divide-border sm:hidden">
+    <ul className="sm:hidden">
       {positions.map((pos: PortfolioPosition) => {
         const isSecretStock = (pos.is_hidden || pos.units == null) && !isOwner;
         const pnl = equityOpenPnl(pos);
@@ -509,7 +509,7 @@ function EquityPositionsCards({
                     </Link>
                   )}
                   {isShort && (
-                    <Badge variant="destructive" size="xxs" className="!text-[0.625rem]">
+                    <Badge variant="destructive" size="xxs" className="!text-xs">
                       {t("portfolio.table.short")}
                     </Badge>
                   )}

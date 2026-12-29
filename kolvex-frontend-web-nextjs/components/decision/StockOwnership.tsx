@@ -17,7 +17,7 @@ const cell = "figure px-4 py-3 text-right";
 export default function StockOwnership({ symbol }: { symbol: string }) {
   const c = useCopy();
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <Insiders symbol={symbol} />
       <section aria-labelledby="stock-congress-title" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-x-4">
@@ -73,14 +73,14 @@ function Insiders({ symbol }: { symbol: string }) {
     code ||
     "—";
   return (
-    <section aria-labelledby="insiders-title" className="space-y-6">
+    <section aria-labelledby="insiders-title" className="space-y-10">
       <h2 id="insiders-title" className="sr-only">
         {c("Insider trades", "内部人交易")}
       </h2>
       <SecState
         skeleton={
-          <div className="space-y-6">
-            <div className="grid grid-cols-2 gap-6 border-b border-border pb-6 lg:grid-cols-4">
+          <div className="space-y-10">
+            <div className="grid grid-cols-2 gap-6 pb-6 lg:grid-cols-4">
               {[0, 1, 2, 3].map((i) => (
                 <div key={i}>
                   <div className="flex h-4 items-center">
@@ -164,7 +164,7 @@ function Insiders({ symbol }: { symbol: string }) {
               </thead>
               <tbody>
                 {rows.map((row, index) => (
-                  <tr key={`${row.source_url}-${index}`} className="border-t border-border">
+                  <tr key={`${row.source_url}-${index}`}>
                     <td className="figure px-4 py-3">{row.date ? f.date(row.date) : "—"}</td>
                     <td className="px-4 py-3">
                       <span className="block font-medium">{row.owner}</span>

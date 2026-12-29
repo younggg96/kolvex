@@ -92,9 +92,9 @@ export default function XContentExplorer() {
       <div
         ref={scrollRef}
         data-nav-underlay
-        className="min-h-0 flex-1 overflow-y-auto bg-background px-4 pb-10 pt-4 md:px-8 md:pt-8 dark:bg-transparent"
+        className="min-h-0 flex-1 overflow-y-auto bg-background px-4 pb-16 pt-4 md:px-8 md:pt-8 dark:bg-transparent"
       >
-        <div className="mx-auto w-full max-w-[100rem] space-y-6">
+        <div className="mx-auto w-full max-w-[100rem] space-y-10">
           <div className="space-y-3">
             <header className="space-y-3">
               <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{title}</h1>
@@ -354,7 +354,7 @@ function XPosts({
         {loading && !feed && (
           <ContentLoading label={c("Loading posts", "正在加载推文")} className="mt-2">
             {/* Mirrors a post row: header, text + translate button, AI summary, metrics line. */}
-            <div className="divide-y divide-border">
+            <div>
               {Array.from({ length: 4 }, (_, i) => (
                 <div
                   key={i}
@@ -544,7 +544,7 @@ function XPosts({
         {feed && pageCount > 1 && (
           <nav
             aria-label={c("Post pages", "推文分页")}
-            className="mt-2 flex items-center justify-between gap-2 border-t border-border pt-4"
+            className="mt-2 flex items-center justify-between gap-2 pt-4"
           >
             <Button
               variant="outline"

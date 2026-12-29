@@ -284,7 +284,7 @@ export function ShareDialog({
                         ? { ...shown, data: { ...shown.data, question: "" } }
                         : shown,
                   }}
-                  className="p-4 md:p-5"
+                  className="p-5 md:p-7"
                 />
               </div>
             ) : (
@@ -292,7 +292,7 @@ export function ShareDialog({
                 <div
                   role="status"
                   aria-label={c("Creating the link…", "正在生成链接…")}
-                  className="space-y-2.5 rounded-3xl border border-border p-5"
+                  className="space-y-2.5 rounded-3xl p-5 bg-foreground/[0.05]"
                 >
                   <Skeleton className="h-4 w-1/3 rounded-md" />
                   <Skeleton className="h-3.5 w-full rounded-md" />
@@ -455,7 +455,7 @@ export function ShareDialog({
                   </div>
                 </section>
 
-                <div className="space-y-3 border-t border-border pt-4">
+                <div className="space-y-3 pt-4">
                   <label htmlFor={linkId} className="block text-sm font-semibold">
                     {c("Share link", "分享链接")}
                   </label>
@@ -522,7 +522,7 @@ export function ShareDialog({
 
               <TabsContent value="image" className="motion-reduce:animate-none">
                 <figure className="flex w-full justify-center rounded-3xl bg-muted/60 p-3 sm:p-4">
-                  <div className="flex aspect-[4/5] w-full max-w-[min(19rem,42dvh)] flex-col items-center justify-center gap-3 overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+                  <div className="flex aspect-[4/5] w-full max-w-[min(19rem,42dvh)] flex-col items-center justify-center gap-3 overflow-hidden rounded-xl bg-card shadow-sm">
                     {image ? (
                       // eslint-disable-next-line @next/next/no-img-element -- generated PNG blob
                       <img
@@ -560,7 +560,7 @@ export function ShareDialog({
               </TabsContent>
             </div>
 
-            <div className="mx-6 shrink-0 border-t border-border pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 sm:mx-8 sm:pb-3">
+            <div className="mx-6 shrink-0 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 sm:mx-8 sm:pb-3">
               {tab === "image" && image && (
                 <div className="flex flex-wrap gap-2.5 pb-2 pt-3">
                   <Button asChild className="min-h-[44px] flex-1">

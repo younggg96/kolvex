@@ -257,7 +257,7 @@ export default function XhsSentimentImporter() {
         </Button>
       </div>
       <div
-        className="space-y-4 rounded-xl border border-border p-4"
+        className="space-y-4 rounded-xl p-4 bg-foreground/[0.05]"
         aria-label={c("Import result", "导入结果")}
       >
         <p role="status" className="m-0 whitespace-pre-wrap break-words text-sm">

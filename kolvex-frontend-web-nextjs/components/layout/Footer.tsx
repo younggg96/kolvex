@@ -7,7 +7,7 @@ import { useTranslation } from "@/lib/i18n";
 export default function Footer() {
   const { t } = useTranslation();
   return (
-    <footer className="border-t border-border py-8">
+    <footer className="py-8">
       <div className="landing-width flex flex-wrap items-center justify-between gap-6">
         <span className="text-sm font-semibold">
           Kolvex{" "}

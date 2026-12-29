@@ -151,8 +151,8 @@ export function TradePlanBuilder({
   };
 
   return (
-    <Card className="space-y-5 p-4 sm:p-6">
-      <div className="flex items-center justify-between pb-3 border-b border-border/50">
+    <Card className="space-y-5 p-5 sm:p-8">
+      <div className="flex items-center justify-between pb-3">
         <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
           <Calculator className="h-4 w-4 text-primary" />
           {c("Trade Plan Builder", "创建交易计划")}
@@ -282,46 +282,42 @@ export function TradePlanBuilder({
 
         {/* Live Risk Sizing Preview Panel */}
         {sizingResult && (
-          <div className="rounded-2xl border border-foreground/10 bg-muted/30 p-3.5 text-xs">
+          <div className="rounded-2xl bg-muted/30 p-3.5 text-xs">
             <span className="font-semibold text-foreground flex items-center gap-1.5 mb-2.5">
               <ShieldCheck className="h-4 w-4 text-primary" />
               {c("Risk Sizing Calibration", "风控头寸校准")}
             </span>
             <div className="grid grid-cols-2 gap-2 text-center font-mono sm:grid-cols-5">
-              <div className="rounded-xl bg-background/80 p-2.5 border border-foreground/5">
-                <p className="text-[0.6875rem] text-muted-foreground">
-                  {c("Risk / Share", "每股风险")}
-                </p>
+              <div className="rounded-xl bg-background/80 p-2.5">
+                <p className="text-xs text-muted-foreground">{c("Risk / Share", "每股风险")}</p>
                 <p className="figure mt-1 font-semibold text-foreground">
                   ${parseFloat(sizingResult.risk_per_share).toFixed(2)}
                 </p>
               </div>
-              <div className="rounded-xl bg-background/80 p-2.5 border border-foreground/5">
-                <p className="text-[0.6875rem] text-muted-foreground">
-                  {c("Risk Budget", "单笔风险预算")}
-                </p>
+              <div className="rounded-xl bg-background/80 p-2.5">
+                <p className="text-xs text-muted-foreground">{c("Risk Budget", "单笔风险预算")}</p>
                 <p className="figure mt-1 font-semibold text-positive">
                   ${parseFloat(sizingResult.risk_budget).toFixed(2)}
                 </p>
               </div>
-              <div className="rounded-xl bg-background/80 p-2.5 border border-foreground/5">
-                <p className="text-[0.6875rem] text-muted-foreground">
+              <div className="rounded-xl bg-background/80 p-2.5">
+                <p className="text-xs text-muted-foreground">
                   {c("Max Allowed Qty", "最大允许股数")}
                 </p>
                 <p className="figure mt-1 font-semibold text-foreground">
                   {sizingResult.max_allowed_quantity}
                 </p>
               </div>
-              <div className="rounded-xl bg-background/80 p-2.5 border border-foreground/5">
-                <p className="text-[0.6875rem] text-muted-foreground">
+              <div className="rounded-xl bg-background/80 p-2.5">
+                <p className="text-xs text-muted-foreground">
                   {c("Planned Notional", "计划本金敞口")}
                 </p>
                 <p className="figure mt-1 font-semibold text-foreground">
                   ${(parseFloat(entryPrice) * (parseInt(quantity) || 0)).toFixed(2)}
                 </p>
               </div>
-              <div className="col-span-2 rounded-xl border border-foreground/5 bg-background/80 p-2.5 sm:col-span-1">
-                <p className="text-[0.6875rem] text-muted-foreground">
+              <div className="col-span-2 rounded-xl bg-background/80 p-2.5 sm:col-span-1">
+                <p className="text-xs text-muted-foreground">
                   {c("Estimated Risk", "计划止损损失")}
                 </p>
                 <p
@@ -384,7 +380,7 @@ export function TradePlanBuilder({
         </div>
 
         {error && (
-          <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive flex items-center gap-2">
+          <div className="rounded-2xl bg-destructive/10 p-3 text-xs text-destructive flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>

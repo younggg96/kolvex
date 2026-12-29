@@ -1,4 +1,4 @@
-// The Web's CTA flows (components/market-risk/CtaView.tsx): a daily trend-following model's
+// The Web's CTA trend model (components/market-risk/CtaView.tsx): a daily trend-following model's
 // exposure for three indexes, from the signed-in GET /market-risk/cta/{symbol}. Model
 // estimates only; changes are in percentage points, never shown as a percent of anything.
 import { withSign } from "./format";

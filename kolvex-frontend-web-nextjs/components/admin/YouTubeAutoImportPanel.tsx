@@ -106,10 +106,10 @@ function Pill({ tone, children }: { tone: "ok" | "bad" | "muted"; children: Reac
   return (
     <span
       className={cn(
-        "rounded-full px-2.5 py-1 text-xs font-medium",
-        tone === "ok" && "bg-positive/10 text-positive",
-        tone === "bad" && "bg-negative/10 text-negative",
-        tone === "muted" && "bg-muted text-muted-foreground",
+        "text-xs font-medium",
+        tone === "ok" && "text-positive",
+        tone === "bad" && "text-negative",
+        tone === "muted" && "text-muted-foreground",
       )}
     >
       {children}
@@ -161,7 +161,7 @@ function RunDetails({ run }: { run: Run }) {
       )}
       {run.error && <p className="text-negative">{run.error}</p>}
       {run.videos.length > 0 && (
-        <ul className="divide-y divide-border rounded-xl border border-border">
+        <ul className="rounded-xl bg-foreground/[0.05]">
           {run.videos.map((video) => (
             <li
               key={video.video_id}
@@ -316,11 +316,11 @@ export default function YouTubeAutoImportPanel({ onImported }: { onImported?: ()
         {loading ? (
           <AdminRowsSkeleton label="正在读取运行记录" rows={2} actions={0} lines={2} />
         ) : !status?.runs.length ? (
-          <p className="rounded-lg border border-border px-4 py-6 text-center text-sm text-muted-foreground">
+          <p className="rounded-lg px-4 py-6 text-center text-sm text-muted-foreground bg-foreground/[0.05]">
             还没有运行记录。
           </p>
         ) : (
-          <div className="divide-y divide-border rounded-2xl border border-border bg-card">
+          <div className="rounded-2xl bg-card">
             {shownRuns.map((run) => (
               <RunDetails key={run.id} run={run} />
             ))}

@@ -101,7 +101,7 @@ export function SuperinvestorPicks({
                     <InvestorAvatar id={manager.id} name={manager.name} size="xs" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{item.title}</span>
-                      <span className="block truncate text-[0.6875rem] text-muted-foreground">
+                      <span className="block truncate text-xs text-muted-foreground">
                         {item.detail}
                       </span>
                     </span>

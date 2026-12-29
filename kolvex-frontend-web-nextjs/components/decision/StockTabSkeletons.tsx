@@ -8,7 +8,7 @@ const card = "min-w-0 rounded-3xl border border-foreground/10 glass-card bg-card
 /** FinancialMetricChart, line box for line box: title, value, change, period, h-60 chart, source toggle. */
 export function MetricChartCardSkeleton() {
   return (
-    <div className={cn(card, "p-4 sm:p-6")}>
+    <div className={cn(card, "p-5 sm:p-8")}>
       <div className="flex h-5 items-center justify-between gap-3">
         <Skeleton className="h-3.5 w-28 rounded-md" />
         <Skeleton className="h-4 w-4 rounded" />
@@ -54,11 +54,7 @@ export function DataTableSkeleton({
         ))}
       </div>
       {Array.from({ length: rows }, (_, r) => (
-        <div
-          key={r}
-          className={cn("grid items-center gap-4 border-t border-border px-4", rowClassName)}
-          style={grid}
-        >
+        <div key={r} className={cn("grid items-center gap-4 px-4", rowClassName)} style={grid}>
           {Array.from({ length: columns }, (_, i) => (
             <Skeleton
               key={i}
@@ -123,7 +119,7 @@ export function StatementSkeleton({
 /** Earnings: EPS chart section, then the history table. */
 export function EarningsSkeleton() {
   return (
-    <div className="space-y-8">
+    <div className="space-y-12">
       <div>
         <SectionHeadSkeleton />
         <Skeleton className="mt-6 h-80 w-full rounded-2xl" />
@@ -150,7 +146,7 @@ export function AnalystSkeleton() {
   );
   return (
     <div className="grid gap-4 xl:grid-cols-2">
-      <div className={cn(card, "p-4 sm:p-6")}>
+      <div className={cn(card, "p-5 sm:p-8")}>
         <div className="flex items-start justify-between gap-4">
           <div>
             {line("h-5", "h-3.5 w-28")}
@@ -165,7 +161,7 @@ export function AnalystSkeleton() {
             </div>
           </div>
         </div>
-        <div className="mt-6 grid grid-cols-2 gap-4 border-t border-border pt-5">
+        <div className="mt-6 grid grid-cols-2 gap-4 pt-5">
           {[0, 1].map((j) => (
             <div key={j}>
               {line("h-4", "h-3 w-16")}
@@ -192,7 +188,7 @@ export function AnalystSkeleton() {
           </div>
         </div>
       </div>
-      <div className={cn(card, "p-4 sm:p-6")}>
+      <div className={cn(card, "p-5 sm:p-8")}>
         <div className="mb-6 flex h-6 items-center justify-between gap-3">
           <Skeleton className="h-4 w-28 rounded-md" />
           <Skeleton className="h-3 w-20 rounded-md" />
@@ -210,7 +206,7 @@ export function AnalystSkeleton() {
             </div>
           ))}
         </div>
-        <div className="mt-6 border-t border-border pt-4">{line("h-5", "h-3 w-2/3")}</div>
+        <div className="mt-6 pt-4">{line("h-5", "h-3 w-2/3")}</div>
       </div>
     </div>
   );
@@ -219,7 +215,7 @@ export function AnalystSkeleton() {
 /** Company profile: four facts, the business summary paragraph and the website link. */
 export function ProfileSkeleton() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <div className={cn(card, "grid grid-cols-2 gap-6 p-6 lg:grid-cols-4")}>
         {[0, 1, 2, 3].map((i) => (
           <div key={i}>
@@ -242,14 +238,14 @@ export function ProfileSkeleton() {
 export function FundamentalsSkeleton() {
   return (
     <div className="space-y-4">
-      <div className={cn(card, "p-4 sm:p-6")}>
+      <div className={cn(card, "p-5 sm:p-8")}>
         <div className="flex items-center justify-between gap-3">
           <Skeleton className="h-5 w-36 rounded-md" />
           <Skeleton className="h-10 w-28 rounded-full" />
         </div>
         <Skeleton className="mt-3 h-4 w-2/3 rounded-md" />
       </div>
-      <div className={cn(card, "p-4 sm:p-6")}>
+      <div className={cn(card, "p-5 sm:p-8")}>
         <Skeleton className="h-4 w-24 rounded-md" />
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           {[0, 1, 2, 3].map((i) => (
@@ -262,10 +258,10 @@ export function FundamentalsSkeleton() {
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {[0, 1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className={cn(card, "p-4 sm:p-6")}>
+          <div key={i} className={cn(card, "p-5 sm:p-8")}>
             <Skeleton className="h-4 w-24 rounded-md" />
             <Skeleton className="mb-3 mt-2 h-3 w-3/4 rounded-md" />
-            <div className="divide-y divide-border">
+            <div>
               {[0, 1, 2, 3, 4].map((j) => (
                 <div key={j} className="flex items-baseline justify-between gap-4 py-3">
                   <Skeleton className="h-4 w-28 rounded-md" />

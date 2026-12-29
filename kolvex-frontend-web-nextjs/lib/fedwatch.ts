@@ -59,6 +59,14 @@ export function meetingGrid(snapshot: FedWatchSnapshot) {
   return { columns, rows };
 }
 
+/** One grid row's ranges with a non-zero probability, lowest range first. */
+export function meetingOutcomes(columns: number[], cells: (number | null)[]): FedWatchOutcome[] {
+  return columns.flatMap((lower_bp, index) => {
+    const probability = cells[index];
+    return probability ? [{ lower_bp, upper_bp: lower_bp + 25, probability }] : [];
+  });
+}
+
 export async function getFedWatch(signal: AbortSignal): Promise<FedWatchSnapshot> {
   const response = await fetch("/api/market/fedwatch", { signal, cache: "no-store" });
   if (!response.ok)

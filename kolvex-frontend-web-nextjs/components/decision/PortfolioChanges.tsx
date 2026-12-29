@@ -46,7 +46,7 @@ export default function PortfolioChanges({ tickers }: { tickers: string[] }) {
     >
       {loading ? (
         <div role="status" aria-label={c("Loading creator updates", "正在加载博主动态")}>
-          <div className="border-b border-border px-1 py-2">
+          <div className="px-1 py-2">
             <Skeleton className="h-3.5 w-full rounded-md" />
           </div>
           {[0, 1, 2].map((row) => (

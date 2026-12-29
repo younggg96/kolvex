@@ -349,7 +349,7 @@ function Events({
         <ListEmptyState title={c("No matching calls.", "没有符合条件的调用。")} />
       ) : (
         <>
-          <ul className="divide-y divide-border" aria-busy={!data}>
+          <ul aria-busy={!data}>
             {view.events.map((event) => {
               const input = inputTokens(event);
               return (
@@ -394,7 +394,7 @@ function Events({
             })}
           </ul>
           {(page > 1 || view.has_more) && (
-            <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
+            <div className="mt-3 flex items-center justify-between gap-3 pt-3">
               <span className="figure text-sm text-muted-foreground">
                 {c(`Page ${page}`, `第 ${page} 页`)}
               </span>

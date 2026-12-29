@@ -265,7 +265,7 @@ export function PortfolioPerformanceChart({
         )}
       </div>
 
-      <div className="mt-2 flex items-center justify-between gap-3 border-b border-border pb-3">
+      <div className="mt-2 flex items-center justify-between gap-3 pb-3">
         <div
           role="radiogroup"
           aria-label={t("portfolio.performance.period")}

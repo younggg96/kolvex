@@ -145,7 +145,7 @@ export default function BriefCreatorViews({ brief }: { brief: DailyBrief["brief"
   const empty = <p className="py-3 text-sm text-muted-foreground">{t(`${KEY}.notEnough`)}</p>;
 
   return (
-    <section className="space-y-5 border-t border-border pt-6" aria-busy={resource.loading}>
+    <section className="space-y-5 pt-6" aria-busy={resource.loading}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="inline-flex items-center gap-1 text-xl font-semibold">
           {t(`${KEY}.title`)}
@@ -162,7 +162,7 @@ export default function BriefCreatorViews({ brief }: { brief: DailyBrief["brief"
           {data.topics !== null && (
             <Group title={t(`${KEY}.topics`)}>
               {data.topics.length ? (
-                <ul className="divide-y divide-border">
+                <ul>
                   {data.topics.map((topic) => (
                     <TopicItem key={topic.topic_key} topic={topic} linked={linked} t={t} />
                   ))}
@@ -176,7 +176,7 @@ export default function BriefCreatorViews({ brief }: { brief: DailyBrief["brief"
           )}
           <Group title={t(`${KEY}.stocks`)}>
             {data.stocks.length ? (
-              <ul className="divide-y divide-border">
+              <ul>
                 {data.stocks.map((stock) => (
                   <StockItem key={stock.ticker} stock={stock} linked={linked} t={t} />
                 ))}

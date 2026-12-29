@@ -78,8 +78,8 @@ export default function StockEarnings({ symbol, currency }: { symbol: string; cu
     );
   };
   return (
-    <div className="space-y-8">
-      <dl className="grid grid-cols-2 gap-6 border-b border-border pb-6 lg:grid-cols-4">
+    <div className="space-y-12">
+      <dl className="grid grid-cols-2 gap-6 pb-6 lg:grid-cols-4">
         {[
           [
             c("Next earnings", "下次财报"),
@@ -98,7 +98,7 @@ export default function StockEarnings({ symbol, currency }: { symbol: string; cu
         ].map(([label, value]) => (
           <div key={label}>
             <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="figure mt-2 text-lg font-semibold">{value}</dd>
+            <dd className="figure mt-2 text-2xl font-semibold">{value}</dd>
           </div>
         ))}
       </dl>
@@ -166,7 +166,7 @@ export default function StockEarnings({ symbol, currency }: { symbol: string; cu
                         const row = payload?.[0]?.payload as (typeof data)[number] | undefined;
                         if (!active || !row) return null;
                         return (
-                          <div className="min-w-40 rounded-3xl border border-border bg-card p-3 text-xs text-foreground">
+                          <div className="min-w-40 rounded-3xl bg-card p-3 text-xs text-foreground">
                             <p className="mb-2 font-semibold">{row.label}</p>
                             <dl className="space-y-1">
                               <div className="flex justify-between gap-4">
@@ -265,10 +265,7 @@ export default function StockEarnings({ symbol, currency }: { symbol: string; cu
                 </thead>
                 <tbody>
                   {[...rows].reverse().map((row) => (
-                    <tr
-                      key={row.period}
-                      className="border-t border-border transition-colors hover:bg-foreground/[0.06]"
-                    >
+                    <tr key={row.period} className="transition-colors hover:bg-foreground/[0.06]">
                       <th scope="row" className="px-4 py-4 text-left font-medium">
                         {f.date(row.period)}
                       </th>

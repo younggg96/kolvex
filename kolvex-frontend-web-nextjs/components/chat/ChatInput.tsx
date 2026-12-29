@@ -137,7 +137,7 @@ function ModelSelector({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="top" className="w-56 max-h-72 overflow-y-auto">
         {freeAllowance && (
-          <div className="px-2 pb-1.5 pt-1 text-[0.6875rem] tabular-nums text-muted-foreground">
+          <div className="px-2 pb-1.5 pt-1 text-xs tabular-nums text-muted-foreground">
             <p>
               {freeAllowance.exhausted
                 ? t("chat.input.freeAllowance.exhausted")
@@ -160,12 +160,12 @@ function ModelSelector({
         {!hasAnyAvailable && (
           <div className="px-3 py-3 text-center">
             <Lock className="w-4 h-4 mx-auto mb-1.5 text-muted-foreground" />
-            <p className="text-[0.6875rem] text-muted-foreground mb-2">
+            <p className="text-xs text-muted-foreground mb-2">
               {t("chat.input.apiKeyRequiredDesc")}
             </p>
             <Link
               href="/dashboard/settings?tab=api-keys"
-              className="inline-flex items-center gap-1 text-[0.6875rem] text-positive hover:underline font-medium"
+              className="inline-flex items-center gap-1 text-xs text-positive hover:underline font-medium"
             >
               <Settings className="w-3 h-3" />
               {t("chat.input.settingsApiKeys")}
@@ -210,12 +210,12 @@ function ModelSelector({
                 {model.name}
               </span>
               {isFreeModel(model) && (
-                <span className="ml-auto rounded-full bg-positive/10 px-1.5 py-0.5 text-[0.625rem] font-semibold text-positive">
+                <span className="ml-auto text-xs font-semibold text-positive">
                   {t("chat.input.freeAllowance.badge")}
                 </span>
               )}
               {model.isPro && available && !isFreeModel(model) && (
-                <span className="ml-auto rounded-full bg-muted px-1.5 py-0.5 text-[0.625rem] font-semibold text-muted-foreground">
+                <span className="ml-auto rounded-full bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
                   Pro
                 </span>
               )}
@@ -512,7 +512,7 @@ export function ChatInput({
             <div
               className={cn(
                 "flex items-center justify-between gap-2",
-                inline ? "border-t border-border px-0 py-2" : "px-2.5 pb-2.5 pt-1",
+                inline ? "px-0 py-2" : "px-2.5 pb-2.5 pt-1",
               )}
             >
               {/* Left Side - Source Toggles & Model Selector */}
@@ -538,7 +538,7 @@ export function ChatInput({
                       className="max-h-[var(--radix-popover-content-available-height)] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto !bg-card p-2"
                       aria-label={t("chat.input.skills.title")}
                     >
-                      <div className="mb-1 border-b border-border px-2.5 pb-2.5 pt-1.5">
+                      <div className="mb-1 px-2.5 pb-2.5 pt-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <p className="text-sm font-semibold text-foreground">
                             {t("chat.input.skills.title")}

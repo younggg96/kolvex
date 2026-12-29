@@ -50,17 +50,10 @@ const ACTIVITY_ICON = {
 export function ActivityBadge({ kind, className }: { kind: HoldingActivity; className?: string }) {
   const label = useActivityLabel();
   const Icon = ACTIVITY_ICON[kind];
-  const fill =
-    kind === "new" || kind === "increased"
-      ? "bg-positive-fill/10"
-      : kind === "reduced" || kind === "exited"
-        ? "bg-negative-fill/10"
-        : "bg-foreground/[0.06]";
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
-        fill,
+        "inline-flex shrink-0 items-center gap-1 text-xs font-medium",
         activityTone(kind),
         className,
       )}
@@ -378,10 +371,7 @@ export function InvestorAvatar({
   return (
     <span
       aria-hidden="true"
-      className={cn(
-        "flex shrink-0 overflow-hidden rounded-full border border-foreground/10 bg-white",
-        AVATAR_BOX[size],
-      )}
+      className={cn("flex shrink-0 overflow-hidden rounded-full bg-white", AVATAR_BOX[size])}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- tiny vendored static mark */}
       <img

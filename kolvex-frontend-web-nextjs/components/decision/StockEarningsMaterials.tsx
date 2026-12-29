@@ -3,11 +3,7 @@
 import { DataTableSkeleton } from "@/components/decision/StockTabSkeletons";
 import { useState } from "react";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import {
-  freeResearchKey,
-  type RevenueOutlook,
-  type SecFilings,
-} from "@/lib/freeResearch";
+import { freeResearchKey, type RevenueOutlook, type SecFilings } from "@/lib/freeResearch";
 import { cn } from "@/lib/utils";
 import { SecLink, SecState, SourceNote, useFreeResearch } from "./SecData";
 import { useFinancialFormat } from "./StockFinancialData";
@@ -19,7 +15,7 @@ const bodyCell = "figure px-4 py-4 text-right";
 /** Revenue consensus and SEC filing links, shown below the EPS history. */
 export default function StockEarningsMaterials({ symbol }: { symbol: string }) {
   return (
-    <div className="space-y-8">
+    <div className="space-y-12">
       <RevenueEstimates symbol={symbol} />
       <EarningsFilings symbol={symbol} />
     </div>
@@ -29,9 +25,7 @@ export default function StockEarningsMaterials({ symbol }: { symbol: string }) {
 function RevenueEstimates({ symbol }: { symbol: string }) {
   const c = useCopy();
   const f = useFinancialFormat();
-  const resource = useFreeResearch<RevenueOutlook>(
-    freeResearchKey(symbol, "revenue-outlook"),
-  );
+  const resource = useFreeResearch<RevenueOutlook>(freeResearchKey(symbol, "revenue-outlook"));
   const rows = resource.data?.estimates ?? [];
   const periodLabel = (period: string) =>
     ({
@@ -64,10 +58,7 @@ function RevenueEstimates({ symbol }: { symbol: string }) {
         <div
           role="region"
           tabIndex={0}
-          aria-label={c(
-            "Revenue estimates, horizontally scrollable",
-            "营收预期表，可横向滚动",
-          )}
+          aria-label={c("Revenue estimates, horizontally scrollable", "营收预期表，可横向滚动")}
           className="glass-card bg-card-glass overflow-auto rounded-3xl border border-foreground/10 focus-visible:outline-none"
         >
           <table className="w-full whitespace-nowrap text-sm">
@@ -94,7 +85,7 @@ function RevenueEstimates({ symbol }: { symbol: string }) {
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.period} className="border-t border-border">
+                <tr key={row.period}>
                   <th scope="row" className="px-4 py-4 text-left font-medium">
                     {periodLabel(row.period)}
                   </th>
@@ -124,20 +115,14 @@ function EarningsFilings({ symbol }: { symbol: string }) {
   const c = useCopy();
   const f = useFinancialFormat();
   const [scope, setScope] = useState<"earnings" | "all">("earnings");
-  const resource = useFreeResearch<SecFilings>(
-    freeResearchKey(symbol, "filings"),
-  );
+  const resource = useFreeResearch<SecFilings>(freeResearchKey(symbol, "filings"));
   const filings = resource.data?.filings ?? [];
   const rows = scope === "earnings" ? filings.filter((row) => row.earnings) : filings;
   const describe = (form: string, items: string[] = []) => {
-    if (form.startsWith("10-K") || form.startsWith("20-F"))
-      return c("Annual report", "年度报告");
+    if (form.startsWith("10-K") || form.startsWith("20-F")) return c("Annual report", "年度报告");
     if (form.startsWith("10-Q")) return c("Quarterly report", "季度报告");
     if (items.includes("2.02"))
-      return c(
-        "Earnings release (Item 2.02); see exhibits",
-        "财报发布（Item 2.02），新闻稿见附件",
-      );
+      return c("Earnings release (Item 2.02); see exhibits", "财报发布（Item 2.02），新闻稿见附件");
     return c("Current report", "临时报告");
   };
   return (
@@ -166,10 +151,7 @@ function EarningsFilings({ symbol }: { symbol: string }) {
           "SEC has no matching filings for this security.",
           "SEC 暂无这只证券的相关申报。",
         )}
-        errorText={c(
-          "SEC filings could not be loaded. Try again.",
-          "SEC 申报加载失败，请重试。",
-        )}
+        errorText={c("SEC filings could not be loaded. Try again.", "SEC 申报加载失败，请重试。")}
       />
       {!!rows.length && (
         <div
@@ -181,20 +163,30 @@ function EarningsFilings({ symbol }: { symbol: string }) {
           <table className="w-full whitespace-nowrap text-sm">
             <thead className="bg-muted text-muted-foreground">
               <tr>
-                <th scope="col" className={cn(headCell, "text-left")}>{c("Filed", "申报日")}</th>
-                <th scope="col" className={cn(headCell, "text-left")}>{c("Form", "表格")}</th>
-                <th scope="col" className={cn(headCell, "text-left")}>{c("Type", "类型")}</th>
-                <th scope="col" className={cn(headCell, "text-right")}>{c("Period", "报告期")}</th>
+                <th scope="col" className={cn(headCell, "text-left")}>
+                  {c("Filed", "申报日")}
+                </th>
+                <th scope="col" className={cn(headCell, "text-left")}>
+                  {c("Form", "表格")}
+                </th>
+                <th scope="col" className={cn(headCell, "text-left")}>
+                  {c("Type", "类型")}
+                </th>
+                <th scope="col" className={cn(headCell, "text-right")}>
+                  {c("Period", "报告期")}
+                </th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.accession} className="border-t border-border">
+                <tr key={row.accession}>
                   <td className="figure px-4 py-4">{f.date(row.filed)}</td>
                   <td className="px-4 py-4 font-medium">
                     <SecLink href={row.source_url}>{row.form}</SecLink>
                   </td>
-                  <td className="px-4 py-4 text-muted-foreground">{describe(row.form, row.items)}</td>
+                  <td className="px-4 py-4 text-muted-foreground">
+                    {describe(row.form, row.items)}
+                  </td>
                   <td className={bodyCell}>{row.period ? f.date(row.period) : "—"}</td>
                 </tr>
               ))}

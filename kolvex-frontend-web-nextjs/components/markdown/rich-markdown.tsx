@@ -84,7 +84,7 @@ function Th({
       scope="col"
       style={column?.minWidth ? { minWidth: column.minWidth } : undefined}
       className={cn(
-        "border-b border-foreground/10 px-2.5 py-2.5 text-xs sm:px-3.5 font-semibold text-muted-foreground",
+        "px-2.5 py-2.5 text-xs sm:px-3.5 font-semibold text-muted-foreground",
         !column?.wraps && "whitespace-nowrap",
         ALIGN_CLASS[align || "left"],
       )}
@@ -248,7 +248,7 @@ export function DataTable({
       aria-label={label || c("Data table", "数据表")}
       tabIndex={0}
       className={cn(
-        "not-prose my-4 w-full min-w-0 max-w-full overflow-x-auto rounded-2xl border border-foreground/10 bg-foreground/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "not-prose my-4 w-full min-w-0 max-w-full overflow-x-auto rounded-2xl bg-foreground/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         className,
       )}
     >
@@ -285,7 +285,7 @@ function BarChart({ spec }: { spec: ChartSpec }) {
 
   return (
     <figure
-      className="not-prose my-4 rounded-2xl border border-foreground/10 bg-background p-3.5"
+      className="not-prose my-4 rounded-2xl bg-background p-3.5"
       aria-label={spec.title ? `${spec.title} ${c("chart", "图表")}` : c("Chart", "图表")}
     >
       {(spec.title || spec.unit) && (
@@ -362,7 +362,7 @@ function LineChart({ spec }: { spec: ChartSpec }) {
     .join(" ");
 
   return (
-    <figure className="not-prose my-4 rounded-2xl border border-foreground/10 bg-background p-3.5">
+    <figure className="not-prose my-4 rounded-2xl bg-background p-3.5">
       {(spec.title || spec.unit) && (
         <figcaption className="mb-2 flex items-baseline justify-between gap-3">
           {spec.title && (
@@ -387,7 +387,7 @@ function LineChart({ spec }: { spec: ChartSpec }) {
           strokeLinejoin="round"
         />
       </svg>
-      <div className="mt-1 flex justify-between text-[0.6875rem] text-muted-foreground">
+      <div className="mt-1 flex justify-between text-xs text-muted-foreground">
         <span>{spec.items[0]?.label}</span>
         <span className="figure">
           {formatValue(min, spec.unit)} – {formatValue(max, spec.unit)}

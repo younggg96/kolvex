@@ -48,7 +48,7 @@ export function EarningsAgenda({ data }: { data: Calendar }) {
               {day}{" "}
               {day === data.today && <span className="text-primary">{c("Today", "今天")}</span>}
             </h2>
-            <div className="space-y-6">
+            <div className="space-y-10">
               {rows.map((e) => (
                 <article key={e.id}>
                   <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -143,7 +143,7 @@ export function EarningsHistory({
   const amount = (v: number | null) =>
     v == null ? "—" : withSign(v, (n) => n.toFixed(2), { plus: false, digits: 2 });
   return (
-    <div className="space-y-8">
+    <div className="space-y-12">
       <div className="flex flex-wrap gap-4 justify-between text-sm font-medium">
         <NextEarnings data={data} />
         {linked && (

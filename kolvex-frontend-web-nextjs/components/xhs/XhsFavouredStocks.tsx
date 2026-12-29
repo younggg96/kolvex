@@ -31,7 +31,7 @@ function StockRow({
   const panelId = `xhs-stock-${stock.ticker}`;
 
   return (
-    <li className="border-b border-border py-2 last:border-b-0">
+    <li className="py-2">
       <div className="flex min-w-0 items-center gap-3">
         <span className="w-5 shrink-0 text-center text-xs tabular-nums text-muted-foreground">
           {stock.rank}

@@ -9,6 +9,7 @@ import { LayoutGrid, LineChart, List } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useVisiblePolling } from "@/hooks/useVisiblePolling";
 import DashboardLayout from "@/components/layout/DashboardLayout";
+import { quietCardClass, quietTrackClass } from "@/components/ui/card";
 import CompanyLogo from "@/components/ui/company-logo";
 import { ListCard, ListRow, ListRows } from "@/components/ui/list-card";
 import OpinionStrength from "@/components/youtube/OpinionStrength";
@@ -103,7 +104,6 @@ function MarketInstrumentCard({
     : unit === "percent"
       ? c("FRED · Yield in %", "FRED · 收益率 %")
       : null;
-  const hasInfo = Boolean(note || benchmark.daily);
   const host = useRef<HTMLElement>(null);
   const [near, setNear] = useState(false);
   useEffect(() => {
@@ -265,17 +265,6 @@ function MarketInstrumentCard({
       ) : (
         money(value)
       )}
-      {isExtended && ext && (
-        <span
-          className="ml-2 inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground align-middle"
-          title={c(
-            `Regular close: ${indexValue(quote?.price ?? 0)} (${signedPercent(quote?.changePercent ?? 0)})`,
-            `收盘价: ${indexValue(quote?.price ?? 0)} (${signedPercent(quote?.changePercent ?? 0)})`,
-          )}
-        >
-          {sessionLabel(ext.session, c("en", "zh"), ext.delayMinutes)}
-        </span>
-      )}
     </>
   );
   const changeDisplay = (
@@ -283,25 +272,11 @@ function MarketInstrumentCard({
       {change !== undefined && unit === "percent" ? (
         withSign(change, (magnitude) => `${indexValue(magnitude * 100)} bp`)
       ) : change !== undefined && percent !== undefined ? (
-        `${withSign(change, indexValue)} (${signedPercent(percent)})`
+        signedPercent(percent)
       ) : quoteLoading || seriesState === "loading" ? (
         <Skeleton className="inline-block h-4 w-32 align-middle" />
       ) : (
         c("Change unavailable", "暂无涨跌数据")
-      )}
-      {isExtended && ext && (
-        <span className="ml-1 text-muted-foreground text-[11px]">({c("vs close", "较收盘")})</span>
-      )}
-      {benchmark.daily && range === "1D" && (
-        <span className="ml-1 text-muted-foreground">
-          {c("vs. prior observation", "较前次观测")}
-        </span>
-      )}
-      {!(versusPriorClose && !scrub) && (
-        <span className="ml-1 truncate text-muted-foreground max-md:ml-0 max-md:block">
-          <span className="max-md:hidden"> · </span>
-          {c(spec.en, spec.zh)}
-        </span>
       )}
     </>
   );
@@ -359,8 +334,8 @@ function MarketInstrumentCard({
     <article
       ref={host}
       className={cn(
-        "relative w-60 shrink-0 snap-start max-md:h-auto max-md:w-[11.25rem] overflow-hidden rounded-3xl border border-foreground/10 glass-card bg-card-glass transition-colors duration-200 hover:border-foreground/25 hover:bg-foreground/[0.04] xl:w-auto xl:min-w-0",
-        isIndex ? "h-60" : "h-56",
+        "relative w-60 shrink-0 snap-start max-md:w-[13.25rem] overflow-hidden rounded-3xl border glass-card bg-card-glass transition-colors duration-200 hover:bg-foreground/[0.04] dark:hover:!bg-foreground/[0.08] xl:w-auto xl:min-w-0",
+        quietCardClass,
       )}
     >
       <CardTarget
@@ -375,65 +350,75 @@ function MarketInstrumentCard({
       >
         <div className="flex h-6 min-w-0 items-baseline justify-between gap-x-2 max-md:h-5">
           <h3
-            className="min-w-0 truncate text-sm font-medium"
-            title={c(benchmark.en, benchmark.zh)}
+            className={cn(
+              "min-w-0 truncate text-sm font-medium text-muted-foreground",
+              note && "pr-8",
+            )}
+            title={`${c(benchmark.en, benchmark.zh)} · ${benchmark.symbol}`}
           >
             {c(benchmark.en, benchmark.zh)}
           </h3>
-          <time dateTime={date} className="figure shrink-0 text-xs text-muted-foreground">
-            {date ? `${date.slice(5, 7)}/${date.slice(8, 10)}` : "—"}
-          </time>
+          {/* Dates matter while reading a past point, and for series that publish with a lag. */}
+          {(scrub || benchmark.daily) && date && (
+            <time dateTime={date} className="figure shrink-0 text-xs text-muted-foreground">
+              {`${date.slice(5, 7)}/${date.slice(8, 10)}`}
+            </time>
+          )}
         </div>
-        <p className={cn("mt-0.5 truncate text-xs text-muted-foreground", hasInfo && "pr-8")}>
-          {benchmark.symbol}
-        </p>
-        <div className="figure mt-3 min-h-8 text-2xl font-semibold tracking-tight max-md:mt-1.5 max-md:min-h-0 max-md:text-xl">
+        <div className="figure mt-3 min-h-9 text-[1.75rem] font-semibold leading-9 tracking-tight max-md:mt-2 max-md:min-h-0 max-md:text-2xl">
           <PriceFlash value={liveValue} identity={flashIdentity}>
             {valueDisplay}
           </PriceFlash>
         </div>
-        <div
-          className={cn(
-            "figure mt-0.5 min-h-5 truncate text-xs font-medium",
-            change === undefined
-              ? "text-muted-foreground"
-              : positive
-                ? "text-positive"
-                : "text-negative",
-          )}
-        >
-          <PriceFlash value={liveValue} identity={flashIdentity}>
-            {changeDisplay}
-          </PriceFlash>
-        </div>
-        {proxyActive && proxyPercent !== null && (
-          <p
+        <div className="mt-1 flex min-h-6 min-w-0 flex-wrap items-baseline justify-between gap-x-2">
+          <span
             className={cn(
-              "figure mt-1 truncate text-[11px] font-medium",
-              proxyPercent >= 0 ? "text-positive" : "text-negative",
-            )}
-            title={c(
-              `${benchmark.en} is calculated 09:30–16:00 ET; the line is the ${proxySymbol} ETF's ${proxySessionName.toLowerCase()} trades, versus its last close.`,
-              `${benchmark.zh}只在美东 09:30–16:00 计算；走势为 ${proxySymbol} ETF 的${proxySessionName}成交，较其上一收盘。`,
+              "figure text-sm font-semibold",
+              change === undefined
+                ? "text-muted-foreground"
+                : positive
+                  ? "text-positive"
+                  : "text-negative",
             )}
           >
-            <span className="text-muted-foreground">
-              {proxySymbol} ETF · {proxySessionName}{" "}
+            <PriceFlash value={liveValue} identity={flashIdentity}>
+              {changeDisplay}
+            </PriceFlash>
+          </span>
+          {isExtended && ext ? (
+            <span
+              className="figure text-xs text-muted-foreground"
+              title={c(
+                `Regular close: ${indexValue(quote?.price ?? 0)} (${signedPercent(quote?.changePercent ?? 0)})`,
+                `收盘价: ${indexValue(quote?.price ?? 0)} (${signedPercent(quote?.changePercent ?? 0)})`,
+              )}
+            >
+              {sessionLabel(ext.session, c("en", "zh"), ext.delayMinutes)}
             </span>
-            {signedPercent(proxyPercent)}
-          </p>
-        )}
-        <div
-          className={cn("mt-2 max-md:h-10", proxyActive ? "h-12" : "h-16")}
-          aria-busy={seriesState === "loading"}
-        >
+          ) : (
+            proxyActive &&
+            proxyPercent !== null && (
+              // The line below is the ETF's, so its name and move stay beside the chart.
+              <span
+                className="figure text-xs text-muted-foreground"
+                title={c(
+                  `${benchmark.en} is calculated 09:30–16:00 ET; the line is the ${proxySymbol} ETF's ${proxySessionName.toLowerCase()} trades, versus its last close.`,
+                  `${benchmark.zh}只在美东 09:30–16:00 计算；走势为 ${proxySymbol} ETF 的${proxySessionName}成交，较其上一收盘。`,
+                )}
+              >
+                {proxySymbol} {proxySessionName} {signedPercent(proxyPercent)}
+              </span>
+            )
+          )}
+        </div>
+        <div className="mt-4 h-16 max-md:mt-3 max-md:h-12" aria-busy={seriesState === "loading"}>
           {chartDisplay}
         </div>
       </CardTarget>
-      {hasInfo && (
-        <div className="absolute right-2 top-9 max-md:right-1">
+      {note && (
+        <div className={cn("absolute right-2", benchmark.daily ? "top-11" : "top-3")}>
           <MarketInfoButton label={c(`About ${benchmark.en}`, `${benchmark.zh}说明`)}>
-            {note && <p>{note}</p>}
+            <p>{note}</p>
             {benchmark.daily && <p>{c("Daily observations", "日度观测")}</p>}
           </MarketInfoButton>
         </div>
@@ -442,10 +427,7 @@ function MarketInstrumentCard({
         <Button
           size="xs"
           variant="ghost"
-          className={cn(
-            "absolute left-1/2 -translate-x-1/2 max-md:bottom-3",
-            isIndex ? "bottom-12" : "bottom-8",
-          )}
+          className={cn("absolute bottom-4 left-1/2 -translate-x-1/2 max-md:bottom-3")}
           aria-label={c(`Retry ${benchmark.en} chart`, `重试${benchmark.zh}走势`)}
           onClick={onRetry}
         >
@@ -457,7 +439,7 @@ function MarketInstrumentCard({
 }
 
 const CARD_TARGET_CLASS =
-  "block h-full cursor-pointer rounded-3xl p-4 text-left focus-visible:outline-none max-md:p-3";
+  "block h-full cursor-pointer rounded-3xl p-5 text-left focus-visible:outline-none focus-visible:bg-foreground/[0.06] max-md:p-4";
 
 /** The card body either navigates or, for ETFs with holdings, opens a sheet. A div keeps the block layout valid inside. */
 function CardTarget({
@@ -534,7 +516,8 @@ function MarketRangeControls({
           value={range}
           onChange={setRange}
           className={cn(
-            "min-w-0 !shrink flex-nowrap overflow-x-auto border border-border scrollbar-hide max-md:!max-w-[9.75rem] max-md:!gap-0.5",
+            quietTrackClass,
+            "min-w-0 !shrink flex-nowrap overflow-x-auto scrollbar-hide max-md:!max-w-[9.75rem] max-md:!gap-0.5",
             !inline && "max-md:mr-auto",
           )}
           itemClassName="!min-h-9 max-md:!min-h-8 max-md:!px-2.5 max-md:!text-[0.8125rem]"
@@ -569,7 +552,7 @@ function MarketRangeControls({
         label={c("Display mode", "显示方式")}
         value={view}
         onChange={setView}
-        className="border border-border max-md:!gap-0.5"
+        className={cn(quietTrackClass, "max-md:!gap-0.5")}
         itemClassName="!min-h-9 max-md:!min-h-8 max-md:!w-8 max-md:!px-0"
         options={[
           {
@@ -642,7 +625,7 @@ function MarketCharts({
           <section
             key={group.key}
             aria-labelledby={`market-${group.key}-heading`}
-            className="max-md:[&:not(:first-child)]:mt-8"
+            className="[&:not(:first-child)]:mt-12 max-md:[&:not(:first-child)]:mt-10"
           >
             <div className="mb-5 md:mb-3 flex min-h-14 max-md:min-h-0 items-center justify-between gap-3">
               <h2
@@ -668,7 +651,7 @@ function MarketCharts({
               role="region"
               aria-label={c(`${group.en}, scroll horizontally`, `${group.zh}，可横向滚动`)}
               tabIndex={0}
-              className="flex snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain pb-2 max-md:pb-0 max-md:scrollbar-hide sm:gap-4 xl:grid xl:grid-cols-5 focus-visible:outline-none"
+              className="flex snap-x snap-proximity gap-4 overflow-x-auto overscroll-x-contain scrollbar-hide xl:grid xl:grid-cols-5 focus-visible:outline-none"
             >
               {group.instruments.map((item) => (
                 <MarketInstrumentCard
@@ -699,7 +682,7 @@ function MarketCharts({
           onClose={() => setComparing(null)}
         />
       )}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground max-md:empty:hidden">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground empty:hidden">
         {view === "card" &&
           !loading &&
           groups.some((group) =>
@@ -735,7 +718,7 @@ function MarketTrends({ range, view, attempt, retry }: MarketTabProps) {
   }, [context, setContext]);
 
   return (
-    <div className="min-w-0 pt-6 max-md:pt-[16px]">
+    <div className="min-w-0 pt-10 max-md:pt-6">
       <MarketCharts
         comparable
         view={view}
@@ -793,7 +776,7 @@ function MarketOverview({
     )
     .slice(0, 5);
   return (
-    <div className="mx-auto grid gap-x-8 gap-y-2 pt-6 max-md:gap-y-8 max-md:pt-[16px] xl:grid-cols-[minmax(0,1fr)_320px] 2xl:gap-x-12">
+    <div className="mx-auto grid gap-x-10 gap-y-12 pt-10 max-md:gap-y-10 max-md:pt-6 xl:grid-cols-[minmax(0,1fr)_340px] 2xl:gap-x-14">
       <div className="min-w-0 xl:col-span-2">
         <MarketCharts
           view={view}
@@ -816,7 +799,7 @@ function MarketOverview({
         />
       </div>
 
-      <aside className="min-w-0 space-y-8 xl:sticky xl:top-8 xl:self-start">
+      <aside className="min-w-0 space-y-12 max-md:space-y-10 xl:sticky xl:top-8 xl:self-start">
         <FearGreedCard />
         {isProductFeatureEnabled("marketRisk") && <MarketRiskCard />}
         <KolSentimentCard />
@@ -833,7 +816,7 @@ function MarketOverview({
               {c("View all", "查看全部")}
             </HeaderLink>
           </header>
-          <ListCard aria-busy={catalogue.loading && !catalogue.data}>
+          <ListCard className={quietCardClass} aria-busy={catalogue.loading && !catalogue.data}>
             {catalogue.loading && !catalogue.data ? (
               <div role="status" aria-label={c("Loading creator updates", "正在加载博主新动态")}>
                 <RailRowsSkeleton rows={5} />
@@ -853,7 +836,7 @@ function MarketOverview({
                   <ListRow key={shift.ticker} className="pr-0">
                     <Link
                       href={marketStockHref(shift.ticker)}
-                      className="grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-full px-1 text-sm transition-colors duration-150 hover:text-foreground focus-visible:outline-none max-md:px-0"
+                      className="grid min-h-12 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-full px-1 text-sm transition-colors duration-150 hover:text-foreground focus-visible:outline-none max-md:px-0"
                       title={c(`${shift.ticker} creator opinions`, `${shift.ticker} 博主观点`)}
                     >
                       <span className="flex min-w-0 items-center gap-2">
@@ -869,12 +852,11 @@ function MarketOverview({
                           {heldSet.has(shift.ticker) && <HeldMark />}
                         </span>
                       </span>
-                      <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs">
+                      <span className="flex shrink-0 items-center gap-3 whitespace-nowrap text-xs">
                         <OpinionStrength
                           value={consensus.get(shift.ticker)?.avg_score}
                           className="text-xs"
                         />
-                        <span aria-hidden="true" className="h-3 w-px shrink-0 bg-border" />
                         {shift.change == null ? (
                           <span className="text-muted-foreground">
                             {c("First coverage", "首次覆盖")}
@@ -974,7 +956,10 @@ export default function Market() {
                 ref={tabList}
                 variant="pill-solid"
                 aria-label={c("Market views", "行情视图")}
-                className="max-md:sticky max-md:top-[max(0.75rem,env(safe-area-inset-top))] max-md:z-30 max-md:min-h-12 max-md:gap-1 max-md:self-start max-md:p-1"
+                className={cn(
+                  quietTrackClass,
+                  "max-md:sticky max-md:top-[max(0.75rem,env(safe-area-inset-top))] max-md:z-30 max-md:min-h-12 max-md:gap-1 max-md:self-start max-md:p-1",
+                )}
               >
                 <TabsTrigger
                   variant="pill"

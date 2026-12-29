@@ -183,7 +183,7 @@ export default function StockFinancials({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <SegmentedControl
           label={c("Financial statement", "财务报表类型")}
@@ -300,7 +300,7 @@ export default function StockFinancials({
               <tr>
                 <th
                   scope="col"
-                  className="sticky left-0 z-30 min-w-40 border-b border-r border-border bg-muted px-4 py-4 text-left font-medium text-muted-foreground sm:min-w-64"
+                  className="sticky left-0 z-30 min-w-40 bg-muted px-4 py-4 text-left font-medium text-muted-foreground sm:min-w-64"
                 >
                   {c("Period ending", "报告期截止日")}
                 </th>
@@ -308,7 +308,7 @@ export default function StockFinancials({
                   <th
                     scope="col"
                     key={p.period}
-                    className="min-w-32 whitespace-nowrap border-b border-border bg-muted px-4 py-4 text-right font-medium text-muted-foreground"
+                    className="min-w-32 whitespace-nowrap bg-muted px-4 py-4 text-right font-medium text-muted-foreground"
                   >
                     {f.date(p.period)}
                   </th>
@@ -321,7 +321,7 @@ export default function StockFinancials({
                   <th
                     scope="row"
                     className={cn(
-                      "sticky left-0 z-10 max-w-64 border-b border-r border-border bg-card px-4 py-4 text-left font-normal transition-colors group-hover:border-foreground/25",
+                      "sticky left-0 z-10 max-w-64 bg-card px-4 py-4 text-left font-normal transition-colors",
                       keyRows[kind].includes(key) && "font-medium",
                     )}
                   >
@@ -330,7 +330,7 @@ export default function StockFinancials({
                   {periods.map((p, index) => (
                     <td
                       key={p.period}
-                      className="figure whitespace-nowrap border-b border-border px-4 py-4 text-right transition-colors group-hover:border-foreground/25"
+                      className="figure whitespace-nowrap px-4 py-4 text-right transition-colors"
                     >
                       {f.number(p[key])}
                       {index === 0 && (
@@ -381,7 +381,7 @@ export function StockMulticharts({ symbol, currency }: { symbol: string; currenc
   const resource = useStatement(symbol, "income-statement", quarterly);
   const periods = sortPeriods(resource.data?.data ?? []).reverse();
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="text-xl font-semibold">{c("Metric trends", "指标趋势")}</h2>
         <div className="flex flex-wrap items-center gap-3">
@@ -572,7 +572,7 @@ export function FinancialMetricChart({
     </>
   );
   return (
-    <section className="min-w-0 rounded-3xl border border-foreground/10 glass-card bg-card-glass p-4 sm:p-6">
+    <section className="min-w-0 rounded-3xl border border-foreground/10 glass-card bg-card-glass p-5 sm:p-8">
       <div className="flex items-start justify-between gap-3">
         <h3 className="text-sm font-medium text-muted-foreground">
           {title}
@@ -580,7 +580,9 @@ export function FinancialMetricChart({
         </h3>
         {action}
       </div>
-      <p className="figure mt-2 text-2xl font-semibold">{format(latest?.value)}</p>
+      <p className="figure mt-2 text-4xl font-semibold leading-none tracking-tight">
+        {format(latest?.value)}
+      </p>
       <p className="mt-2 min-h-5 text-xs text-muted-foreground">
         {change ? (
           <>
@@ -638,7 +640,7 @@ export function FinancialMetricChart({
         <summary className="cursor-pointer py-2 focus-visible:outline-none ">
           {c("View period values", "查看各期数值")}
         </summary>
-        <dl className="divide-y divide-border">
+        <dl>
           {chartData.map((point) => (
             <div key={point.period} className="flex justify-between gap-4 py-2">
               <dt>{point.label}</dt>

@@ -75,10 +75,7 @@ export function ManagedCommentList({
         const person = show === "owner" ? comment.owner : comment.author;
         const busy = pending === comment.id;
         return (
-          <li
-            key={comment.id}
-            className="flex items-start gap-3 border-t border-border px-4 py-3 first:border-t-0"
-          >
+          <li key={comment.id} className="flex items-start gap-3 px-4 py-3">
             <MemberAvatar member={person} className="mt-0.5 h-8 w-8" />
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-x-2 text-sm">

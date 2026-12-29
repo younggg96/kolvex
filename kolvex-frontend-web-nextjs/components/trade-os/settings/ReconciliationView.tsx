@@ -19,17 +19,17 @@ export function ReconciliationView({ tradeGroups, issues, loading }: Reconciliat
   const c = useCopy();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       {/* Issues Section */}
       {issues.length > 0 && (
-        <Card className="p-5 sm:p-6 border-amber-500/30 bg-amber-500/5 space-y-3">
+        <Card className="p-6 sm:p-8 border-amber-500/30 bg-amber-500/5 space-y-3">
           <h3 className="text-sm font-semibold text-amber-700 dark:text-amber-400 flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" />
             {c("Reconciliation Exceptions & Unmatched Rows", "对账异常与未匹配项")} ({issues.length}
             )
           </h3>
 
-          <div className="divide-y divide-border/40 rounded-2xl border border-foreground/5 bg-background/50 overflow-hidden">
+          <div className="rounded-2xl bg-background/50 overflow-hidden">
             {issues.map((issue) => (
               <div key={issue.id} className="p-3.5 text-xs flex items-start justify-between gap-4">
                 <div className="space-y-1">
@@ -45,7 +45,7 @@ export function ReconciliationView({ tradeGroups, issues, loading }: Reconciliat
                   </div>
                   <p className="text-muted-foreground">{issue.description}</p>
                 </div>
-                <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-[0.6875rem] text-muted-foreground uppercase font-medium">
+                <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground uppercase font-medium">
                   {issue.resolution}
                 </span>
               </div>
@@ -82,7 +82,7 @@ export function ReconciliationView({ tradeGroups, issues, loading }: Reconciliat
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-border/40 text-muted-foreground font-medium">
+                  <tr className="text-muted-foreground font-medium">
                     <th className="px-3 py-3">{c("Symbol", "标的")}</th>
                     <th className="px-3 py-3">{c("Status", "状态")}</th>
                     <th className="px-3 py-3">{c("Quantity", "成交量")}</th>
@@ -93,7 +93,7 @@ export function ReconciliationView({ tradeGroups, issues, loading }: Reconciliat
                     <th className="px-3 py-3">{c("Close Date", "平仓日期")}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border/30 font-mono">
+                <tbody className="font-mono">
                   {tradeGroups.map((tg) => {
                     const pnl = Number(tg.realized_pnl);
                     const isPositive = pnl > 0;
@@ -111,10 +111,8 @@ export function ReconciliationView({ tradeGroups, issues, loading }: Reconciliat
                         <td className="px-3 py-3 font-sans">
                           <span
                             className={cn(
-                              "inline-flex items-center rounded-full px-2 py-0.5 text-[0.6875rem] font-medium",
-                              tg.status === "closed"
-                                ? "bg-muted text-muted-foreground"
-                                : "bg-emerald-500/10 text-positive",
+                              "text-xs font-medium",
+                              tg.status === "closed" ? "text-muted-foreground" : "text-positive",
                             )}
                           >
                             {tg.status === "closed" ? c("Closed", "已闭合") : c("Open", "持仓中")}
@@ -123,7 +121,7 @@ export function ReconciliationView({ tradeGroups, issues, loading }: Reconciliat
                         <td className="px-3 py-3 text-foreground figure">
                           {Number(tg.total_buy_quantity).toLocaleString()}{" "}
                           {tg.status !== "closed" && (
-                            <span className="text-muted-foreground text-[0.625rem] font-sans">
+                            <span className="text-muted-foreground text-xs font-sans">
                               ({Number(tg.open_quantity)} open)
                             </span>
                           )}

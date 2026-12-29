@@ -59,7 +59,7 @@ export function MarketRegimeView() {
   const money = (v: string | undefined) => (v ? `$${parseFloat(v).toFixed(2)}` : "—");
 
   const benchmark = (bm: BenchmarkMetrics) => (
-    <Card className="space-y-3 p-4 sm:p-5">
+    <Card className="space-y-3 p-5 sm:p-7">
       <div className="flex items-baseline justify-between">
         <h3 className="text-sm font-semibold text-foreground">{bm.symbol}</h3>
         <span className="text-xs text-muted-foreground">
@@ -89,7 +89,7 @@ export function MarketRegimeView() {
             <Skeleton className="h-5 w-48 rounded-md" />
             <Skeleton className="h-8 w-24 rounded-full" />
           </div>
-          <Card className="space-y-4 p-5 sm:p-6">
+          <Card className="space-y-4 p-6 sm:p-8">
             <Skeleton className="h-7 w-28 rounded-full" />
             <Skeleton className="h-4 w-full max-w-md rounded-md" />
             <Skeleton className="h-4 w-2/3 rounded-md" />
@@ -131,15 +131,11 @@ export function MarketRegimeView() {
         </Button>
       </div>
 
-      {error && (
-        <div className="rounded-2xl border border-negative/30 bg-negative/10 p-4 text-sm text-negative">
-          {error}
-        </div>
-      )}
+      {error && <div className="rounded-2xl bg-negative/10 p-4 text-sm text-negative">{error}</div>}
 
       {data && (
         <>
-          <Card className="space-y-4 p-5 sm:p-6">
+          <Card className="space-y-4 p-6 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <RegimeBadge regime={data.regime} className="px-3 py-1 text-sm" />
               <span className="text-xs text-muted-foreground">
@@ -157,7 +153,7 @@ export function MarketRegimeView() {
                 [c("Max positions", "最多持仓"), String(data.max_positions)],
                 [c("Total open risk", "合计止损风险"), pct(data.max_open_risk_pct)],
               ].map(([k, v], i) => (
-                <div key={k} className="rounded-2xl border border-foreground/5 bg-muted/30 p-3">
+                <div key={k} className="rounded-2xl bg-muted/30 p-3">
                   <dt className="text-xs text-muted-foreground">{k}</dt>
                   <dd
                     className={cn(

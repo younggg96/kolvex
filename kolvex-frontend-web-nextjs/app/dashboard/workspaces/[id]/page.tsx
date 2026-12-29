@@ -77,7 +77,7 @@ function WorkspaceSkeleton({ label }: { label: string }) {
         <Skeleton className="h-4 w-3/4 rounded-md" />
       </div>
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="min-w-0 space-y-8">
+        <div className="min-w-0 space-y-12">
           <div className="space-y-2.5">
             <div className="flex justify-between">
               <Skeleton className="h-4 w-20 rounded-md" />

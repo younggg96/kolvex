@@ -97,9 +97,9 @@ export function MarketBackdrop({
   const breadth = context?.breadth;
   const mood = context?.fear_greed;
   return (
-    <section className="space-y-3">
+    <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1.5 text-lg font-semibold">
+        <h2 className="flex items-center gap-1.5 text-xl font-semibold">
           {c("Market backdrop", "大盘状态")}
           <InfoTip label={c("About the market backdrop", "大盘状态说明")}>
             {c(
@@ -111,7 +111,7 @@ export function MarketBackdrop({
         <IndexSwitch index={index} onIndex={onIndex} />
       </div>
       {error && !context ? (
-        <Card className="space-y-3 p-5" role="alert">
+        <Card className="space-y-4 p-6" role="alert">
           <p className="text-sm text-muted-foreground">
             {c("Market backdrop failed to load.", "大盘状态加载失败。")}
           </p>
@@ -121,21 +121,21 @@ export function MarketBackdrop({
         </Card>
       ) : !context ? (
         <ContentLoading label={c("Loading market backdrop", "正在加载大盘状态")}>
-          <Skeleton className="h-48 w-full rounded-xl" />
+          <Skeleton className="h-56 w-full rounded-3xl" />
         </ContentLoading>
       ) : (
-        <Card className="grid divide-y divide-border overflow-hidden lg:grid-cols-3 lg:divide-x lg:divide-y-0">
-          <div className="min-w-0 space-y-4 p-5 sm:p-6">
-            <h3 className="flex items-baseline justify-between gap-2 text-sm font-medium">
+        <Card className="grid gap-12 p-6 md:p-8 lg:grid-cols-3 lg:gap-14">
+          <div className="min-w-0 space-y-6">
+            <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
               {c("From the 52-week high", "距 52 周高点")}
               {ownDate(facts?.date)}
             </h3>
             {facts ? (
               <>
-                <p className="figure text-3xl font-semibold leading-none tracking-tight">
+                <p className="figure text-5xl font-semibold leading-none tracking-tight">
                   {signedPercent(facts.drawdown)}
                 </p>
-                <dl className="space-y-2 text-sm">
+                <dl className="space-y-3 text-sm">
                   <Fact label={c("Close", "收盘")}>{price(facts.close)}</Fact>
                   <Fact label={c("High", "高点")}>
                     {price(facts.high)}
@@ -153,8 +153,8 @@ export function MarketBackdrop({
               missing
             )}
           </div>
-          <div className="min-w-0 space-y-4 p-5 sm:p-6">
-            <h3 className="flex items-baseline justify-between gap-2 text-sm font-medium">
+          <div className="min-w-0 space-y-6">
+            <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
               {c("Market breadth", "市场宽度")}
               {ownDate(breadth?.date)}
             </h3>
@@ -173,8 +173,8 @@ export function MarketBackdrop({
               missing
             )}
           </div>
-          <div className="min-w-0 space-y-4 p-5 sm:p-6">
-            <h3 className="flex items-baseline justify-between gap-2 text-sm font-medium">
+          <div className="min-w-0 space-y-6">
+            <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
               {c("CNN Fear & Greed", "CNN 恐慌与贪婪")}
               {ownDate(mood?.date)}
             </h3>
@@ -202,7 +202,7 @@ function BreadthBar({ label, share }: { label: string; share: Share }) {
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-sm text-muted-foreground">{label}</span>
-        <span className="figure text-xl font-semibold">{percent.toFixed(1)}%</span>
+        <span className="figure text-3xl font-semibold tracking-tight">{percent.toFixed(1)}%</span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
         <div className="h-full rounded-full bg-foreground/70" style={{ width: `${percent}%` }} />
@@ -222,10 +222,10 @@ function MoodScale({ score }: { score: number }) {
   return (
     <>
       <p className="flex items-baseline gap-2.5">
-        <span className="figure text-3xl font-semibold leading-none tracking-tight">
+        <span className="figure text-5xl font-semibold leading-none tracking-tight">
           {score.toFixed(1)}
         </span>
-        <span className="font-semibold">{label(band.rating)}</span>
+        <span className="text-xl font-semibold">{label(band.rating)}</span>
       </p>
       <div aria-hidden>
         <div className="relative">
@@ -243,7 +243,7 @@ function MoodScale({ score }: { score: number }) {
             style={{ left: `${score}%` }}
           />
         </div>
-        <div className="figure relative mt-2 h-4 text-[0.6875rem] text-muted-foreground">
+        <div className="figure relative mt-2 h-4 text-xs text-muted-foreground">
           {FEAR_GREED_BANDS.slice(1).map((item) => (
             <span
               key={item.rating}
@@ -282,7 +282,7 @@ export function LinkedHistory({
   const percent = (value: number) => `${value.toFixed(1)}%`;
   const indexKey = index === "SPX" ? "spx" : "ndx";
   return (
-    <div className="space-y-5">
+    <div className="space-y-10">
       <Panel
         points={points}
         title={<IndexSwitch index={index} onIndex={onIndex} />}
@@ -370,7 +370,7 @@ function Panel({
   const spans = series.map((item) => valueSpan(points, item.key));
   const empty = spans.every((span) => span === null);
   return (
-    <div className="space-y-2 border-t border-border pt-4">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h3 className="text-sm font-medium">{title}</h3>
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -421,7 +421,7 @@ function Panel({
                   strokeOpacity={0}
                 />
               ))}
-              <CartesianGrid vertical={false} stroke="rgb(var(--border))" />
+              <CartesianGrid vertical={false} stroke="rgb(var(--foreground) / 0.06)" />
               <XAxis
                 dataKey="date"
                 hide={!axis}

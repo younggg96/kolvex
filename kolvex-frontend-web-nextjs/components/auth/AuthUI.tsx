@@ -23,18 +23,12 @@ export function AuthField({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <Label
-        htmlFor={id}
-        className="text-sm font-medium leading-5 text-foreground"
-      >
+      <Label htmlFor={id} className="text-sm font-medium leading-5 text-foreground">
         {label}
       </Label>
       {children}
       {hint && !error && (
-        <p
-          id={`${id}-hint`}
-          className="text-xs leading-5 text-muted-foreground"
-        >
+        <p id={`${id}-hint`} className="text-xs leading-5 text-muted-foreground">
           {hint}
         </p>
       )}
@@ -49,9 +43,8 @@ export function AuthField({
 
 export function authDescription(id: string, error?: string, hint = false) {
   return (
-    [hint && !error ? `${id}-hint` : "", error ? `${id}-error` : ""]
-      .filter(Boolean)
-      .join(" ") || undefined
+    [hint && !error ? `${id}-hint` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ") ||
+    undefined
   );
 }
 
@@ -73,9 +66,7 @@ export function AuthFeedback({
         className={`mt-0.5 shrink-0 ${tone === "error" ? "text-negative" : "text-positive"}`}
         aria-hidden="true"
       />
-      <p className={tone === "error" ? "text-negative" : "text-foreground"}>
-        {message}
-      </p>
+      <p className={tone === "error" ? "text-negative" : "text-foreground"}>{message}</p>
     </div>
   );
 }
@@ -103,9 +94,7 @@ export function AuthSubmitButton({
           aria-hidden="true"
         />
       )}
-      <span role={busy ? "status" : undefined}>
-        {busy ? busyLabel : children}
-      </span>
+      <span role={busy ? "status" : undefined}>{busy ? busyLabel : children}</span>
     </Button>
   );
 }
@@ -113,7 +102,7 @@ export function AuthSubmitButton({
 export function AuthBackLink() {
   const { t } = useTranslation();
   return (
-    <div className="mt-6 border-t border-border pt-5">
+    <div className="mt-6 pt-5">
       <Link
         href="/auth"
         className="inline-flex items-center gap-2 rounded-sm text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none"
@@ -127,9 +116,7 @@ export function AuthBackLink() {
 
 export function validateAuthEmail(email: string, t: (key: string) => string) {
   if (!email.trim()) return t("auth.emailRequired");
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
-    ? undefined
-    : t("auth.emailInvalid");
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? undefined : t("auth.emailInvalid");
 }
 
 export function localizedAuthError(error: unknown, t: (key: string) => string) {

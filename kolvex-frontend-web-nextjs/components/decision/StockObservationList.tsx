@@ -10,6 +10,7 @@ import { SEARCH_HREF } from "@/components/layout/navItems";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { quietCardClass, quietTrackClass } from "@/components/ui/card";
 import CompanyLogo from "@/components/ui/company-logo";
 import {
   ListColumnHeader,
@@ -441,6 +442,8 @@ export default function StockObservationList({
       rows: STOCK_PAGE_SIZE,
     });
   };
+  // Ranked scopes say why a stock is listed; a fixed or personal list needs no reason per row.
+  const showsReason = marketScope || creatorScope;
   const listDescription =
     state.scope === "movers"
       ? c("Yahoo gainers + losers · ranked by snapshot move", "Yahoo 涨跌榜候选 · 按快照涨跌排序")
@@ -536,6 +539,7 @@ export default function StockObservationList({
         title={c("Stock watch", "股票观察")}
         id="market-movers"
         surface="card"
+        cardClassName={quietCardClass}
         headerClassName="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 lg:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)]"
         action={
           <>
@@ -543,7 +547,10 @@ export default function StockObservationList({
               label={c("Stock list", "股票列表")}
               value={state.scope}
               onChange={changeScope}
-              className="col-span-2 row-start-2 w-fit min-w-0 justify-self-center border border-border lg:col-span-1 lg:col-start-2 lg:row-start-1"
+              className={cn(
+                quietTrackClass,
+                "col-span-2 row-start-2 w-fit min-w-0 justify-self-center lg:col-span-1 lg:col-start-2 lg:row-start-1",
+              )}
               itemClassName="min-h-9 px-3"
               options={scopeOptions}
             />
@@ -894,7 +901,7 @@ export default function StockObservationList({
           </p>
         )}
         <div aria-busy={blocking || quoteLoading}>
-          <ListColumnHeader className="hidden md:flex">
+          <ListColumnHeader className="hidden !border-b-0 md:flex">
             <div className={cn(ROW_GRID, "min-w-0 flex-1 px-2 py-3")}>
               <span>
                 {c("Stock", "股票")}
@@ -930,7 +937,7 @@ export default function StockObservationList({
                       <Link
                         href={`${href}?${detailParams}`}
                         onClick={rememberScroll}
-                        className={cn(ROW_GRID, listRowTargetClass, "gap-y-1")}
+                        className={cn(ROW_GRID, listRowTargetClass, "gap-y-1 md:min-h-[5.5rem]")}
                       >
                         <span className="flex min-w-0 items-center gap-2 sm:gap-3">
                           <span aria-hidden="true" className="shrink-0">
@@ -953,8 +960,9 @@ export default function StockObservationList({
                                   state.source,
                                 );
                                 return (
+                                  showsReason &&
                                   tag && (
-                                    <span className="shrink-0 rounded-full bg-foreground/[0.08] px-1.5 py-px text-[0.6875rem] font-medium tabular-nums text-muted-foreground lg:hidden">
+                                    <span className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground lg:hidden">
                                       {c(...tag)}
                                     </span>
                                   )
@@ -970,27 +978,28 @@ export default function StockObservationList({
                                   redditNames.get(symbol) ||
                                   symbol}
                               </span>
-                              {(() => {
-                                const reason = c(
-                                  ...stockEntryReason(
-                                    state.scope,
-                                    symbol,
-                                    stock,
-                                    discoveryBySymbol.get(symbol),
-                                    now,
-                                    social,
-                                    state.source,
-                                  ),
-                                );
-                                return (
-                                  <span
-                                    title={reason}
-                                    className="min-w-0 max-w-[60%] shrink truncate rounded-full bg-foreground/[0.08] px-1.5 py-px text-[0.6875rem] font-medium max-lg:hidden"
-                                  >
-                                    {reason}
-                                  </span>
-                                );
-                              })()}
+                              {showsReason &&
+                                (() => {
+                                  const reason = c(
+                                    ...stockEntryReason(
+                                      state.scope,
+                                      symbol,
+                                      stock,
+                                      discoveryBySymbol.get(symbol),
+                                      now,
+                                      social,
+                                      state.source,
+                                    ),
+                                  );
+                                  return (
+                                    <span
+                                      title={reason}
+                                      className="min-w-0 max-w-[60%] shrink truncate max-lg:hidden"
+                                    >
+                                      {reason}
+                                    </span>
+                                  );
+                                })()}
                             </span>
                           </span>
                         </span>
@@ -1019,7 +1028,7 @@ export default function StockObservationList({
                                     <PriceFlash
                                       value={ext.price}
                                       identity={symbol}
-                                      className="figure inline-block text-base font-medium"
+                                      className="figure inline-block text-lg font-semibold leading-6"
                                     >
                                       {money(ext.price)}
                                     </PriceFlash>
@@ -1031,7 +1040,7 @@ export default function StockObservationList({
                                         />
                                       </PriceFlash>
                                       <span
-                                        className="whitespace-nowrap rounded bg-muted px-1 py-0.5 text-[10px] font-medium text-muted-foreground"
+                                        className="whitespace-nowrap text-xs text-muted-foreground"
                                         title={c(
                                           `Regular close: ${money(q.price)} (${signedPercent(q.changePercent)})`,
                                           `收盘价: ${money(q.price)} (${signedPercent(q.changePercent)})`,
@@ -1053,7 +1062,7 @@ export default function StockObservationList({
                                   <PriceFlash
                                     value={quotes[symbol]?.price}
                                     identity={symbol}
-                                    className="figure inline-block text-base font-medium"
+                                    className="figure inline-block text-lg font-semibold leading-6"
                                   >
                                     {money(quotes[symbol]?.price)}
                                   </PriceFlash>
@@ -1072,7 +1081,7 @@ export default function StockObservationList({
                         </span>
                       </Link>
                       <div className="shrink-0 max-md:hidden">
-                        <WatchlistButton ticker={symbol} />
+                        <WatchlistButton ticker={symbol} bare />
                       </div>
                     </ListRow>
                   );

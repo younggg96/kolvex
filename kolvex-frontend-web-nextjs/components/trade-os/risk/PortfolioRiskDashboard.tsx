@@ -37,15 +37,15 @@ export function PortfolioRiskDashboard({
   const isCaution = riskState?.state === "reduced_risk" || drawdownPct >= 6.0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       {/* Risk Lock Banner (if caution or frozen) */}
       {isFrozen && (
-        <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive flex items-center justify-between">
+        <div className="rounded-2xl bg-destructive/10 p-4 text-xs text-destructive flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <ShieldAlert className="h-5 w-5 shrink-0" />
             <div>
               <p className="font-semibold">{c("NEW ENTRIES FROZEN", "新开仓风控冻结中")}</p>
-              <p className="text-[0.6875rem] opacity-90">
+              <p className="text-xs opacity-90">
                 {riskState?.reason ||
                   c(
                     "Account drawdown reached threshold. New approvals frozen.",
@@ -54,14 +54,14 @@ export function PortfolioRiskDashboard({
               </p>
             </div>
           </div>
-          <span className="rounded-full bg-destructive/20 px-2.5 py-0.5 text-[0.625rem] font-bold uppercase">
+          <span className="rounded-full bg-destructive/20 px-2.5 py-0.5 text-xs font-bold uppercase">
             {riskState?.state || "FROZEN"}
           </span>
         </div>
       )}
 
       {isCaution && !isFrozen && (
-        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-600 dark:text-amber-400 flex items-center gap-2">
+        <div className="rounded-2xl bg-amber-500/10 p-4 text-xs text-amber-600 dark:text-amber-400 flex items-center gap-2">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>
             {c(
@@ -75,9 +75,9 @@ export function PortfolioRiskDashboard({
       {/* Top Risk KPI Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
         {/* Net Liquidation Value */}
-        <Card className="p-4 sm:p-5">
+        <Card className="p-5 sm:p-7">
           <span className="text-xs text-muted-foreground">{c("Net Equity", "账户净值")}</span>
-          <div className="figure mt-1.5 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+          <div className="figure mt-1.5 text-4xl font-semibold tracking-tight text-foreground leading-none">
             ${equity.toLocaleString("en-US", { minimumFractionDigits: 2 })}
           </div>
           <span className="mt-1 block text-xs text-muted-foreground">
@@ -86,14 +86,14 @@ export function PortfolioRiskDashboard({
         </Card>
 
         {/* Portfolio Open Risk */}
-        <Card className="p-4 sm:p-5">
+        <Card className="p-5 sm:p-7">
           <div className="flex items-center justify-between">
             <span className="text-xs text-muted-foreground">{c("Open Risk", "有效止损风险")}</span>
-            <span className="figure text-[0.6875rem] text-muted-foreground">
+            <span className="figure text-xs text-muted-foreground">
               max {maxPortfolioRiskPct.toFixed(1)}%
             </span>
           </div>
-          <div className="figure mt-1.5 text-2xl font-semibold tracking-tight text-negative sm:text-3xl">
+          <div className="figure mt-1.5 text-4xl font-semibold tracking-tight text-negative leading-none">
             ${openRisk.toLocaleString("en-US", { minimumFractionDigits: 2 })}
           </div>
           <div className="w-full bg-muted rounded-full h-1.5 mt-2.5 overflow-hidden">
@@ -111,11 +111,11 @@ export function PortfolioRiskDashboard({
         </Card>
 
         {/* Total Notional Exposure */}
-        <Card className="p-4 sm:p-5">
+        <Card className="p-5 sm:p-7">
           <span className="text-xs text-muted-foreground">
             {c("Total Capital Exposure", "证券名义敞口")}
           </span>
-          <div className="figure mt-1.5 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+          <div className="figure mt-1.5 text-4xl font-semibold tracking-tight text-foreground leading-none">
             ${exposure.toLocaleString("en-US", { minimumFractionDigits: 2 })}
           </div>
           <span className="figure mt-1 block text-xs text-muted-foreground">
@@ -124,13 +124,13 @@ export function PortfolioRiskDashboard({
         </Card>
 
         {/* Drawdown */}
-        <Card className="p-4 sm:p-5">
+        <Card className="p-5 sm:p-7">
           <span className="text-xs text-muted-foreground">
             {c("Adjusted Drawdown", "出入金调整回撤")}
           </span>
           <div
             className={cn(
-              "figure mt-1.5 text-2xl font-semibold tracking-tight sm:text-3xl",
+              "figure mt-1.5 text-4xl font-semibold tracking-tight leading-none",
               drawdownPct >= 8.0
                 ? "text-negative"
                 : drawdownPct >= 6.0
@@ -150,8 +150,8 @@ export function PortfolioRiskDashboard({
 
       {/* Theme Exposure Breakdown */}
       {summary?.theme_exposure && Object.keys(summary.theme_exposure).length > 0 && (
-        <Card className="p-5 sm:p-6 space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-border/50">
+        <Card className="p-6 sm:p-8 space-y-4">
+          <div className="flex items-center justify-between pb-3">
             <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
               <PieChart className="h-4 w-4 text-primary" />
               {c("Theme & Sector Concentration", "投资主题与行业集中度")}
@@ -163,10 +163,7 @@ export function PortfolioRiskDashboard({
               const notional = parseFloat(notionalStr);
               const pct = equity > 0 ? (notional / equity) * 100 : 0;
               return (
-                <div
-                  key={theme}
-                  className="rounded-2xl border border-foreground/5 bg-muted/20 p-3.5"
-                >
+                <div key={theme} className="rounded-2xl bg-muted/20 p-3.5">
                   <div className="flex items-center justify-between capitalize text-foreground font-semibold">
                     <span>{theme.replace(/_/g, " ")}</span>
                     <span className="figure">{pct.toFixed(1)}%</span>
