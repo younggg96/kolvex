@@ -13,6 +13,10 @@ import { useResource } from "../../../lib/useResource";
 import { XInsights } from "../../../components/XInsights";
 import { XPostAnalysisNote } from "../../../components/XPostAnalysisNote";
 import { XPostMedia } from "../../../components/XPostMedia";
+import { TranslatableText } from "../../../components/Translate";
+import { usePreferences } from "../../../state/Preferences";
+import { preparedChinese } from "../../../lib/xTranslation";
+import type { XPost } from "../../../lib/contentTypes";
 import { ShareButton } from "../../../components/ContentShare";
 import { isSymbol, number } from "../../../lib/models";
 import { View } from "react-native";
@@ -196,6 +200,13 @@ function YouTube({ id, ticker }: { id: string; ticker: string }) {
   );
 }
 function XProfile({ id }: { id: string }) {
+  const { locale } = usePreferences();
+  const chinese = (post: XPost) =>
+    preparedChinese(
+      post.translation_zh,
+      locale,
+      post.quoted_texts?.length ?? 0,
+    );
   const [page, setPage] = useState(1);
   const r = useResource(`x:${id}:${page}`, (s) => authorPosts(id, page, s));
   const profiles = useResource("x-profiles", xCreators);
@@ -241,13 +252,18 @@ function XProfile({ id }: { id: string }) {
             </Copy>
             <ShareButton target={{ kind: "x_post", sourceId: p.id }} />
           </View>
-          <Copy size={15} selectable>
-            {p.text}
-          </Copy>
+          <TranslatableText
+            text={p.text}
+            size={15}
+            prepared={chinese(p)?.[0]}
+          />
           {p.quoted_texts?.map((text, i) => (
-            <Copy key={i} muted>
-              {text}
-            </Copy>
+            <TranslatableText
+              key={i}
+              text={text}
+              muted
+              prepared={chinese(p)?.[i + 1]}
+            />
           ))}
           <XPostMedia assets={p.media_assets} sourceLinks={p.media_links} />
           <XPostAnalysisNote analysis={p.ai_analysis} />

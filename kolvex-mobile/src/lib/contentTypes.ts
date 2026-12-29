@@ -124,6 +124,8 @@ export interface XPost {
   cashtags: string[];
   metrics: Record<string, number | null>;
   quoted_texts: string[];
+  /** Chinese the backend translated ahead of time; the Web shows it first in Chinese. */
+  translation_zh?: { text: string; quoted_texts: string[] };
   ai_analysis?: XPostAnalysis | null;
   media_links: string[];
   media_assets?: XMediaAsset[];

@@ -6,7 +6,8 @@ import { useDesktop } from "../lib/layout";
 import { SearchPill } from "./SearchPill";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import type { XMediaAsset, XPostAnalysis } from "../lib/contentTypes";
+import type { XMediaAsset, XPost, XPostAnalysis } from "../lib/contentTypes";
+import { preparedChinese } from "../lib/xTranslation";
 import { apiRequest } from "../lib/http";
 import { safeExternal } from "../lib/links";
 import { useText } from "../lib/i18n";
@@ -51,6 +52,7 @@ type Post = {
   published_at: string;
   text: string;
   quoted_texts?: string[];
+  translation_zh?: XPost["translation_zh"];
   ai_analysis?: XPostAnalysis | null;
   truncated?: boolean;
   media_links?: string[];
@@ -608,6 +610,12 @@ function Posts({ revision, author }: { revision: number; author: string }) {
         ) : (
           posts.map((post, index) => {
             const name = post.creator?.display_name || post.author_username;
+            const quotes = post.quoted_texts ?? [];
+            const chinese = preparedChinese(
+              post.translation_zh,
+              locale,
+              quotes.length,
+            );
             return (
               <View
                 key={post.id}
@@ -643,9 +651,19 @@ function Posts({ revision, author }: { revision: number; author: string }) {
                     />
                   </View>
                 </View>
-                <TranslatableText text={post.text} size={15} />
-                {post.quoted_texts?.map((text, i) => (
-                  <TranslatableText key={i} text={text} size={14} muted />
+                <TranslatableText
+                  text={post.text}
+                  size={15}
+                  prepared={chinese?.[0]}
+                />
+                {quotes.map((text, i) => (
+                  <TranslatableText
+                    key={i}
+                    text={text}
+                    size={14}
+                    muted
+                    prepared={chinese?.[i + 1]}
+                  />
                 ))}
                 <XPostMedia
                   assets={post.media_assets}
