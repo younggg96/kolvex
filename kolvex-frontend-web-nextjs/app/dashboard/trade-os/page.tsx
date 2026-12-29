@@ -88,7 +88,7 @@ export default function TradeOsTodayPage() {
       {/* 1. Can I trade today? */}
       <Card className="space-y-4 p-6 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <RegimeBadge regime={regime?.regime} className="px-3 py-1 text-sm" />
+          <RegimeBadge regime={regime?.regime} />
           <AccountPicker accounts={accounts} accountId={accountId} onChange={setAccountId} />
         </div>
         <h2

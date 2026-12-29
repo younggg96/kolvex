@@ -46,7 +46,7 @@ export function EarningsAgenda({ data }: { data: Calendar }) {
           <section key={day} className="grid gap-4 mb-9 md:grid-cols-[160px_minmax(0,1fr)]">
             <h2 className="font-semibold">
               {day}{" "}
-              {day === data.today && <span className="text-primary">{c("Today", "今天")}</span>}
+              {day === data.today && <span className="font-semibold">{c("Today", "今天")}</span>}
             </h2>
             <div className="space-y-10">
               {rows.map((e) => (
@@ -147,7 +147,7 @@ export function EarningsHistory({
       <div className="flex flex-wrap gap-4 justify-between text-sm font-medium">
         <NextEarnings data={data} />
         {linked && (
-          <Link className="text-primary" href={"/stocks/" + ticker}>
+          <Link className="font-semibold text-foreground underline-offset-4 hover:underline" href={"/stocks/" + ticker}>
             {ticker} · {c("Research", "个股研究")} →
           </Link>
         )}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowUpRight, ChevronDown } from "lucide-react";
+import { ArrowUpRight, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import CompanyLogo from "@/components/ui/company-logo";
 import { ContentLoading } from "@/components/ui/content-loading";
@@ -21,11 +21,104 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCachedResource } from "@/hooks/useCachedResource";
 import { useVisiblePolling } from "@/hooks/useVisiblePolling";
-import { getPolymarketTech, type TechPredictionMarket } from "@/lib/polymarketTech";
+import { getPolymarketTech, yesLikelihood, type TechPredictionMarket } from "@/lib/polymarketTech";
 import MarketOddsPanel, { OddsTile } from "./MarketOddsPanel";
 import { useCopy } from "./shared";
 
 const MARKET_BATCH_SIZE = 10;
+
+/** Two-way odds as one split bar, with a plain-language reading for Yes/No questions. */
+function OutcomeOdds({ outcomes }: { outcomes: TechPredictionMarket["outcomes"] }) {
+  const c = useCopy();
+  const percent = new Intl.NumberFormat(c("en-US", "zh-CN"), {
+    style: "percent",
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+  const name = (label: string) =>
+    label === "Yes" ? c("Yes", "是") : label === "No" ? c("No", "否") : label;
+  const heading = c("Implied probabilities", "隐含概率");
+  const [first, second] = outcomes;
+
+  // Missing prices cannot be drawn to scale, so they stay as labelled values.
+  if (outcomes.length !== 2 || first.probability === null || second.probability === null)
+    return (
+      <dl aria-label={heading} className="grid min-w-0 grid-cols-2 gap-1.5">
+        {outcomes.map((outcome) => (
+          <OddsTile
+            key={outcome.label}
+            label={name(outcome.label)}
+            value={
+              outcome.probability === null
+                ? c("Unavailable", "暂无概率")
+                : percent.format(outcome.probability / 100)
+            }
+          />
+        ))}
+      </dl>
+    );
+
+  const yes = outcomes.find((outcome) => outcome.label === "Yes")?.probability;
+  const likelihood = yes == null ? null : yesLikelihood(yes);
+  const leading = Math.max(first.probability, second.probability);
+  const reading =
+    likelihood &&
+    {
+      "very-unlikely": c("Very unlikely", "几乎不会发生"),
+      unlikely: c("Unlikely", "不太可能"),
+      even: c("Could go either way", "难分胜负"),
+      likely: c("Likely", "较有可能"),
+      "very-likely": c("Very likely", "几乎会发生"),
+    }[likelihood];
+
+  return (
+    <div className="min-w-0">
+      {reading && (
+        <p className="mb-1.5 text-xs text-muted-foreground">
+          {c("Market view: ", "市场认为：")}
+          <span className="font-semibold text-foreground">{reading}</span>
+        </p>
+      )}
+      <div className="flex h-2.5 gap-0.5" aria-hidden>
+        {outcomes.map((outcome, index) =>
+          outcome.probability ? (
+            <span
+              key={outcome.label}
+              className={`min-w-1 rounded-full ${index === 0 ? "bg-[rgb(var(--primary))]" : "bg-foreground/25"}`}
+              style={{ flex: `${outcome.probability} 1 0%` }}
+            />
+          ) : null,
+        )}
+      </div>
+      <dl aria-label={heading} className="mt-1.5 flex items-start justify-between gap-3">
+        {outcomes.map((outcome, index) => {
+          const Icon = outcome.label === "Yes" ? Check : outcome.label === "No" ? X : null;
+          return (
+            <div
+              key={outcome.label}
+              className={`flex min-w-0 flex-wrap items-center gap-x-1.5 ${index === 1 ? "justify-end text-right" : ""}`}
+            >
+              <dt className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                <span
+                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${index === 0 ? "bg-[rgb(var(--primary)/0.18)] text-primary" : "bg-foreground/10 text-foreground"}`}
+                  aria-hidden
+                >
+                  {Icon && <Icon className="h-3 w-3" strokeWidth={3} />}
+                </span>
+                {name(outcome.label)}
+              </dt>
+              <dd
+                className={`figure text-base font-semibold leading-tight ${outcome.probability === leading ? "" : "text-muted-foreground"}`}
+              >
+                {percent.format((outcome.probability ?? 0) / 100)}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </div>
+  );
+}
 
 function PredictionRow({ market, delayed }: { market: TechPredictionMarket; delayed: boolean }) {
   const c = useCopy();
@@ -40,14 +133,9 @@ function PredictionRow({ market, delayed }: { market: TechPredictionMarket; dela
       timeStyle: "short",
       timeZone: "America/New_York",
     }).format(new Date(value));
-  const percent = new Intl.NumberFormat(locale, {
-    style: "percent",
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  });
   return (
     <li className={listFeedStaticRowClass}>
-      <div className="grid items-center gap-x-5 gap-y-2 lg:grid-cols-[minmax(0,1fr)_minmax(10rem,0.36fr)_12rem]">
+      <div className="grid items-center gap-x-5 gap-y-2 lg:grid-cols-[minmax(0,1fr)_minmax(14rem,0.45fr)_12rem]">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
             {market.symbols.map((symbol) => (
@@ -72,28 +160,7 @@ function PredictionRow({ market, delayed }: { market: TechPredictionMarket; dela
             <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
           </a>
         </div>
-        <dl
-          aria-label={c("Implied probabilities", "隐含概率")}
-          className="grid min-w-0 grid-cols-2 gap-1.5"
-        >
-          {market.outcomes.map((outcome) => (
-            <OddsTile
-              key={outcome.label}
-              label={
-                outcome.label === "Yes"
-                  ? c("Yes", "是")
-                  : outcome.label === "No"
-                    ? c("No", "否")
-                    : outcome.label
-              }
-              value={
-                outcome.probability === null
-                  ? c("Unavailable", "暂无概率")
-                  : percent.format(outcome.probability / 100)
-              }
-            />
-          ))}
-        </dl>
+        <OutcomeOdds outcomes={market.outcomes} />
         <dl className="figure flex flex-wrap gap-x-4 gap-y-1 text-xs leading-5 lg:flex-col lg:gap-y-0.5">
           <div>
             <dt className="mr-1 inline text-muted-foreground">{c("24h volume", "24小时成交量")}</dt>
@@ -111,18 +178,6 @@ function PredictionRow({ market, delayed }: { market: TechPredictionMarket; dela
           )}
         </dl>
       </div>
-      <details className="group/source text-xs text-muted-foreground">
-        <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1.5 rounded-lg hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
-          <ChevronDown className="h-3.5 w-3.5 group-open/source:rotate-180" aria-hidden />
-          {c("Source details", "来源详情")}
-        </summary>
-        <p className="pb-2 leading-5">
-          {market.event_title}
-          <br />
-          {c("Provider record updated: ", "来源记录更新：")}
-          {market.source_updated_at ? `${date(market.source_updated_at)} ET` : c("Unknown", "未知")}
-        </p>
-      </details>
     </li>
   );
 }
@@ -198,7 +253,7 @@ export default function PolymarketTechMarkets({ toolbar }: { toolbar: HTMLElemen
         !markets.length
           ? null
           : delayed
-            ? c("Data is stale. Check the source times.", "数据已过期，请核对来源时间。")
+            ? c("Data is stale. Check the collection time.", "数据已过期，请核对采集时间。")
             : partial
               ? c(
                   `Some sources failed: ${data?.failed_symbols.join(", ")}. Retained rows are labelled stale.`,

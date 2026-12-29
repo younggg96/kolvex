@@ -211,7 +211,7 @@ export default function ChartSettingsDialog({
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="border-t border-border pt-3 first-of-type:border-t-0 first-of-type:pt-0">
+    <section className="pt-4 first-of-type:pt-0">
       <h3 className="mb-1.5 text-sm font-semibold text-foreground">{title}</h3>
       {children}
     </section>

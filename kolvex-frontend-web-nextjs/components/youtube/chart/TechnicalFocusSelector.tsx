@@ -129,7 +129,7 @@ export default function TechnicalFocusSelector({
     <fieldset disabled={disabled} className="min-w-0 pb-4 pt-1">
       <legend className="sr-only">{title}</legend>
       <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-3">{categoryOptions("common")}</div>
-      <details className="group/topics mt-3 border-t border-border">
+      <details className="group/topics mt-3">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium focus-visible:outline-none [&::-webkit-details-marker]:hidden">
           {t("youtubeOpinions.ai.focus.moreTopics")}
           {extraCount > 0 && (
@@ -144,7 +144,7 @@ export default function TechnicalFocusSelector({
         </summary>
         <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-3">{categoryOptions("extra")}</div>
         {!drawings && (
-          <div className="mt-3 border-t border-border pt-3">
+          <div className="mt-3 pt-3">
             <p className="mb-1 text-xs leading-5 text-muted-foreground">
               {t("youtubeOpinions.ai.focus.limits")}
             </p>
@@ -343,7 +343,7 @@ export default function TechnicalFocusSelector({
           </DialogDescription>
         </DialogHeader>
         {editor}
-        <DialogFooter className="gap-2 border-t border-border">
+        <DialogFooter className="gap-2">
           <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
             {t("common.cancel")}
           </Button>

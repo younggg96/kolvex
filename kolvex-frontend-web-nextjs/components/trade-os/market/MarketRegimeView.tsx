@@ -137,7 +137,7 @@ export function MarketRegimeView() {
         <>
           <Card className="space-y-4 p-6 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <RegimeBadge regime={data.regime} className="px-3 py-1 text-sm" />
+              <RegimeBadge regime={data.regime} />
               <span className="text-xs text-muted-foreground">
                 {c("Based on close of", "依据收盘日")} {data.data_as_of ?? "—"}
               </span>

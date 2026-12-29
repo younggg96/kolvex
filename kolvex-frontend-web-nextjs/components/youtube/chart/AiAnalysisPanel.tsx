@@ -147,7 +147,7 @@ function AiAnalysisPanel({
             </div>
             <div className="mt-6">
               <Skeleton className="h-4 w-20 rounded-md" />
-              <div className="mt-2 divide-y divide-border">
+              <div className="mt-2">
                 {[0, 1, 2].map((i) => (
                   <div key={i} className="flex items-center gap-2 py-2.5">
                     <Skeleton className="h-5 w-16 rounded-md" />
@@ -284,7 +284,7 @@ function AiAnalysisPanel({
               aria-label={t("youtubeOpinions.ai.levels")}
             >
               <h4 className="text-sm font-semibold">{t("youtubeOpinions.ai.levels")}</h4>
-              <ul className={dense ? "mt-1 divide-y divide-border" : "mt-2 space-y-2"}>
+              <ul className={dense ? "mt-1" : "mt-2 space-y-2"}>
                 {levels.map((level) => (
                   <li
                     key={`${level.kind}-${level.price}`}
@@ -331,7 +331,7 @@ function AiAnalysisPanel({
                         "ml-auto shrink-0 rounded-full border text-[11px] font-semibold",
                         dense ? "px-1.5 py-px leading-4" : "px-2.5 py-1",
                         level.strength === "strong"
-                          ? "border-positive/25 bg-positive/10 text-positive"
+                          ? "border-transparent text-positive"
                           : level.strength === "weak"
                             ? "border-border bg-muted/50 text-muted-foreground"
                             : "border-border bg-secondary text-secondary-foreground",
@@ -417,10 +417,7 @@ function AiAnalysisPanel({
 
       {showRetry && (
         <footer
-          className={cn(
-            "flex flex-wrap items-center gap-2 border-t border-border",
-            dense ? "mt-1 py-2" : "mt-4 py-3",
-          )}
+          className={cn("flex flex-wrap items-center gap-2", dense ? "mt-1 py-2" : "mt-4 py-3")}
         >
           <Button
             type="button"

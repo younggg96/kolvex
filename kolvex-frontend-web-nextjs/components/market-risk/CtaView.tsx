@@ -14,6 +14,7 @@ import { useCopy } from "@/components/decision/shared";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { InfoTip } from "@/components/ui/info-tip";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { signedPercent, withSign } from "@/lib/format";
 
@@ -71,19 +72,8 @@ export function CtaView() {
   }, [refresh]);
   const data = rows[selected];
   return (
-    <div className="space-y-5 tabular-nums">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-        <span>
-          {c(
-            "Model estimates, not actual fund flows, with no significant power to predict returns · Daily changes in percentage points",
-            "模型估算，非真实资金流，对后续涨跌无显著预测力 · 日变动单位为百分点",
-          )}
-        </span>
-        <Button variant="outline" size="sm" onClick={() => setRefresh((v) => v + 1)}>
-          {c("Refresh", "刷新")}
-        </Button>
-      </div>
-      <div className="grid grid-cols-3 gap-2 sm:gap-4">
+    <div className="space-y-8 tabular-nums md:space-y-12">
+      <div className="grid grid-cols-3 gap-2 sm:gap-6">
         {symbols.map((id) => {
           const d = rows[id];
           return (
@@ -92,16 +82,16 @@ export function CtaView() {
               aria-pressed={id === selected}
               onClick={() => select(id)}
               className={
-                "rounded-2xl border p-2.5 text-left transition-colors sm:p-5 " +
+                "rounded-3xl p-3 text-left transition-colors sm:p-7 " +
                 (selected === id
-                  ? "border-primary bg-primary/10"
-                  : "border-foreground/10 bg-card-glass hover:bg-foreground/5")
+                  ? "bg-foreground/[0.12]"
+                  : "bg-card-glass hover:bg-foreground/[0.06]")
               }
             >
               <div className="text-xs font-medium sm:text-base">{names[id]}</div>
               {d ? (
                 <>
-                  <div className="my-2 text-lg font-semibold tracking-tight sm:text-3xl">
+                  <div className="my-3 text-xl font-semibold leading-none tracking-tight sm:text-5xl">
                     {signedPercent(d.position, 1)}
                   </div>
                   <div className="text-xs text-muted-foreground sm:text-sm">
@@ -134,6 +124,17 @@ export function CtaView() {
       ) : (
         <Skeleton className="h-80 rounded-3xl" />
       )}
+      <footer className="flex flex-wrap items-center justify-between gap-4 text-xs text-muted-foreground">
+        <span>
+          {c(
+            "Model estimates, not actual fund flows, with no significant power to predict returns · Daily changes in percentage points",
+            "模型估算，非真实资金流，对后续涨跌无显著预测力 · 日变动单位为百分点",
+          )}
+        </span>
+        <Button variant="outline" size="sm" onClick={() => setRefresh((v) => v + 1)}>
+          {c("Refresh", "刷新")}
+        </Button>
+      </footer>
     </div>
   );
 }
@@ -148,7 +149,7 @@ function Details({ data: d, name }: { data: Snapshot; name: string }) {
   const bt = d.backtest;
   return (
     <>
-      <Card className="space-y-4 p-4 sm:p-6">
+      <Card className="space-y-6 p-5 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">
@@ -181,7 +182,7 @@ function Details({ data: d, name }: { data: Snapshot; name: string }) {
                 dataKey="date"
                 tickFormatter={(v) => v.slice(2, 10)}
                 minTickGap={38}
-                tick={{ fill: muted, fontSize: 11 }}
+                tick={{ fill: muted, fontSize: 12 }}
                 axisLine={false}
                 tickLine={false}
               />
@@ -190,7 +191,7 @@ function Details({ data: d, name }: { data: Snapshot; name: string }) {
                 domain={[-100, 100]}
                 ticks={[-100, -50, 0, 50, 100]}
                 unit="%"
-                tick={{ fill: muted, fontSize: 11 }}
+                tick={{ fill: muted, fontSize: 12 }}
                 axisLine={false}
                 tickLine={false}
               />
@@ -199,7 +200,7 @@ function Details({ data: d, name }: { data: Snapshot; name: string }) {
                 yAxisId="index"
                 orientation="right"
                 domain={["auto", "auto"]}
-                tick={{ fill: muted, fontSize: 11 }}
+                tick={{ fill: muted, fontSize: 12 }}
                 axisLine={false}
                 tickLine={false}
               />
@@ -231,10 +232,16 @@ function Details({ data: d, name }: { data: Snapshot; name: string }) {
           </ResponsiveContainer>
         </div>
       </Card>
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card className="space-y-4 p-4 sm:p-6">
+      <div className="grid gap-8 lg:grid-cols-2">
+        <Card className="space-y-6 p-5 sm:p-8">
           <h2 className="font-semibold">
-            {c("Next close · trend thresholds", "下一收盘日 · 趋势触发点")}
+            {c("Next close · trend thresholds", "下一收盘日 · 趋势触发点")}{" "}
+            <InfoTip label={c("About trend thresholds", "趋势触发点说明")}>
+              {c(
+                "Each threshold changes one trend signal. The total exposure change also depends on volatility and the other signals.",
+                "触发点只表示单个周期的趋势转向。总仓位变化还取决于其他周期和波动率。",
+              )}
+            </InfoTip>
           </h2>
           <div className="grid grid-cols-4 text-xs text-muted-foreground">
             <span>{c("Trend", "当前趋势")}</span>
@@ -269,16 +276,16 @@ function Details({ data: d, name }: { data: Snapshot; name: string }) {
               </span>
             </div>
           ))}
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {c(
-              "Each threshold changes one trend signal. The total exposure change also depends on volatility and the other signals.",
-              "触发点只表示单个周期的趋势转向。总仓位变化还取决于其他周期和波动率。",
-            )}
-          </p>
         </Card>
-        <Card className="space-y-4 p-4 sm:p-6">
+        <Card className="space-y-6 p-5 sm:p-8">
           <h2 className="font-semibold">
-            {c("Simulated exposure change (pp)", "模拟仓位变化（百分点）")}
+            {c("Simulated exposure change (pp)", "模拟仓位变化（百分点）")}{" "}
+            <InfoTip label={c("About the simulation", "模拟方法说明")}>
+              {c(
+                "Constant daily returns. Positive means adding exposure (including covering shorts), negative means trimming it (including new shorts).",
+                "假设每日等比例涨跌。正值为加仓（含空头回补），负值为减仓（含新增空头）。",
+              )}
+            </InfoTip>
           </h2>
           <div className="grid grid-cols-3 text-xs text-muted-foreground">
             <span>{c("Index move", "指数涨跌")}</span>
@@ -295,15 +302,9 @@ function Details({ data: d, name }: { data: Snapshot; name: string }) {
               ))}
             </div>
           ))}
-          <p className="text-xs text-muted-foreground">
-            {c(
-              "Constant daily returns. Positive means adding exposure (including covering shorts), negative means trimming it (including new shorts).",
-              "假设每日等比例涨跌。正值为加仓（含空头回补），负值为减仓（含新增空头）。",
-            )}
-          </p>
         </Card>
       </div>
-      <Card className="space-y-4 p-4 sm:p-6">
+      <Card className="space-y-6 p-5 sm:p-8">
         <h2 className="font-semibold">
           {c("10Y backtest", "十年回测")}{" "}
           <span className="ml-2 text-xs font-normal text-muted-foreground">
@@ -318,7 +319,9 @@ function Details({ data: d, name }: { data: Snapshot; name: string }) {
           ].map(([label, value]) => (
             <div key={label}>
               <p className="text-xs text-muted-foreground">{label}</p>
-              <p className="mt-1 text-lg font-semibold">{signedPercent(Number(value))}</p>
+              <p className="mt-2 text-xl font-semibold leading-none tracking-tight sm:text-4xl">
+                {signedPercent(Number(value))}
+              </p>
             </div>
           ))}
         </div>

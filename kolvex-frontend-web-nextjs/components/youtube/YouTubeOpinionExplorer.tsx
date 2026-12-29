@@ -646,7 +646,7 @@ export default function YouTubeOpinionExplorer({ allStocks = false }: { allStock
     listRowTargetClass,
   );
   const cardStockRowClass = cn(
-    "group grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_110px_160px] sm:gap-x-4",
+    "group grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_110px_160px] sm:gap-x-4 sm:gap-y-3 sm:py-4",
     listRowTargetClass,
   );
   // Narrow rails keep the two-column mobile row layout at every breakpoint.
@@ -1291,7 +1291,7 @@ export default function YouTubeOpinionExplorer({ allStocks = false }: { allStock
               >
                 <div className="min-w-0 space-y-12">
                   <div>
-                    <header className="mb-3 flex min-h-14 max-md:min-h-0 items-center justify-between gap-3">
+                    <header className="mb-4 flex min-h-14 items-center justify-between gap-3 max-md:min-h-0 max-md:flex-wrap">
                       <div className="min-w-0">
                         <h2
                           id="creator-directory-heading"

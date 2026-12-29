@@ -91,8 +91,22 @@ utilities consumed by shared components. The frontmatter mirrors light-mode
 values. Light mode uses a pale green canvas and sidebar, white cards, slate ink,
 and green actions. Standard cards use a 16px radius, and shared fields, buttons
 and segmented controls use a 10px radius. Surface fills carry most of the
-separation. Fields keep a visible edge and focus ring, and table dividers use
-the border token.
+separation. Fields keep a visible edge and focus ring.
+
+**Quiet surfaces (2026-12-29, every Web page).** This rule takes precedence over
+older mentions of card borders, hairlines, row dividers and tinted pills below.
+
+- Cards are a soft fill with no rim or shadow. Space separates rows, headers,
+  footers and sections; do not add `divide-*`, `border-t` or `border-b` between them.
+- In dark mode `--card-glass` is 82% of `--card`, so muted text stays readable
+  where the backdrop is bright.
+- Status and direction are plain coloured text with a word, sign or icon, not a
+  tinted pill. Alert blocks keep their tint and lose their outline.
+- A card leads with one large figure. Interface text is at least 12px; notes move
+  into an `InfoTip`, and disclaimers sit once in the page footer.
+- Exceptions: form fields, focus and error edges, dashed drop zones, quote bars,
+  floating popups and tooltips, and the pane separators of the advanced chart
+  workbench. `prefers-contrast: more` draws the rims back.
 
 Chart fills use the market green, red and amber. Small direction labels use
 deeper shades for contrast. In light mode, enabled primary buttons use white
@@ -316,7 +330,7 @@ per explicit action.
 Both directory tabs render one canonical list card (see **Canonical list cards**)
 below the page heading and search. Tone pills lead the card; the search and the
 sort Select share the next row; the displayed/filtered count, the list rule and one
-column header precede 80px hover rows without per-row dividers. Creator rows keep
+column header precede 80px hover rows. Creator rows keep
 the avatar, name, handle and last-updated date on the identity side and the
 qualitative consensus with the opinion count on the end side; stock rows keep the
 price column, creator count and their labelled disclosure. The right rail's
@@ -1158,7 +1172,10 @@ probabilities is shown. Each panel loads only while its tab is open.
 
 Prediction markets lists Polymarket tech-stock events as flat rows. Desktop rows align company logos and linked questions,
 outcome probabilities, and USD volume and ET deadlines in three columns. Phones
-stack those groups, with outcomes side by side and source details below.
+stack those groups. Two-way odds are one split bar (first outcome `--primary`, so it follows the chosen palette; second neutral)
+with check/cross icons, both values below it, and for Yes/No questions a plain-language reading above
+(市场认为：几乎不会发生 …). Up/down colours are not used, because Yes is not always good news.
+Outcomes without a price fall back to `OddsTile` and are never drawn. Rows have no source details.
 The stock filter narrows the current snapshot without changing its volume ranking.
 Lists start with ten markets and offer explicit Load more. Refresh and info use
 shared primitives. Original questions retain their source language, and interface
@@ -1403,7 +1420,7 @@ Browser database access remains denied; verify_admin owns all write operations.
 existing semantic tokens and shared Button/Input controls. The full-width shared
 AvatarRail appears above the chronological feed on both desktop and mobile. It filters the feed by author. The chosen author’s AI
 analysis appears in a disclosure beneath the rail. All creators restores the
-unfiltered feed. Posts use hairline-separated rows on the page background, with the shared
+unfiltered feed. Posts are separated by space inside the list card, with the shared
 Avatar and initial fallback. Public profile facts include biography, website, location
 and known follower/following counts; absent facts are omitted. Profile administration
 can load and edit these fields. Post text, quotes and biographies translate automatically to the saved user
@@ -1525,8 +1542,8 @@ Rules that follow from that:
 - List rows (`ListRow`, `listRowTargetClass`, `listCompactRowClass`) wash in
   `foreground/6` with an outline on keyboard focus. Feed rows use
   `listFeedRowClass`, whose `list-row-interactive` component class paints the
-  neutral wash and darkens the row hairline on hover or `focus-within`; there is
-  no leading accent mark.
+  neutral wash on hover or `focus-within`; there is no hairline or leading accent
+  mark.
   A feed row that holds its own hoverable rows (a video and its stock opinions)
   uses `listFeedGroupRowClass` so only the inner row washes, never both.
 - Tabs, `SegmentedControl`, `SwitchTab` and other tab-like pill groups use the
@@ -1558,9 +1575,10 @@ Rules that follow from that:
   so icon toolbars do not become rows of bubbles, and gains glass on hover. `link`
   and `text` have no surface. Reduced-transparency and increased-contrast
   preferences restore solid fills through the `glass-button-*` role classes.
-- `Card` and card-shaped containers are glass too: `glass-card` (specular edge and
-  soft shadow), `bg-card-glass` and a translucent `border-foreground/10` hairline.
-  On the page background the fill resolves to almost exactly `--card`. Regular
+- `Card` and card-shaped containers use `glass-card` with `bg-card-glass`: a fill
+  with no rim or shadow. `glass-card` clears a resting `border-foreground/10`, while
+  hover and state borders still show. On the page background the fill resolves to
+  almost exactly `--card`. Regular
   cards do not use a backdrop filter, which would trap `position: fixed` descendants
   and clip popups against the next card, and has nothing to blur on a flat page.
   Add `glass-card-blur` only over a visible backdrop, such as the auth grid, with
@@ -1683,13 +1701,12 @@ defining their own box, header, hover or load-more styling.
 The Shared List Card Rule:
 - The section heading (and its count, refresh or view-all action) sits outside
   and above the card, following the Markets heading rhythm.
-- The card body is one `ListCard`: 24px corners, 1px border, card surface and
+- The card body is one `ListCard`: 24px corners, no border, card surface and
   12–16px inner padding. Lists never nest cards, and rows never become boxed
   cards inside the card.
 - Search, scope pills, sort and result counts sit in an in-card toolbar; status,
   stale-quote and retry notices sit between the toolbar and the rows.
-- Column lists show a `ListColumnHeader`: 12px muted labels with a hairline
-  bottom divider. Data rows use `ListRow` + `listRowTargetClass`: at least 80px
+- Column lists show a `ListColumnHeader`: 12px muted labels with no divider. Data rows use `ListRow` + `listRowTargetClass`: at least 80px
   tall for stock rows, 16px corners, a transparent resting background and a muted
   hover/focus-within fill. Stock rows carry no per-row dividers.
 - A trailing action (watch star, disclosure, chevron) is a sibling of the row

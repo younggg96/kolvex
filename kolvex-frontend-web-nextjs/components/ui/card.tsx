@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
  * group together instead of an outline. High-contrast mode still draws the rim.
  */
 export const quietCardClass =
-  "!border-transparent !shadow-none dark:!bg-foreground/[0.045] contrast-more:!border-foreground/50";
+  "!border-transparent !shadow-none dark:!bg-card-glass contrast-more:!border-foreground/50";
 
 /** Drops the outline from a segmented track or tab list that sits beside quiet cards. */
 export const quietTrackClass =

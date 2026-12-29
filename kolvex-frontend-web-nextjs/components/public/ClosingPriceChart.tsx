@@ -48,7 +48,7 @@ export function ClosingPriceChart({ data }: { data: Equity }) {
         <div className="flex min-h-10 flex-wrap items-baseline gap-2 tabular-nums">
           {close?.value != null ? (
             <>
-              <strong className="text-3xl tracking-tight">{close.value.toFixed(2)}</strong>
+              <strong className="text-5xl font-semibold leading-none tracking-tight">{close.value.toFixed(2)}</strong>
               <span className="text-xs text-muted-foreground">{data.currency}</span>
               {daily != null && (
                 <span className={daily < 0 ? "text-negative" : daily > 0 ? "text-positive" : ""}>

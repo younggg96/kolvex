@@ -19,7 +19,6 @@ import {
 } from "recharts";
 import {
   AlertTriangle,
-  Check,
   ChevronDown,
   CircleDashed,
   Clock,
@@ -28,6 +27,7 @@ import {
   ShieldCheck,
   TrendingDown,
   TrendingUp,
+  X,
 } from "lucide-react";
 import { useCopy } from "@/components/decision/shared";
 import { Button } from "@/components/ui/button";
@@ -678,10 +678,7 @@ function StageCard({ latest }: { latest: MarketRiskLatest }) {
               ) : isMet ? (
                 <AlertTriangle className="h-4 w-4 text-foreground" aria-label={c("Met", "成立")} />
               ) : (
-                <Check
-                  className="h-4 w-4 text-muted-foreground"
-                  aria-label={c("Not met", "未成立")}
-                />
+                <X className="h-4 w-4 text-muted-foreground" aria-label={c("Not met", "未成立")} />
               )}
               <span className={isMet ? "text-foreground" : "text-muted-foreground"}>
                 {conditionLabel(key, c)}

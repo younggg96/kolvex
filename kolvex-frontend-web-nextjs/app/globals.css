@@ -1775,14 +1775,13 @@ html[data-chat-history-open] .app-workbench .app-sidebar {
 }
 
 /* Page headers: a frosted bar that content scrolls beneath. */
-/* A clear pane: almost no tint, so the page shows through, with the blur only
-   softening what scrolls beneath and a hairline rim marking its edge. Its
+/* A clear pane: almost no tint, so the page shows through, with the blur alone
+   softening what scrolls beneath and marking its edge. Its
    controls are glass buttons on top. The declared fill is the fallback for
    browsers without backdrop filters, where text would sit over raw content. */
 .glass-header {
-  border-bottom-color: var(--glass-rim);
+  border-bottom-color: transparent;
   background: rgb(var(--background) / 0.85);
-  box-shadow: inset 0 -1px 0 var(--glass-lowlight);
 }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -1827,7 +1826,8 @@ html[data-chat-history-open] .app-workbench .app-sidebar {
 }
 
 .dark {
-  --card-glass: rgb(var(--foreground) / 0.045);
+  /* Solid enough that muted text stays readable where the backdrop band is bright. */
+  --card-glass: rgb(var(--card) / 0.82);
   --card-glass-strong: rgb(30 30 32 / 0.78);
 }
 

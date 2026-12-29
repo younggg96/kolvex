@@ -51,7 +51,7 @@ function load(file, dependencies = {}) {
         if (name === "@/hooks/useCachedResource")
           return { useCachedResource: () => ({ ...dependencies.resource, refresh: () => {} }) };
         if (name === "@/hooks/useVisiblePolling") return { useVisiblePolling: () => {} };
-        if (name === "@/lib/polymarketTech") return {};
+        if (name === "@/lib/polymarketTech") return load("lib/polymarketTech.ts");
         if (name === "@/components/ui/button")
           return {
             Button: ({ children, onClick, variant, size, ...props }) =>
@@ -206,6 +206,38 @@ test("stock filter ranks matching markets in snapshot order and identifies every
   assert.match(html, /data-logo="MSFT"/);
   assert.match(html, /data-logo="NVDA"/);
   assert.match(render({ data }, "en", "AAPL"), /Show all stocks/);
+});
+test("yes likelihood wording is symmetric around even odds", () => {
+  const { yesLikelihood } = load("lib/polymarketTech.ts");
+  for (const [value, expected] of [
+    [0, "very-unlikely"],
+    [4.9, "very-unlikely"],
+    [5, "unlikely"],
+    [39.9, "unlikely"],
+    [40, "even"],
+    [60, "even"],
+    [60.1, "likely"],
+    [95, "likely"],
+    [95.1, "very-likely"],
+    [100, "very-likely"],
+  ])
+    assert.equal(yesLikelihood(value), expected, String(value));
+});
+test("rows read Yes/No odds in words, leave other outcomes unworded and omit source details", () => {
+  const withOutcomes = (outcomes) =>
+    render({ data: { ...snapshot, markets: [{ ...market, outcomes }] } });
+  const yesNo = withOutcomes([
+    { label: "No", probability: 0.5 },
+    { label: "Yes", probability: 99.5 },
+  ]);
+  assert.match(yesNo, /几乎会发生/);
+  assert.doesNotMatch(yesNo, /来源详情|来源记录更新/);
+  const named = withOutcomes([
+    { label: "Apple", probability: 70 },
+    { label: "Nvidia", probability: 30 },
+  ]);
+  assert.match(named, /Apple/);
+  assert.doesNotMatch(named, /市场认为/);
 });
 test("missing probability remains unavailable", () => {
   const html = render({

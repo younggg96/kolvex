@@ -94,17 +94,6 @@ export default function StockDirectoryInsight({
                 />
               ))}
           </div>
-          <div
-            aria-hidden="true"
-            className="mt-1.5 flex justify-between text-xs leading-none tabular-nums text-muted-foreground"
-          >
-            {segments.map((segment) => (
-              <span key={segment.key} className="inline-flex items-center gap-1">
-                <span className={cn("h-1.5 w-1.5 rounded-full", segment.fill)} />
-                {segment.count}
-              </span>
-            ))}
-          </div>
         </div>
       ) : (
         <span aria-hidden="true" />

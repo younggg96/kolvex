@@ -22,6 +22,17 @@ export interface PolymarketTechSnapshot {
   refresh_minutes: number;
 }
 
+export type Likelihood = "very-unlikely" | "unlikely" | "even" | "likely" | "very-likely";
+
+/** Words for a Yes probability (0–100). Describes the market price only, not a forecast. */
+export function yesLikelihood(probability: number): Likelihood {
+  if (probability < 5) return "very-unlikely";
+  if (probability < 40) return "unlikely";
+  if (probability <= 60) return "even";
+  if (probability <= 95) return "likely";
+  return "very-likely";
+}
+
 export async function getPolymarketTech(signal: AbortSignal): Promise<PolymarketTechSnapshot> {
   const response = await fetch("/api/market/polymarket-tech", { signal, cache: "no-store" });
   if (!response.ok)

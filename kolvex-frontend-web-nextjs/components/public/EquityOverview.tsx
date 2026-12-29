@@ -164,7 +164,7 @@ export function EquityOverview({
           </span>
         </Link>
       )}
-      <div className="flex flex-wrap gap-x-6 gap-y-3 text-sm text-primary font-semibold">
+      <div className="flex flex-wrap gap-x-6 gap-y-3 text-sm font-semibold text-foreground">
         <Link href={"/earnings/" + ticker}>{c("Earnings history", "历次财报")}</Link>
         <Link href="/valuation">{c("Free valuation calculator", "免费估值计算器")}</Link>
         {pairs.map((p) => (

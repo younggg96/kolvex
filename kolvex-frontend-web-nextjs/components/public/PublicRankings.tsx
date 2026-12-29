@@ -119,7 +119,7 @@ export function PublicRankings({ data }: { data: Rankings }) {
               </div>
             </summary>
             <div className="px-4 pb-5 space-y-3 text-sm">
-              <Link className="text-primary hover:underline" href={creatorSharePath(r.channel)}>
+              <Link className="text-foreground underline-offset-4 hover:underline" href={creatorSharePath(r.channel)}>
                 {c("Creator page", "博主主页")} →
               </Link>
               <p>

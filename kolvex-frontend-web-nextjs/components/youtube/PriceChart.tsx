@@ -477,7 +477,7 @@ export default function PriceChart({
             selectedHistory.selected ||
             rerunButton) &&
           createPortal(
-            <div className="order-last min-w-0 border-t border-border pt-1 [&>details]:mt-0 [&>details]:min-w-0 [&>details]:border-0 [&>details]:py-3">
+            <div className="order-last min-w-0 pt-1 [&>details]:mt-0 [&>details]:min-w-0 [&>details]:border-0 [&>details]:py-3">
               {(analysisHistory.error !== null ||
                 analysisHistory.total > 0 ||
                 analysisHistory.selected ||
@@ -494,7 +494,7 @@ export default function PriceChart({
           )
         ) : resultsContainer ? (
           createPortal(
-            <div className="order-last mt-6 min-w-0 border-t border-border pt-4 [&>details:first-child]:mt-0 [&>details:first-child]:border-0">
+            <div className="order-last mt-6 min-w-0 pt-4 [&>details:first-child]:mt-0 [&>details:first-child]:border-0">
               <AnalysisHistory history={analysisHistory} />
               {selectedHistory.selected && (
                 <SavedAnalysisData

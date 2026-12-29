@@ -1294,7 +1294,7 @@ export default function ChartView({
     close: () => void;
     start: () => void;
   }) => (
-    <DialogFooter className="shrink-0 gap-2 border-t border-border sm:space-x-0">
+    <DialogFooter className="shrink-0 gap-2 sm:space-x-0">
       {pendingRun ? (
         <>
           <Button type="button" variant="outline" onClick={actions.back}>
@@ -2811,7 +2811,7 @@ export default function ChartView({
                     key={group}
                     role="group"
                     aria-label={t(`youtubeOpinions.indicatorGroups.${group}`)}
-                    className="border-t border-border py-1 first-of-type:border-t-0"
+                    className="py-1"
                   >
                     <p className="px-2 pb-1 pt-1 text-[0.6875rem] text-muted-foreground">
                       {t(`youtubeOpinions.indicatorGroups.${group}`)}
@@ -2876,11 +2876,7 @@ export default function ChartView({
                   </div>
                 );
               })}
-              <div
-                className="mt-1 border-t border-border pt-1"
-                role="group"
-                aria-label={t("youtubeOpinions.oscillators")}
-              >
+              <div className="mt-1 pt-1" role="group" aria-label={t("youtubeOpinions.oscillators")}>
                 <p className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">
                   {t("youtubeOpinions.oscillators")}
                 </p>

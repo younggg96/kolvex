@@ -53,7 +53,7 @@ export default async function CreatorsPage({ params }: Props) {
       <ReadingHeading title={<ReadingText en="Creator opinions" zh="博主观点" />} />
       <Link
         href="/creators/rankings"
-        className="mb-6 inline-block font-semibold text-primary hover:underline"
+        className="mb-6 inline-block font-semibold text-foreground underline-offset-4 hover:underline"
       >
         <ReadingText en="Creator track records →" zh="查看博主方向命中率排行 →" />
       </Link>

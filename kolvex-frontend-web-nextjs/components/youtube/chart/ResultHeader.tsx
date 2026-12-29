@@ -9,8 +9,8 @@ type Translate = (key: string, params?: Record<string, string>) => string;
 export type ResultTone = "positive" | "negative" | "neutral";
 
 const toneClass: Record<ResultTone, string> = {
-  positive: "border-positive/25 bg-positive/10 text-positive",
-  negative: "border-negative/25 bg-negative/10 text-negative",
+  positive: "border-transparent text-positive",
+  negative: "border-transparent text-negative",
   neutral: "border-border bg-muted/50 text-muted-foreground",
 };
 
