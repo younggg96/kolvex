@@ -4,9 +4,14 @@ import { translateProtected, translationAvailable } from "./translateText";
 // Session-only; stored originals are never overwritten.
 const cache = new Map<string, string>();
 const LIMIT = 500;
-export function useTranslated(text: string) {
+/**
+ * `prepared` is a translation that already exists (the backend's Chinese for X posts): it is
+ * shown first, the toggle switches to the original and back, and nothing is requested.
+ */
+export function useTranslated(text: string, prepared?: string) {
   const { locale } = usePreferences();
   const key = `${locale}:${text}`;
+  const [originalKey, setOriginalKey] = useState<string>();
   // Held per source text, so a recycled row never shows another row's translation.
   const [shownKey, setShownKey] = useState<string>();
   const [failedKey, setFailedKey] = useState<string>();
@@ -14,6 +19,17 @@ export function useTranslated(text: string) {
   const action = useRef<AbortController | null>(null);
   const show = shownKey === key;
   useEffect(() => () => action.current?.abort(), [key]);
+  if (prepared) {
+    const showing = originalKey !== key;
+    return {
+      available: true,
+      shown: showing ? prepared : text,
+      show: showing,
+      busy: false,
+      failed: false,
+      toggle: async () => setOriginalKey(showing ? key : undefined),
+    };
+  }
   async function toggle() {
     if (show) return setShownKey(undefined);
     if (cache.has(key)) return setShownKey(key);

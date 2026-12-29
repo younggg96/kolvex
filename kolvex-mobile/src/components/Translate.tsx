@@ -24,12 +24,15 @@ export function TranslatableText({
   text,
   size,
   muted,
+  prepared,
 }: {
   text: string;
   size?: number;
   muted?: boolean;
+  /** A translation that already exists; shown first, with no request. */
+  prepared?: string;
 }) {
-  const state = useTranslated(text);
+  const state = useTranslated(text, prepared);
   return (
     <>
       <Copy size={size} muted={muted} localize={false} selectable>
