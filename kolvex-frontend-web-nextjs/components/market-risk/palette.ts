@@ -1,3 +1,4 @@
+import type { FearGreedObservation } from "@/lib/fearGreed";
 import type { RiskStage, RiskTone } from "@/lib/marketRisk";
 
 /**
@@ -19,6 +20,12 @@ export function markColor(tone: RiskTone, opacity = 1) {
   const token =
     tone === "negative" ? "negative" : tone === "muted" ? "muted-foreground" : "primary";
   return `rgb(var(--${token}) / ${opacity})`;
+}
+
+/** Fear & Greed in the same colours: fear is the danger reading, greed the theme colour. */
+export function moodTone(rating: NonNullable<FearGreedObservation["rating"]>): RiskTone {
+  if (rating === "neutral") return "warning";
+  return rating.endsWith("fear") ? "negative" : "positive";
 }
 
 const STAGE_FILL: Record<RiskStage, [token: string, opacity: number]> = {

@@ -11,17 +11,20 @@ import { cn } from "@/lib/utils";
 import {
   FEAR_GREED_HISTORY_PATH,
   FEAR_GREED_RATINGS,
+  bandFor,
   lastMonth,
   readFearGreed,
 } from "@/lib/fearGreed";
 import ScrubChart, { type ScrubPoint } from "./ScrubChart";
 import { useCopy } from "./shared";
 
+import { MoodBar } from "@/components/market-risk/MoodBar";
+import { TONE_TEXT, moodTone } from "@/components/market-risk/palette";
+
 const CNN_SOURCE = "https://www.cnn.com/markets/fear-and-greed";
 
 function BandScale({ score, label }: { score: number; label: string }) {
   const c = useCopy();
-  const position = Math.min(100, Math.max(0, score));
   return (
     <div
       role="meter"
@@ -30,14 +33,7 @@ function BandScale({ score, label }: { score: number; label: string }) {
       aria-valuemax={100}
       aria-valuenow={score}
     >
-      <div className="relative pt-1.5">
-        <div className="h-2 rounded-full bg-foreground/[0.12]" aria-hidden />
-        <span
-          aria-hidden
-          className="absolute top-0 h-5 w-1 -translate-x-1/2 rounded-full bg-foreground ring-2 ring-card transition-[left] duration-500 ease-out motion-reduce:transition-none"
-          style={{ left: `${position}%` }}
-        />
-      </div>
+      <MoodBar score={score} />
       <div className="mt-2 flex justify-between text-xs text-muted-foreground" aria-hidden>
         <span>{c("Fear", "恐慌")}</span>
         <span>{c("Greed", "贪婪")}</span>
@@ -130,7 +126,12 @@ export default function FearGreedCard() {
                   {/* Rating and date stack beside the score and stay shorter than it, so
                       scrubbing to another day never changes the card's height. */}
                   <div className="flex items-end gap-3">
-                    <p className="figure text-6xl font-semibold leading-none tracking-tight">
+                    <p
+                      className={cn(
+                        "figure text-6xl font-semibold leading-none tracking-tight",
+                        TONE_TEXT[moodTone(current.rating ?? bandFor(current.score).rating)],
+                      )}
+                    >
                       {score}
                     </p>
                     <div className="min-w-0">

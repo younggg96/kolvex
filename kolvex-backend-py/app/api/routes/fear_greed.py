@@ -1,4 +1,4 @@
-"""CNN Fear & Greed history, administrator CSV import and the local worker's sync."""
+"""CNN Fear & Greed history, administrator CSV import and the local worker's CNN / AAII sync."""
 
 import hmac
 import json
@@ -12,6 +12,7 @@ from starlette.concurrency import run_in_threadpool
 from app.api.dependencies.auth import verify_admin
 from app.core.config import settings
 from app.core.supabase import get_supabase_service
+from app.services.aaii_sentiment import InvalidSurvey, parse_rows, save_weeks
 from app.services.fear_greed import (
     MAX_BYTES,
     NEW_YORK,
@@ -80,14 +81,19 @@ def verify_worker(x_worker_token: Optional[str] = Header(default=None)) -> None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid_worker_token")
 
 
-@router.post("/fear-greed/worker/cnn", dependencies=[Depends(verify_worker)])
-async def sync_from_cnn(request: Request):
-    """Receives CNN's chart JSON captured by the local Playwright script and upserts it."""
+async def _worker_body(request: Request) -> bytearray:
     payload = bytearray()
     async for chunk in request.stream():
         if len(payload) + len(chunk) > WORKER_MAX_BYTES:
             raise HTTPException(413, detail={"code": "too_large"})
         payload.extend(chunk)
+    return payload
+
+
+@router.post("/fear-greed/worker/cnn", dependencies=[Depends(verify_worker)])
+async def sync_from_cnn(request: Request):
+    """Receives CNN's chart JSON captured by the local Playwright script and upserts it."""
+    payload = await _worker_body(request)
     try:
         rows = parse_cnn_graph(json.loads(payload), datetime.now(NEW_YORK))
     except (ValueError, InvalidCnnData) as exc:
@@ -105,6 +111,24 @@ async def sync_from_cnn(request: Request):
         "last_date": rows[-1].date,
         "latest_score": rows[-1].score,
     }
+
+
+@router.post("/fear-greed/worker/aaii", dependencies=[Depends(verify_worker)])
+async def sync_from_aaii(request: Request):
+    """Receives the AAII survey table read by the same local script and upserts it by week."""
+    payload = await _worker_body(request)
+    try:
+        weeks = parse_rows(json.loads(payload), datetime.now(NEW_YORK).date())
+    except ValueError as exc:
+        code = str(exc) if isinstance(exc, InvalidSurvey) else "json"
+        logger.warning("Rejected AAII worker payload: %s", code)
+        raise HTTPException(422, detail={"code": code}) from exc
+    try:
+        await run_in_threadpool(lambda: save_weeks(get_supabase_service(), weeks))
+    except Exception as exc:
+        logger.exception("AAII worker sync failed")
+        raise HTTPException(503, detail={"code": "unavailable"}) from exc
+    return {"count": len(weeks), "first_date": weeks[0].date, "last_date": weeks[-1].date}
 
 
 @router.get("/admin/fear-greed/status")

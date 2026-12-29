@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from app.api.dependencies.auth import get_current_user_id
 from app.api.routes import market_risk
 from app.services import market_heatmap_periods as periods
-from app.services.market_risk import context
+from app.services.market_risk import assets, context
 from app.services.market_risk.calendar import trading_days
 
 DAY = date(2026, 12, 28)
@@ -126,6 +126,15 @@ def loaded(**patches):
         "indexes": {"SPX": facts, "NDX": facts},
         "breadth": context.breadth_facts(breadth_input(), DAY),
         "fear_greed": [{"date": SESSIONS[-1], "score": 52.2, "rating": "neutral"}],
+        "put_call": [
+            {"date": SESSIONS[-2], "total": 0.61, "equity": 0.44},
+            {"date": SESSIONS[-1], "total": 0.85, "equity": 0.62},
+        ],
+        "aaii": [{"date": SESSIONS[-1], "bullish": 41.5, "neutral": 25.4, "bearish": 33.2}],
+        "dollar": assets.asset_facts([(date(2026, 12, 23), 125.0), (date(2026, 12, 24), 126.25)]),
+        "oil": None,
+        # Dec 25 is not a session: it stays out of the chart rows.
+        "gold": assets.asset_facts([(date(2026, 12, 25), 3600.0), (DAY, 3603.1)]),
         **patches,
     }
 
@@ -158,14 +167,25 @@ def test_context_payload(client):
         52.2,
     )
     assert "fear_greed" not in body["points"][0]
+    assert (last["put_call"], last["put_call_equity"], last["aaii_spread"]) == (0.85, 0.62, 8.3)
+    assert (body["put_call"]["total"], body["put_call"]["previous"]["total"]) == (0.85, 0.61)
+    assert (body["aaii"]["bullish"], body["aaii"]["previous"]) == (41.5, None)
+    assert (body["assets"]["dollar"]["date"], body["assets"]["dollar"]["change"]) == (
+        "2026-12-24",
+        1.0,
+    )
+    assert body["assets"]["oil"] is None and "history" not in body["assets"]["gold"]
+    assert last["gold"] == 3603.1 and "dollar" not in last
+    assert "2026-12-25" not in [point["date"] for point in body["points"]]
     assert http.get("/market-risk/context?range=2Y").status_code == 422
 
 
 def test_failed_parts_are_null_and_all_failed_is_503(client):
     http, state = client
-    state["data"] = loaded(breadth=None, fear_greed=None)
+    state["data"] = loaded(breadth=None, fear_greed=None, put_call=None, aaii=None)
     body = http.get("/market-risk/context").json()
     assert body["breadth"] is None and body["fear_greed"] is None
+    assert body["put_call"] is None and body["aaii"] is None
     assert "above_50" not in body["points"][-1]
     state["data"] = dict.fromkeys(context.PARTS)
     response = http.get("/market-risk/context")

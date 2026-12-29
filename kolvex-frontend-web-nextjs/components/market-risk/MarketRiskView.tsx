@@ -35,7 +35,6 @@ import { Card } from "@/components/ui/card";
 import { ContentLoading } from "@/components/ui/content-loading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { InfoTip } from "@/components/ui/info-tip";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import { withSign } from "@/lib/format";
 import {
   fetchMarketContext,
@@ -44,7 +43,6 @@ import {
   type MarketContext,
 } from "@/lib/marketContext";
 import {
-  HISTORY_RANGES,
   RISK_LEVEL_LABELS,
   STAGE_ORDER,
   fetchMarketRiskHistory,
@@ -69,8 +67,10 @@ import {
 } from "@/lib/marketRisk";
 import { cn } from "@/lib/utils";
 
+import { AssetComparison } from "./AssetComparison";
 import { LinkedHistory, MarketBackdrop } from "./MarketBackdrop";
 import { markColor, stageFill, TONE_TEXT } from "./palette";
+import { RangeSwitch } from "./RangeSwitch";
 import {
   HISTORY_AXIS_WIDTH,
   HISTORY_MARGIN,
@@ -356,6 +356,17 @@ export function MarketRiskContent({
         index={index}
         onIndex={setIndex}
       />
+      <AssetComparison
+        context={context}
+        error={contextError}
+        onRetry={onRetryContext}
+        history={history}
+        historyError={historyError}
+        onRetryHistory={onRetryHistory}
+        range={range}
+        onRange={onRange}
+        index={index}
+      />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <TermStructure latest={latest} />
         <Metrics latest={latest} />
@@ -383,8 +394,8 @@ export function MarketRiskContent({
         <p className="figure flex flex-wrap gap-x-4">
           <span>
             {c(
-              "Cboe daily closes; Yahoo Finance and CNN for the backdrop",
-              "Cboe 日终收盘；大盘状态来自 Yahoo Finance 与 CNN",
+              "Cboe daily closes; Yahoo Finance, CNN, Cboe, AAII and FRED for the rest",
+              "Cboe 日终收盘；其余来自 Yahoo Finance、CNN、Cboe、AAII 与 FRED",
             )}
           </span>
           {latest.data_source === "live" && (
@@ -1250,14 +1261,6 @@ function HistorySection({
 }) {
   const c = useCopy();
   const date = useDate();
-  const labels: Record<HistoryRange, string> = {
-    "1M": c("1M", "1月"),
-    "3M": c("3M", "3月"),
-    "6M": c("6M", "6月"),
-    "1Y": c("1Y", "1年"),
-    "3Y": c("3Y", "3年"),
-    MAX: c("Max", "全部"),
-  };
   const points = history?.range === range ? history.points : [];
   const linked = useMemo(
     () =>
@@ -1288,13 +1291,7 @@ function HistorySection({
     <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xl font-semibold">{c("History", "历史")}</h2>
-        <SegmentedControl
-          size="sm"
-          label={c("History range", "历史区间")}
-          options={HISTORY_RANGES.map((value) => ({ value, label: labels[value] }))}
-          value={range}
-          onChange={onRange}
-        />
+        <RangeSwitch range={range} onRange={onRange} />
       </div>
       <Card className="min-w-0 space-y-8 p-6 md:p-8">
         {error ? (

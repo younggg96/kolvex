@@ -1091,10 +1091,11 @@ retry buttons remain separate from the link, with independent keyboard focus.
 The CNN Fear & Greed panel sits at the top of the Markets right rail, above
 the Watchlist. The large score and the imported rating in words sit above a
 compact horizontal scale split into CNN's five ranges (0–25, 25–45, 45–55,
-55–75, 75–100): fear bands use the market-down token, greed bands the
-market-up token and neutral the muted foreground. The current band is opaque,
-the others drop to 25%, and a foreground marker shows the score. A neutral line
-shows the month ending on the latest observation. CSV administration uses the shared
+55–75, 75–100). It shares the market risk colours (`moodTone` in
+`components/market-risk/palette.ts`): in fear the score, current band and marker use
+`--negative`; in greed they use `--primary`; in neutral the score stays foreground and the
+band and marker use `--primary`. The other bands stay grey. The market risk page's Fear &
+Greed column uses the same `MoodBar`. A neutral line shows the month ending on the latest observation. CSV administration uses the shared
 Input, Textarea, Card and Button. Preview shows count and dates before import.
 
 ### Featured investors
@@ -1473,7 +1474,8 @@ Overview cards lead with one number. Index cards show the name, a 28px value, th
 signed percent change and a 64px chart; the point change, symbol and date are left to the detail page
 (the date returns while scrubbing and on daily series). When the line is the tracking ETF's
 extended-hours trade, one muted label names the ETF, session and move. Fear & Greed, Market risk and
-KOL sentiment show a 60px number and its reading in words, on a neutral scale without red/green bands;
+KOL sentiment show a 60px number and its reading in words. Fear & Greed and Market risk colour only
+danger (`--negative`) and calm (`--primary`) readings; their unused scale bands stay grey;
 Market risk shows its date only when the score is not fresh. These surfaces use `quietCardClass` and
 `quietTrackClass` from `components/ui/card.tsx`: a soft fill, no rim or shadow (the rim returns in
 high-contrast mode). Sections sit 48px apart and rail cards use 24px padding. This paragraph takes

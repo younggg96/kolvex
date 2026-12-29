@@ -125,7 +125,7 @@ PRD 的 Options Activity（20%）和 Tail Risk（10%）在 v1.0 没有数据，�
 | `GET /api/v1/market-risk/latest` | 最新已评分日：评分与构成、阶段与条件、6 个指标、检查清单、最近 8 次阶段变化、数据新鲜度（日终 / 延迟 / 已过期） |
 | `GET /api/v1/market-risk/history?range=1M\|3M\|6M\|1Y\|3Y\|MAX` | 每日评分、阶段、VIX / VIX9D / VIX3M，以及区间内阶段变化 |
 
-| `GET /api/v1/market-risk/context?range=…`（同上区间） | 大盘状态：标普 500 / 纳指 100 回撤、市场宽度、恐慌与贪婪的最新值和逐日序列，见「大盘状态」 |
+| `GET /api/v1/market-risk/context?range=…`（同上区间） | 大盘状态：标普 500 / 纳指 100 回撤、市场宽度、恐慌与贪婪、Cboe 看跌/看涨比（`put_call`）、AAII 散户情绪（`aaii`）、美元 / 石油 / 黄金（`assets`）的最新值和序列，见「大盘状态」 |
 
 都要求登录（Cboe 公开展示授权未确认）。读不到数据返回 503 `unavailable`；没有任何已评分日返回 503 `no_score`；页面显示失败，不用替代数值。结果在进程内缓存 15 分钟。Web 走 `app/api/market-risk/[...path]` 代理。
 
@@ -178,6 +178,37 @@ cd kolvex-backend-py && venv/bin/python scripts/backtest_market_risk.py --out ..
 3. 阶段切换每年约 21 次。确认改为 3 个交易日可降到约 14 次、回撤覆盖不变；改为 5 个交易日约 7 次，但漏掉 2 次回撤。
 
 **待产品决定**：是否发布 `v1.1`（确认周期改 3 个交易日）。v1.0 尚未写入任何快照，现在改动成本最低；改了要同时更新 `MODEL_VERSION`、本文、页面 ⓘ 文案和测试。
+
+## Cboe 看跌/看涨比与 AAII 散户情绪（2026-12-29，Web）
+
+「大盘状态」三栏下面的第二张卡片，历史区另加两张图。只作参考，不计入评分，`RISK-004` 仍为未纳入。
+
+| | Cboe 看跌/看涨比 | AAII 散户情绪调查 |
+| --- | --- | --- |
+| 来源 | [Cboe Daily Market Statistics](https://www.cboe.com/markets/us/options/market-statistics/daily)，`?dt=YYYY-MM-DD` 可查 2019-10-07 以来的交易日 | [AAII Sentiment Survey](https://www.aaii.com/sentimentsurvey/sent_results?adv=yes)，页面只给最近约 21 周，且日期不带年份 |
+| 内容 | 全部 / 指数 / ETF 等场内产品 / 个股四个比值，看跌和看涨成交张数。只统计 Cboe 旗下交易所 | 会员对未来六个月股市看涨 / 中性 / 看跌的占比；页面显示看涨减看跌 |
+| 采集 | 后端 `services/market_risk/put_call.py`，随 `MARKET_RISK_WORKER_ENABLED` 开关。每 10 分钟检查，美东 18:30 后取当日；近一年缺失的交易日从新到旧每轮补 20 天，空表约 2 小时补满 | 网站拒绝普通 HTTP 客户端，由本机 Aside 采集器 `side-projects/fear-greed/collect.py` 每 12 小时读一次表格，POST 到 `/api/v1/fear-greed/worker/aaii`（同一个 `FEAR_GREED_WORKER_TOKEN`） |
+| 校验 | 返回日期须与请求一致、四个比值须在 0–100 之间、全部比值须与成交量相符，否则报错且不写入；非交易日或尚未发布为空，稍后再查 | 任一行格式不对、三项之和偏离 100% 超过 0.35、最新一期早于 35 天前或相邻两期间隔超过 21 天，整份拒绝（422）。年份按行的先后顺序推断 |
+| 表 | `put_call_observations` | `aaii_sentiment_observations` |
+
+- 迁移：`20261229120000_put_call_and_aaii_sentiment.sql`（两张表，开 RLS，仅 service role）。未应用时这两栏显示「暂时无法加载」，其余部分不受影响。
+- 上线：应用迁移 → 部署后端和 Web → 在 Mac 上重新运行 `side-projects/fear-greed/install_worker.sh`（采集器有改动，需要重新复制）。
+- AAII 历史从首次同步的约 21 周开始累积，更早的数据没有。历史图按评分交易日对齐，AAII 每周一个点、点间连线；报告日为休市日时该点不画。
+- 两家数据的公开展示授权都未确认。
+
+## 美元、石油与黄金（2026-12-29，Web）
+
+「大盘状态」下面单独一节：三项的最新值、较前值、近 1 个月和近 1 年涨跌幅，以及与标普 500 / 纳指 100（跟随页面的指数切换）的涨跌幅对比图。不计入评分。代码：`app/services/market_risk/assets.py`、`components/market-risk/AssetComparison.tsx`。
+
+| 项目 | 来源 | 注意 |
+| --- | --- | --- |
+| 美元指数 | FRED [DTWEXBGS](https://fred.stlouisfed.org/series/DTWEXBGS) | 美联储广义贸易加权指数，**不是 DXY**；晚几天公布 |
+| WTI 原油 | FRED [DCOILWTICO](https://fred.stlouisfed.org/series/DCOILWTICO) | 现货，美元 / 桶；晚几天公布 |
+| 黄金 | Yahoo `GC=F` | FRED 没有每日金价，改用 COMEX 近月期货，美元 / 盎司；换月时可能小幅跳动 |
+
+- 每项各自标日期，不补值、不沿用旧值。某项失败返回 null，该栏显示「暂时无法加载」，60 秒后可重试。
+- 对比图以区间内所有序列都有正价格的第一个交易日为 0%，图上写明这一天；某条线没到最后一天时，图例标出截止日期。起点价格不为正时不算涨跌幅（WTI 在 2020-04-20 为 −36.98）。
+- 不需要迁移、环境变量或定时任务：每个交易日首次访问时计算，与指数共用缓存（Redis 7 天）。因此 FRED 当天稍后的更新要到下一个交易日收盘后才显示。
 
 ## AI 聊天
 

@@ -1,8 +1,8 @@
-"""Market backdrop beside the risk score: index pullback, breadth and Fear & Greed.
+"""Market backdrop beside the risk score: index pullback, breadth, sentiment gauges and assets.
 
 These are facts shown next to the model. None of them enters the score or the stage.
-Index and breadth history are computed once per completed session and cached; Fear & Greed
-is read from our own table. A part that cannot be read is None, never filled in.
+Index, breadth and asset history are computed once per completed session and cached; the
+sentiment gauges are read from our own tables. A part that cannot be read is None, never filled in.
 """
 
 import asyncio
@@ -14,13 +14,18 @@ from typing import Callable
 import pandas as pd
 
 from app.core.redis import get_redis
-from app.services.market_risk.calendar import latest_completed_trading_day, trading_days
+from app.services.market_risk.assets import ASSETS, read_asset
+from app.services.market_risk.calendar import (
+    is_trading_day,
+    latest_completed_trading_day,
+    trading_days,
+)
 from app.services.market_risk.service import RANGES
 from app.services.technical_analysis import rsi
 
 logger = logging.getLogger(__name__)
 
-PARTS = ("indexes", "breadth", "fear_greed")
+PARTS = ("indexes", "breadth", "fear_greed", "put_call", "aaii", *ASSETS)
 SYMBOLS = {"SPX": "^GSPC", "NDX": "^NDX"}
 # The score history starts in 2012; a year earlier gives its first day a full 200-day average.
 HISTORY_START = date(2011, 1, 3)
@@ -37,7 +42,7 @@ CACHE_DAYS = 7
 RETRY_SECONDS = 60
 FEAR_GREED_ROWS = 1000
 
-_locks = {part: asyncio.Lock() for part in ("indexes", "breadth")}
+_locks = {part: asyncio.Lock() for part in ("indexes", "breadth", *ASSETS)}
 _cache: dict[str, tuple[str, dict]] = {}
 _retry: dict[str, float] = {}
 
@@ -152,11 +157,25 @@ def _read_fear_greed() -> list[dict]:
     return list_observations(get_supabase_service(), FEAR_GREED_ROWS)
 
 
-async def _fear_greed() -> list[dict] | None:
+def _read_put_call() -> list[dict]:
+    from app.core.supabase import get_supabase_service
+    from app.services.market_risk.put_call import list_observations
+
+    return list_observations(get_supabase_service())
+
+
+def _read_aaii() -> list[dict]:
+    from app.core.supabase import get_supabase_service
+    from app.services.aaii_sentiment import list_weeks
+
+    return list_weeks(get_supabase_service())
+
+
+async def _stored(part: str, read: Callable[[], list[dict]]) -> list[dict] | None:
     try:
-        return await asyncio.to_thread(_read_fear_greed) or None
+        return await asyncio.to_thread(read) or None
     except Exception:
-        logger.exception("Market context Fear & Greed unavailable")
+        logger.exception("Market context %s unavailable", part)
         return None
 
 
@@ -167,22 +186,55 @@ async def warm(now: datetime) -> tuple[dict | None, dict | None]:
     )
 
 
+async def _assets(now: datetime) -> dict[str, dict | None]:
+    day = latest_completed_trading_day(now - SETTLE)
+
+    def reader(asset: str) -> Callable[[date], dict]:
+        return lambda session: read_asset(asset, HISTORY_START, session)
+
+    facts = await asyncio.gather(*(_daily(asset, day, reader(asset)) for asset in ASSETS))
+    return dict(zip(ASSETS, facts))
+
+
 async def load(now: datetime) -> dict:
-    (indexes, breadth), fear_greed = await asyncio.gather(warm(now), _fear_greed())
-    return {"indexes": indexes, "breadth": breadth, "fear_greed": fear_greed}
+    (indexes, breadth), assets, fear_greed, put_call, aaii = await asyncio.gather(
+        warm(now),
+        _assets(now),
+        _stored("fear_greed", _read_fear_greed),
+        _stored("put_call", _read_put_call),
+        _stored("aaii", _read_aaii),
+    )
+    return {
+        "indexes": indexes,
+        "breadth": breadth,
+        "fear_greed": fear_greed,
+        "put_call": put_call,
+        "aaii": aaii,
+        **assets,
+    }
 
 
 def _percent(share: list[int] | None) -> float | None:
     return round(100 * share[0] / share[1], 1) if share else None
 
 
+def _without_history(facts: dict) -> dict:
+    return {name: value for name, value in facts.items() if name != "history"}
+
+
+def _with_previous(rows: list[dict] | None) -> dict | None:
+    return {**rows[-1], "previous": rows[-2] if len(rows) > 1 else None} if rows else None
+
+
 def build(data: dict, range_key: str) -> dict:
     """The latest facts and one row per session in the range; absent values stay null."""
-    indexes, breadth, fear_greed = (data[part] for part in PARTS)
+    indexes, breadth, fear_greed, put_call, aaii, *_ = (data[part] for part in PARTS)
     points: dict[str, dict] = {}
 
     def put(day: str, **values) -> None:
-        points.setdefault(day, {"date": day}).update(values)
+        # Gold trades and AAII reports on some NYSE holidays; the charts have sessions only.
+        if is_trading_day(date.fromisoformat(day)):
+            points.setdefault(day, {"date": day}).update(values)
 
     for key, facts in (indexes or {}).items():
         for day, close, average in facts["history"]:
@@ -191,17 +243,21 @@ def build(data: dict, range_key: str) -> dict:
         put(day, above_50=_percent(above_50), above_200=_percent(above_200))
     for row in fear_greed or []:
         put(row["date"], fear_greed=row["score"])
+    for row in put_call or []:
+        put(row["date"], put_call=row["total"], put_call_equity=row["equity"])
+    for row in aaii or []:
+        put(row["date"], aaii_spread=round(row["bullish"] - row["bearish"], 1))
+
+    for asset in ASSETS:
+        for day, value in data[asset]["history"] if data[asset] else []:
+            put(day, **{asset: value})
 
     rows = [points[day] for day in sorted(points)]
     sessions = RANGES[range_key]
     latest_breadth = breadth["history"][-1] if breadth else None
     return {
         "range": range_key,
-        "indexes": indexes
-        and {
-            key: {name: value for name, value in facts.items() if name != "history"}
-            for key, facts in indexes.items()
-        },
+        "indexes": indexes and {key: _without_history(facts) for key, facts in indexes.items()},
         "breadth": latest_breadth
         and {
             "date": latest_breadth[0],
@@ -210,6 +266,9 @@ def build(data: dict, range_key: str) -> dict:
             "above_200": latest_breadth[2],
         },
         "fear_greed": fear_greed[-1] if fear_greed else None,
+        "put_call": _with_previous(put_call),
+        "aaii": _with_previous(aaii),
+        "assets": {asset: data[asset] and _without_history(data[asset]) for asset in ASSETS},
         # The score can trail these by a few sessions; the margin still covers its first day.
         "points": rows[-(sessions + 10) :] if sessions else rows,
     }

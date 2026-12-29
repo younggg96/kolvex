@@ -41,7 +41,7 @@ async def market_context(
     range: str = Query("1Y", pattern="^(1M|3M|6M|1Y|3Y|MAX)$"),
     _user_id: str = Depends(get_current_user_id),
 ):
-    """Index pullback, market breadth and Fear & Greed; a part that failed to load is null."""
+    """Backdrop facts, sentiment gauges and assets; a part that failed to load is null."""
     data = await context.load(datetime.now(timezone.utc))
     if not any(data[part] for part in context.PARTS):
         raise HTTPException(503, detail={"code": "unavailable"})

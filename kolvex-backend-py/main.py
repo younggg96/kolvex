@@ -107,6 +107,7 @@ async def lifespan(app: FastAPI):
         from app.services.economic_indicators import run_economic_indicators_worker
         from app.services.email_service import run_email_worker
         from app.services.fedwatch import run_fedwatch_worker
+        from app.services.market_risk.put_call import run_put_call_worker
         from app.services.market_risk.worker import run_market_risk_worker
         from app.services.market_risk.worker import worker_enabled as market_risk_enabled
         from app.services.options_activity.service import run_options_activity_worker
@@ -142,6 +143,8 @@ async def lifespan(app: FastAPI):
         )
         # Ingests Cboe volatility closes once per trading day after 18:30 ET; MARKET_RISK_WORKER_ENABLED=false turns it off.
         start(run_market_risk_worker, market_risk_enabled())
+        # Cboe daily put/call ratios for the same page, under the same switch.
+        start(run_put_call_worker, market_risk_enabled())
         start(run_cta_worker, _env_on("CTA_WORKER_ENABLED", "true"))
     try:
         yield

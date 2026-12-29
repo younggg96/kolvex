@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Local Aside collector for Kolvex's CNN Fear & Greed Index.
+"""Local Aside collector for Kolvex's CNN Fear & Greed Index and weekly AAII sentiment survey.
 
 Opens https://www.cnn.com/markets/fear-and-greed in the user's Aside browser (``aside repl``),
 reads the chart JSON the page itself loads (``production.dataviz.cnn.io/index/fearandgreed/graphdata``)
 and posts it unchanged to the Kolvex backend, which validates it and upserts one row per day.
 CNN refuses plain HTTP clients, so the request has to come from the page. No model is used.
+
+The AAII survey (https://www.aaii.com/sentimentsurvey/sent_results) is weekly, so its table is
+read at most every 12 hours; a failure there never stops the CNN sync, and the reverse.
 
 Run once (``./start.sh``) or let ``./install_worker.sh`` schedule it with launchd.
 Exits non-zero when nothing was captured or the backend rejected the data, so the
@@ -33,6 +36,25 @@ ROOT = Path(__file__).parent
 PAGE_TIMEOUT_SECONDS = 60
 ASIDE_CONFIG = Path.home() / 'Library' / 'Application Support' / 'Kolvex' / 'aside.json'
 MARK = '@@KOLVEX_FEAR_GREED@@'
+AAII_URL = 'https://www.aaii.com/sentimentsurvey/sent_results?adv=yes'
+AAII_STAMP = ROOT / '.aaii-synced'
+AAII_EVERY_SECONDS = 12 * 3600
+# Reads the survey table as printed (date, bullish, neutral, bearish); the backend parses it.
+AAII_SCRIPT = """
+const aaiiTab = await openTab(%(page)s);
+try {
+  let aaiiRows = [];
+  for (let tick = 0; tick < %(wait)d && !aaiiRows.length; tick += 1) {
+    aaiiRows = await aaiiTab.evaluate(() => [...document.querySelectorAll('main.sentimentsurvey tr')]
+      .map(row => [...row.cells].map(cell => cell.textContent.trim()))
+      .filter(cells => cells.length === 4 && cells[1].endsWith('%%')));
+    if (!aaiiRows.length) await sleep(1000);
+  }
+  console.log(%(mark)s + JSON.stringify({ ok: aaiiRows.length > 0, rows: aaiiRows }));
+} finally {
+  await closeTab(aaiiTab);
+}
+"""
 # Runs inside Aside's REPL (one call, 120 s limit). Waits for the page to request the chart
 # data, then fetches that same URL from the page so the response body can be read.
 CAPTURE_SCRIPT = """
@@ -114,17 +136,11 @@ def parse_capture(output):
     return None
 
 
-def capture(run=subprocess.run):
-    """Return the chart JSON the CNN page requests, or raise RuntimeError."""
+def run_script(script, run):
+    """Run one script in Aside's REPL and return the result it printed, or raise RuntimeError."""
     binary, profile = aside_settings()
     if not binary:
         raise RuntimeError('找不到 Aside CLI（aside）。请安装 Aside 或设置 KOLVEX_ASIDE_BIN')
-    script = CAPTURE_SCRIPT % {
-        'page': json.dumps(PAGE_URL),
-        'wait': PAGE_TIMEOUT_SECONDS,
-        'marker': json.dumps(DATA_MARKER),
-        'mark': json.dumps(MARK),
-    }
     command = [binary, 'repl', *(['--profile', profile] if profile else []), '--file', '-']
     try:
         done = run(command, input=script, capture_output=True, text=True, timeout=150)
@@ -139,6 +155,17 @@ def capture(run=subprocess.run):
     if result is None:
         detail = (done.stderr or done.stdout).strip().splitlines()[-1:] or ['无输出']
         raise RuntimeError(f'Aside 不可用或执行失败（退出码 {done.returncode}）：{detail[0][:200]}')
+    return result
+
+
+def capture(run=subprocess.run):
+    """Return the chart JSON the CNN page requests, or raise RuntimeError."""
+    result = run_script(CAPTURE_SCRIPT % {
+        'page': json.dumps(PAGE_URL),
+        'wait': PAGE_TIMEOUT_SECONDS,
+        'marker': json.dumps(DATA_MARKER),
+        'mark': json.dumps(MARK),
+    }, run)
     if not result.get('ok'):
         raise RuntimeError('CNN 页面没有请求图表数据（可能改版或被拦截）')
     if result.get('status') != 200:
@@ -149,9 +176,28 @@ def capture(run=subprocess.run):
         raise RuntimeError('CNN 返回的不是 JSON') from error
 
 
-def post(config, payload):
+def capture_aaii(run=subprocess.run):
+    """Return the AAII survey table as rows of text, newest first, or raise RuntimeError."""
+    result = run_script(AAII_SCRIPT % {
+        'page': json.dumps(AAII_URL),
+        'wait': PAGE_TIMEOUT_SECONDS,
+        'mark': json.dumps(MARK),
+    }, run)
+    if not result.get('ok'):
+        raise RuntimeError('页面没有调查数据表（可能改版或需要人工验证）')
+    return result['rows']
+
+
+def aaii_due(now=None):
+    try:
+        return (now or time.time()) - AAII_STAMP.stat().st_mtime >= AAII_EVERY_SECONDS
+    except OSError:
+        return True
+
+
+def post(config, payload, source='cnn'):
     request = Request(
-        config['url'] + '/api/v1/fear-greed/worker/cnn',
+        config['url'] + f'/api/v1/fear-greed/worker/{source}',
         data=json.dumps(payload).encode(),
         method='POST',
         headers={'Content-Type': 'application/json', 'X-Worker-Token': config['token']},
@@ -166,26 +212,48 @@ def post(config, payload):
         raise RuntimeError(f'连不上后端：{error.reason}') from error
 
 
+def sync_cnn(config, dry_run):
+    payload = capture()
+    if dry_run:
+        current = payload.get('fear_and_greed', {})
+        points = payload.get('fear_and_greed_historical', {}).get('data', [])
+        log(f"抓取成功：当前 {current.get('score')}（{current.get('rating')}，"
+            f"{current.get('timestamp')}），历史 {len(points)} 个点；未发送")
+        return
+    result = post(config, payload)
+    log(f"已同步 {result['count']} 天（{result['first_date']} 至 {result['last_date']}），"
+        f"最新 {result['latest_score']}")
+
+
+def sync_aaii(config, dry_run):
+    if not dry_run and not aaii_due():
+        return
+    rows = capture_aaii()
+    if dry_run:
+        log(f"AAII 抓取成功：{len(rows)} 周，最新 {' / '.join(rows[0])}；未发送")
+        return
+    result = post(config, {'rows': rows}, 'aaii')
+    AAII_STAMP.touch()
+    log(f"AAII 已同步 {result['count']} 周（{result['first_date']} 至 {result['last_date']}）")
+
+
 def main():
-    parser = argparse.ArgumentParser(description='抓取 CNN 恐慌与贪婪指数并同步到 Kolvex')
+    parser = argparse.ArgumentParser(description='抓取 CNN 恐慌与贪婪指数和 AAII 投资者情绪调查并同步到 Kolvex')
     parser.add_argument('--dry-run', action='store_true', help='只抓取并打印摘要，不发送到后端')
     args = parser.parse_args()
     config = load_config(require_backend=not args.dry_run)
 
-    try:
-        payload = capture()
-        if args.dry_run:
-            current = payload.get('fear_and_greed', {})
-            points = payload.get('fear_and_greed_historical', {}).get('data', [])
-            log(f"抓取成功：当前 {current.get('score')}（{current.get('rating')}，"
-                f"{current.get('timestamp')}），历史 {len(points)} 个点；未发送")
-            return
-        result = post(config, payload)
-    except RuntimeError as error:
-        log(f'失败：{error}')
+    failed = False
+    # The automation reporter reads lines starting with 已同步 / 失败 as CNN runs; AAII lines
+    # carry their own prefix so the two are not mixed up.
+    for sync, prefix in ((sync_cnn, ''), (sync_aaii, 'AAII ')):
+        try:
+            sync(config, args.dry_run)
+        except RuntimeError as error:
+            log(f'{prefix}失败：{error}')
+            failed = True
+    if failed:
         sys.exit(1)
-    log(f"已同步 {result['count']} 天（{result['first_date']} 至 {result['last_date']}），"
-        f"最新 {result['latest_score']}")
 
 
 if __name__ == '__main__':

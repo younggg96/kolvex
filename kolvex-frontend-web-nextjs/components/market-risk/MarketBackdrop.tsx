@@ -11,6 +11,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { ArrowUpRight } from "lucide-react";
 import { useCopy } from "@/components/decision/shared";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -19,21 +20,26 @@ import { InfoTip } from "@/components/ui/info-tip";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FEAR_GREED_BANDS, FEAR_GREED_RATINGS, bandFor } from "@/lib/fearGreed";
-import { signedPercent } from "@/lib/format";
+import { signedPercent, withSign } from "@/lib/format";
 import {
   INDEX_LABELS,
+  bullBearSpread,
   sharePercent,
   valueSpan,
+  type AaiiWeek,
   type ContextPoint,
   type IndexKey,
   type LinkedPoint,
   type MarketContext,
+  type PutCallDay,
   type Share,
 } from "@/lib/marketContext";
+import { useTranslation } from "@/lib/i18n/LanguageProvider";
 import { stageSpans } from "@/lib/marketRisk";
 import { cn } from "@/lib/utils";
 
-import { stageFill } from "./palette";
+import { MoodBar } from "./MoodBar";
+import { TONE_TEXT, moodTone, stageFill } from "./palette";
 import {
   HISTORY_AXIS_WIDTH,
   HISTORY_MARGIN,
@@ -41,6 +47,9 @@ import {
   TOOLTIP_STYLE,
   useDate,
 } from "./shared";
+
+const CBOE_SOURCE = "https://www.cboe.com/markets/us/options/market-statistics/daily";
+const AAII_SOURCE = "https://www.aaii.com/sentimentsurvey/sent_results?adv=yes";
 
 const price = (value: number) =>
   value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -67,7 +76,7 @@ export function IndexSwitch({
   );
 }
 
-/** Where the market stands: index pullback, breadth and Fear & Greed. Facts, not signals. */
+/** Where the market stands: pullback, breadth and three sentiment gauges. Facts, not signals. */
 export function MarketBackdrop({
   context,
   error,
@@ -96,6 +105,8 @@ export function MarketBackdrop({
   const facts = context?.indexes?.[index];
   const breadth = context?.breadth;
   const mood = context?.fear_greed;
+  const putCall = context?.put_call;
+  const survey = context?.aaii;
   return (
     <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -103,8 +114,8 @@ export function MarketBackdrop({
           {c("Market backdrop", "大盘状态")}
           <InfoTip label={c("About the market backdrop", "大盘状态说明")}>
             {c(
-              "Facts shown beside the score; none of them enters it. The 52-week high is the highest daily close of the last 252 sessions. Breadth covers US-listed stocks worth $10B or more today, each against its own average; past days use today's list, which leans toward stocks that have risen.",
-              "这些是评分之外的事实，不计入评分。52 周高点取近 252 个交易日的最高收盘价。市场宽度统计今天市值 100 亿美元以上的美股，看各自是否站上自己的均线；过去的比例也按今天的名单回算，名单偏向已经上涨的股票。",
+              "Facts shown beside the score; none of them enters it. The 52-week high is the highest daily close of the last 252 sessions. Breadth covers US-listed stocks worth $10B or more today, each against its own average; past days use today's list, which leans toward stocks that have risen. Put/call divides put volume by call volume on Cboe's own exchanges; heavy put trading can be hedging, not a bearish bet. AAII asks its members each week where stocks go over the next six months.",
+              "这些是评分之外的事实，不计入评分。52 周高点取近 252 个交易日的最高收盘价。市场宽度统计今天市值 100 亿美元以上的美股，看各自是否站上自己的均线；过去的比例也按今天的名单回算，名单偏向已经上涨的股票。看跌/看涨比是 Cboe 旗下交易所的看跌期权成交量除以看涨期权成交量；看跌成交多也可能是对冲，不等于看空。AAII 每周调查会员对未来六个月股市的看法。",
             )}
           </InfoTip>
         </h2>
@@ -124,65 +135,206 @@ export function MarketBackdrop({
           <Skeleton className="h-56 w-full rounded-3xl" />
         </ContentLoading>
       ) : (
-        <Card className="grid gap-12 p-6 md:p-8 lg:grid-cols-3 lg:gap-14">
-          <div className="min-w-0 space-y-6">
-            <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
-              {c("From the 52-week high", "距 52 周高点")}
-              {ownDate(facts?.date)}
-            </h3>
-            {facts ? (
-              <>
-                <p className="figure text-5xl font-semibold leading-none tracking-tight">
-                  {signedPercent(facts.drawdown)}
-                </p>
-                <dl className="space-y-3 text-sm">
-                  <Fact label={c("Close", "收盘")}>{price(facts.close)}</Fact>
-                  <Fact label={c("High", "高点")}>
-                    {price(facts.high)}
-                    <span className="ml-2 text-xs font-normal text-muted-foreground">
-                      {date(facts.high_date, true)}
-                    </span>
-                  </Fact>
-                  <Fact label={c("From the 200-day average", "距 200 日均线")}>
-                    {signedPercent(facts.average_distance)}
-                  </Fact>
-                  <Fact label="RSI 14">{facts.rsi?.toFixed(1) ?? "—"}</Fact>
-                </dl>
-              </>
-            ) : (
-              missing
-            )}
-          </div>
-          <div className="min-w-0 space-y-6">
-            <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
-              {c("Market breadth", "市场宽度")}
-              {ownDate(breadth?.date)}
-            </h3>
-            {breadth ? (
-              <>
-                <BreadthBar
-                  label={c("Above the 50-day average", "站上 50 日均线")}
-                  share={breadth.above_50}
-                />
-                <BreadthBar
-                  label={c("Above the 200-day average", "站上 200 日均线")}
-                  share={breadth.above_200}
-                />
-              </>
-            ) : (
-              missing
-            )}
-          </div>
-          <div className="min-w-0 space-y-6">
-            <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
-              {c("CNN Fear & Greed", "CNN 恐慌与贪婪")}
-              {ownDate(mood?.date)}
-            </h3>
-            {mood ? <MoodScale score={mood.score} /> : missing}
-          </div>
-        </Card>
+        <div className="space-y-6">
+          <Card className="grid gap-12 p-6 md:p-8 lg:grid-cols-3 lg:gap-14">
+            <div className="min-w-0 space-y-6">
+              <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
+                {c("From the 52-week high", "距 52 周高点")}
+                {ownDate(facts?.date)}
+              </h3>
+              {facts ? (
+                <>
+                  <p className="figure text-5xl font-semibold leading-none tracking-tight">
+                    {signedPercent(facts.drawdown)}
+                  </p>
+                  <dl className="space-y-3 text-sm">
+                    <Fact label={c("Close", "收盘")}>{price(facts.close)}</Fact>
+                    <Fact label={c("High", "高点")}>
+                      {price(facts.high)}
+                      <span className="ml-2 text-xs font-normal text-muted-foreground">
+                        {date(facts.high_date, true)}
+                      </span>
+                    </Fact>
+                    <Fact label={c("From the 200-day average", "距 200 日均线")}>
+                      {signedPercent(facts.average_distance)}
+                    </Fact>
+                    <Fact label="RSI 14">{facts.rsi?.toFixed(1) ?? "—"}</Fact>
+                  </dl>
+                </>
+              ) : (
+                missing
+              )}
+            </div>
+            <div className="min-w-0 space-y-6">
+              <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
+                {c("Market breadth", "市场宽度")}
+                {ownDate(breadth?.date)}
+              </h3>
+              {breadth ? (
+                <>
+                  <BreadthBar
+                    label={c("Above the 50-day average", "站上 50 日均线")}
+                    share={breadth.above_50}
+                  />
+                  <BreadthBar
+                    label={c("Above the 200-day average", "站上 200 日均线")}
+                    share={breadth.above_200}
+                  />
+                </>
+              ) : (
+                missing
+              )}
+            </div>
+            <div className="min-w-0 space-y-6">
+              <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
+                {c("CNN Fear & Greed", "CNN 恐慌与贪婪")}
+                {ownDate(mood?.date)}
+              </h3>
+              {mood ? <MoodScale score={mood.score} /> : missing}
+            </div>
+          </Card>
+          <Card className="grid gap-12 p-6 md:p-8 lg:grid-cols-2 lg:gap-14">
+            <div className="min-w-0 space-y-6">
+              <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
+                <SourceLink href={CBOE_SOURCE}>
+                  {c("Cboe put/call ratio", "Cboe 看跌/看涨比")}
+                </SourceLink>
+                {ownDate(putCall?.date)}
+              </h3>
+              {putCall ? <PutCall day={putCall} previous={putCall.previous} /> : missing}
+            </div>
+            <div className="min-w-0 space-y-6">
+              <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
+                <SourceLink href={AAII_SOURCE}>
+                  {c("AAII investor survey", "AAII 散户情绪调查")}
+                </SourceLink>
+                {survey && (
+                  <span className="figure text-xs font-normal text-muted-foreground">
+                    {c(`Week of ${date(survey.date, true)}`, `${date(survey.date, true)}当周`)}
+                  </span>
+                )}
+              </h3>
+              {survey ? <Survey week={survey} previous={survey.previous} /> : missing}
+            </div>
+          </Card>
+        </div>
       )}
     </section>
+  );
+}
+
+function SourceLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {children}
+      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+    </a>
+  );
+}
+
+function PutCall({ day, previous }: { day: PutCallDay; previous: PutCallDay | null }) {
+  const c = useCopy();
+  const date = useDate();
+  const { locale } = useTranslation();
+  const contracts = (value: number) =>
+    value.toLocaleString(locale === "zh" ? "zh-CN" : "en-US", {
+      notation: "compact",
+      maximumFractionDigits: 1,
+    });
+  return (
+    <>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
+        <span className="figure text-5xl font-semibold leading-none tracking-tight">
+          {day.total.toFixed(2)}
+        </span>
+        <span className="text-base font-semibold">
+          {day.total > 1
+            ? c("More puts than calls traded", "看跌成交多于看涨")
+            : day.total < 1
+              ? c("More calls than puts traded", "看涨成交多于看跌")
+              : c("Puts and calls even", "看跌与看涨持平")}
+        </span>
+        {previous && (
+          <span className="figure w-full text-sm text-muted-foreground">
+            {c(
+              `${ratioChange(day.total - previous.total)} from ${date(previous.date, true)}`,
+              `较 ${date(previous.date, true)} ${ratioChange(day.total - previous.total)}`,
+            )}
+          </span>
+        )}
+      </div>
+      <dl className="space-y-3 text-sm">
+        <Fact label={c("Single stocks", "个股期权")}>{day.equity.toFixed(2)}</Fact>
+        <Fact label={c("Index options", "指数期权")}>{day.index_options.toFixed(2)}</Fact>
+        <Fact label={c("ETFs and ETNs", "ETF 等场内产品")}>{day.etp.toFixed(2)}</Fact>
+        <Fact label={c("Contracts, puts / calls", "成交张数（看跌 / 看涨）")}>
+          {contracts(day.put_volume)} / {contracts(day.call_volume)}
+        </Fact>
+      </dl>
+    </>
+  );
+}
+
+const ratioChange = (value: number) => withSign(value, (m) => m.toFixed(2), { digits: 2 });
+
+/** No red or green: a camp is an opinion, and its name and figure say which one it is. */
+const CAMPS = [
+  { key: "bullish", en: "Bullish", zh: "看涨", fill: "bg-[rgb(var(--primary))]" },
+  { key: "neutral", en: "Neutral", zh: "中性", fill: "bg-foreground/15" },
+  { key: "bearish", en: "Bearish", zh: "看跌", fill: "bg-foreground/50" },
+] as const;
+
+function Survey({ week, previous }: { week: AaiiWeek; previous: AaiiWeek | null }) {
+  const c = useCopy();
+  const points = (value: number) => withSign(value, (m) => m.toFixed(1), { digits: 1 });
+  const spread = bullBearSpread(week);
+  return (
+    <>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
+        <span className="figure text-5xl font-semibold leading-none tracking-tight">
+          {points(spread)}
+        </span>
+        <span className="text-base font-semibold">
+          {c("points, bullish minus bearish", "个百分点，看涨减看跌")}
+        </span>
+        {previous && (
+          <span className="figure w-full text-sm text-muted-foreground">
+            {c(
+              `${points(bullBearSpread(previous))} the week before`,
+              `前一周 ${points(bullBearSpread(previous))}`,
+            )}
+          </span>
+        )}
+      </div>
+      <div className="flex h-2 gap-px overflow-hidden rounded-full" aria-hidden>
+        {CAMPS.map((camp) => (
+          <span key={camp.key} className={camp.fill} style={{ width: `${week[camp.key]}%` }} />
+        ))}
+      </div>
+      <dl className="space-y-3 text-sm">
+        {CAMPS.map((camp) => (
+          <div key={camp.key} className="flex items-baseline justify-between gap-3">
+            <dt className="inline-flex items-center gap-2 text-muted-foreground">
+              <span className={cn("h-2.5 w-2.5 rounded-sm", camp.fill)} aria-hidden />
+              {c(camp.en, camp.zh)}
+            </dt>
+            <dd className="figure text-right font-medium">
+              {week[camp.key].toFixed(1)}%
+              {previous && (
+                <span className="ml-2 text-xs font-normal text-muted-foreground">
+                  {points(week[camp.key] - previous[camp.key])}
+                </span>
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </>
   );
 }
 
@@ -225,27 +377,18 @@ function MoodScale({ score }: { score: number }) {
   return (
     <>
       <p className="flex items-baseline gap-2.5">
-        <span className="figure text-5xl font-semibold leading-none tracking-tight">
+        <span
+          className={cn(
+            "figure text-5xl font-semibold leading-none tracking-tight",
+            TONE_TEXT[moodTone(band.rating)],
+          )}
+        >
           {score.toFixed(1)}
         </span>
         <span className="text-xl font-semibold">{label(band.rating)}</span>
       </p>
       <div aria-hidden>
-        <div className="relative">
-          <div className="flex h-2 gap-px overflow-hidden rounded-full">
-            {FEAR_GREED_BANDS.map((item) => (
-              <span
-                key={item.rating}
-                className={item === band ? "bg-[rgb(var(--primary)/0.55)]" : "bg-foreground/15"}
-                style={{ width: `${item.to - item.from}%` }}
-              />
-            ))}
-          </div>
-          <span
-            className="absolute top-1/2 h-4 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(var(--primary))] outline outline-2 outline-card"
-            style={{ left: `${score}%` }}
-          />
-        </div>
+        <MoodBar score={score} />
         <div className="figure relative mt-2 h-4 text-xs text-muted-foreground">
           {FEAR_GREED_BANDS.slice(1).map((item) => (
             <span
@@ -267,6 +410,8 @@ interface Series {
   name: string;
   color: string;
   format: (value: number) => string;
+  /** One reading a week: mark each one and join them across the days between. */
+  weekly?: boolean;
 }
 
 /** The backdrop on the score chart's own sessions: hovering any chart moves the cursor in all. */
@@ -342,6 +487,43 @@ export function LinkedHistory({
         domain={[0, 100]}
         ticks={[0, 25, 50, 75, 100]}
         lines={[25, 75]}
+        tick={String}
+      />
+      <Panel
+        points={points}
+        title={c("Cboe put/call ratio", "Cboe 看跌/看涨比")}
+        series={[
+          {
+            key: "put_call",
+            name: c("Total", "全部"),
+            color: "rgb(var(--primary))",
+            format: (value) => value.toFixed(2),
+          },
+          {
+            key: "put_call_equity",
+            name: c("Single stocks", "个股"),
+            color: "rgb(var(--muted-foreground))",
+            format: (value) => value.toFixed(2),
+          },
+        ]}
+        domain={["auto", "auto"]}
+        lines={[1]}
+        tick={(value) => value.toFixed(1)}
+      />
+      <Panel
+        points={points}
+        title={c("AAII bullish minus bearish", "AAII 看涨减看跌")}
+        series={[
+          {
+            key: "aaii_spread",
+            name: c("Weekly, points", "每周，百分点"),
+            color: "rgb(var(--primary))",
+            format: (value) => withSign(value, (m) => m.toFixed(1), { digits: 1 }),
+            weekly: true,
+          },
+        ]}
+        domain={["auto", "auto"]}
+        lines={[0]}
         tick={String}
         axis={shortDates ? "short" : "full"}
       />
@@ -467,7 +649,8 @@ function Panel({
                   name={item.name}
                   stroke={item.color}
                   strokeWidth={1.75}
-                  dot={false}
+                  connectNulls={item.weekly}
+                  dot={item.weekly ? { r: 2, strokeWidth: 0, fill: item.color } : false}
                   isAnimationActive={false}
                 />
               ))}

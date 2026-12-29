@@ -1,6 +1,6 @@
 # CNN 恐慌与贪婪指数
 
-Web「市场概览」右侧栏顶部（自选股上方）显示最新 CNN Fear & Greed Index 分数、观察日期和最近一个月的走势（以最新观察日期往前推一个自然月）。分数下方是一条横向分档刻度，带分数标记，按 CNN 的五档区间（0–25、25–45、45–55、55–75、75–100）分色。分数范围为 0 至 100。评级按 CNN 原始评级展示，留空时只显示分数。页面链接至 [CNN 指数原页](https://www.cnn.com/markets/fear-and-greed)。
+Web「市场概览」右侧栏顶部（自选股上方）显示最新 CNN Fear & Greed Index 分数、观察日期和最近一个月的走势（以最新观察日期往前推一个自然月）。分数下方是一条横向分档刻度，带分数标记，按 CNN 的五档区间（0–25、25–45、45–55、55–75、75–100）分段，只有当前档着色，与市场风险指标共用配色：恐慌 / 极度恐慌时分数、当前档和标记用 `--negative`，贪婪 / 极度贪婪用 `--primary`，中性时分数为正文色、当前档和标记用 `--primary`。市场风险页「大盘状态」里的恐慌与贪婪用同一套颜色。分数范围为 0 至 100。评级按 CNN 原始评级展示，留空时只显示分数。页面链接至 [CNN 指数原页](https://www.cnn.com/markets/fear-and-greed)。
 
 市场指数卡片中的 Cboe VIX 沿用原来的自动行情来源。生产库中曾为手动 VIX 方案创建空表 `vix_daily_bars`，对应迁移保留以匹配线上记录。CNN 指数的数据由本机脚本在 Aside 浏览器里自动同步，管理员 CSV 导入保留作补数和纠错。
 
@@ -12,6 +12,7 @@ CNN 拒绝普通 HTTP 客户端，所以由本机 Aside 浏览器（`aside repl`
 | --- | --- | --- |
 | 本机脚本 | `side-projects/fear-greed/collect.py`（`./start.sh`） | 在 Aside 新标签页打开 CNN 页面（用完即关），取出图表 JSON，带 `X-Worker-Token` POST 给后端。没截到数据或后端拒绝时以非零状态退出，不写任何数据 |
 | 定时 | `side-projects/fear-greed/install_worker.sh [分钟]` | 安装 macOS LaunchAgent `app.kolvex.fear-greed`，登录后立即跑一次，之后每 60 分钟（可改，最少 15）跑一次。macOS 不允许 launchd 任务读写 `~/Documents`，安装脚本会把采集器和 `.env.worker` 复制到 `~/Library/Application Support/Kolvex/fear-greed-worker/` 运行，日志在该目录的 `logs/collect.log`；改了代码或 `.env.worker` 后重新运行安装脚本。Mac 休眠时不跑，唤醒后补跑 |
+| AAII | 同一脚本 | 每 12 小时另读一次 AAII 散户情绪调查表，两者互不影响，日志行以 `AAII` 开头，见 [market-risk/README.md](market-risk/README.md) |
 | 后端 | `POST /api/v1/fear-greed/worker/cnn` | 校验 `FEAR_GREED_WORKER_TOKEN`（为空则返回 503，整个功能关闭），解析后按日期 upsert，`updated_by` 为空表示自动同步 |
 | 管理后台 | `/dashboard/admin?tab=fear-greed` 顶部 | 显示是否开启、最新一天的日期 / 分数 / 来源（自动同步或管理员导入）/ 更新时间；开启时超过 24 小时没更新会提示检查 Mac |
 

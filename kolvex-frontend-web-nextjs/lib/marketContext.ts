@@ -31,6 +31,43 @@ export interface ContextPoint {
   above_50?: number | null;
   above_200?: number | null;
   fear_greed?: number | null;
+  put_call?: number | null;
+  put_call_equity?: number | null;
+  aaii_spread?: number | null;
+  dollar?: number | null;
+  oil?: number | null;
+  gold?: number | null;
+}
+
+export type AssetKey = "dollar" | "oil" | "gold";
+
+/** Changes are percent; null when there is no earlier value or it was not positive. */
+export interface AssetFacts {
+  date: string;
+  value: number;
+  previous_date: string;
+  change: number | null;
+  month_change: number | null;
+  year_change: number | null;
+}
+
+/** Cboe put volume divided by call volume for one session, by product group. */
+export interface PutCallDay {
+  date: string;
+  total: number;
+  index_options: number;
+  etp: number;
+  equity: number;
+  call_volume: number;
+  put_volume: number;
+}
+
+/** One weekly AAII survey: percent of members in each camp for the next six months. */
+export interface AaiiWeek {
+  date: string;
+  bullish: number;
+  neutral: number;
+  bearish: number;
 }
 
 export interface MarketContext {
@@ -38,6 +75,9 @@ export interface MarketContext {
   indexes: Record<IndexKey, IndexFacts> | null;
   breadth: { date: string; universe: number; above_50: Share; above_200: Share } | null;
   fear_greed: { date: string; score: number } | null;
+  put_call: (PutCallDay & { previous: PutCallDay | null }) | null;
+  aaii: (AaiiWeek & { previous: AaiiWeek | null }) | null;
+  assets?: Record<AssetKey, AssetFacts | null>;
   points: ContextPoint[];
 }
 
@@ -56,6 +96,34 @@ export function linkContext(points: HistoryPoint[], context: ContextPoint[]): Li
 export function valueSpan(points: LinkedPoint[], key: keyof ContextPoint) {
   const present = points.filter((point) => point[key] != null);
   return present.length ? { first: present[0], last: present[present.length - 1] } : null;
+}
+
+type PriceKey = "spx" | "ndx" | AssetKey;
+
+/**
+ * Percent change of each series since the first session on which all of them have a positive
+ * price, so every line starts at 0 on the same day. Series without any price are left out.
+ */
+export function compareReturns(points: ContextPoint[], keys: PriceKey[]) {
+  const priced = (point: ContextPoint, key: PriceKey) => (point[key] ?? 0) > 0;
+  const shown = keys.filter((key) => points.some((point) => priced(point, key)));
+  const start = points.findIndex((point) => shown.every((key) => priced(point, key)));
+  if (!shown.length || start < 0) return null;
+  const base = points[start];
+  const rows = points.slice(start).map((point) => {
+    const row: { date: string } & Partial<Record<PriceKey, number>> = { date: point.date };
+    for (const key of shown) {
+      const value = point[key];
+      if (value != null) row[key] = (value / base[key]! - 1) * 100;
+    }
+    return row;
+  });
+  return { start: base.date, keys: shown, rows };
+}
+
+/** Bullish minus bearish, in percentage points. */
+export function bullBearSpread({ bullish, bearish }: AaiiWeek): number {
+  return Math.round((bullish - bearish) * 10) / 10;
 }
 
 export function sharePercent([above, counted]: Share): number {
