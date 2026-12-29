@@ -8,7 +8,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { AsideSession, readConfig } from "../aside/aside-page.mjs";
+import { AsideSession, readConfig, wakeArguments } from "../aside/aside-page.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const LOGIN_WAIT_MS = 15 * 60000;
@@ -27,7 +27,7 @@ function bridgeDisconnected(error) {
 // Only retry startup, before opening X or writing any source results.
 export async function openCollectorSession({
   open = () => AsideSession.open(readConfig()),
-  wake = () => promisify(execFile)("/usr/bin/open", ["-g", "-a", "Aside"], { timeout: 5000 }),
+  wake = () => promisify(execFile)("/usr/bin/open", wakeArguments(readConfig().profile), { timeout: 5000 }),
   wait = delay,
   log = console.error,
 } = {}) {

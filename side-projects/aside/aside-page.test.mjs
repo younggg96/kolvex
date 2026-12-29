@@ -4,7 +4,7 @@ import { PassThrough } from "node:stream";
 import test from "node:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import {
   AsideSession,
@@ -14,6 +14,7 @@ import {
   readConfig,
   remoteCall,
   remoteError,
+  wakeArguments,
 } from "./aside-page.mjs";
 
 test("literal rebuilds values, regexes, functions and locators as source", () => {
@@ -112,4 +113,18 @@ test("a session opens tabs, runs page calls and closes only its own tabs", async
 test("a session that never answers is reported as AsideUnavailable", async () => {
   const { spawnImpl } = fakeAside(() => "Aside is not running");
   await assert.rejects(AsideSession.open({ profile: null, bin: "aside", spawnImpl }), AsideUnavailable);
+});
+
+test("wakeArguments opens the configured profile, and only a directory that exists", () => {
+  const directory = mkdtempSync(join(tmpdir(), "aside-"));
+  const accounts = join(directory, "accounts.json");
+  writeFileSync(accounts, JSON.stringify({
+    profileAccountBindings: { live: { profilePath: directory }, gone: { profilePath: join(directory, "missing") } },
+  }));
+  const plain = ["-g", "-a", "Aside"];
+  assert.deepEqual(wakeArguments("live", accounts), ["-g", "-n", "-a", "Aside", "--args", `--profile-directory=${basename(directory)}`]);
+  assert.deepEqual(wakeArguments("gone", accounts), plain);
+  assert.deepEqual(wakeArguments("unknown", accounts), plain);
+  assert.deepEqual(wakeArguments(null, accounts), plain);
+  assert.deepEqual(wakeArguments("live", join(directory, "none.json")), plain);
 });

@@ -11,7 +11,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 const MARK = "@@KOLVEX_ASIDE@@";
 const CALL_TIMEOUT_MS = 130000; // Aside stops a REPL call after 120 s.
@@ -31,6 +31,25 @@ export function readConfig(path = configPath, env = process.env) {
   const candidates = [env.KOLVEX_ASIDE_BIN, file.bin, join(homedir(), ".local", "bin", "aside"), "/opt/homebrew/bin/aside", "/usr/local/bin/aside"];
   const bin = candidates.find(candidate => candidate && existsSync(candidate)) || "aside";
   return { profile: typeof profile === "string" && profile ? profile : null, bin };
+}
+
+/**
+ * Arguments for /usr/bin/open that bring up the configured profile in the background.
+ * After an update Aside restarts with only its last-used profile, and a plain `open -a Aside`
+ * never opens another one. `-n` makes macOS deliver the arguments; the running Aside then opens
+ * the profile itself, so no second browser stays behind.
+ */
+export function wakeArguments(profile, accountsPath = join(homedir(), ".aside", "accounts.json")) {
+  const plain = ["-g", "-a", "Aside"];
+  if (!profile) return plain;
+  try {
+    const path = JSON.parse(readFileSync(accountsPath, "utf8")).profileAccountBindings[profile].profilePath;
+    // Aside creates a new profile for an unknown directory, so only name one that exists.
+    if (!existsSync(path)) return plain;
+    return ["-g", "-n", "-a", "Aside", "--args", `--profile-directory=${basename(path)}`];
+  } catch {
+    return plain;
+  }
 }
 
 /** Thrown when Aside cannot be reached: app not running, CLI missing or signed out. */
