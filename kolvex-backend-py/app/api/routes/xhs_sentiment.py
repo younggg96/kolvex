@@ -12,6 +12,7 @@ from app.api.dependencies.auth import verify_admin
 from app.core.supabase import get_supabase_service
 from app.schemas.xhs_sentiment import validate_batch
 from app.services.xhs_sentiment_store import TABLE, upsert_days
+from app.services.xhs_stock_ranking import rank_stocks, read_views, window_for
 from supabase import Client
 
 router = APIRouter(prefix="/xhs-sentiment", tags=["Xiaohongshu sentiment"])
@@ -134,3 +135,26 @@ def day(
     if not rows:
         raise HTTPException(404, detail="No digest for this date")
     return rows[0]
+
+
+@router.get("/stocks/{date_pt}")
+def favoured_stocks(
+    date_pt: str = Path(pattern=DAY_PATTERN),
+    db: Client = Depends(get_supabase_service),
+):
+    """Stocks most authors were bullish on in the seven days up to a digest date."""
+    try:
+        first, last = window_for(date.fromisoformat(date_pt))
+    except ValueError as exc:
+        raise HTTPException(422, detail="Use YYYY-MM-DD") from exc
+    try:
+        rows = read_views(db, first, last)
+    except APIError as exc:
+        logger.exception("Xiaohongshu stock ranking failed")
+        raise HTTPException(503, detail="Xiaohongshu stocks are temporarily unavailable") from exc
+    return {
+        "from": first.isoformat(),
+        "to": last.isoformat(),
+        "posts": len({row["note_id"] for row in rows}),
+        "stocks": rank_stocks(rows),
+    }

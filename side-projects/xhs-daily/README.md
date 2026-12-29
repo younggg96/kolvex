@@ -48,11 +48,40 @@
 | 隐私 | 评论只读原文和赞数，**不读**评论人昵称、头像、IP 属地 |
 | 版权 | 正文只发给模型做归纳，不入库；入库的出处只有标题和链接 |
 
+| 个股讨论 | 每日情绪采完后再搜：美股看多、美股看空、美股加仓、美股做空、美股个股，另读最多 15 篇正文。单独存进 `raw.json` 的 `stock_posts` / `stock_deep_reads`，**不计入每日情绪**，只给下面的「个股多空 Top10」用。这一步遇到验证码或出错就停下，只记 `stock_step_stopped:<原因>` 警告，当天的情绪日报照常生成 |
+
 关键词和数量可以在运行目录放一个 `config.json` 覆盖：
 
 ```json
-{ "keywords": ["美股", "美股行情", "美股投资", "纳斯达克", "标普500"], "scrollsPerKeyword": 4, "deepReads": 5, "commentsPerPost": 15 }
+{ "keywords": ["美股", "美股行情", "美股投资", "纳斯达克", "标普500"], "scrollsPerKeyword": 4, "deepReads": 5, "commentsPerPost": 15, "stockDeepReads": 15 }
 ```
+
+`"stockKeywords": []` 可以关掉个股讨论这一步。
+
+## 页面上的「看好的股票」（每天，自动）
+
+每日情绪写库成功后，`workflow.py` 再让 DeepSeek 给这一轮近 7 天的帖子标「股票 + 看多 / 看空 / 中性」，写入 `xhs_stock_views`，供小红书页面的排行使用。结果记在 `workflow-result.json` 的 `stock_views`（写入行数，或 `failed:<原因>`）；失败不影响当天的情绪日报。
+
+上线顺序：先在生产库应用迁移 `20261229090000_xhs_stock_views.sql`，再部署后端和 Web，最后重新运行 `run.sh install`。
+
+## 个股多空 Top10（每周，手动运行）
+
+`stocks.py` 用本机保留的 `raw.json` 统计上一周小红书集中看多 / 看空的美股，再算它们接下来一周的涨跌幅。不写数据库，不在定时任务里，也没有页面。
+
+```bash
+cd side-projects/xhs-daily
+# 只看有多少帖子可用，不调模型
+../../kolvex-backend-py/venv/bin/python stocks.py --week 2026-12-14 --no-ai
+# 生成名单并算涨跌幅（调用 DeepSeek，会产生费用）
+../../kolvex-backend-py/venv/bin/python stocks.py --week 2026-12-14
+```
+
+- `--week` 填要跟踪的那一周的周一。名单来自**前 7 天**（北京时间周一到周日）发布的帖子，涨跌幅是上周最后收盘到本周最近一个收盘。
+- 名单第一次生成后就固定，存在运行目录的 `data/stocks/<周一>.json`；之后再运行只刷新涨跌幅，不会看着结果重新选股。要重新统计，删掉这个文件。
+- 模型逐帖给出「股票 + 看多 / 看空 / 中性」，必须附上帖子里点名该股票的原文，原文对不上就丢弃。指数和常见 ETF 不算。
+- 排名由脚本算：同一作者对同一只股票只算一次（取最近一次明确观点），按「看多人数 − 看空人数」排序；一边少于 3 位作者不进榜，不够 10 只就少列，不凑数。
+- 每只股票都带出处帖子的标题和链接。缺行情时涨跌幅和组均值留空。
+- 这里的 DeepSeek 调用没有写进后台的 API 用量（写用量需要连生产库）。
 
 ## 防编造
 
@@ -78,7 +107,7 @@
 
 ```bash
 cd side-projects/xhs-daily
-../../kolvex-backend-py/venv/bin/python -m pytest test_digest.py test_workflow.py
+../../kolvex-backend-py/venv/bin/python -m pytest test_digest.py test_workflow.py test_stocks.py
 node --test collect.test.mjs
 ```
 

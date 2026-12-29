@@ -199,7 +199,13 @@ function SentimentCard({
   );
 }
 
-function SourceLink({ source, platform }: { source: XhsSource; platform: SentimentPlatform }) {
+export function SourceLink({
+  source,
+  platform,
+}: {
+  source: XhsSource;
+  platform: SentimentPlatform;
+}) {
   const c = useCopy();
   const locale = useLocale();
   // X shows no relative time text, so its sources carry the exact Pacific time instead.
@@ -341,11 +347,14 @@ export default function XhsDayView({
   day,
   platform = "xhs",
   trendSlot,
+  stocksSlot,
 }: {
   day: XhsDay;
   platform?: SentimentPlatform;
   /** Rendered below the sentiment card inside the same Card, separated by a border. */
   trendSlot?: React.ReactNode;
+  /** Rendered between the sentiment card and the topics. */
+  stocksSlot?: React.ReactNode;
 }) {
   const c = useCopy();
   const locale = useLocale();
@@ -355,6 +364,8 @@ export default function XhsDayView({
       <section aria-label={c("Sentiment", "情绪")}>
         <SentimentCard key={day.date_pt} day={day} platform={platform} trendSlot={trendSlot} />
       </section>
+
+      {stocksSlot}
 
       <section aria-labelledby="xhs-topics-title" className="space-y-3">
         <h2 id="xhs-topics-title" className="text-lg font-semibold">

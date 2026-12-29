@@ -45,6 +45,7 @@ import {
   type XhsStance,
 } from "@/lib/xhsSentiment";
 import { X_DAYS_PATH, XSentimentNotFound, readXDay, readXDays, xDayPath } from "@/lib/xSentiment";
+import XhsFavouredStocks from "./XhsFavouredStocks";
 import XhsDayView, { STANCE_TEXT, formatPtDate, type SentimentPlatform } from "./XhsDayView";
 
 const CACHE = { ttl: 60_000, maxAge: 10 * 60_000, timeout: 20_000 };
@@ -634,6 +635,11 @@ export default function XhsSentimentPage({
         trendSlot={
           list.length >= 2 && selected ? (
             <TrendChart days={list} selected={selected} onSelect={select} />
+          ) : undefined
+        }
+        stocksSlot={
+          platform === "xhs" && selected ? (
+            <XhsFavouredStocks key={selected} date={selected} />
           ) : undefined
         }
       />

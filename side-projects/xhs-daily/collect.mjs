@@ -35,6 +35,10 @@ export const DEFAULTS = {
   scrollsPerKeyword: 4,
   deepReads: 5,
   commentsPerPost: 15,
+  // Single-stock talk for stocks.py. No company names, so no stock gets a head start; bullish and
+  // bearish words are paired. Kept out of `posts`, which the daily mood is counted from.
+  stockKeywords: ["美股看多", "美股看空", "美股加仓", "美股做空", "美股个股"],
+  stockDeepReads: 15,
 };
 
 const NOTE_HREF = /\/(?:explore|search_result|discovery\/item)\/([0-9a-zA-Z]{16,32})(?:[/?#]|$)/;
@@ -115,11 +119,14 @@ async function checkBlocked(page) {
 export function collectorOptions(input) {
   const options = { ...DEFAULTS };
   if (!input || typeof input !== "object") return options;
+  const words = value => value.filter(k => typeof k === "string" && k.trim()).map(k => k.trim().slice(0, 40)).slice(0, 10);
   if (Array.isArray(input.keywords)) {
-    const keywords = input.keywords.filter(k => typeof k === "string" && k.trim()).map(k => k.trim().slice(0, 40));
-    if (keywords.length) options.keywords = keywords.slice(0, 10);
+    const keywords = words(input.keywords);
+    if (keywords.length) options.keywords = keywords;
   }
-  const limits = { scrollsPerKeyword: 10, deepReads: 10, commentsPerPost: 30 };
+  // An empty list is allowed here: it turns the single-stock step off.
+  if (Array.isArray(input.stockKeywords)) options.stockKeywords = words(input.stockKeywords);
+  const limits = { scrollsPerKeyword: 10, deepReads: 10, commentsPerPost: 30, stockDeepReads: 30 };
   for (const [key, max] of Object.entries(limits)) {
     if (Number.isInteger(input[key]) && input[key] >= 0 && input[key] <= max) options[key] = input[key];
   }
@@ -276,6 +283,8 @@ export async function collectInSession(session, directory, input, signal) {
   const warnings = new Set();
   const posts = new Map();
   const deepReads = [];
+  const stockPosts = new Map();
+  const stockDeepReads = [];
   const diagnostics = {};
   const result = { started_at: new Date().toISOString(), keywords: options.keywords };
   const aborted = () => {
@@ -289,19 +298,35 @@ export async function collectInSession(session, directory, input, signal) {
       await checkBlocked(page);
       throw new Stop("login_required", "not_signed_in");
     }
-    for (const keyword of options.keywords) {
-      aborted();
-      await searchKeyword(page, keyword, posts, options, warnings, diagnostics);
-      await pause(3000, 6000);
-    }
-    for (const post of pickDeepReads([...posts.values()], options.deepReads)) {
-      aborted();
-      const detail = await deepRead(page, post, options);
-      if (detail) deepReads.push(detail);
-      else warnings.add("detail_unavailable");
-      await pause(3000, 6000);
-    }
+    const search = async (keywords, target) => {
+      for (const keyword of keywords) {
+        aborted();
+        await searchKeyword(page, keyword, target, options, warnings, diagnostics);
+        await pause(3000, 6000);
+      }
+    };
+    const read = async (candidates, count, target) => {
+      for (const post of pickDeepReads(candidates, count)) {
+        aborted();
+        const detail = await deepRead(page, post, options);
+        if (detail) target.push(detail);
+        else warnings.add("detail_unavailable");
+        await pause(3000, 6000);
+      }
+    };
+    await search(options.keywords, posts);
+    await read([...posts.values()], options.deepReads, deepReads);
     result.status = posts.size ? "complete" : "empty";
+    if (posts.size && options.stockKeywords.length) {
+      // The daily digest already has its data: a problem here ends this step only, with a warning.
+      try {
+        await search(options.stockKeywords, stockPosts);
+        const done = new Set(deepReads.map(item => item.note_id));
+        await read([...stockPosts.values()].filter(post => !done.has(post.note_id)), options.stockDeepReads, stockDeepReads);
+      } catch (error) {
+        warnings.add(`stock_step_stopped:${error instanceof Stop ? error.reason : error?.name || "Error"}`);
+      }
+    }
   } catch (error) {
     if (error instanceof Stop) Object.assign(result, { status: error.status, reason: error.reason });
     else Object.assign(result, { status: "failed", reason: error?.name || "Error" });
@@ -310,6 +335,8 @@ export async function collectInSession(session, directory, input, signal) {
     captured_at: new Date().toISOString(),
     posts: [...posts.values()],
     deep_reads: deepReads,
+    stock_posts: [...stockPosts.values()],
+    stock_deep_reads: stockDeepReads,
     warnings: [...warnings],
     diagnostics,
   });

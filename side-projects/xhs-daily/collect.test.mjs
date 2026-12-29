@@ -60,6 +60,8 @@ test("options keep only known, bounded values", () => {
   assert.equal(options.deepReads, 2);
   assert.equal(options.scrollsPerKeyword, DEFAULTS.scrollsPerKeyword);
   assert.equal("evil" in options, false);
+  assert.deepEqual(options.stockKeywords, DEFAULTS.stockKeywords);
+  assert.deepEqual(collectorOptions({ stockKeywords: [] }).stockKeywords, []);
 });
 
 test("an unreachable Aside still leaves an honest raw.json", async () => {
@@ -97,6 +99,44 @@ test("a signed-out session stops the day as login_required and closes the sessio
     assert.deepEqual([raw.status, raw.reason], ["login_required", "not_signed_in"]);
     assert.equal(closed, true);
   } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+});
+
+test("a captcha in the single-stock step keeps the finished daily run", async () => {
+  const base = await mkdtemp(join(tmpdir(), "kxhs-"));
+  let url = "";
+  const card = { hrefs: [`/explore/${ID}?xsec_token=T`], title: "美股", author: "a", time: "1小时前", likes: "3" };
+  const locator = {
+    first: () => locator, filter: () => locator,
+    waitFor: async () => {}, isVisible: async () => false, innerText: async () => "",
+    evaluateAll: async () => [card], evaluate: async () => {},
+    hover: async () => {}, click: async () => {}, count: async () => 1,
+  };
+  const page = {
+    setDefaultTimeout() {}, setDefaultNavigationTimeout() {},
+    goto: async target => {
+      url = target.includes(encodeURIComponent("看空")) ? "https://www.xiaohongshu.com/website-login/captcha" : target;
+    },
+    url: () => url,
+    locator: () => locator,
+    mouse: { move: async () => {}, wheel: async () => {} },
+    evaluate: async () => ({ body: "正文", time: null, total: null, comments: [] }),
+  };
+  const realTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = callback => setImmediate(callback);
+  try {
+    const openSession = async () => ({ newPage: async () => page, close: async () => {} });
+    const options = { keywords: ["美股"], stockKeywords: ["看多", "看空", "加仓"] };
+    assert.equal(await collectWithAside(base, options, { openSession }), 0);
+    const raw = JSON.parse(await readFile(join(base, "raw.json"), "utf8"));
+    assert.equal(raw.status, "complete");
+    assert.deepEqual(raw.warnings, ["stock_step_stopped:captcha"]);
+    assert.deepEqual(raw.posts[0].keywords, ["美股"]);
+    assert.deepEqual(raw.stock_posts[0].keywords, ["看多"]);
+    assert.equal(raw.deep_reads.length, 1);
+  } finally {
+    globalThis.setTimeout = realTimeout;
     await rm(base, { recursive: true, force: true });
   }
 });

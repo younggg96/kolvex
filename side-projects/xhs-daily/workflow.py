@@ -102,9 +102,16 @@ def node_binary():
 
 
 def collector_options(root):
-    """Optional overrides in config.json (keywords, scrollsPerKeyword, deepReads)."""
+    """Optional overrides in config.json (see README)."""
     config = read_json(root / "config.json", {}) or {}
-    allowed = {"keywords", "scrollsPerKeyword", "deepReads", "commentsPerPost"}
+    allowed = {
+        "keywords",
+        "scrollsPerKeyword",
+        "deepReads",
+        "commentsPerPost",
+        "stockKeywords",
+        "stockDeepReads",
+    }
     return {key: value for key, value in config.items() if key in allowed}
 
 
@@ -155,6 +162,21 @@ def collect(root, directory, timeout=COLLECT_TIMEOUT_SECONDS):
                 os.killpg(process.pid, signal.SIGKILL)
                 process.wait()
             return 124
+
+
+def save_stock_views(raw, db, hooks):
+    """Rows stored for the stock ranking, or why not. Never undoes the finished daily digest."""
+    import httpx
+    import stocks
+
+    try:
+        headers = {"Authorization": f"Bearer {os.getenv('DEEPSEEK_API_KEY')}"}
+        with httpx.Client(headers=headers, timeout=120, event_hooks=hooks) as client:
+            return stocks.save_run(raw, client, db)
+    except digest.DigestError as error:
+        return f"failed:{error}"
+    except Exception as error:
+        return f"failed:{type(error).__name__}"
 
 
 def run_once(
@@ -224,6 +246,7 @@ def run_once(
                 return result
             upsert_days(db, [day], None)
             result["status"] = "complete"
+            result["stock_views"] = save_stock_views(raw, db, hooks)
         except digest.DigestError as error:
             result.update(status="failed", reason=str(error))
         except Exception as error:
@@ -246,6 +269,7 @@ def run_once(
 RUNTIME_FILES = (
     "workflow.py",
     "digest.py",
+    "stocks.py",
     "collect.mjs",
     "run.sh",
     "README.md",
@@ -254,6 +278,7 @@ BACKEND_FILES = (
     "app/schemas/xhs_sentiment.py",
     "app/schemas/person_updates.py",
     "app/services/xhs_sentiment_store.py",
+    "app/services/xhs_stock_ranking.py",
     "app/services/llm_usage.py",
 )
 

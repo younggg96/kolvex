@@ -84,6 +84,7 @@ def run(tmp_path, monkeypatch):
 
     original = workflow.digest.make_digest
     monkeypatch.setattr(workflow.digest, "make_digest", fake_digest)
+    monkeypatch.setattr(workflow, "save_stock_views", lambda raw, db, hooks: 0)
     # Validation compares date_pt against today's Pacific date; the fixture day is in the past.
     return lambda **kwargs: workflow.run_once(root=tmp_path, force=True, **kwargs)
 
@@ -122,3 +123,10 @@ def test_login_wall_stops_without_calling_the_model(run, monkeypatch):
     result = run(db=db, collector=collector_writing(blocked))
     assert result["status"] == "login_required"
     db.table.return_value.upsert.assert_not_called()
+
+
+def test_a_stock_ranking_failure_is_reported_without_raising(monkeypatch):
+    import stocks
+
+    monkeypatch.setattr(stocks, "save_run", MagicMock(side_effect=RuntimeError("secret")))
+    assert workflow.save_stock_views({}, MagicMock(), None) == "failed:RuntimeError"
