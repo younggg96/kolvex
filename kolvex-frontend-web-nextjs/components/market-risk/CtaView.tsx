@@ -73,6 +73,23 @@ export function CtaView() {
   const data = rows[selected];
   return (
     <div className="space-y-8 tabular-nums md:space-y-12">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="text-xl font-semibold tracking-tight">
+            {c("CTA trend model", "CTA 趋势仓位模型")}
+          </h2>
+          <span className="text-xs font-medium text-muted-foreground">Beta</span>
+          <InfoTip label={c("About this model", "模型说明")}>
+            {c(
+              "Model estimates, not actual fund flows, with no significant power to predict returns. Daily changes are in percentage points.",
+              "模型估算，非真实资金流，对后续涨跌无显著预测力。日变动单位为百分点。",
+            )}
+          </InfoTip>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => setRefresh((v) => v + 1)}>
+          {c("Refresh", "刷新")}
+        </Button>
+      </div>
       <div className="grid grid-cols-3 gap-2 sm:gap-6">
         {symbols.map((id) => {
           const d = rows[id];
@@ -124,17 +141,6 @@ export function CtaView() {
       ) : (
         <Skeleton className="h-80 rounded-3xl" />
       )}
-      <footer className="flex flex-wrap items-center justify-between gap-4 text-xs text-muted-foreground">
-        <span>
-          {c(
-            "Model estimates, not actual fund flows, with no significant power to predict returns · Daily changes in percentage points",
-            "模型估算，非真实资金流，对后续涨跌无显著预测力 · 日变动单位为百分点",
-          )}
-        </span>
-        <Button variant="outline" size="sm" onClick={() => setRefresh((v) => v + 1)}>
-          {c("Refresh", "刷新")}
-        </Button>
-      </footer>
     </div>
   );
 }

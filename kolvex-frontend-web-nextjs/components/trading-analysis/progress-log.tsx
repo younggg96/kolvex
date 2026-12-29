@@ -159,9 +159,9 @@ function AgentStep({ group }: { group: AgentGroup }) {
         disabled={!hasDetail}
         aria-expanded={hasDetail ? expanded : undefined}
         className={cn(
-          "flex w-full items-center gap-2.5 rounded-full py-1.5 text-left outline-offset-4",
+          "flex w-full items-center gap-2.5 rounded-full px-2.5 py-1.5 text-left",
           hasDetail &&
-            "cursor-pointer hover:bg-foreground/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary",
+            "cursor-pointer hover:bg-foreground/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
         )}
       >
         <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -192,7 +192,7 @@ function AgentStep({ group }: { group: AgentGroup }) {
       </button>
 
       {expanded && hasDetail && (
-        <div className="space-y-3 pb-1 pl-6 pt-1">
+        <div className="space-y-3 pb-1 pl-[2.125rem] pr-2.5 pt-1">
           {group.toolCalls.length > 0 && (
             <div className="space-y-1.5">
               {group.toolCalls.map((tc, i) => (
@@ -269,7 +269,7 @@ export function ProgressLog({
       {/* Activity feed */}
       <div
         ref={scrollRef}
-        className="max-h-64 space-y-3 overflow-y-auto pr-2 [scrollbar-gutter:stable]"
+        className="-mx-2.5 max-h-64 space-y-3 overflow-y-auto [scrollbar-gutter:stable]"
       >
         {groups.map((group, i) => (
           <AgentStep

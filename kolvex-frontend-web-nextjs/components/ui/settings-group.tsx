@@ -1,6 +1,14 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
+/**
+ * A whole row that is one link or button. It sits 6px inside the card, the same as the
+ * card's own top and bottom padding, with corners concentric to the card's 24px, so the
+ * hover wash never leaves a sliver at the card edge. Content still lines up with SettingsRow.
+ */
+export const settingsActionRowClass =
+  "mx-1.5 flex min-h-[3.25rem] w-[calc(100%-0.75rem)] items-center gap-2 rounded-[1.125rem] px-2.5 py-2.5 text-left text-[0.9375rem] font-medium transition-colors hover:bg-foreground/[0.06] focus-visible:bg-foreground/[0.06] focus-visible:outline-none active:bg-foreground/[0.1] motion-reduce:transition-none";
+
 /** Small muted group label above a rounded card of rows. */
 export function SettingsGroup({
   label,

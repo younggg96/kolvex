@@ -54,7 +54,6 @@
   "sidebar": {
     "chart": "Chart",
     "tradeOs": "Trade OS",
-    "ctaMonitor": "CTA trend model",
     "marketRisk": "Market risk",
     "paperTrading": "Paper trading",
     "watchlist": "Watchlist",
@@ -96,7 +95,6 @@
   "tabBar": {
     "chart": "Chart",
     "tradeOs": "Trade OS",
-    "ctaMonitor": "CTA model",
     "marketRisk": "Market risk",
     "superinvestors": "Superinvestors",
     "congressTrades": "Congress trades",

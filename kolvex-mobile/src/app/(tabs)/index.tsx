@@ -1,8 +1,8 @@
 // The Web's Markets page (components/decision/Market.tsx) on a phone: no page heading,
-// a pill tab bar (overview, trends, calendar, macro), then the overview sections.
+// a pill tab bar (overview, trends, calendar, macro, CTA), then the overview sections.
 import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { MenuHeader } from "../../components/AppDrawer";
 import { Filters } from "../../components/Content";
 import {
@@ -12,6 +12,7 @@ import {
   type RangeKey,
 } from "../../components/MarketCards";
 import { CompanyLogo } from "../../components/CompanyLogo";
+import { CtaTab } from "../../components/CtaView";
 import { FearGreedCard } from "../../components/FearGreedCard";
 import { KolSentimentCard } from "../../components/SentimentDigest";
 import { MarketRiskCard } from "../../components/MarketRiskCard";
@@ -43,11 +44,15 @@ const TABS = [
   ["trends", "市场走势"],
   ["calendar", "事件日历"],
   ["macro", "宏观指标"],
+  ["cta", "CTA 仓位"],
 ] as const;
 
 export default function Markets() {
   const desktop = useDesktop();
-  const [tab, setTab] = useState("overview");
+  // In the URL, so links such as /dashboard/cta can open a tab.
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const tab = TABS.find(([key]) => key === params.tab)?.[0] ?? "overview";
+  const setTab = (value: string) => router.setParams({ tab: value });
   const [revision, setRevision] = useState(0);
   // Wide windows: the Web's tab pills at the top of the page, not floating.
   const tabs = desktop ? (
@@ -85,6 +90,8 @@ export default function Markets() {
             <Trends revision={revision} lead={tabs} />
           ) : tab === "calendar" ? (
             <Calendar lead={tabs} />
+          ) : tab === "cta" ? (
+            <CtaTab lead={tabs} />
           ) : (
             <Macro lead={tabs} />
           )}

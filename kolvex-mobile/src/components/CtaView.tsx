@@ -8,6 +8,7 @@ import {
   CTA_SYMBOLS,
   flowDirection,
   indexPoints,
+  loadCta,
   ppDelta,
   rangeHistory,
   type CtaRange,
@@ -17,17 +18,19 @@ import {
 import { signedPercent } from "../lib/format";
 import { useText } from "../lib/i18n";
 import { useTheme } from "../lib/theme";
+import { useResource } from "../lib/useResource";
 import { Filters } from "./Content";
+import { Info } from "./ReviewParts";
 import { Copy, Glass, LoadingStatus, Skeleton, phone } from "./UI";
 
-export const CTA_NAMES: Record<CtaSymbol, string> = {
+const CTA_NAMES: Record<CtaSymbol, string> = {
   SPX: "标普 500",
   NDX: "纳斯达克 100",
   RUT: "罗素 2000",
 };
 
 /** Each index on its own: `undefined` while loading, `null` when unavailable. */
-export type CtaRows = Record<CtaSymbol, CtaSnapshot | null | undefined>;
+type CtaRows = Record<CtaSymbol, CtaSnapshot | null | undefined>;
 
 /** A theme colour at the given opacity. */
 const fade = (hex: string, opacity: number) =>
@@ -47,7 +50,56 @@ function useFlowColor() {
   };
 }
 
-export function CtaView({
+// Each index loads on its own, so one failing still shows the other two.
+function useIndex(symbol: CtaSymbol) {
+  return useResource(
+    `cta:${symbol}`,
+    (signal) => loadCta(symbol, signal),
+    30_000,
+    { cache: true },
+  );
+}
+
+/** The markets page's CTA tab; `lead` is the page's tab row on wide windows. */
+export function CtaTab({ lead }: { lead?: ReactNode }) {
+  const text = useText();
+  const spx = useIndex("SPX");
+  const ndx = useIndex("NDX");
+  const rut = useIndex("RUT");
+  // A failed refresh keeps the cached snapshot; only a load with nothing to show is unavailable.
+  const row = (r: typeof spx) => r.data ?? (r.error ? null : undefined);
+  return (
+    <>
+      {lead}
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          gap: 8,
+        }}
+      >
+        <Copy size={20} bold>
+          CTA 趋势仓位模型
+        </Copy>
+        <Copy size={12} muted localize={false}>
+          Beta
+        </Copy>
+        <Info label={text("模型说明")}>
+          {text(
+            "模型估算，非真实资金流，对后续涨跌无显著预测力。日变动单位为百分点。",
+          )}
+        </Info>
+      </View>
+      <CtaView
+        rows={{ SPX: row(spx), NDX: row(ndx), RUT: row(rut) }}
+        errors={{ SPX: spx.error, NDX: ndx.error, RUT: rut.error }}
+      />
+    </>
+  );
+}
+
+function CtaView({
   rows,
   errors,
 }: {
@@ -60,9 +112,6 @@ export function CtaView({
   const reason = errors[selected];
   return (
     <View style={{ gap: phone(20) }}>
-      <Copy size={13} muted>
-        模型估算，非真实资金流，对后续涨跌无显著预测力 · 日变动单位为百分点
-      </Copy>
       <View style={{ flexDirection: "row", gap: phone(8) }}>
         {CTA_SYMBOLS.map((id) => (
           <IndexCard

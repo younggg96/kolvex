@@ -15,6 +15,7 @@ import { ListCard, ListRow, ListRows } from "@/components/ui/list-card";
 import OpinionStrength from "@/components/youtube/OpinionStrength";
 import { Button } from "@/components/ui/button";
 import { HeaderLink } from "@/components/ui/header-link";
+import { CtaView } from "@/components/market-risk/CtaView";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -894,6 +895,7 @@ const MARKET_TABS = [
   "macro",
   "rates",
   "predictions",
+  "cta",
 ] as const;
 
 export default function Market() {
@@ -904,7 +906,10 @@ export default function Market() {
   // `expectations` held both panels before they became separate tabs; keep old links working.
   const requestedTab =
     searchParams.get("tab") === "expectations" ? "rates" : searchParams.get("tab");
-  const tab = MARKET_TABS.find((value) => value === requestedTab) ?? "overview";
+  const ctaEnabled = isProductFeatureEnabled("marketRisk");
+  const tab =
+    MARKET_TABS.find((value) => value === requestedTab && (value !== "cta" || ctaEnabled)) ??
+    "overview";
   const [range, setRange] = useState<RangeKey>("1D");
   const [view, setViewState] = useState<MarketView>("card");
   const [attempt, setAttempt] = useState(0);
@@ -1010,13 +1015,22 @@ export default function Market() {
                 >
                   {c("Prediction markets", "市场预测")}
                 </TabsTrigger>
+                {ctaEnabled && (
+                  <TabsTrigger
+                    variant="pill"
+                    value="cta"
+                    className="max-md:!min-h-10 max-md:!px-4 max-md:!text-[0.9375rem]"
+                  >
+                    {c("CTA model", "CTA 仓位")}
+                  </TabsTrigger>
+                )}
               </TabsList>
               <div
                 ref={setToolbar}
                 className={cn(
                   "flex min-w-0 max-w-full items-center justify-end gap-3 max-md:mt-[16px] max-md:w-full max-md:justify-between md:ml-auto",
                   tab === "heatmap" && "max-md:flex-wrap",
-                  (tab === "calendar" || tab === "overview") && "max-md:hidden",
+                  (tab === "calendar" || tab === "overview" || tab === "cta") && "max-md:hidden",
                 )}
               >
                 {tab === "trends" && (
@@ -1064,6 +1078,11 @@ export default function Market() {
             <TabsContent value="predictions">
               <PolymarketTechMarkets toolbar={toolbar} />
             </TabsContent>
+            {ctaEnabled && (
+              <TabsContent value="cta" className="pt-10 max-md:pt-6">
+                <CtaView />
+              </TabsContent>
+            )}
           </Tabs>
         </div>
       </main>

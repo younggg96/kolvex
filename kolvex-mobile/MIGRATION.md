@@ -268,6 +268,8 @@ Ported 2026-12-20 as `/cta` (`src/app/(more)/cta.tsx`, `components/CtaView.tsx`,
 
 Renamed 2026-12-29 on both clients: 「CTA 资金流」 is now 「CTA 趋势仓位模型」 (「CTA 仓位」 in the Web phone menu and on the App's market risk button), 净买入 / 净卖出 are 模型加仓 / 模型减仓, and the page says the model is not real fund flow and has no significant power to predict returns. Copy only; nothing left to port.
 
+Moved 2026-12-29 on both clients: the model is now the 「CTA 仓位」 tab of the markets page instead of a page of its own. The Web sidebar entry, the App's Mac sidebar entry and the button on the App's market risk page are gone; `/dashboard/cta` forwards to `/dashboard?tab=cta` and opens the App tab at `/?tab=cta`. The disclaimer moved from a visible line into an ⓘ beside the title (a popover on the Web, in place on the App).
+
 ## 2026-12-20 · Sign-up prompt (Web first)
 
 The Web now shows signed-out readers a 「免费注册」 header button, a bottom prompt listing six things a

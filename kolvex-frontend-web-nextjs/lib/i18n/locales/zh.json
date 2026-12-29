@@ -54,7 +54,6 @@
   "sidebar": {
     "chart": "看盘",
     "tradeOs": "Trade OS",
-    "ctaMonitor": "CTA 趋势仓位模型",
     "marketRisk": "市场风险",
     "paperTrading": "虚拟交易",
     "watchlist": "自选股",
@@ -96,7 +95,6 @@
   "tabBar": {
     "chart": "看盘",
     "tradeOs": "Trade OS",
-    "ctaMonitor": "CTA 仓位",
     "marketRisk": "市场风险",
     "paperTrading": "虚拟交易",
     "superinvestors": "超级投资者",

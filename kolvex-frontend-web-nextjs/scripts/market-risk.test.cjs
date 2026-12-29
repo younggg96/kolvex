@@ -129,7 +129,13 @@ test("CTA is exposed through the experimental market risk feature and signed-in 
   const risk = features.find((item) => item.id === "marketRisk");
   assert.ok(risk.experimental && risk.routePrefixes.includes("/dashboard/cta"));
   assert.ok(risk.apiPrefixes.includes("/api/market-risk"));
-  assert.match(read("components/layout/navItems.ts"), /href: "\/dashboard\/cta"/);
+  // It lives in the markets page's own tab; the old route forwards there.
+  assert.match(
+    read("components/decision/Market.tsx"),
+    /<TabsContent value="cta"[^>]*>\s*<CtaView \/>/,
+  );
+  assert.match(read("app/dashboard/cta/page.tsx"), /redirect\("\/dashboard\?tab=cta"\)/);
+  assert.doesNotMatch(read("components/layout/navItems.ts"), /\/dashboard\/cta/);
   assert.match(read("components/market-risk/CtaView.tsx"), /\/api\/market-risk\/cta\//);
 });
 

@@ -492,7 +492,7 @@ export function ScannerView({ embedded = false }: { embedded?: boolean } = {}) {
                 return (
                   <li
                     key={r.symbol}
-                    className="list-reveal px-3 py-3 hover:bg-foreground/[0.04] sm:px-4"
+                    className="list-reveal rounded-2xl px-3 py-3 transition-colors hover:bg-foreground/[0.06] motion-reduce:transition-none sm:px-4"
                   >
                     <div
                       className={cn(

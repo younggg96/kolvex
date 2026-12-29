@@ -60,6 +60,7 @@ export function nativePathFor(input: string): string {
   }
   switch (b) {
     case undefined: {
+      if (query.get("tab") === "cta") return "/?tab=cta";
       if (query.get("tab") !== "heatmap") return "/";
       const industry = query.get("industry");
       const period = heatmapPeriod(query.get("period"));
@@ -95,7 +96,7 @@ export function nativePathFor(input: string): string {
     case "market-risk":
       return "/market-risk";
     case "cta":
-      return "/cta";
+      return "/?tab=cta";
     case "search":
       return `/search${url.search}`;
     case "person-updates":

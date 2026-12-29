@@ -57,7 +57,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { SettingsGroup, SettingsRow } from "@/components/ui/settings-group";
+import { SettingsGroup, SettingsRow, settingsActionRowClass } from "@/components/ui/settings-group";
+import { cn } from "@/lib/utils";
 import { ChatMemorySettings } from "@/components/settings/ChatMemorySettings";
 import { ShareLinksSettings } from "@/components/settings/ShareLinksSettings";
 import { CommunityCommentsSettings } from "@/components/settings/CommunityCommentsSettings";
@@ -969,7 +970,10 @@ function SettingsContent() {
                             {profile?.is_admin && (
                               <Link
                                 href="/dashboard/admin"
-                                className="flex min-h-[3.25rem] items-center justify-between gap-3 px-4 py-2.5 text-[0.9375rem] font-medium text-foreground transition-colors hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.06] focus-visible:outline-none active:bg-foreground/[0.08]"
+                                className={cn(
+                                  settingsActionRowClass,
+                                  "justify-between text-foreground",
+                                )}
                               >
                                 <span className="flex items-center gap-2">
                                   <ShieldCheck className="h-4 w-4 text-muted-foreground" />
@@ -984,7 +988,7 @@ function SettingsContent() {
                                 await signOut();
                                 router.push("/auth");
                               }}
-                              className="flex min-h-[3.25rem] w-full items-center gap-2 px-4 py-2.5 text-left text-[0.9375rem] font-medium text-negative transition-colors hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.06] focus-visible:outline-none active:bg-foreground/[0.08]"
+                              className={cn(settingsActionRowClass, "text-negative")}
                             >
                               <LogOut className="h-4 w-4" />
                               {t("userMenu.logOut")}
