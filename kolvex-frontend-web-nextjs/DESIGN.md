@@ -1274,8 +1274,8 @@ History loads near the viewport and reuses the three-worker cached stock-trend
 queue. Missing data remains unavailable with retry, never a fabricated curve.
 
 Below the government indicators, the Macro indicators tab shows the dollar (DXY), WTI and
-gold futures cards, then `AssetComparison` (Fed broad dollar index, WTI spot and gold against
-the S&P 500, with its own range), then bonds and Bitcoin: 2-/10-year Treasury yields, TLT,
+gold futures cards, each with the latest price's own time (ET), then `AssetComparison` (a
+percent-change chart of the same three instruments against the S&P 500, with its own range), then bonds and Bitcoin: 2-/10-year Treasury yields, TLT,
 MOVE, high-yield OAS and bitcoin. Index values are points,
 prices are USD, yields/spreads are percentages with changes in basis points.
 Gold is USD per troy ounce; WTI is USD per barrel. Treasury yields and ICE BofA

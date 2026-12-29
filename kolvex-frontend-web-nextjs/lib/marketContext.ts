@@ -34,22 +34,12 @@ export interface ContextPoint {
   put_call?: number | null;
   put_call_equity?: number | null;
   aaii_spread?: number | null;
-  dollar?: number | null;
-  oil?: number | null;
+  dxy?: number | null;
+  wti?: number | null;
   gold?: number | null;
 }
 
-export type AssetKey = "dollar" | "oil" | "gold";
-
-/** Changes are percent; null when there is no earlier value or it was not positive. */
-export interface AssetFacts {
-  date: string;
-  value: number;
-  previous_date: string;
-  change: number | null;
-  month_change: number | null;
-  year_change: number | null;
-}
+export type AssetKey = "dxy" | "wti" | "gold";
 
 /** Cboe put volume divided by call volume for one session, by product group. */
 export interface PutCallDay {
@@ -77,7 +67,6 @@ export interface MarketContext {
   fear_greed: { date: string; score: number } | null;
   put_call: (PutCallDay & { previous: PutCallDay | null }) | null;
   aaii: (AaiiWeek & { previous: AaiiWeek | null }) | null;
-  assets?: Record<AssetKey, AssetFacts | null>;
   points: ContextPoint[];
 }
 

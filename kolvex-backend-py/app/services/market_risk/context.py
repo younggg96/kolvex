@@ -232,7 +232,7 @@ def build(data: dict, range_key: str) -> dict:
     points: dict[str, dict] = {}
 
     def put(day: str, **values) -> None:
-        # Gold trades and AAII reports on some NYSE holidays; the charts have sessions only.
+        # Futures trade and AAII reports on some NYSE holidays; the charts have sessions only.
         if is_trading_day(date.fromisoformat(day)):
             points.setdefault(day, {"date": day}).update(values)
 
@@ -268,7 +268,6 @@ def build(data: dict, range_key: str) -> dict:
         "fear_greed": fear_greed[-1] if fear_greed else None,
         "put_call": _with_previous(put_call),
         "aaii": _with_previous(aaii),
-        "assets": {asset: data[asset] and _without_history(data[asset]) for asset in ASSETS},
         # The score can trail these by a few sessions; the margin still covers its first day.
         "points": rows[-(sessions + 10) :] if sessions else rows,
     }

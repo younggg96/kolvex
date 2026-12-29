@@ -82,6 +82,16 @@ const OVERVIEW_QUOTE_SYMBOLS = BENCHMARKS.flatMap((item) =>
 const RANGES = MARKET_RANGES;
 /** Equity ETF groups whose cards open the fund's top holdings. */
 const HOLDINGS_GROUPS = new Set<string>(["sectors", "styles"]);
+/** Trades nearly around the clock, so each card says when its latest price was made. */
+const TIMED_GROUPS = new Set<string>(["dollar-oil-gold"]);
+const QUOTE_TIME = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
 
 type MarketView = "card" | "list";
 const MARKET_VIEW_KEY = "kolvex:market-view";
@@ -97,10 +107,13 @@ function MarketInstrumentCard({
   onRetry,
   onOpen,
   proxyQuote,
+  showTime = false,
 }: {
   benchmark: MarketInstrument;
   /** Quote of `benchmark.extendedProxy`, for the ETF's extended-hours change. */
   proxyQuote?: StockQuote;
+  /** Label the headline as the latest price, with its own trade time. */
+  showTime?: boolean;
   /** When set, the card opens this (e.g. the holdings sheet) instead of navigating. */
   onOpen?: () => void;
   quote?: StockQuote;
@@ -264,6 +277,10 @@ function MarketInstrumentCard({
   // Use the trading date supplied by the data, rather than the viewer's local day.
   const date = pointDate?.slice(0, 10);
   const spec = RANGES.find((item) => item.key === range)!;
+  // Only a live quote is a latest price; a value taken from the daily series is not.
+  const quoteTime = isExtended ? ext?.time : quote?.marketTime;
+  const quoteTimeText =
+    showTime && quote && quoteTime ? QUOTE_TIME.format(quoteTime * 1000).replace(",", "") : null;
 
   const valueDisplay = (
     <>
@@ -424,6 +441,13 @@ function MarketInstrumentCard({
             )
           )}
         </div>
+        {showTime && (
+          <p className="figure mt-1 min-h-4 text-xs text-muted-foreground">
+            {!scrub &&
+              quoteTimeText &&
+              c(`Latest · ${quoteTimeText} ET`, `最新价 · 美东 ${quoteTimeText}`)}
+          </p>
+        )}
         <div className="mt-4 h-16 max-md:mt-3 max-md:h-12" aria-busy={seriesState === "loading"}>
           {chartDisplay}
         </div>
@@ -685,6 +709,7 @@ function MarketCharts({
                   attempt={attempt}
                   onRetry={onRetry}
                   onOpen={HOLDINGS_GROUPS.has(group.key) ? () => setHoldingsOf(item) : undefined}
+                  showTime={TIMED_GROUPS.has(group.key)}
                   proxyQuote={item.extendedProxy ? quotes[item.extendedProxy] : undefined}
                 />
               ))}

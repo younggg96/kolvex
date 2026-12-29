@@ -58,17 +58,17 @@ test("asset comparison starts every line at zero on the first shared session", (
   const compared = context.compareReturns(
     [
       { date: "2020-04-17", spx: 90, gold: 1700 },
-      { date: "2020-04-20", spx: 95, gold: 1700, oil: -36.98 },
-      { date: "2020-04-21", spx: 100, gold: 1600, oil: 8 },
-      { date: "2020-04-22", spx: 110, gold: null, oil: 12 },
-      { date: "2020-04-23", spx: 90, gold: 1760, oil: -4 },
+      { date: "2020-04-20", spx: 95, gold: 1700, wti: -36.98 },
+      { date: "2020-04-21", spx: 100, gold: 1600, wti: 8 },
+      { date: "2020-04-22", spx: 110, gold: null, wti: 12 },
+      { date: "2020-04-23", spx: 90, gold: 1760, wti: -4 },
     ],
-    ["spx", "dollar", "oil", "gold"],
+    ["spx", "dxy", "wti", "gold"],
   );
   assert.equal(compared.start, "2020-04-21");
-  assert.deepEqual(plain(compared.keys), ["spx", "oil", "gold"]);
+  assert.deepEqual(plain(compared.keys), ["spx", "wti", "gold"]);
   assert.deepEqual(
-    plain(compared.rows).map((row) => [row.oil, row.gold === undefined, Math.round(row.spx)]),
+    plain(compared.rows).map((row) => [row.wti, row.gold === undefined, Math.round(row.spx)]),
     [
       [0, false, 0],
       [50, true, 10],

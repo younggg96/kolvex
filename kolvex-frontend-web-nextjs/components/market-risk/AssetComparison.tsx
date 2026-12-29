@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowUpRight } from "lucide-react";
 import {
   CartesianGrid,
   Line,
@@ -24,7 +23,6 @@ import {
   compareReturns,
   fetchMarketContext,
   pointsInRange,
-  type AssetFacts,
   type AssetKey,
   type MarketContext,
 } from "@/lib/marketContext";
@@ -33,32 +31,15 @@ import type { HistoryRange } from "@/lib/marketRisk";
 import { RangeSwitch } from "./RangeSwitch";
 import { HISTORY_AXIS_WIDTH, HISTORY_MARGIN, TOOLTIP_STYLE, useDate } from "./shared";
 
-const ASSETS: Record<
-  AssetKey,
-  { name: [string, string]; unit: [string, string]; color: string; source: string }
-> = {
-  dollar: {
-    name: ["Broad dollar index", "广义美元指数"],
-    unit: ["Federal Reserve, Jan 2006 = 100", "美联储，2006 年 1 月 = 100"],
-    color: "rgb(var(--compare-1))",
-    source: "https://fred.stlouisfed.org/series/DTWEXBGS",
-  },
-  oil: {
-    name: ["WTI crude spot", "WTI 原油现货"],
-    unit: ["USD per barrel", "美元 / 桶"],
-    color: "rgb(var(--compare-3))",
-    source: "https://fred.stlouisfed.org/series/DCOILWTICO",
-  },
-  gold: {
-    name: ["Gold futures", "黄金期货"],
-    unit: ["COMEX close, USD per ounce", "COMEX 收盘，美元 / 盎司"],
-    color: "rgb(var(--compare-2))",
-    source: "https://finance.yahoo.com/quote/GC=F/",
-  },
+/** The same instruments as the quote cards above, so the two sections cannot disagree. */
+const ASSETS: Record<AssetKey, { name: [string, string]; color: string }> = {
+  dxy: { name: ["US dollar index (DXY)", "美元指数 DXY"], color: "rgb(var(--compare-1))" },
+  wti: { name: ["WTI crude oil futures", "WTI 原油期货"], color: "rgb(var(--compare-3))" },
+  gold: { name: ["Gold futures", "黄金期货"], color: "rgb(var(--compare-2))" },
 };
 const KEYS = Object.keys(ASSETS) as AssetKey[];
 
-/** Dollar, oil and gold against the S&P 500: where each stands, then moves from one start day. */
+/** Dollar, oil and gold against the S&P 500: percent moves from one start day. */
 export function AssetComparison() {
   const c = useCopy();
   const [range, setRange] = useState<HistoryRange>("1Y");
@@ -89,27 +70,14 @@ export function AssetComparison() {
           {c("Compared with the S&P 500", "与标普 500 对比")}
           <InfoTip label={c("About these prices", "数据说明")}>
             {c(
-              "The broad dollar index is the Federal Reserve's trade-weighted index, not the DXY quoted in the news. The dollar and oil come from FRED, which publishes days late, so each value shows its own date. Gold is the front-month future, so contract rolls can add small jumps.",
-              "广义美元指数是美联储的贸易加权指数，不是新闻里常说的 DXY。美元和石油来自 FRED，会晚几天公布，所以各自标出日期。黄金为近月期货，换月时可能有小幅跳动。",
+              "Daily closes from Yahoo for the same dollar index and futures as the cards above, through the last completed US session. The cards show the latest price, so they can be ahead of this chart. Futures are front-month, so contract rolls can add small jumps.",
+              "与上方卡片相同的美元指数和期货，取 Yahoo 每日收盘价，截至最近一个已收盘的美股交易日。卡片显示最新价，可能比图中更新。期货为近月合约，换月时可能有小幅跳动。",
             )}
           </InfoTip>
         </h2>
         <RangeSwitch range={range} onRange={setRange} />
       </div>
-      <Card className="space-y-10 p-6 md:p-8">
-        {context ? (
-          <div className="grid gap-10 md:grid-cols-3 md:gap-8 lg:gap-14">
-            {KEYS.map((key) => (
-              <Asset key={key} asset={key} facts={context.assets?.[key] ?? null} />
-            ))}
-          </div>
-        ) : (
-          !failed && (
-            <ContentLoading label={c("Loading prices", "正在加载价格")}>
-              <Skeleton className="h-40 w-full rounded-lg" />
-            </ContentLoading>
-          )
-        )}
+      <Card className="p-6 md:p-8">
         {failed ? (
           <div role="alert" className="space-y-3">
             <p className="text-sm text-muted-foreground">
@@ -132,69 +100,6 @@ export function AssetComparison() {
         )}
       </Card>
     </section>
-  );
-}
-
-function Asset({ asset, facts }: { asset: AssetKey; facts: AssetFacts | null }) {
-  const c = useCopy();
-  const date = useDate();
-  const { name, unit, source } = ASSETS[asset];
-  return (
-    <div className="min-w-0 space-y-5">
-      <div className="space-y-1">
-        <h3 className="text-base font-medium text-muted-foreground">
-          <a
-            href={source}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {c(...name)}
-            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
-          </a>
-        </h3>
-        <p className="text-xs text-muted-foreground">{c(...unit)}</p>
-      </div>
-      {facts ? (
-        <>
-          <div className="space-y-2">
-            <p className="figure text-4xl font-semibold leading-none tracking-tight">
-              {facts.value.toLocaleString("en-US", {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
-            </p>
-            <p className="figure text-sm text-muted-foreground">
-              {c(`As of ${date(facts.date, true)}`, `截至 ${date(facts.date, true)}`)}
-            </p>
-          </div>
-          <dl className="space-y-3 text-sm">
-            {(
-              [
-                [
-                  c(
-                    `From ${date(facts.previous_date, true)}`,
-                    `较 ${date(facts.previous_date, true)}`,
-                  ),
-                  facts.change,
-                ],
-                [c("1 month", "近 1 个月"), facts.month_change],
-                [c("1 year", "近 1 年"), facts.year_change],
-              ] as const
-            ).map(([label, value]) => (
-              <div key={label} className="flex items-baseline justify-between gap-3">
-                <dt className="text-muted-foreground">{label}</dt>
-                <dd className="figure font-medium">{signedPercent(value)}</dd>
-              </div>
-            ))}
-          </dl>
-        </>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          {c("Unavailable right now", "暂时无法加载")}
-        </p>
-      )}
-    </div>
   );
 }
 

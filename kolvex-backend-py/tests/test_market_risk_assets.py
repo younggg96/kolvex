@@ -1,4 +1,4 @@
-"""Dollar, oil and gold facts: change windows, negative prices and unreadable rows."""
+"""Dollar index, WTI and gold closes: source symbols, blank rows and the date window."""
 
 from datetime import date
 from types import SimpleNamespace
@@ -6,36 +6,50 @@ from types import SimpleNamespace
 import pytest
 
 from app.services.market_risk import assets
+from app.services.yfinance import client
+
+START, DAY = date(2011, 1, 3), date(2026, 12, 28)
 
 
-def test_changes_use_the_last_value_on_or_before_each_start():
-    facts = assets.asset_facts(
-        [
-            (date(2026, 12, 28), 110.0),
-            (date(2025, 12, 26), 50.0),  # a year earlier is a Sunday
-            (date(2026, 11, 27), 100.0),
-            (date(2026, 11, 30), 90.0),
-            (date(2026, 12, 24), 88.0),
-        ]
+def serve(monkeypatch, closes):
+    calls = []
+
+    def get_history(symbol, start, end):
+        calls.append((symbol, start, end))
+        return [{"date": f"{day} 00:00:00", "close": close} for day, close in closes]
+
+    monkeypatch.setattr(
+        client, "get_yfinance_service", lambda: SimpleNamespace(get_history=get_history)
     )
-    assert (facts["date"], facts["previous_date"]) == ("2026-12-28", "2026-12-24")
-    assert (facts["change"], facts["month_change"], facts["year_change"]) == (25.0, 10.0, 120.0)
+    return calls
 
 
-def test_no_percentage_from_a_negative_price_or_missing_start():
-    facts = assets.asset_facts([(date(2020, 4, 20), -36.98), (date(2020, 4, 21), 8.91)])
-    assert facts["value"] == 8.91
-    assert (facts["change"], facts["month_change"]) == (None, None)
+def test_assets_use_the_same_symbols_as_the_quote_cards(monkeypatch):
+    calls = serve(monkeypatch, [("2026-12-24", 1.0), ("2026-12-28", 2.0)])
+    for asset in assets.ASSETS:
+        assets.read_asset(asset, START, DAY)
+    assert calls == [
+        (symbol, "2011-01-03", "2026-12-29") for symbol in ("DX-Y.NYB", "CL=F", "GC=F")
+    ]
 
 
-def test_fred_blank_days_are_dropped_and_the_window_is_respected(monkeypatch):
-    csv = b"observation_date,DCOILWTICO\n2010-12-31,1\n2026-12-21,84.47\n2026-12-22,86.64\n2026-12-23,\n2026-12-29,9\n"
-    response = SimpleNamespace(content=csv, raise_for_status=lambda: None)
-    monkeypatch.setattr(assets.httpx, "get", lambda url, **kwargs: response)
-    facts = assets.read_asset("oil", date(2011, 1, 3), date(2026, 12, 28))
-    assert facts["history"] == [["2026-12-21", 84.47], ["2026-12-22", 86.64]]
+def test_blank_days_and_the_open_session_are_dropped(monkeypatch):
+    serve(
+        monkeypatch,
+        [
+            ("2010-12-31", 1.0),
+            ("2026-12-24", 80.93),
+            ("2026-12-27", float("nan")),
+            ("2026-12-28", 79.889999),
+            ("2026-12-29", 78.76),
+        ],
+    )
+    assert assets.read_asset("wti", START, DAY) == {
+        "history": [["2026-12-24", 80.93], ["2026-12-28", 79.89]]
+    }
 
 
-def test_too_few_values_raise():
+def test_too_few_values_raise(monkeypatch):
+    serve(monkeypatch, [("2026-12-28", 1.0)])
     with pytest.raises(ValueError):
-        assets.asset_facts([(date(2026, 12, 28), 1.0)])
+        assets.read_asset("gold", START, DAY)

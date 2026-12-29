@@ -125,7 +125,7 @@ PRD 的 Options Activity（20%）和 Tail Risk（10%）在 v1.0 没有数据，�
 | `GET /api/v1/market-risk/latest` | 最新已评分日：评分与构成、阶段与条件、6 个指标、检查清单、最近 8 次阶段变化、数据新鲜度（日终 / 延迟 / 已过期） |
 | `GET /api/v1/market-risk/history?range=1M\|3M\|6M\|1Y\|3Y\|MAX` | 每日评分、阶段、VIX / VIX9D / VIX3M，以及区间内阶段变化 |
 
-| `GET /api/v1/market-risk/context?range=…`（同上区间） | 大盘状态：标普 500 / 纳指 100 回撤、市场宽度、恐慌与贪婪、Cboe 看跌/看涨比（`put_call`）、AAII 散户情绪（`aaii`）、美元 / 石油 / 黄金（`assets`）的最新值和序列，见「大盘状态」 |
+| `GET /api/v1/market-risk/context?range=…`（同上区间） | 大盘状态：标普 500 / 纳指 100 回撤、市场宽度、恐慌与贪婪、Cboe 看跌/看涨比（`put_call`）、AAII 散户情绪（`aaii`）、美元指数 / WTI / 黄金的收盘价序列（`points` 里的 `dxy` / `wti` / `gold`），见「大盘状态」 |
 
 都要求登录（Cboe 公开展示授权未确认）。读不到数据返回 503 `unavailable`；没有任何已评分日返回 503 `no_score`；页面显示失败，不用替代数值。结果在进程内缓存 15 分钟。Web 走 `app/api/market-risk/[...path]` 代理。
 
@@ -198,17 +198,18 @@ cd kolvex-backend-py && venv/bin/python scripts/backtest_market_risk.py --out ..
 
 ## 美元、石油与黄金（2026-12-29，Web）
 
-2026-12-29 起不在市场风险页，改放「行情 → 宏观指标」（`/dashboard?tab=macro`）：先是美元指数 DXY、WTI 期货、黄金期货的行情卡片，下面「与标普 500 对比」一节显示下表三项的最新值、较前值、近 1 个月和近 1 年涨跌幅，以及与标普 500 的涨跌幅对比图（区间独立切换，按日历区间截取）。数据仍来自 `GET /market-risk/context` 的 `assets`，不计入评分。代码：`app/services/market_risk/assets.py`、`components/market-risk/AssetComparison.tsx`。
+2026-12-29 起不在市场风险页，改放「行情 → 宏观指标」（`/dashboard?tab=macro`）：先是美元指数 DXY、WTI 期货、黄金期货的行情卡片（标「最新价」和美东成交时间），下面「与标普 500 对比」一节只有涨跌幅对比图（区间独立切换，按日历区间截取），不再重复显示数值。图与卡片用同样的三个标的，数据来自 `GET /market-risk/context` 的 `points`（`dxy` / `wti` / `gold`），不计入评分。代码：`app/services/market_risk/assets.py`、`components/market-risk/AssetComparison.tsx`。
 
 | 项目 | 来源 | 注意 |
 | --- | --- | --- |
-| 广义美元指数 | FRED [DTWEXBGS](https://fred.stlouisfed.org/series/DTWEXBGS) | 美联储广义贸易加权指数，**不是 DXY**；晚几天公布 |
-| WTI 原油 | FRED [DCOILWTICO](https://fred.stlouisfed.org/series/DCOILWTICO) | 现货，美元 / 桶；晚几天公布 |
-| 黄金 | Yahoo `GC=F` | FRED 没有每日金价，改用 COMEX 近月期货，美元 / 盎司；换月时可能小幅跳动 |
+| 美元指数 DXY | Yahoo `DX-Y.NYB` | ICE 美元指数，不是美联储的广义美元指数 |
+| WTI 原油期货 | Yahoo `CL=F` | 近月合约，美元 / 桶；换月时可能小幅跳动 |
+| 黄金期货 | Yahoo `GC=F` | COMEX 近月合约，美元 / 盎司；换月时可能小幅跳动 |
 
-- 每项各自标日期，不补值、不沿用旧值。某项失败返回 null，该栏显示「暂时无法加载」，60 秒后可重试。
-- 对比图以区间内所有序列都有正价格的第一个交易日为 0%，图上写明这一天；某条线没到最后一天时，图例标出截止日期。起点价格不为正时不算涨跌幅（WTI 在 2020-04-20 为 −36.98）。
-- 不需要迁移、环境变量或定时任务：每个交易日首次访问时计算，与指数共用缓存（Redis 7 天）。因此 FRED 当天稍后的更新要到下一个交易日收盘后才显示。
+- 不用 FRED 的广义美元指数（DTWEXBGS）和 WTI 现货（DCOILWTICO）：两者晚几天公布，且与卡片口径不同，放在一起会显示出两个对不上的数字。
+- 图取每日收盘价，截至最近一个已收盘的美股交易日，不补值、不沿用旧值；卡片是最新价，可能比图更新。某项失败时图中没有该线，60 秒后可重试。
+- 对比图以区间内所有序列都有正价格的第一个交易日为 0%，图上写明这一天；某条线没到最后一天时，图例标出截止日期。起点价格不为正时不算涨跌幅（WTI 期货在 2020-04-20 收于 −37.63）。
+- 不需要迁移、环境变量或定时任务：每个交易日首次访问时计算，与指数共用缓存（Redis 7 天）。
 
 ## AI 聊天
 
