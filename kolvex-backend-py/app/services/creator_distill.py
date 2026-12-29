@@ -21,6 +21,8 @@ from typing import Any, Dict, List, Optional, Tuple
 import httpx
 
 from app.core.config import settings
+from app.services.free_llm_quota import billed_user
+from app.services.llm_usage import record_response
 from app.services.youtube_auto_import import DEEPSEEK_URL, AnalysisError, parse_model_json
 from supabase import Client
 
@@ -316,6 +318,7 @@ async def call_model(user: str, model: str) -> Dict[str, Any]:
             )
     except httpx.HTTPError as e:
         raise DistillError(f"DeepSeek 请求失败：{type(e).__name__}") from e
+    record_response(response, feature="creator_distill", model=model, user_id=billed_user())
     if response.status_code != 200:
         raise DistillError(f"DeepSeek 返回 {response.status_code}")
     try:

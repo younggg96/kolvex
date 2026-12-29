@@ -204,7 +204,12 @@ def run_once(
                 return result
             result["status"] = "summarizing"
             atomic_json(status_path, result)
-            day = digest.make_digest(raw, os.getenv("DEEPSEEK_API_KEY"))
+            hooks = None
+            if write:  # A dry run never touches the database, so its calls are not logged.
+                from app.services.llm_usage import client_hooks
+
+                hooks = client_hooks(db, "xhs_sentiment", digest.MODEL)
+            day = digest.make_digest(raw, os.getenv("DEEPSEEK_API_KEY"), event_hooks=hooks)
             day = digest.validate(day, datetime.now(LOS_ANGELES).date())
             atomic_json(directory / "digest.json", day)
             result.update(date_pt=day["date_pt"], topics=len(day["topics"]))
@@ -249,6 +254,7 @@ BACKEND_FILES = (
     "app/schemas/xhs_sentiment.py",
     "app/schemas/person_updates.py",
     "app/services/xhs_sentiment_store.py",
+    "app/services/llm_usage.py",
 )
 
 

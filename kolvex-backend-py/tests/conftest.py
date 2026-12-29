@@ -27,3 +27,10 @@ def _no_real_chat_memory_db():
 
     with patch("app.agent.chat_memory._db", unavailable):
         yield
+
+
+@pytest.fixture(autouse=True)
+def _no_real_llm_usage_db():
+    """Model calls are logged in the background; tests never write that log to a real database."""
+    with patch("app.services.llm_usage._insert"):
+        yield

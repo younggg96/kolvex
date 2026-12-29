@@ -14,12 +14,14 @@ from supabase import Client
 from .briefs import router as briefs_router
 from .email import router as email_router
 from .institutions import router as institutions_router
+from .llm_usage import router as llm_usage_router
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 router.include_router(briefs_router)
 router.include_router(email_router)
 router.include_router(institutions_router)
+router.include_router(llm_usage_router)
 BUSINESS_TABLES = (
     "market_events",
     "user_profiles",

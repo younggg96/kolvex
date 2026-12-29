@@ -5,6 +5,8 @@ from datetime import datetime, timezone
 
 import httpx
 
+from app.services.llm_usage import client_hooks
+
 MODEL = "deepseek-flash"
 BATCH_SIZE = 8
 RELEVANCE = ("related", "low", "uncertain")
@@ -146,7 +148,11 @@ def analyze_pending(db, api_key, on_batch=None):
     """
     result = {"model": MODEL, "analyzed": 0, "low_relevance": 0, "uncertain": 0, "failed": 0}
     after = None
-    with httpx.Client(headers={"Authorization": f"Bearer {api_key}"}, timeout=75) as client:
+    with httpx.Client(
+        headers={"Authorization": f"Bearer {api_key}"},
+        timeout=75,
+        event_hooks=client_hooks(db, "x_posts", MODEL),
+    ) as client:
         while True:
             try:
                 query = (

@@ -28,6 +28,8 @@ from zoneinfo import ZoneInfo
 from langchain_core.callbacks import AsyncCallbackHandler
 
 from app.core.config import settings
+from app.services.llm_usage import PEAK_USD_PER_M as DEEPSEEK_PRICES
+from app.services.llm_usage import is_peak
 
 logger = logging.getLogger(__name__)
 
@@ -37,13 +39,8 @@ FREE_MODEL = "deepseek-flash"
 BEIJING = ZoneInfo("Asia/Shanghai")
 MICRO = 1_000_000  # spend is stored in millionths of a yuan
 
-# USD per 1M tokens at peak hours, from https://api-docs.deepseek.com/quick_start/pricing
-# (read 2026-11-20). Off-peak is half. Keep in step with the official page.
-PEAK_USD_PER_M = {"cache_hit": 0.006, "cache_miss": 0.30, "output": 1.20}
-# Peak: Mon-Fri 01:00-04:00 and 06:00-10:00 UTC. Chinese public holidays are
-# off-peak on DeepSeek's side; they are charged at peak here, which only ever
-# charges a user more than DeepSeek charges us, never less.
-PEAK_UTC_HOURS = {1, 2, 3, 6, 7, 8, 9}
+# Official DeepSeek prices and peak hours are kept in llm_usage.py.
+PEAK_USD_PER_M = DEEPSEEK_PRICES[FREE_MODEL]
 
 _billed_user: ContextVar[Optional[str]] = ContextVar("free_llm_billed_user", default=None)
 
@@ -77,11 +74,6 @@ def bill_to(user_id: Optional[str]) -> None:
 
 def billed_user() -> Optional[str]:
     return _billed_user.get()
-
-
-def is_peak(now: datetime) -> bool:
-    utc = now.astimezone(timezone.utc)
-    return utc.weekday() < 5 and utc.hour in PEAK_UTC_HOURS
 
 
 def week_start(now: datetime) -> datetime:

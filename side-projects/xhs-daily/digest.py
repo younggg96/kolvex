@@ -356,14 +356,16 @@ def topic_input(raw, labels):
     return {"posts": posts, "deep_reads": reads}
 
 
-def make_digest(raw, api_key, client=None):
+def make_digest(raw, api_key, client=None, event_hooks=None):
     """raw.json → (day, usage). Raises DigestError with a safe code."""
     if not api_key:
         raise DigestError("deepseek_key_missing")
     if not raw.get("posts"):
         raise DigestError("no_posts")
     owned = client is None
-    client = client or httpx.Client(headers={"Authorization": f"Bearer {api_key}"}, timeout=120)
+    client = client or httpx.Client(
+        headers={"Authorization": f"Bearer {api_key}"}, timeout=120, event_hooks=event_hooks
+    )
     try:
         labels = classify(client, raw["posts"])
         if not labels:

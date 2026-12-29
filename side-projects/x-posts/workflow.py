@@ -64,6 +64,7 @@ def deploy_runtime():
         backend = runtime / "kolvex-backend-py"
         backend_files = (
             "app/services/x_content.py",
+            "app/services/llm_usage.py",
             "app/services/x_post_analysis.py",
             "app/services/x_post_media.py",
             "app/services/x_daily_sentiment.py",

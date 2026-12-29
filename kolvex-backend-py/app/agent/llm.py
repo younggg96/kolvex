@@ -148,6 +148,22 @@ def _create_llm(
         if provider != "ollama":
             kwargs["stream_usage"] = True
 
+    # Every paid call is logged for the admin usage page (app/services/llm_usage.py).
+    if provider != "ollama":
+        from app.services.free_llm_quota import billed_user
+        from app.services.llm_usage import current_feature
+        from app.services.llm_usage_callback import UsageLogCallback
+
+        usage_log = UsageLogCallback(
+            feature=current_feature(),
+            provider=provider,
+            model=model,
+            user_id=billed_user(),
+            own_key=bool((user_api_keys or {}).get(provider, "").strip()),
+        )
+        kwargs["callbacks"] = [*(kwargs.get("callbacks") or []), usage_log]
+        kwargs["stream_usage"] = True
+
     # ---- OpenAI 原生 ----
     if provider == "openai":
         from langchain_openai import ChatOpenAI

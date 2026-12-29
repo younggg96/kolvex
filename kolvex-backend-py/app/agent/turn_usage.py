@@ -41,6 +41,9 @@ _current: ContextVar[Optional[TurnUsage]] = ContextVar("chat_turn_usage", defaul
 
 def start_turn() -> TurnUsage:
     """Count model calls from here on (and in tasks started from here) into a new total."""
+    from app.services.llm_usage import track_feature
+
+    track_feature("chat")
     usage = TurnUsage()
     _current.set(usage)
     return usage

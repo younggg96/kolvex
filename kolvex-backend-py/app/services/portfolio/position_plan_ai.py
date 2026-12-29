@@ -317,6 +317,9 @@ async def run_position_plan(
     provider, model = _choose_user_model(model_id, user_api_keys)  # AiNotConfigured
     figures = summarize_positions(holdings)  # NoPositions, NonPositiveNetValue
     messages = build_messages(figures, locale, risk_profile, user_context, current_plan)
+    from app.services.llm_usage import track_feature
+
+    track_feature("position_plan")
     llm = llm or get_user_llm(
         provider=provider, model=model, temperature=0.2, user_api_keys=user_api_keys
     )

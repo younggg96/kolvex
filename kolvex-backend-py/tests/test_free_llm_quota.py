@@ -344,7 +344,7 @@ def test_work_without_a_signed_in_user_is_not_metered():
     with patch.object(llm, "DEEPSEEK_API_KEY", "server-key"):
         model = in_fresh_context(lambda: llm._create_llm("deepseek", "deepseek-v4-pro"))
     assert model.model_name == "deepseek-v4-pro"
-    assert not model.callbacks
+    assert not any(isinstance(c, quota.FreeQuotaCallback) for c in model.callbacks or [])
 
 
 def test_uses_free_model_follows_the_users_own_keys():

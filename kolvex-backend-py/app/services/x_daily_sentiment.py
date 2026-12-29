@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from app.schemas.x_sentiment import SCHEMA_VERSION, validate_day
+from app.services.llm_usage import client_hooks
 
 MODEL = "deepseek-flash"
 ENDPOINT = "https://api.deepseek.com/v1/chat/completions"
@@ -477,7 +478,11 @@ def build_days(
     if not api_key:
         return {**result, "error": "deepseek_key_missing"}
     owned = client is None
-    client = client or httpx.Client(headers={"Authorization": f"Bearer {api_key}"}, timeout=120)
+    client = client or httpx.Client(
+        headers={"Authorization": f"Bearer {api_key}"},
+        timeout=120,
+        event_hooks=client_hooks(db, "x_sentiment", MODEL),
+    )
     try:
         for date_pt in todo:
             if limit is not None and len(result["written"]) >= limit:

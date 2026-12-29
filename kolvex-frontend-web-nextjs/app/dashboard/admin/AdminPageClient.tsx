@@ -1,5 +1,6 @@
 "use client";
 
+import ApiUsagePanel from "@/components/admin/ApiUsagePanel";
 import GrowthPanel from "@/components/admin/GrowthPanel";
 import { ContentLoading } from "@/components/ui/content-loading";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -46,6 +47,7 @@ const ADMIN_GROUPS = [
     items: [
       ["automations", "Scheduled jobs", "自动任务"],
       ["growth", "Growth", "增长看板"],
+      ["usage", "API usage", "API 用量"],
       ["database", "Database", "数据库"],
       ["users", "Users", "用户"],
       ["comments", "Community comments", "社区留言"],
@@ -248,6 +250,9 @@ export default function AdminPageClient({ initialTab }: { initialTab?: string })
 
           <TabsContent value="growth" className="mt-6">
             <GrowthPanel />
+          </TabsContent>
+          <TabsContent value="usage" className="mt-6">
+            <ApiUsagePanel key={profile.id} adminId={profile.id} />
           </TabsContent>
           <TabsContent value="database" className="mt-6 space-y-8">
             <SettingsGroup label={c("Overview", "概览")}>

@@ -102,6 +102,7 @@ def build_ta_config(
     """
     from tradingagents.default_config import DEFAULT_CONFIG
 
+    own_key = (user_api_keys or {}).get(provider)
     api_key = _resolve_api_key(provider, user_api_keys)
     if not api_key and billed_user():
         # Without this the vendored clients would read the server key from the environment.
@@ -123,9 +124,23 @@ def build_ta_config(
             "api_key": api_key,
             "max_debate_rounds": max_debate_rounds,
             "max_risk_discuss_rounds": max_risk_discuss_rounds,
+            "usage_log": usage_log("trading_analysis", provider, bool(own_key)),
         }
     )
     return config
+
+
+def usage_log(feature: str, provider: str, own_key: bool, model: str = ""):
+    """Callback that logs this research run's model calls (app/services/llm_usage.py)."""
+    from app.services.llm_usage_callback import UsageLogCallback
+
+    return UsageLogCallback(
+        feature=feature,
+        provider=provider,
+        model=model,
+        user_id=billed_user(),
+        own_key=own_key,
+    )
 
 
 def create_trading_graph(
@@ -140,7 +155,7 @@ def create_trading_graph(
         selected_analysts=selected_analysts or ["market", "social", "news", "fundamentals"],
         debug=False,
         config=config,
-        callbacks=callbacks,
+        callbacks=[*(callbacks or []), *([config["usage_log"]] if config.get("usage_log") else [])],
     )
 
 
@@ -665,6 +680,7 @@ class TradingAnalysisService:
             from app.services.site_growth import ResearchCost
 
             config["meter"] = ResearchCost()
+            config["usage_log"] = usage_log("daily_research", provider, own_key=False)
         if editorial_day and selection:
             config["editorial_selection"] = selection
         result = await asyncio.to_thread(self._supabase.table(TABLE).insert(row).execute)
@@ -887,8 +903,9 @@ class TradingAnalysisService:
                 config.get("quick_think_llm") or config.get("deep_think_llm"),
                 config.get("api_key"),
             )
-            if config.get("meter"):
-                llm = llm.with_config(callbacks=[config["meter"]])
+            meters = [config[key] for key in ("meter", "usage_log") if config.get(key)]
+            if meters:
+                llm = llm.with_config(callbacks=meters)
             for language in SUPPORTED_LANGUAGES:
                 translated = translate_record(
                     {"id": analysis_id, **result}, language, llm, timeout=TRANSLATION_TIMEOUT
@@ -922,9 +939,15 @@ class TradingAnalysisService:
                 return {"status": "translating"}
             _translations_in_flight.add(key)
 
+        # Built here: the worker thread does not see who is signed in. A signed-in reader only
+        # ever translates with their own key (_resolve_api_key).
+        translation_log = usage_log("trading_analysis", provider, billed_user() is not None, model)
+
         def work():
             try:
-                llm = create_translation_llm(provider, model, api_key)
+                llm = create_translation_llm(provider, model, api_key).with_config(
+                    callbacks=[translation_log]
+                )
                 translated = translate_record(record, language, llm, timeout=TRANSLATION_TIMEOUT)
                 if translated:
                     self._store_translation(analysis_id, language, translated)

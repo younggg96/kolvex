@@ -79,7 +79,7 @@ def run(tmp_path, monkeypatch):
     monkeypatch.setattr(workflow, "load_env", lambda: None)
     monkeypatch.setenv("DEEPSEEK_API_KEY", "key")
 
-    def fake_digest(raw, api_key, client=None):
+    def fake_digest(raw, api_key, client=None, event_hooks=None):
         return original(raw, api_key, client_for(LABELS, TOPICS))
 
     original = workflow.digest.make_digest

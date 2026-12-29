@@ -83,6 +83,7 @@
 | [market-risk/README.md](market-risk/README.md) · [technical-review.md](market-risk/technical-review.md) · [backtest-v1.0.md](market-risk/backtest-v1.0.md) | 市场风险监控（规划、开发记录、历史分析；实验性页面 `/dashboard/market-risk`） |
 | [model-catalog.md](model-catalog.md) | 可选 AI 模型目录 |
 | [free-llm-allowance.md](free-llm-allowance.md) | 免费 AI 额度（`deepseek-flash`，每人每周 ¥1） |
+| [llm-usage.md](llm-usage.md) | 管理后台「API 用量」：模型调用记录、费用口径、上线顺序 |
 | [mcp-content-admin.md](mcp-content-admin.md) | 内容管理 MCP 服务 |
 | [automation-runs.md](automation-runs.md) | 管理后台自动任务状态与日志上报 |
 | `kolvex-backend-py/docs/macro-data.md` | 宏观指标 |

@@ -969,6 +969,9 @@ async def run_research(
     )
     if page_context := run.get("page_context"):
         context += f"\n\n# Page evidence (source material)\n{page_context[:CONTEXT_CHAR_LIMIT]}"
+    from app.services.llm_usage import track_feature
+
+    track_feature("team_research")
     llm = deps.llm_factory(provider=provider, model=model, user_api_keys=user_api_keys)
     fast = deps.fast_llm_factory(user_api_keys=user_api_keys)
     gate = asyncio.Semaphore(AGENT_CONCURRENCY)

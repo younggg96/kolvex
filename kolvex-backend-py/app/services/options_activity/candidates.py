@@ -43,15 +43,51 @@ Rules:
 """
 
 CONFIDENCE_ALIASES = {
-    "low": "low", "低": "low", "较低": "low", "偏低": "low",
-    "medium": "medium", "moderate": "medium", "mid": "medium", "中": "medium", "中等": "medium", "一般": "medium",
-    "high": "high", "高": "high", "较高": "high", "偏高": "high",
+    "low": "low",
+    "低": "low",
+    "较低": "low",
+    "偏低": "low",
+    "medium": "medium",
+    "moderate": "medium",
+    "mid": "medium",
+    "中": "medium",
+    "中等": "medium",
+    "一般": "medium",
+    "high": "high",
+    "高": "high",
+    "较高": "high",
+    "偏高": "high",
 }
-TYPE_ALIASES = {"call": "call", "c": "call", "看涨": "call", "认购": "call", "put": "put", "p": "put", "看跌": "put", "认沽": "put"}
+TYPE_ALIASES = {
+    "call": "call",
+    "c": "call",
+    "看涨": "call",
+    "认购": "call",
+    "put": "put",
+    "p": "put",
+    "看跌": "put",
+    "认沽": "put",
+}
 TEXT_FIELDS = ("thesis_zh", "thesis_en", "risk_zh", "risk_en", "invalidation_zh", "invalidation_en")
 # Copied from the contract row, never from the model.
-CONTRACT_FIELDS = ("symbol", "underlying", "is_etf", "type", "strike", "expiration", "dte", "premium", "volume",
-                   "open_interest", "vol_oi", "price", "iv", "delta", "otm_pct", "flags")
+CONTRACT_FIELDS = (
+    "symbol",
+    "underlying",
+    "is_etf",
+    "type",
+    "strike",
+    "expiration",
+    "dte",
+    "premium",
+    "volume",
+    "open_interest",
+    "vol_oi",
+    "price",
+    "iv",
+    "delta",
+    "otm_pct",
+    "flags",
+)
 FORBIDDEN = re.compile(
     r"买入信号|卖出信号|聪明钱|主力|净买入|大举买入|建议买入|建议卖出|应该买入|buy signal|sell signal|smart money"
     r"|net buying|should buy|should sell|\bbought\b|\bsold\b",
@@ -69,11 +105,33 @@ def prompt_input(report: dict, session: str, data_date: Optional[str]) -> dict:
         "data_date": data_date,
         "market": report["market"],
         "contracts": [
-            {"contract": c["symbol"], **{k: c.get(k) for k in CONTRACT_FIELDS if k not in ("symbol", "volume", "open_interest")}}
+            {
+                "contract": c["symbol"],
+                **{
+                    k: c.get(k)
+                    for k in CONTRACT_FIELDS
+                    if k not in ("symbol", "volume", "open_interest")
+                },
+            }
             for c in pool
         ],
         "tickers": [
-            {k: tickers[s].get(k) for k in ("symbol", "is_etf", "spot", "change_pct", "net_premium", "pc_premium_ratio", "pc_baseline", "implied_range", "max_pain", "gamma_level", "earnings_date")}
+            {
+                k: tickers[s].get(k)
+                for k in (
+                    "symbol",
+                    "is_etf",
+                    "spot",
+                    "change_pct",
+                    "net_premium",
+                    "pc_premium_ratio",
+                    "pc_baseline",
+                    "implied_range",
+                    "max_pain",
+                    "gamma_level",
+                    "earnings_date",
+                )
+            }
             for s in underlyings
             if s in tickers
         ],
@@ -140,20 +198,33 @@ def validate_candidates(items: list, pool_rows: list[dict]) -> tuple[list[dict],
 
 
 def _unavailable(reason: str) -> dict:
-    return {"status": "unavailable", "reason": reason, "items": [], "prompt_version": PROMPT_VERSION}
+    return {
+        "status": "unavailable",
+        "reason": reason,
+        "items": [],
+        "prompt_version": PROMPT_VERSION,
+    }
 
 
-async def generate_candidates(report: dict, session: str, data_date: Optional[str], llm=None) -> dict:
+async def generate_candidates(
+    report: dict, session: str, data_date: Optional[str], llm=None
+) -> dict:
     """Returns {status, items, ...}. Never raises: a failure here must not affect the report."""
     try:
         if not report.get("candidate_contracts"):
             return _unavailable("no_eligible_contracts")
         if llm is None:
             from app.agent.llm import _create_llm
+            from app.services.llm_usage import track_feature
 
+            track_feature("options_activity")
             llm = _create_llm("deepseek", MODEL, temperature=0.2)
-        facts = json.dumps(prompt_input(report, session, data_date), ensure_ascii=False, default=str)
-        reply = await asyncio.wait_for(llm.ainvoke([("system", SYSTEM_PROMPT), ("human", facts)]), LLM_TIMEOUT_SECONDS)
+        facts = json.dumps(
+            prompt_input(report, session, data_date), ensure_ascii=False, default=str
+        )
+        reply = await asyncio.wait_for(
+            llm.ainvoke([("system", SYSTEM_PROMPT), ("human", facts)]), LLM_TIMEOUT_SECONDS
+        )
         items = parse_candidates(_final_text([reply]) or str(getattr(reply, "content", "")))
         if items is None:
             logger.warning("Options candidates: model output was not valid JSON")

@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from app.core.config import settings
+from app.services.llm_usage import record_response
 from app.services.youtube_stock_opinions import YouTubeStockOpinionService
 from app.services.youtube_topic_views import (
     TOPIC_KEYS,
@@ -263,6 +264,7 @@ async def analyze_transcript(video: Dict[str, Any], transcript: str, model: str)
             )
     except httpx.HTTPError as e:
         raise AnalysisError(f"DeepSeek 请求失败：{type(e).__name__}") from e
+    record_response(response, feature="youtube_import", model=model)
     if response.status_code != 200:
         try:
             detail = response.json().get("error", {}).get("message") or ""

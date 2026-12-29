@@ -213,6 +213,9 @@ async def run_portfolio_analysis(
     """Run the analysis with the user's chosen model. Raises; never returns a placeholder."""
     provider, model = _choose_user_model(model_id, user_api_keys)  # AiNotConfigured
     messages, positions = build_messages(holdings, locale, user_context)
+    from app.services.llm_usage import track_feature
+
+    track_feature("portfolio_insights")
     llm = llm or get_user_llm(
         provider=provider, model=model, temperature=0.3, user_api_keys=user_api_keys
     )

@@ -41,7 +41,9 @@ class Summary(BaseModel):
 def prompt_input(report: dict, session: str, data_date: Optional[str]) -> dict:
     """The compact facts the model may cite."""
     tickers = {t["symbol"]: t for t in report["tickers"]}
-    focus = {c["symbol"] for c in report["contributors"]["positive"] + report["contributors"]["negative"]}
+    focus = {
+        c["symbol"] for c in report["contributors"]["positive"] + report["contributors"]["negative"]
+    }
     focus |= {c["underlying"] for c in report["contracts"][:8]}
     return {
         "session": session,
@@ -50,11 +52,37 @@ def prompt_input(report: dict, session: str, data_date: Optional[str]) -> dict:
         "top_net_premium": report["contributors"]["positive"],
         "bottom_net_premium": report["contributors"]["negative"],
         "largest_contracts": [
-            {k: c[k] for k in ("underlying", "type", "strike", "expiration", "dte", "premium", "vol_oi", "otm_pct", "flags")}
+            {
+                k: c[k]
+                for k in (
+                    "underlying",
+                    "type",
+                    "strike",
+                    "expiration",
+                    "dte",
+                    "premium",
+                    "vol_oi",
+                    "otm_pct",
+                    "flags",
+                )
+            }
             for c in report["contracts"][:8]
         ],
         "tickers": [
-            {k: tickers[s].get(k) for k in ("symbol", "sources", "spot", "change_pct", "net_premium", "pc_premium_ratio", "pc_baseline", "implied_range", "earnings_date")}
+            {
+                k: tickers[s].get(k)
+                for k in (
+                    "symbol",
+                    "sources",
+                    "spot",
+                    "change_pct",
+                    "net_premium",
+                    "pc_premium_ratio",
+                    "pc_baseline",
+                    "implied_range",
+                    "earnings_date",
+                )
+            }
             for s in sorted(focus)
             if s in tickers
         ],
@@ -74,16 +102,32 @@ def _money(value: float) -> str:
 def template_summary(report: dict) -> Summary:
     market = report["market"]
     ratio = market.get("pc_premium_ratio")
-    sentiment = "mixed" if ratio is None else "bullish" if ratio < 0.8 else "bearish" if ratio > 1.25 else "mixed"
+    sentiment = (
+        "mixed"
+        if ratio is None
+        else "bullish"
+        if ratio < 0.8
+        else "bearish"
+        if ratio > 1.25
+        else "mixed"
+    )
     net = _money(market["net_premium"])
     ratio_text = f"{ratio:.2f}" if ratio is not None else "—"
-    zh = [f"核心观察列表 {market.get('tickers_scanned', 0)} 个标的 Call 成交额 {_money(market['call_premium'])}，Put 成交额 {_money(market['put_premium'])}，净额 {net}，Put/Call 成交额比 {ratio_text}。"]
-    en = [f"Across the {market.get('tickers_scanned', 0)}-symbol core watchlist, calls traded {_money(market['call_premium'])} and puts {_money(market['put_premium'])}: net {net}, put/call premium ratio {ratio_text}."]
+    zh = [
+        f"核心观察列表 {market.get('tickers_scanned', 0)} 个标的 Call 成交额 {_money(market['call_premium'])}，Put 成交额 {_money(market['put_premium'])}，净额 {net}，Put/Call 成交额比 {ratio_text}。"
+    ]
+    en = [
+        f"Across the {market.get('tickers_scanned', 0)}-symbol core watchlist, calls traded {_money(market['call_premium'])} and puts {_money(market['put_premium'])}: net {net}, put/call premium ratio {ratio_text}."
+    ]
     if report["contracts"]:
         top = report["contracts"][0]
         side = "Call" if top["type"] == "call" else "Put"
-        zh.append(f"成交额最大的合约是 {top['underlying']} {top['expiration']} ${top['strike']:g} {side}，当日累计成交额 {_money(top['premium'])}。")
-        en.append(f"The largest contract was {top['underlying']} {top['expiration']} ${top['strike']:g} {side}, with {_money(top['premium'])} traded today.")
+        zh.append(
+            f"成交额最大的合约是 {top['underlying']} {top['expiration']} ${top['strike']:g} {side}，当日累计成交额 {_money(top['premium'])}。"
+        )
+        en.append(
+            f"The largest contract was {top['underlying']} {top['expiration']} ${top['strike']:g} {side}, with {_money(top['premium'])} traded today."
+        )
     return Summary(sentiment=sentiment, points_zh=zh, points_en=en)
 
 
@@ -92,7 +136,13 @@ async def _structured(llm, messages) -> Summary:
     for method in STRUCTURED_METHODS:
         prompt = list(messages)
         if method == "json_mode":
-            prompt.append(("system", "Reply with one JSON object only, matching this JSON schema:\n" + json.dumps(Summary.model_json_schema())))
+            prompt.append(
+                (
+                    "system",
+                    "Reply with one JSON object only, matching this JSON schema:\n"
+                    + json.dumps(Summary.model_json_schema()),
+                )
+            )
         try:
             result = await llm.with_structured_output(Summary, method=method).ainvoke(prompt)
         except Exception as exc:
@@ -114,13 +164,24 @@ async def summarize(report: dict, session: str, data_date: Optional[str], llm=No
     try:
         if llm is None:
             from app.agent.llm import get_fast_llm
+            from app.services.llm_usage import track_feature
 
+            track_feature("options_activity")
             llm = get_fast_llm()
         model_id = getattr(llm, "model_name", None) or getattr(llm, "model", None)
-        facts = json.dumps(prompt_input(report, session, data_date), ensure_ascii=False, default=str)
-        result = await asyncio.wait_for(_structured(llm, [("system", SYSTEM_PROMPT), ("user", facts)]), LLM_TIMEOUT_SECONDS)
+        facts = json.dumps(
+            prompt_input(report, session, data_date), ensure_ascii=False, default=str
+        )
+        result = await asyncio.wait_for(
+            _structured(llm, [("system", SYSTEM_PROMPT), ("user", facts)]), LLM_TIMEOUT_SECONDS
+        )
         source = "ai"
     except Exception as exc:
         logger.warning("Options activity summary fell back to template: %s", exc)
         result, source, model_id = template_summary(report), "template", None
-    return {**result.model_dump(), "source": source, "model_id": model_id, "prompt_version": PROMPT_VERSION}
+    return {
+        **result.model_dump(),
+        "source": source,
+        "model_id": model_id,
+        "prompt_version": PROMPT_VERSION,
+    }
