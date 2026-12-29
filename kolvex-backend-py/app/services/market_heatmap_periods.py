@@ -77,18 +77,22 @@ def _fetch(symbols: list[str]) -> dict:
     return response.json()
 
 
+def _bars(series: dict, before: str) -> list[tuple[str, float]]:
+    """(New York date, close) ascending, for sessions earlier than `before`."""
+    closes = series["indicators"]["quote"][0].get("close") or []
+    bars = []
+    for stamp, close in zip(series.get("timestamp") or [], closes):
+        day = datetime.fromtimestamp(stamp, timezone.utc).astimezone(NEW_YORK).date().isoformat()
+        value = number(close)
+        if value and value > 0 and day < before:
+            bars.append((day, value))
+    return sorted(bars)
+
+
 def _parse(payload: dict, session: str) -> dict[str, Bases | None]:
     parsed = {}
     for item in payload["spark"]["result"]:
-        series = item["response"][0]
-        closes = series["indicators"]["quote"][0].get("close") or []
-        bars = []
-        for stamp, close in zip(series.get("timestamp") or [], closes):
-            day = datetime.fromtimestamp(stamp, timezone.utc).astimezone(NEW_YORK).date()
-            value = number(close)
-            if value and value > 0 and day.isoformat() < session:
-                bars.append((day.isoformat(), value))
-        bars.sort()
+        bars = _bars(item["response"][0], session)
         starts = {}
         for period in PERIODS:
             start = period_start(period, session)
@@ -97,6 +101,17 @@ def _parse(payload: dict, session: str) -> dict[str, Bases | None]:
                 starts[period] = base
         parsed[item["symbol"]] = Bases(bars[-1][1], starts) if bars else None
     return parsed
+
+
+def read_closes(symbols: Iterable[str], before: str) -> dict[str, list[tuple[str, float]]]:
+    """Two years of daily closes by symbol, uncached; any failed batch raises."""
+    wanted = sorted(set(symbols))
+    chunks = [wanted[start : start + CHUNK_SIZE] for start in range(0, len(wanted), CHUNK_SIZE)]
+    closes = {}
+    for payload in _executor.map(_fetch, chunks, timeout=2 * TIMEOUT):
+        for item in payload["spark"]["result"]:
+            closes[item["symbol"]] = _bars(item["response"][0], before)
+    return closes
 
 
 def _refresh(symbols: list[str], session: str) -> None:

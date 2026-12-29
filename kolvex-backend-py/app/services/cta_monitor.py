@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 
 from app.core.redis import get_redis
+from app.services.market_risk import context as market_context
 from app.services.market_risk.calendar import latest_completed_trading_day, trading_days
 from app.services.yfinance.client import get_yfinance_service
 
@@ -149,6 +150,8 @@ async def run_cta_worker():
         try:
             for symbol in SYMBOLS:
                 await load(symbol)
+            # Same daily rhythm: keep the market risk page's index and breadth history warm.
+            await market_context.warm(datetime.now(timezone.utc))
         except Exception:
             logger.exception("CTA refresh failed")
         await asyncio.sleep(600)

@@ -1720,7 +1720,8 @@
         "change": "{change} vs prior",
         "stale": " (may be stale)",
         "unavailable": "Market data unavailable",
-        "open": "Open macro indicators"
+        "open": "Open macro indicators",
+        "openExpectations": "Open market expectations"
       }
     },
     "review": {

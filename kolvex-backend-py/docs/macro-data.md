@@ -49,7 +49,7 @@ Sources:
 
 ## Interest rate outlook / 利率走势 (web)
 
-The panel at `/dashboard?tab=macro` reads **CME FedWatch**, replacing the
+The panel at `/dashboard?tab=expectations` (Market expectations / 市场预期) reads **CME FedWatch**, replacing the
 Polymarket embed. `GET /api/v1/market/fedwatch` requires authentication; the
 Next.js `/api/market/fedwatch` proxy forwards the session and uses private/no-store
 responses. The App shows the same panel on `/macro`

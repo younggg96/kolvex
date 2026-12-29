@@ -1125,7 +1125,10 @@ then Research. Chinese navigation labels are 行情、日报、新闻、KOL 观�
 `components/layout/navItems.ts` owns this order for the sidebar and mobile tabs;
 existing destination routes and active-state matching remain canonical.
 
-### Macro indicators in Markets
+### Market expectations and macro indicators in Markets
+
+The Market expectations tab (市场预期, `tab=expectations`) holds the two market-implied
+probability panels, FedWatch then Polymarket, both expanded by default.
 
 The interest rate outlook disclosure (利率走势) uses the same glass surface and
 native details/summary as the macro rows and is expanded by default. It shows the
@@ -1150,7 +1153,7 @@ labels use zh/en. Stale rows and partial-source failures keep visible status lab
 
 
 Markets uses the shared Radix Tabs primitive in this order: Market overview,
-Heatmap, Market trends, Event calendar, Macro indicators. Market trends owns the 27 added cards (sectors, styles
+Heatmap, Market trends, Event calendar, Macro indicators, Market expectations. Market trends owns the 27 added cards (sectors, styles
 and cross-assets) and their range controls. The five major index cards remain
 in Market overview above the stock list.
 `/dashboard?tab=trends` restores it on refresh. Market overview retains index cards, stock

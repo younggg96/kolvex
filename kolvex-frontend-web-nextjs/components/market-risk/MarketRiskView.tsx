@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Area,
   Bar,
@@ -34,8 +34,13 @@ import { ContentLoading } from "@/components/ui/content-loading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { InfoTip } from "@/components/ui/info-tip";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { useTranslation } from "@/lib/i18n/LanguageProvider";
 import { withSign } from "@/lib/format";
+import {
+  fetchMarketContext,
+  linkContext,
+  type IndexKey,
+  type MarketContext,
+} from "@/lib/marketContext";
 import {
   HISTORY_RANGES,
   RISK_LEVEL_LABELS,
@@ -60,23 +65,17 @@ import {
 } from "@/lib/marketRisk";
 import { cn } from "@/lib/utils";
 
+import { LinkedHistory, MarketBackdrop } from "./MarketBackdrop";
 import { riskColor, TONE_TEXT } from "./palette";
+import {
+  HISTORY_AXIS_WIDTH,
+  HISTORY_MARGIN,
+  HISTORY_SYNC_ID,
+  TOOLTIP_STYLE,
+  useDate,
+} from "./shared";
 
 type Copy = ReturnType<typeof useCopy>;
-
-function useDate() {
-  const { locale } = useTranslation();
-  const intl = locale === "zh" ? "zh-CN" : "en-US";
-  return (value: string | null | undefined, short = false) =>
-    value
-      ? new Date(`${value.slice(0, 10)}T12:00:00Z`).toLocaleDateString(intl, {
-          timeZone: "UTC",
-          year: short ? undefined : "numeric",
-          month: "short",
-          day: "numeric",
-        })
-      : "—";
-}
 
 export function stageCopy(stage: RiskStage, c: Copy) {
   switch (stage) {
@@ -262,6 +261,21 @@ export function MarketRiskView() {
   }, [range]);
   useEffect(loadHistory, [loadHistory]);
 
+  // Separate from the score: a failure here leaves the model's own panels untouched.
+  const [context, setContext] = useState<MarketContext | null>(null);
+  const [contextError, setContextError] = useState(false);
+  const loadContext = useCallback(() => {
+    let current = true;
+    setContextError(false);
+    fetchMarketContext(range)
+      .then((data) => current && setContext(data))
+      .catch(() => current && setContextError(true));
+    return () => {
+      current = false;
+    };
+  }, [range]);
+  useEffect(loadContext, [loadContext]);
+
   if (latestError) {
     return (
       <Status
@@ -288,6 +302,9 @@ export function MarketRiskView() {
       range={range}
       onRange={setRange}
       onRetryHistory={loadHistory}
+      context={context}
+      contextError={contextError}
+      onRetryContext={loadContext}
     />
   );
 }
@@ -299,6 +316,9 @@ export function MarketRiskContent({
   range,
   onRange,
   onRetryHistory,
+  context,
+  contextError,
+  onRetryContext,
 }: {
   latest: MarketRiskLatest;
   history: MarketRiskHistory | null;
@@ -306,9 +326,13 @@ export function MarketRiskContent({
   range: HistoryRange;
   onRange: (range: HistoryRange) => void;
   onRetryHistory: () => void;
+  context: MarketContext | null;
+  contextError: boolean;
+  onRetryContext: () => void;
 }) {
   const c = useCopy();
   const date = useDate();
+  const [index, setIndex] = useState<IndexKey>("SPX");
   return (
     <div className="space-y-8">
       <DataStatus latest={latest} />
@@ -318,6 +342,14 @@ export function MarketRiskContent({
         <StageCard latest={latest} />
       </Card>
       <StageTimeline latest={latest} />
+      <MarketBackdrop
+        context={context}
+        error={contextError}
+        onRetry={onRetryContext}
+        asOf={latest.as_of}
+        index={index}
+        onIndex={setIndex}
+      />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <TermStructure latest={latest} />
         <Metrics latest={latest} />
@@ -329,6 +361,11 @@ export function MarketRiskContent({
         range={range}
         onRange={onRange}
         onRetry={onRetryHistory}
+        context={context}
+        contextError={contextError}
+        onRetryContext={onRetryContext}
+        index={index}
+        onIndex={setIndex}
       />
       <footer className="space-y-1 border-t border-border pt-4 text-xs leading-5 text-muted-foreground">
         <p>
@@ -338,7 +375,12 @@ export function MarketRiskContent({
           )}
         </p>
         <p className="figure flex flex-wrap gap-x-4">
-          <span>{c("Cboe daily closes", "Cboe 日终收盘")}</span>
+          <span>
+            {c(
+              "Cboe daily closes; Yahoo Finance and CNN for the backdrop",
+              "Cboe 日终收盘；大盘状态来自 Yahoo Finance 与 CNN",
+            )}
+          </span>
           <span>
             {c("Data through", "数据截至")} {date(latest.as_of)}
           </span>
@@ -870,12 +912,7 @@ function TermStructure({ latest }: { latest: MarketRiskLatest }) {
             <Tooltip
               cursor={{ stroke: "rgb(var(--border))" }}
               formatter={(value: number) => value?.toFixed(2)}
-              contentStyle={{
-                background: "rgb(var(--background))",
-                color: "rgb(var(--foreground))",
-                borderColor: "rgb(var(--border))",
-                borderRadius: 12,
-              }}
+              contentStyle={TOOLTIP_STYLE}
             />
             <Line
               dataKey="prior"
@@ -1183,12 +1220,22 @@ function HistorySection({
   range,
   onRange,
   onRetry,
+  context,
+  contextError,
+  onRetryContext,
+  index,
+  onIndex,
 }: {
   history: MarketRiskHistory | null;
   error: boolean;
   range: HistoryRange;
   onRange: (range: HistoryRange) => void;
   onRetry: () => void;
+  context: MarketContext | null;
+  contextError: boolean;
+  onRetryContext: () => void;
+  index: IndexKey;
+  onIndex: (index: IndexKey) => void;
 }) {
   const c = useCopy();
   const date = useDate();
@@ -1201,6 +1248,13 @@ function HistorySection({
     MAX: c("Max", "全部"),
   };
   const points = history?.range === range ? history.points : [];
+  const linked = useMemo(
+    () =>
+      history?.range === range && context?.range === range
+        ? linkContext(history.points, context.points)
+        : null,
+    [history, context, range],
+  );
   const spans = stageSpans(points);
   const events = history?.range === range ? history.events.slice(-6).reverse() : [];
   return (
@@ -1228,7 +1282,8 @@ function HistorySection({
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart
                   data={points}
-                  margin={{ top: 8, right: 4, bottom: 0, left: -4 }}
+                  syncId={HISTORY_SYNC_ID}
+                  margin={HISTORY_MARGIN}
                   accessibilityLayer
                 >
                   {spans.map((span) => (
@@ -1257,7 +1312,7 @@ function HistorySection({
                     ticks={[0, 40, 60, 75, 90, 100]}
                     tickLine={false}
                     axisLine={false}
-                    width={36}
+                    width={HISTORY_AXIS_WIDTH}
                     tick={{ fill: "rgb(var(--muted-foreground))", fontSize: 11 }}
                   />
                   <YAxis yAxisId="vix" orientation="right" hide domain={[0, "dataMax"]} />
@@ -1273,12 +1328,7 @@ function HistorySection({
                       value?.toFixed(name === "VIX" ? 2 : 1),
                       name,
                     ]}
-                    contentStyle={{
-                      background: "rgb(var(--background))",
-                      color: "rgb(var(--foreground))",
-                      borderColor: "rgb(var(--border))",
-                      borderRadius: 12,
-                    }}
+                    contentStyle={TOOLTIP_STYLE}
                   />
                   <Area
                     yAxisId="vix"
@@ -1328,6 +1378,21 @@ function HistorySection({
                 </li>
               ))}
             </ul>
+            {linked ? (
+              <LinkedHistory
+                points={linked}
+                index={index}
+                onIndex={onIndex}
+                shortDates={range === "1M" || range === "3M"}
+              />
+            ) : contextError ? (
+              <Status
+                text={c("Market backdrop failed to load.", "大盘状态加载失败。")}
+                retry={onRetryContext}
+              />
+            ) : (
+              <HistorySkeleton />
+            )}
             {events.length > 0 && (
               <div className="space-y-1">
                 <h3 className="text-sm font-medium text-muted-foreground">

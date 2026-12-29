@@ -32,6 +32,7 @@ import {
 import {
   fedWatchFact,
   indicatorFacts,
+  EXPECTATIONS_TAB_HREF,
   MACRO_TAB_HREF,
   TOPIC_MARKET_DATA,
 } from "@/lib/topicMarketData";
@@ -117,11 +118,14 @@ const MARKET_KEY = `${TOPICS_KEY}.market`;
 function MarketLine({
   loading,
   failed,
+  expectations = false,
   children,
   t,
 }: {
   loading: boolean;
   failed: boolean;
+  /** Links to the market expectations tab (FedWatch) instead of the macro tab. */
+  expectations?: boolean;
   children: ReactNode;
   t: T;
 }) {
@@ -141,8 +145,11 @@ function MarketLine({
       ) : (
         <>
           {children}
-          <Link href={MACRO_TAB_HREF} className="hover:text-foreground hover:underline">
-            {t(`${MARKET_KEY}.open`)}
+          <Link
+            href={expectations ? EXPECTATIONS_TAB_HREF : MACRO_TAB_HREF}
+            className="hover:text-foreground hover:underline"
+          >
+            {t(`${MARKET_KEY}.${expectations ? "openExpectations" : "open"}`)}
           </Link>
         </>
       )}
@@ -164,7 +171,7 @@ function FedWatchLine({ t }: { t: T }) {
       maximumFractionDigits: 1,
     }).format(value / 100);
   return (
-    <MarketLine loading={!fact && resource.loading} failed={!fact} t={t}>
+    <MarketLine expectations loading={!fact && resource.loading} failed={!fact} t={t}>
       {fact && (
         <>
           <span>

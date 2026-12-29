@@ -1,0 +1,183 @@
+"""Market context: pullback figures, breadth counts, range payload and partial failures."""
+
+import asyncio
+from datetime import date, datetime, timezone
+
+import pytest
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
+
+from app.api.dependencies.auth import get_current_user_id
+from app.api.routes import market_risk
+from app.services import market_heatmap_periods as periods
+from app.services.market_risk import context
+from app.services.market_risk.calendar import trading_days
+
+DAY = date(2026, 12, 28)
+SESSIONS = [d.isoformat() for d in trading_days(context.HISTORY_START, DAY)]
+
+
+def rows(closes):
+    return [{"date": f"{d} 00:00:00", "close": c} for d, c in zip(SESSIONS, closes)]
+
+
+def test_index_facts_measure_from_the_highest_close_of_the_year():
+    closes = [100.0] * len(SESSIONS)
+    closes[-300] = 500  # older than 252 sessions: not the yearly high
+    closes[-20] = 200
+    closes[-1] = 150
+    facts = context.index_facts(rows(closes), DAY)
+    assert (facts["high"], facts["high_date"]) == (200, SESSIONS[-20])
+    assert facts["drawdown"] == -25
+    average = sum(closes[-200:]) / 200
+    assert facts["average_distance"] == pytest.approx((150 / average - 1) * 100, abs=0.01)
+    assert facts["history"][198][2] is None
+    assert facts["history"][199][2] == 100
+
+
+def test_a_missing_index_session_is_not_filled():
+    with pytest.raises(ValueError):
+        context.index_facts(rows([100.0] * len(SESSIONS))[:-1], DAY)
+
+
+def breadth_input():
+    days = SESSIONS[-260:]
+    rising = [(d, 100.0 + i) for i, d in enumerate(days)]
+    falling = [(d, 900.0 - i) for i, d in enumerate(days)]
+    return {"UP1": rising, "UP2": rising, "UP3": rising, "DOWN": falling, "NEW": rising[-60:]}
+
+
+def test_breadth_counts_only_stocks_with_a_full_average():
+    facts = context.breadth_facts(breadth_input(), DAY)
+    assert facts["history"][-1] == [SESSIONS[-1], [4, 5], [3, 4]]
+    assert facts["universe"] == 5
+    # Four of five symbols is the 80% floor, reached at the 47th of 50 sessions.
+    assert facts["history"][0] == [SESSIONS[-260:][46], [3, 4], None]
+
+
+def test_breadth_keeps_a_stock_with_an_odd_missing_close():
+    closes = breadth_input()
+    del closes["UP1"][-100]
+    facts = context.breadth_facts(closes, DAY)
+    assert facts["history"][-1][1:] == [[4, 5], [3, 4]]
+    # A long hole drops the stock, which leaves too few with a 200-day average here.
+    del closes["UP1"][-30:-10]
+    with pytest.raises(ValueError):
+        context.breadth_facts(closes, DAY)
+
+
+def test_breadth_without_the_latest_session_is_unavailable():
+    stale = {symbol: bars[:-1] for symbol, bars in breadth_input().items()}
+    with pytest.raises(ValueError):
+        context.breadth_facts(stale, DAY)
+
+
+def test_read_closes_drops_the_open_session_and_raises_on_a_failed_batch(monkeypatch):
+    stamps = [int(datetime(2026, 12, d, 15, tzinfo=timezone.utc).timestamp()) for d in (24, 28, 29)]
+
+    def fetch(symbols):
+        if "BAD" in symbols:
+            raise RuntimeError("rate limited")
+        quote = {"close": [1, None, 3]}
+        series = {"timestamp": stamps, "indicators": {"quote": [quote]}}
+        return {"spark": {"result": [{"symbol": s, "response": [series]} for s in symbols]}}
+
+    monkeypatch.setattr(periods, "_fetch", fetch)
+    assert periods.read_closes(["A"], "2026-12-29") == {"A": [("2026-12-24", 1)]}
+    with pytest.raises(RuntimeError):
+        periods.read_closes(["BAD"], "2026-12-29")
+
+
+class FakeRedis:
+    def __init__(self):
+        self.values = {}
+
+    async def get_json(self, key):
+        return self.values.get(key)
+
+    async def set_json(self, key, value, ttl=None):
+        self.values[key] = value
+
+
+def test_daily_part_is_computed_once_and_failures_pause(monkeypatch):
+    redis, calls = FakeRedis(), []
+    monkeypatch.setattr(context, "get_redis", lambda: redis)
+    monkeypatch.setattr(context, "_cache", {})
+    monkeypatch.setattr(context, "_retry", {})
+
+    def fails(day):
+        calls.append("fail")
+        raise ValueError("no data")
+
+    async def run():
+        for _ in range(2):
+            assert await context._daily("breadth", DAY, fails) is None
+        for _ in range(2):
+            assert await context._daily("indexes", DAY, lambda d: calls.append("ok") or {"a": 1})
+
+    asyncio.run(run())
+    assert calls == ["fail", "ok"]
+    assert list(redis.values) == [f"market-risk:context:v1:indexes:{DAY}"]
+
+
+def loaded(**patches):
+    facts = context.index_facts(rows([100.0] * len(SESSIONS)), DAY)
+    return {
+        "indexes": {"SPX": facts, "NDX": facts},
+        "breadth": context.breadth_facts(breadth_input(), DAY),
+        "fear_greed": [{"date": SESSIONS[-1], "score": 52.2, "rating": "neutral"}],
+        **patches,
+    }
+
+
+@pytest.fixture
+def client(monkeypatch):
+    state = {"data": loaded()}
+
+    async def load(now):
+        return state["data"]
+
+    monkeypatch.setattr(context, "load", load)
+    app = FastAPI()
+    app.include_router(market_risk.router)
+    app.dependency_overrides[get_current_user_id] = lambda: "user"
+    return TestClient(app), state
+
+
+def test_context_payload(client):
+    http, _ = client
+    body = http.get("/market-risk/context?range=1M").json()
+    assert "history" not in body["indexes"]["SPX"]
+    assert body["breadth"]["above_200"] == [3, 4]
+    assert len(body["points"]) == 31
+    last = body["points"][-1]
+    assert (last["spx"], last["above_50"], last["above_200"], last["fear_greed"]) == (
+        100,
+        80,
+        75,
+        52.2,
+    )
+    assert "fear_greed" not in body["points"][0]
+    assert http.get("/market-risk/context?range=2Y").status_code == 422
+
+
+def test_failed_parts_are_null_and_all_failed_is_503(client):
+    http, state = client
+    state["data"] = loaded(breadth=None, fear_greed=None)
+    body = http.get("/market-risk/context").json()
+    assert body["breadth"] is None and body["fear_greed"] is None
+    assert "above_50" not in body["points"][-1]
+    state["data"] = dict.fromkeys(context.PARTS)
+    response = http.get("/market-risk/context")
+    assert response.status_code == 503
+    assert response.json()["detail"]["code"] == "unavailable"
+
+
+def test_context_requires_sign_in():
+    def signed_out():
+        raise HTTPException(401)
+
+    app = FastAPI()
+    app.include_router(market_risk.router)
+    app.dependency_overrides[get_current_user_id] = signed_out
+    assert TestClient(app).get("/market-risk/context").status_code == 401

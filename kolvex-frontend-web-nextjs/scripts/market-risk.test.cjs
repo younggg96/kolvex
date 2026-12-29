@@ -11,12 +11,35 @@ function compile(file) {
   const output = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
   }).outputText;
-  vm.runInNewContext(output, { module, exports: module.exports, require, console });
+  const load = (id) => (id.startsWith("./") ? compile(`lib/${id.slice(2)}.ts`) : require(id));
+  vm.runInNewContext(output, { module, exports: module.exports, require: load, console });
   return module.exports;
 }
 
 const risk = compile("lib/marketRisk.ts");
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+
+const context = compile("lib/marketContext.ts");
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+test("linked history keeps one row per scored session and leaves gaps", () => {
+  const scored = [
+    { date: "2026-12-24", score: 40 },
+    { date: "2026-12-28", score: 38 },
+  ];
+  const linked = context.linkContext(scored, [
+    { date: "2026-12-23", spx: 1 },
+    { date: "2026-12-28", spx: 7418.97, fear_greed: 52.2 },
+    { date: "2026-12-29", fear_greed: 60 },
+  ]);
+  assert.deepEqual(plain(linked), [
+    { date: "2026-12-24", score: 40 },
+    { date: "2026-12-28", score: 38, spx: 7418.97, fear_greed: 52.2 },
+  ]);
+  assert.equal(context.valueSpan(linked, "spx").first.date, "2026-12-28");
+  assert.equal(context.valueSpan(linked, "above_50"), null);
+  assert.equal(context.sharePercent([1, 4]), 25);
+});
 
 test("missing values stay missing, never zero", () => {
   assert.equal(risk.formatMetric(null, "index_points"), "—");

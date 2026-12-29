@@ -134,7 +134,7 @@ function PredictionRow({ market, delayed }: { market: TechPredictionMarket; dela
 
 export default function PolymarketTechMarkets() {
   const c = useCopy();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const [count, setCount] = useState(MARKET_BATCH_SIZE);
   const [symbol, setSymbol] = useState("all");
   const resource = useCachedResource("/api/market/polymarket-tech", getPolymarketTech, {
@@ -151,7 +151,11 @@ export default function PolymarketTechMarkets() {
   const partial = data?.status === "partial";
   const failed = !!resource.error || data?.status === "unavailable" || data?.status === "stale";
   return (
-    <details className="group/markets mt-4" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <details
+      className="group/markets mt-4"
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
       <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-3 py-2 hover:bg-foreground/[0.06] focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
         <span className="text-sm font-semibold">
           {c("Tech stock prediction markets", "科技股预测事件")}

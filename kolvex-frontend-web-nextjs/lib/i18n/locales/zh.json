@@ -1703,7 +1703,8 @@
         "change": "较前值 {change}",
         "stale": "（可能过时）",
         "unavailable": "市场数据暂不可用",
-        "open": "查看宏观指标"
+        "open": "查看宏观指标",
+        "openExpectations": "查看市场预期"
       }
     },
     "review": {

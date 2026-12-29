@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.api.dependencies.auth import get_current_user_id
-from app.services.market_risk import service
+from app.services.market_risk import context, service
 
 router = APIRouter(prefix="/market-risk", tags=["Market Risk"])
 logger = logging.getLogger(__name__)
@@ -34,6 +34,18 @@ async def history(
     _user_id: str = Depends(get_current_user_id),
 ):
     return service.build_history(await _loaded(), range)
+
+
+@router.get("/context")
+async def market_context(
+    range: str = Query("1Y", pattern="^(1M|3M|6M|1Y|3Y|MAX)$"),
+    _user_id: str = Depends(get_current_user_id),
+):
+    """Index pullback, market breadth and Fear & Greed; a part that failed to load is null."""
+    data = await context.load(datetime.now(timezone.utc))
+    if not any(data[part] for part in context.PARTS):
+        raise HTTPException(503, detail={"code": "unavailable"})
+    return context.build(data, range)
 
 
 @router.get("/cta/{symbol}")

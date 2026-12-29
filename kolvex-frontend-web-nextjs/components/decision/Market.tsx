@@ -34,6 +34,8 @@ import { HeldMark, money, useCopy, useCreatorCatalogue, useHeldTickers } from ".
 import ScrubChart, { type ScrubPoint } from "./ScrubChart";
 import { useDecisionCommand } from "./CommandLayer";
 import MacroIndicators from "./MacroIndicators";
+import FedCutChart from "./FedCutChart";
+import PolymarketTechMarkets from "./PolymarketTechMarkets";
 import MarketEventCalendar from "./MarketEventCalendar";
 import MarketHeatmap from "./MarketHeatmap";
 import StockObservationList from "./StockObservationList";
@@ -902,7 +904,7 @@ function MarketOverview({
   );
 }
 
-const MARKET_TABS = ["overview", "heatmap", "trends", "calendar", "macro"] as const;
+const MARKET_TABS = ["overview", "heatmap", "trends", "calendar", "macro", "expectations"] as const;
 
 export default function Market() {
   const c = useCopy();
@@ -999,13 +1001,21 @@ export default function Market() {
                 >
                   {c("Macro indicators", "宏观指标")}
                 </TabsTrigger>
+                <TabsTrigger
+                  variant="pill"
+                  value="expectations"
+                  className="max-md:!min-h-10 max-md:!px-4 max-md:!text-[0.9375rem]"
+                >
+                  {c("Market expectations", "市场预期")}
+                </TabsTrigger>
               </TabsList>
               <div
                 ref={setToolbar}
                 className={cn(
                   "flex min-w-0 max-w-full items-center justify-end gap-3 max-md:mt-[16px] max-md:w-full max-md:justify-between md:ml-auto",
                   tab === "heatmap" && "max-md:flex-wrap",
-                  (tab === "calendar" || tab === "overview") && "max-md:hidden",
+                  (tab === "calendar" || tab === "overview" || tab === "expectations") &&
+                    "max-md:hidden",
                 )}
               >
                 {tab === "trends" && (
@@ -1046,6 +1056,15 @@ export default function Market() {
             </TabsContent>
             <TabsContent value="macro">
               <MacroIndicators toolbar={toolbar} />
+            </TabsContent>
+            <TabsContent value="expectations">
+              <section aria-labelledby="market-expectations-heading" className="pt-2 max-md:pt-0">
+                <h1 id="market-expectations-heading" className="sr-only">
+                  {c("Market expectations", "市场预期")}
+                </h1>
+                <FedCutChart />
+                <PolymarketTechMarkets />
+              </section>
             </TabsContent>
           </Tabs>
         </div>

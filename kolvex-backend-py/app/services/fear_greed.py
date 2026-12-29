@@ -180,12 +180,12 @@ def save_observations(db: Client, rows: list[Observation], admin_id: str | None)
     db.table(TABLE).upsert(records, on_conflict="date", returning="minimal").execute()
 
 
-def list_observations(db: Client) -> list[dict]:
+def list_observations(db: Client, limit: int = HISTORY_COUNT) -> list[dict]:
     rows = (
         db.table(TABLE)
         .select("date,score,rating")
         .order("date", desc=True)
-        .limit(HISTORY_COUNT)
+        .limit(limit)
         .execute()
         .data
     )

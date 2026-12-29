@@ -1,6 +1,6 @@
 # Polymarket 科技股预测事件
 
-入口：Web `/dashboard?tab=macro` →「科技股预测事件」· 功能开关 `home`。
+入口：Web `/dashboard?tab=expectations`（市场 → 市场预期，默认展开）→「科技股预测事件」· 功能开关 `home`。
 降息概率继续使用 CME FedWatch；两个来源独立采集、缓存和展示。
 
 ## 用户能做什么
