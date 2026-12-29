@@ -198,11 +198,11 @@ cd kolvex-backend-py && venv/bin/python scripts/backtest_market_risk.py --out ..
 
 ## 美元、石油与黄金（2026-12-29，Web）
 
-「大盘状态」下面单独一节：三项的最新值、较前值、近 1 个月和近 1 年涨跌幅，以及与标普 500 / 纳指 100（跟随页面的指数切换）的涨跌幅对比图。不计入评分。代码：`app/services/market_risk/assets.py`、`components/market-risk/AssetComparison.tsx`。
+2026-12-29 起不在市场风险页，改放「行情 → 宏观指标」（`/dashboard?tab=macro`）：先是美元指数 DXY、WTI 期货、黄金期货的行情卡片，下面「与标普 500 对比」一节显示下表三项的最新值、较前值、近 1 个月和近 1 年涨跌幅，以及与标普 500 的涨跌幅对比图（区间独立切换，按日历区间截取）。数据仍来自 `GET /market-risk/context` 的 `assets`，不计入评分。代码：`app/services/market_risk/assets.py`、`components/market-risk/AssetComparison.tsx`。
 
 | 项目 | 来源 | 注意 |
 | --- | --- | --- |
-| 美元指数 | FRED [DTWEXBGS](https://fred.stlouisfed.org/series/DTWEXBGS) | 美联储广义贸易加权指数，**不是 DXY**；晚几天公布 |
+| 广义美元指数 | FRED [DTWEXBGS](https://fred.stlouisfed.org/series/DTWEXBGS) | 美联储广义贸易加权指数，**不是 DXY**；晚几天公布 |
 | WTI 原油 | FRED [DCOILWTICO](https://fred.stlouisfed.org/series/DCOILWTICO) | 现货，美元 / 桶；晚几天公布 |
 | 黄金 | Yahoo `GC=F` | FRED 没有每日金价，改用 COMEX 近月期货，美元 / 盎司；换月时可能小幅跳动 |
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import {
   CartesianGrid,
@@ -22,13 +22,13 @@ import { signedPercent } from "@/lib/format";
 import {
   INDEX_LABELS,
   compareReturns,
-  linkContext,
+  fetchMarketContext,
+  pointsInRange,
   type AssetFacts,
   type AssetKey,
-  type IndexKey,
   type MarketContext,
 } from "@/lib/marketContext";
-import type { HistoryRange, MarketRiskHistory } from "@/lib/marketRisk";
+import type { HistoryRange } from "@/lib/marketRisk";
 
 import { RangeSwitch } from "./RangeSwitch";
 import { HISTORY_AXIS_WIDTH, HISTORY_MARGIN, TOOLTIP_STYLE, useDate } from "./shared";
@@ -38,72 +38,63 @@ const ASSETS: Record<
   { name: [string, string]; unit: [string, string]; color: string; source: string }
 > = {
   dollar: {
-    name: ["US dollar index", "美元指数"],
-    unit: ["Fed broad index, Jan 2006 = 100", "美联储广义指数，2006 年 1 月 = 100"],
+    name: ["Broad dollar index", "广义美元指数"],
+    unit: ["Federal Reserve, Jan 2006 = 100", "美联储，2006 年 1 月 = 100"],
     color: "rgb(var(--compare-1))",
     source: "https://fred.stlouisfed.org/series/DTWEXBGS",
   },
   oil: {
-    name: ["WTI crude oil", "WTI 原油"],
-    unit: ["Spot, USD per barrel", "现货，美元 / 桶"],
+    name: ["WTI crude spot", "WTI 原油现货"],
+    unit: ["USD per barrel", "美元 / 桶"],
     color: "rgb(var(--compare-3))",
     source: "https://fred.stlouisfed.org/series/DCOILWTICO",
   },
   gold: {
-    name: ["Gold", "黄金"],
-    unit: ["COMEX futures, USD per ounce", "COMEX 期货，美元 / 盎司"],
+    name: ["Gold futures", "黄金期货"],
+    unit: ["COMEX close, USD per ounce", "COMEX 收盘，美元 / 盎司"],
     color: "rgb(var(--compare-2))",
     source: "https://finance.yahoo.com/quote/GC=F/",
   },
 };
 const KEYS = Object.keys(ASSETS) as AssetKey[];
 
-/** Dollar, oil and gold: where each stands, then their moves against the chosen index. */
-export function AssetComparison({
-  context,
-  error,
-  onRetry,
-  history,
-  historyError,
-  onRetryHistory,
-  range,
-  onRange,
-  index,
-}: {
-  context: MarketContext | null;
-  error: boolean;
-  onRetry: () => void;
-  history: MarketRiskHistory | null;
-  historyError: boolean;
-  onRetryHistory: () => void;
-  range: HistoryRange;
-  onRange: (range: HistoryRange) => void;
-  index: IndexKey;
-}) {
+/** Dollar, oil and gold against the S&P 500: where each stands, then moves from one start day. */
+export function AssetComparison() {
   const c = useCopy();
-  const ready = context?.range === range && history?.range === range;
-  const indexKey = index === "SPX" ? "spx" : "ndx";
+  const [range, setRange] = useState<HistoryRange>("1Y");
+  const [context, setContext] = useState<MarketContext | null>(null);
+  const [error, setError] = useState(false);
+  const load = useCallback(() => {
+    let current = true;
+    setError(false);
+    fetchMarketContext(range)
+      .then((data) => current && setContext(data))
+      .catch(() => current && setError(true));
+    return () => {
+      current = false;
+    };
+  }, [range]);
+  useEffect(load, [load]);
+
+  const ready = context?.range === range;
   const compared = useMemo(
-    () =>
-      ready
-        ? compareReturns(linkContext(history.points, context.points), [indexKey, ...KEYS])
-        : null,
-    [ready, history, context, indexKey],
+    () => (ready ? compareReturns(pointsInRange(context.points, range), ["spx", ...KEYS]) : null),
+    [ready, context, range],
   );
-  const failed = (error || historyError) && !ready;
+  const failed = error && !ready;
   return (
     <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1.5 text-xl font-semibold">
-          {c("Dollar, oil and gold", "美元、石油与黄金")}
+        <h2 className="flex items-center gap-1.5 text-xl font-semibold tracking-[-0.01em]">
+          {c("Compared with the S&P 500", "与标普 500 对比")}
           <InfoTip label={c("About these prices", "数据说明")}>
             {c(
-              "Facts for comparison; none of them enters the score. The dollar index is the Federal Reserve's broad trade-weighted index, not the DXY quoted in the news. The dollar and oil come from FRED, which publishes days late, so each value shows its own date. Gold is the front-month future, so contract rolls can add small jumps.",
-              "这些数据用于对照，不计入评分。美元指数是美联储的广义贸易加权指数，不是新闻里常说的 DXY。美元和石油来自 FRED，会晚几天公布，所以各自标出日期。黄金为近月期货，换月时可能有小幅跳动。",
+              "The broad dollar index is the Federal Reserve's trade-weighted index, not the DXY quoted in the news. The dollar and oil come from FRED, which publishes days late, so each value shows its own date. Gold is the front-month future, so contract rolls can add small jumps.",
+              "广义美元指数是美联储的贸易加权指数，不是新闻里常说的 DXY。美元和石油来自 FRED，会晚几天公布，所以各自标出日期。黄金为近月期货，换月时可能有小幅跳动。",
             )}
           </InfoTip>
         </h2>
-        <RangeSwitch range={range} onRange={onRange} />
+        <RangeSwitch range={range} onRange={setRange} />
       </div>
       <Card className="space-y-10 p-6 md:p-8">
         {context ? (
@@ -124,14 +115,7 @@ export function AssetComparison({
             <p className="text-sm text-muted-foreground">
               {c("The comparison failed to load.", "对比数据加载失败。")}
             </p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                if (error) onRetry();
-                if (historyError) onRetryHistory();
-              }}
-            >
+            <Button variant="outline" size="sm" onClick={load}>
               {c("Retry", "重试")}
             </Button>
           </div>
@@ -140,7 +124,7 @@ export function AssetComparison({
             <Skeleton className="h-64 w-full rounded-lg md:h-72" />
           </ContentLoading>
         ) : compared && compared.rows.length > 1 ? (
-          <Comparison compared={compared} index={index} range={range} />
+          <Comparison compared={compared} range={range} />
         ) : (
           <p className="text-sm text-muted-foreground">
             {c("No data for this range", "该区间暂无数据")}
@@ -216,11 +200,9 @@ function Asset({ asset, facts }: { asset: AssetKey; facts: AssetFacts | null }) 
 
 function Comparison({
   compared,
-  index,
   range,
 }: {
   compared: NonNullable<ReturnType<typeof compareReturns>>;
-  index: IndexKey;
   range: HistoryRange;
 }) {
   const c = useCopy();
@@ -231,7 +213,7 @@ function Comparison({
     const own = key === "spx" || key === "ndx" ? null : ASSETS[key];
     return {
       key,
-      name: own ? c(...own.name) : c(...INDEX_LABELS[index]),
+      name: own ? c(...own.name) : c(...INDEX_LABELS.SPX),
       color: own ? own.color : "rgb(var(--foreground))",
       last: rows.findLast((row) => row[key] !== undefined)!,
     };

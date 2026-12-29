@@ -43,6 +43,17 @@ test("linked history keeps one row per scored session and leaves gaps", () => {
   assert.equal(context.bullBearSpread({ bullish: 28.8, bearish: 53.3 }), -24.5);
 });
 
+test("the comparison keeps only sessions inside the calendar range", () => {
+  const points = ["2026-02-27", "2026-02-28", "2026-03-31"].map((date) => ({ date }));
+  const dates = (range) => Array.from(context.pointsInRange(points, range), (p) => p.date);
+  assert.deepEqual(dates("1M"), ["2026-02-28", "2026-03-31"]);
+  assert.deepEqual(
+    dates("MAX"),
+    points.map((p) => p.date),
+  );
+  assert.equal(context.pointsInRange([], "1Y").length, 0);
+});
+
 test("asset comparison starts every line at zero on the first shared session", () => {
   const compared = context.compareReturns(
     [

@@ -63,14 +63,31 @@ export const STYLE_ETFS: readonly MarketInstrument[] = [
   },
 ];
 
-export const CROSS_ASSETS: readonly MarketInstrument[] = [
+export const DOLLAR_OIL_GOLD: readonly MarketInstrument[] = [
   {
     symbol: "DX-Y.NYB",
-    en: "US dollar index",
-    zh: "美元指数",
+    en: "US dollar index (DXY)",
+    zh: "美元指数 DXY",
     unit: "points",
     sourceUrl: "https://finance.yahoo.com/quote/DX-Y.NYB/",
   },
+  {
+    symbol: "CL=F",
+    en: "WTI crude oil futures",
+    zh: "WTI 原油期货",
+    sourceUrl: "https://finance.yahoo.com/quote/CL%3DF/",
+    note: { en: "USD / barrel", zh: "美元 / 桶" },
+  },
+  {
+    symbol: "GC=F",
+    en: "Gold futures",
+    zh: "黄金期货",
+    sourceUrl: "https://finance.yahoo.com/quote/GC%3DF/",
+    note: { en: "USD / troy oz", zh: "美元 / 金衡盎司" },
+  },
+];
+
+export const CROSS_ASSETS: readonly MarketInstrument[] = [
   {
     symbol: "DGS2",
     en: "2-year Treasury yield",
@@ -108,20 +125,6 @@ export const CROSS_ASSETS: readonly MarketInstrument[] = [
     sourceUrl: "https://fred.stlouisfed.org/series/BAMLH0A0HYM2",
     note: { en: "ICE BofA OAS · FRED", zh: "ICE BofA 期权调整利差 · FRED" },
   },
-  {
-    symbol: "GC=F",
-    en: "Gold futures",
-    zh: "黄金期货",
-    sourceUrl: "https://finance.yahoo.com/quote/GC%3DF/",
-    note: { en: "USD / troy oz", zh: "美元 / 金衡盎司" },
-  },
-  {
-    symbol: "CL=F",
-    en: "WTI crude oil futures",
-    zh: "WTI 原油期货",
-    sourceUrl: "https://finance.yahoo.com/quote/CL%3DF/",
-    note: { en: "USD / barrel", zh: "美元 / 桶" },
-  },
   { symbol: "BTC-USD", en: "Bitcoin", zh: "比特币" },
 ];
 
@@ -158,9 +161,15 @@ export const MARKET_GROUPS = [
     instruments: STYLE_ETFS,
   },
   {
+    key: "dollar-oil-gold",
+    en: "Dollar, oil and gold",
+    zh: "美元、石油与黄金",
+    instruments: DOLLAR_OIL_GOLD,
+  },
+  {
     key: "cross-assets",
-    en: "Bonds, commodities & currencies",
-    zh: "债券、商品与汇率",
+    en: "Bonds & Bitcoin",
+    zh: "债券与比特币",
     instruments: CROSS_ASSETS,
   },
 ] as const;

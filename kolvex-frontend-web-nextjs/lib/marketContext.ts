@@ -121,6 +121,22 @@ export function compareReturns(points: ContextPoint[], keys: PriceKey[]) {
   return { start: base.date, keys: shown, rows };
 }
 
+const RANGE_MONTHS = { "1M": 1, "3M": 3, "6M": 6, "1Y": 12, "3Y": 36 } as const;
+
+/** Sessions within the calendar range that ends on the last one; the API sends a few extra. */
+export function pointsInRange(points: ContextPoint[], range: HistoryRange): ContextPoint[] {
+  if (range === "MAX" || !points.length) return points;
+  const start = new Date(`${points[points.length - 1].date}T00:00:00Z`);
+  const day = start.getUTCDate();
+  start.setUTCDate(1);
+  start.setUTCMonth(start.getUTCMonth() - RANGE_MONTHS[range]);
+  // The 31st maps to the last day of a shorter month instead of spilling into the next.
+  const days = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0)).getUTCDate();
+  start.setUTCDate(Math.min(day, days));
+  const first = start.toISOString().slice(0, 10);
+  return points.filter((point) => point.date >= first);
+}
+
 /** Bullish minus bearish, in percentage points. */
 export function bullBearSpread({ bullish, bearish }: AaiiWeek): number {
   return Math.round((bullish - bearish) * 10) / 10;

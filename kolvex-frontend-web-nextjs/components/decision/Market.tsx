@@ -15,6 +15,7 @@ import { ListCard, ListRow, ListRows } from "@/components/ui/list-card";
 import OpinionStrength from "@/components/youtube/OpinionStrength";
 import { Button } from "@/components/ui/button";
 import { HeaderLink } from "@/components/ui/header-link";
+import { AssetComparison } from "@/components/market-risk/AssetComparison";
 import { CtaView } from "@/components/market-risk/CtaView";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -58,9 +59,20 @@ import {
 } from "@/lib/stockTrends";
 import { PriceFlash } from "@/components/ui/price-flash";
 
-const OVERVIEW_GROUPS = MARKET_GROUPS.filter((group) => group.key === "indices");
-const TREND_GROUPS = MARKET_GROUPS.filter((group) => group.key !== "indices");
+type MarketGroup = (typeof MARKET_GROUPS)[number];
+const OVERVIEW_GROUPS: MarketGroup[] = MARKET_GROUPS.filter((group) => group.key === "indices");
+const DOLLAR_GROUPS: MarketGroup[] = MARKET_GROUPS.filter(
+  (group) => group.key === "dollar-oil-gold",
+);
+const BOND_GROUPS: MarketGroup[] = MARKET_GROUPS.filter((group) => group.key === "cross-assets");
+const MACRO_GROUPS = [...DOLLAR_GROUPS, ...BOND_GROUPS];
+const TREND_GROUPS = MARKET_GROUPS.filter(
+  (group) => !OVERVIEW_GROUPS.includes(group) && !MACRO_GROUPS.includes(group),
+);
 const TREND_QUOTE_SYMBOLS = TREND_GROUPS.flatMap((group) =>
+  group.instruments.filter((item) => item.source !== "fred").map((item) => item.symbol),
+);
+const MACRO_QUOTE_SYMBOLS = MACRO_GROUPS.flatMap((group) =>
   group.instruments.filter((item) => item.source !== "fred").map((item) => item.symbol),
 );
 /** Index cards also need their tracking ETFs' extended-hours quotes. */
@@ -608,7 +620,7 @@ function MarketCharts({
   return (
     <section
       aria-label={
-        groups.length === 1 ? c("Market indices", "市场指数") : c("Market trends", "市场走势")
+        groups.length === 1 ? c(groups[0].en, groups[0].zh) : c("Market trends", "市场走势")
       }
     >
       {view === "list" && (
@@ -628,10 +640,19 @@ function MarketCharts({
             aria-labelledby={`market-${group.key}-heading`}
             className="[&:not(:first-child)]:mt-12 max-md:[&:not(:first-child)]:mt-10"
           >
-            <div className="mb-5 md:mb-3 flex min-h-14 max-md:min-h-0 items-center justify-between gap-3">
+            <div
+              className={cn(
+                "mb-5 md:mb-3 flex min-h-14 max-md:min-h-0 items-center justify-between gap-3",
+                // Title, range, view and compare do not fit one phone row.
+                comparable && sectionControls && "max-md:flex-wrap",
+              )}
+            >
               <h2
                 id={`market-${group.key}-heading`}
-                className="min-w-0 truncate text-xl font-semibold tracking-[-0.01em]"
+                className={cn(
+                  "min-w-0 truncate text-xl font-semibold tracking-[-0.01em] md:mr-auto",
+                  comparable && sectionControls && "max-md:w-full",
+                )}
               >
                 {c(group.en, group.zh)}
               </h2>
@@ -730,6 +751,28 @@ function MarketTrends({ range, view, attempt, retry }: MarketTabProps) {
         attempt={attempt}
         onRetry={retry}
       />
+    </div>
+  );
+}
+
+/** Government indicators, then the dollar, oil and gold with their comparison, then bonds. */
+function MacroTab({
+  range,
+  view,
+  attempt,
+  retry,
+  toolbar,
+  controls,
+}: MarketTabProps & { toolbar: HTMLElement | null; controls: React.ReactNode }) {
+  const { quotes, loading } = useMarketQuotes(MACRO_QUOTE_SYMBOLS, true, attempt);
+  const markets = useMemo(() => ({ range, quotes }), [range, quotes]);
+  const shared = { comparable: true, view, quotes, loading, range, attempt, onRetry: retry };
+  return (
+    <div className="min-w-0 space-y-12 max-md:space-y-10">
+      <MacroIndicators toolbar={toolbar} markets={markets} />
+      <MarketCharts {...shared} groups={DOLLAR_GROUPS} sectionControls={controls} />
+      <AssetComparison />
+      <MarketCharts {...shared} groups={BOND_GROUPS} sectionControls={controls} />
     </div>
   );
 }
@@ -1070,7 +1113,22 @@ export default function Market() {
               <MarketEventCalendar toolbar={toolbar} />
             </TabsContent>
             <TabsContent value="macro">
-              <MacroIndicators toolbar={toolbar} />
+              <MacroTab
+                range={range}
+                view={view}
+                attempt={attempt}
+                retry={retry}
+                toolbar={toolbar}
+                controls={
+                  <MarketRangeControls
+                    inline
+                    range={range}
+                    setRange={setRange}
+                    view={view}
+                    setView={setView}
+                  />
+                }
+              />
             </TabsContent>
             <TabsContent value="rates">
               <FedCutChart toolbar={toolbar} />

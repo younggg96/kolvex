@@ -378,7 +378,14 @@ function IndicatorCard({
   );
 }
 
-export default function MacroIndicators({ toolbar }: { toolbar: HTMLElement | null }) {
+export default function MacroIndicators({
+  toolbar,
+  markets,
+}: {
+  toolbar: HTMLElement | null;
+  /** Quotes of the market cards on the same tab, for the Ask Kolvex context. */
+  markets?: unknown;
+}) {
   const c = useCopy();
   const { locale } = useTranslation();
   const { setContext } = useDecisionCommand();
@@ -400,6 +407,7 @@ export default function MacroIndicators({ toolbar }: { toolbar: HTMLElement | nu
     workspace: "Markets / Economic indicators",
     snapshot,
     requestFailed: error !== null,
+    markets,
   });
   useEffect(() => {
     setContext(context);

@@ -1186,8 +1186,8 @@ labels use zh/en. Stale rows and partial-source failures keep visible status lab
 
 
 Markets uses the shared Radix Tabs primitive in this order: Market overview,
-Heatmap, Market trends, Event calendar, Macro indicators, Rate outlook, Prediction markets. Market trends owns the 27 added cards (sectors, styles
-and cross-assets) and their range controls. The five major index cards remain
+Heatmap, Market trends, Event calendar, Macro indicators, Rate outlook, Prediction markets. Market trends owns the index ETF, sector and
+style cards and their range controls. The five major index cards remain
 in Market overview above the stock list.
 `/dashboard?tab=trends` restores it on refresh. Market overview retains index cards, stock
 movers and creator updates, with range controls shared by indices and stock previews. Each tab places its range, view and refresh controls at the right of the row shared with the Markets tabs, wrapping below them when space runs out; on phones both groups center and the active tab scrolls into the middle; the overview, calendar and macro tabs show no visible section title. `MarketRefreshButton` is the one refresh style. The
@@ -1251,9 +1251,9 @@ viewing another author's version is read-only and never changes their data.
 The research detail header states public visibility without a publishing toggle.
 Existing disclosure layout, tokens and bilingual copy remain canonical.
 
-The 32 reference instruments are split between five overview indices and
-27 instruments in the Market trends tab, grouped into sectors, investment styles
-and cross-assets. `lib/marketBenchmarks.ts` owns the catalogue;
+Reference instruments are split between the overview indices, the Market trends tab
+(index ETFs, sectors, investment styles) and the Macro indicators tab (dollar, oil and
+gold; bonds and Bitcoin). `lib/marketBenchmarks.ts` owns the catalogue;
 ETFs stay separate from the five-index route allowlist. Sector coverage includes
 banks, utilities, REITs, technology, healthcare, defense, insurance, semiconductors
 and software. Style cards use IWD, IWF, MAGS (explicitly an equal-weight ETF), RSP
@@ -1273,12 +1273,14 @@ in the current quarter/year do not show the previous period’s return.
 History loads near the viewport and reuses the three-worker cached stock-trend
 queue. Missing data remains unavailable with retry, never a fabricated curve.
 
-Cross-assets cover the dollar index, 2-/10-year Treasury yields, TLT, MOVE,
-high-yield OAS, gold futures, WTI futures and bitcoin. Index values are points,
+Below the government indicators, the Macro indicators tab shows the dollar (DXY), WTI and
+gold futures cards, then `AssetComparison` (Fed broad dollar index, WTI spot and gold against
+the S&P 500, with its own range), then bonds and Bitcoin: 2-/10-year Treasury yields, TLT,
+MOVE, high-yield OAS and bitcoin. Index values are points,
 prices are USD, yields/spreads are percentages with changes in basis points.
 Gold is USD per troy ounce; WTI is USD per barrel. Treasury yields and ICE BofA
-high-yield OAS use allowlisted FRED CSV observations via
-`/api/market/observations/[series]`, cached for six hours with source attribution.
+high-yield OAS use allowlisted FRED observations via
+`/api/market/observations/[series]`, which proxies the backend, cached for six hours with source attribution.
 These series remain distinct from the government-only macro snapshot service.
 Daily cards show actual observation dates; 1D compares the last two observations.
 MOVE also uses daily history. Source cards link to FRED or Yahoo; tradable ETF
@@ -1296,7 +1298,7 @@ List mode is a comparison matrix matching the supplied market-performance table:
 one row per instrument, latest daily close/observation, then 1D, 1W, 1M, 1Y,
 QTD and YTD side by side. It replaces the range controls with a comparison label;
 returning to cards preserves the selected chart range. The groups and tab ownership
-remain unchanged: indices in overview; sectors, styles and cross-assets in trends.
+remain unchanged: indices in overview; index ETFs, sectors and styles in trends; dollar, oil, gold and bonds in macro.
 
 `MarketComparison` owns the native table and per-row viewport loading.
 `lib/marketComparison.ts` owns the tested calendar/return calculations. A single

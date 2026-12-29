@@ -67,7 +67,6 @@ import {
 } from "@/lib/marketRisk";
 import { cn } from "@/lib/utils";
 
-import { AssetComparison } from "./AssetComparison";
 import { LinkedHistory, MarketBackdrop } from "./MarketBackdrop";
 import { markColor, stageFill, TONE_TEXT } from "./palette";
 import { RangeSwitch } from "./RangeSwitch";
@@ -356,17 +355,6 @@ export function MarketRiskContent({
         index={index}
         onIndex={setIndex}
       />
-      <AssetComparison
-        context={context}
-        error={contextError}
-        onRetry={onRetryContext}
-        history={history}
-        historyError={historyError}
-        onRetryHistory={onRetryHistory}
-        range={range}
-        onRange={onRange}
-        index={index}
-      />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <TermStructure latest={latest} />
         <Metrics latest={latest} />
@@ -394,8 +382,8 @@ export function MarketRiskContent({
         <p className="figure flex flex-wrap gap-x-4">
           <span>
             {c(
-              "Cboe daily closes; Yahoo Finance, CNN, Cboe, AAII and FRED for the rest",
-              "Cboe 日终收盘；其余来自 Yahoo Finance、CNN、Cboe、AAII 与 FRED",
+              "Cboe daily closes; Yahoo Finance, CNN, Cboe and AAII for the backdrop",
+              "Cboe 日终收盘；大盘状态来自 Yahoo Finance、CNN、Cboe 与 AAII",
             )}
           </span>
           {latest.data_source === "live" && (
