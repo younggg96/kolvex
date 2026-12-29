@@ -132,3 +132,19 @@ test("CTA is exposed through the experimental market risk feature and signed-in 
   assert.match(read("components/layout/navItems.ts"), /href: "\/dashboard\/cta"/);
   assert.match(read("components/market-risk/CtaView.tsx"), /\/api\/market-risk\/cta\//);
 });
+
+test("the pages use the theme colour, neutrals and one danger colour", () => {
+  const palette = compile("components/market-risk/palette.ts");
+  const tones = ["positive", "warning", "elevated", "negative", "recovery"];
+  assert.deepEqual(
+    tones.filter((tone) => palette.markColor(tone).includes("--negative")),
+    ["negative"],
+  );
+  assert.deepEqual(
+    plain(risk.STAGE_ORDER.filter((stage) => palette.stageFill(stage).includes("--negative"))),
+    ["stress_acceleration"],
+  );
+  assert.equal(new Set(risk.STAGE_ORDER.map((stage) => palette.stageFill(stage))).size, 4);
+  for (const file of ["palette.ts", "MarketRiskView.tsx", "MarketBackdrop.tsx"])
+    assert.doesNotMatch(read(`components/market-risk/${file}`), /--risk-|text-risk-|--compare-/);
+});

@@ -8,9 +8,10 @@ import { useCachedResource } from "@/hooks/useCachedResource";
 import { useVisiblePolling } from "@/hooks/useVisiblePolling";
 import { InfoTip } from "@/components/ui/info-tip";
 import { getFedWatch, meetingGrid } from "@/lib/fedwatch";
+import FedDecisionCard from "./FedDecisionCard";
 import FedMeetingOddsList from "./FedMeetingOddsList";
 import FedRatePathChart from "./FedRatePathChart";
-import MarketOddsPanel, { OddsTile } from "./MarketOddsPanel";
+import MarketOddsPanel from "./MarketOddsPanel";
 import { useCopy } from "./shared";
 
 const SOURCE_URL = "https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html";
@@ -26,19 +27,6 @@ export default function FedCutChart({ toolbar }: { toolbar: HTMLElement | null }
   const probabilities = data?.probabilities;
   const stale = data?.status === "stale" || !!resource.error;
   const locale = c("en-US", "zh-CN");
-  const percent = (value: number) =>
-    new Intl.NumberFormat(locale, {
-      style: "percent",
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    }).format(value / 100);
-  const groups = probabilities
-    ? [
-        { label: c("Cut", "降息"), value: probabilities.cut },
-        { label: c("No change", "维持不变"), value: probabilities.unchanged },
-        { label: c("Hike", "加息"), value: probabilities.hike },
-      ]
-    : [];
   const grid = data ? meetingGrid(data) : { columns: [], rows: [] };
 
   return (
@@ -79,13 +67,15 @@ export default function FedCutChart({ toolbar }: { toolbar: HTMLElement | null }
     >
       {resource.loading ? (
         <ContentLoading label={c("Loading FedWatch", "正在获取 FedWatch 数据")}>
-          {/* Mirrors the loaded body: three odds, cut line, rate path, odds table. */}
-          <div className="grid grid-cols-3 gap-1.5">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-12 rounded-xl" />
-            ))}
+          {/* Mirrors the loaded body: decision picture, rate path, odds table. */}
+          <div className="mb-6 grid items-center gap-x-10 gap-y-5 md:grid-cols-2">
+            <div className="space-y-3">
+              <Skeleton className="h-5 w-40 rounded-md" />
+              <Skeleton className="h-9 w-56 max-w-full rounded-md" />
+              <Skeleton className="h-10 w-64 max-w-full rounded-md" />
+            </div>
+            <Skeleton className="mx-auto h-56 w-full max-w-md rounded-xl" />
           </div>
-          <Skeleton className="mb-4 mt-3 h-5 w-64 max-w-full rounded-md" />
           <div className="mb-4">
             <Skeleton className="h-5 w-28 rounded-md" />
             <Skeleton className="h-48 w-full rounded-xl md:h-56" />
@@ -99,17 +89,7 @@ export default function FedCutChart({ toolbar }: { toolbar: HTMLElement | null }
         </ContentLoading>
       ) : probabilities && data ? (
         <>
-          <dl className="grid grid-cols-3 gap-1.5">
-            {groups.map(({ label, value }) => (
-              <OddsTile key={label} label={label} value={percent(value)} />
-            ))}
-          </dl>
-          <p className="mb-4 mt-3 text-xs leading-5 text-muted-foreground">
-            {c(
-              `25 bp cut: ${percent(probabilities.cut_25)} · 50+ bp cut: ${percent(probabilities.cut_50_plus)}`,
-              `降息 25 基点：${percent(probabilities.cut_25)} · 降息 50+ 基点：${percent(probabilities.cut_50_plus)}`,
-            )}
-          </p>
+          <FedDecisionCard snapshot={data} probabilities={probabilities} />
           {data.meetings && data.meetings.length > 1 && (
             <section className="mb-4">
               <h2 className="flex items-center gap-1.5 text-sm font-semibold">
@@ -171,7 +151,7 @@ export default function FedCutChart({ toolbar }: { toolbar: HTMLElement | null }
                         style={
                           value
                             ? {
-                                backgroundColor: `rgb(var(--compare-1) / ${(0.08 + (value / 100) * 0.5).toFixed(2)})`,
+                                backgroundColor: `rgb(var(--primary) / ${(0.06 + (value / 100) * 0.34).toFixed(2)})`,
                               }
                             : undefined
                         }

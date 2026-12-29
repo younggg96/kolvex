@@ -58,6 +58,8 @@ function load(file, dependencies = {}) {
         if (name === "react/jsx-runtime" || name === "lucide-react") return require(name);
         if (name === "react") return React;
         if (name === "@/lib/utils") return { cn: (...names) => names.filter(Boolean).join(" ") };
+        if (name === "./FedDecisionCard")
+          return load("components/decision/FedDecisionCard.tsx", dependencies);
         if (name === "./FedMeetingOddsList")
           return load("components/decision/FedMeetingOddsList.tsx", dependencies);
         if (name === "./shared")
@@ -255,4 +257,29 @@ test("panel shows the rate path and every meeting when CME lists them", () => {
   const single = render({ data: { ...data, meetings: null } });
   assert.doesNotMatch(single, /data-path/);
   assert.match(single, /98\.4%/);
+});
+test("days until a meeting count New York calendar days", () => {
+  const { daysUntilMeeting } = load("lib/fedwatch.ts");
+  // 04:30 UTC is still the previous evening in New York.
+  assert.equal(daysUntilMeeting("2027-01-27", new Date("2026-12-30T04:30:00Z")), 29);
+  assert.equal(daysUntilMeeting("2027-01-27", new Date("2027-01-27T18:00:00Z")), 0);
+  assert.equal(daysUntilMeeting("2027-01-27", new Date("2027-01-28T18:00:00Z")), -1);
+});
+test("decision picture names the most likely move and fills each column to its odds", () => {
+  const snapshot = (lower_bp, odds) => ({
+    status: "ready",
+    current_target: { lower_bp: 400, upper_bp: 425 },
+    probabilities: { cut_25: odds.cut, cut_50_plus: 0, ...odds },
+    outcomes: [{ lower_bp, upper_bp: lower_bp + 25, probability: 82.7 }],
+  });
+  const hike = snapshot(425, { cut: 0, unchanged: 17.3, hike: 82.7 });
+  const html = render({ data: hike });
+  assert.match(html, /加息 25 基点/);
+  assert.match(html, /4\.00–4\.25%.*4\.25–4\.50%/);
+  for (const height of ["0%", "17.3%", "82.7%"]) assert.ok(html.includes(`height:${height}`));
+  assert.match(render({ data: hike }, "en"), /Hike 25 bp/);
+  const cut = snapshot(350, { cut: 82.7, unchanged: 17.3, hike: 0 });
+  assert.match(render({ data: cut }), /降息 50 基点/);
+  const hold = snapshot(400, { cut: 10, unchanged: 82.7, hike: 7.3 });
+  assert.doesNotMatch(render({ data: hold }), /加息 \d+ 基点/);
 });

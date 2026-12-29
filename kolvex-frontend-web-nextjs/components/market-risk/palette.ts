@@ -1,15 +1,35 @@
-import type { RiskTone } from "@/lib/marketRisk";
+import type { RiskStage, RiskTone } from "@/lib/marketRisk";
 
+/**
+ * The market risk pages use three colours: the theme colour for data and calm readings,
+ * neutrals for everything in between, and `--negative` only for real danger (high / extreme,
+ * critical, inverted, acceleration, triggered). The words beside each colour carry the level.
+ */
 export const TONE_TEXT: Record<RiskTone, string> = {
-  positive: "text-risk-positive",
-  warning: "text-risk-warning",
-  elevated: "text-risk-elevated",
-  negative: "text-risk-negative",
-  recovery: "text-risk-recovery",
+  positive: "text-primary",
+  warning: "text-foreground",
+  elevated: "text-foreground",
+  negative: "text-negative",
+  recovery: "text-primary",
   muted: "text-muted-foreground",
 };
 
-export function riskColor(tone: RiskTone, opacity = 1) {
-  const token = tone === "muted" ? "muted-foreground" : `risk-${tone}`;
+/** Colour of a mark (line, marker, current band): the theme colour unless the reading is danger. */
+export function markColor(tone: RiskTone, opacity = 1) {
+  const token =
+    tone === "negative" ? "negative" : tone === "muted" ? "muted-foreground" : "primary";
   return `rgb(var(--${token}) / ${opacity})`;
+}
+
+const STAGE_FILL: Record<RiskStage, [token: string, opacity: number]> = {
+  stable: ["foreground", 0.14],
+  stress_build_up: ["foreground", 0.34],
+  stress_acceleration: ["negative", 0.5],
+  post_stress_normalization: ["primary", 0.45],
+};
+
+/** Stage fill for strips and legends; `strength` thins it for chart backgrounds. */
+export function stageFill(stage: RiskStage, strength = 1) {
+  const [token, opacity] = STAGE_FILL[stage];
+  return `rgb(var(--${token}) / ${(opacity * strength).toFixed(3)})`;
 }

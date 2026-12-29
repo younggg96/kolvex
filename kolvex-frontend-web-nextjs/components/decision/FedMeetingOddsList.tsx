@@ -85,7 +85,7 @@ export default function FedMeetingOddsList({
                         className="block h-full rounded-full"
                         style={{
                           width: `${item.probability}%`,
-                          backgroundColor: "rgb(var(--compare-1))",
+                          backgroundColor: "rgb(var(--primary))",
                         }}
                       />
                     </span>

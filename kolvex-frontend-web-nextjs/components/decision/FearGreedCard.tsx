@@ -127,21 +127,25 @@ export default function FearGreedCard() {
             {current ? (
               <div className="space-y-6">
                 <div className="space-y-5">
-                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  {/* Rating and date stack beside the score and stay shorter than it, so
+                      scrubbing to another day never changes the card's height. */}
+                  <div className="flex items-end gap-3">
                     <p className="figure text-6xl font-semibold leading-none tracking-tight">
                       {score}
                     </p>
-                    {rating && (
-                      <span className="text-base font-semibold">{c(rating.en, rating.zh)}</span>
-                    )}
-                    {scrub && (
+                    <div className="min-w-0">
+                      {rating && (
+                        <p className="text-base font-semibold leading-tight">
+                          {c(rating.en, rating.zh)}
+                        </p>
+                      )}
                       <time
                         dateTime={current.date}
-                        className="figure text-xs text-muted-foreground"
+                        className="figure block whitespace-nowrap text-xs text-muted-foreground"
                       >
                         {current.date}
                       </time>
-                    )}
+                    </div>
                   </div>
                   <BandScale score={current.score} label={title} />
                 </div>

@@ -49,7 +49,7 @@ export function BarTrack({
     <div className="relative min-w-0 flex-1 overflow-hidden rounded-lg">
       <div
         aria-hidden="true"
-        className="absolute inset-y-0 left-0 rounded-r-lg bg-[rgb(var(--compare-1)/0.24)]"
+        className="absolute inset-y-0 left-0 rounded-r-lg bg-[rgb(var(--primary)/0.24)]"
         style={{ width: `${barWidth(value, max)}%` }}
       />
       <div className="relative min-w-0 px-2.5 py-1.5">{children}</div>

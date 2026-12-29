@@ -30,10 +30,10 @@ import {
   type MarketContext,
   type Share,
 } from "@/lib/marketContext";
-import { stageSpans, stageTone } from "@/lib/marketRisk";
+import { stageSpans } from "@/lib/marketRisk";
 import { cn } from "@/lib/utils";
 
-import { riskColor } from "./palette";
+import { stageFill } from "./palette";
 import {
   HISTORY_AXIS_WIDTH,
   HISTORY_MARGIN,
@@ -205,7 +205,10 @@ function BreadthBar({ label, share }: { label: string; share: Share }) {
         <span className="figure text-3xl font-semibold tracking-tight">{percent.toFixed(1)}%</span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
-        <div className="h-full rounded-full bg-foreground/70" style={{ width: `${percent}%` }} />
+        <div
+          className="h-full rounded-full bg-[rgb(var(--primary))]"
+          style={{ width: `${percent}%` }}
+        />
       </div>
       <p className="figure text-xs text-muted-foreground">
         {c(`${share[0]} of ${share[1]} stocks`, `${share[1]} 只中 ${share[0]} 只`)}
@@ -233,13 +236,13 @@ function MoodScale({ score }: { score: number }) {
             {FEAR_GREED_BANDS.map((item) => (
               <span
                 key={item.rating}
-                className={item === band ? "bg-foreground/40" : "bg-foreground/15"}
+                className={item === band ? "bg-[rgb(var(--primary)/0.55)]" : "bg-foreground/15"}
                 style={{ width: `${item.to - item.from}%` }}
               />
             ))}
           </div>
           <span
-            className="absolute top-1/2 h-4 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground outline outline-2 outline-card"
+            className="absolute top-1/2 h-4 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(var(--primary))] outline outline-2 outline-card"
             style={{ left: `${score}%` }}
           />
         </div>
@@ -290,13 +293,13 @@ export function LinkedHistory({
           {
             key: indexKey,
             name: c(...INDEX_LABELS[index]),
-            color: "rgb(var(--foreground))",
+            color: "rgb(var(--primary))",
             format: price,
           },
           {
             key: `${indexKey}_ma200`,
             name: c("200-day average", "200 日均线"),
-            color: "rgb(var(--compare-2))",
+            color: "rgb(var(--muted-foreground))",
             format: price,
           },
         ]}
@@ -310,13 +313,13 @@ export function LinkedHistory({
           {
             key: "above_50",
             name: c("Above 50-day", "站上 50 日均线"),
-            color: "rgb(var(--compare-1))",
+            color: "rgb(var(--primary))",
             format: percent,
           },
           {
             key: "above_200",
             name: c("Above 200-day", "站上 200 日均线"),
-            color: "rgb(var(--compare-2))",
+            color: "rgb(var(--muted-foreground))",
             format: percent,
           },
         ]}
@@ -332,7 +335,7 @@ export function LinkedHistory({
           {
             key: "fear_greed",
             name: c("Reading", "读数"),
-            color: "rgb(var(--foreground))",
+            color: "rgb(var(--primary))",
             format: (value) => value.toFixed(1),
           },
         ]}
@@ -416,7 +419,7 @@ function Panel({
                   key={`${span.start}-${span.stage}`}
                   x1={span.start}
                   x2={span.end}
-                  fill={riskColor(stageTone(span.stage), 0.08)}
+                  fill={stageFill(span.stage, 0.2)}
                   fillOpacity={1}
                   strokeOpacity={0}
                 />

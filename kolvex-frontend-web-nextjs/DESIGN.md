@@ -1152,18 +1152,20 @@ existing destination routes and active-state matching remain canonical.
 Rate outlook (利率走势, `tab=rates`, CME FedWatch) and Prediction markets (市场预测,
 `tab=predictions`, Polymarket) are separate tabs that share the `MarketOddsPanel` shell:
 filter, refresh and info controls in the tab row; one ListCard with a summary line and
-source name on top; one warning notice for stale or partial data; `OddsTile` for headline
-probabilities; and a footer with the source link and time. Neither tab collapses. The old
+source name on top; one warning notice for stale or partial data; and a footer with the source link and time. Neither tab collapses. The old
 `tab=expectations` address opens Rate outlook.
 
 Rate outlook shows the
-next meeting's cut/no-change/hike in three tiles and 25 bp / 50+ bp subtotals,
-then an expected rate path line chart (single `--compare-1` series, dashed
+next decision as `FedDecisionCard`: the most likely move, current → likely target range and
+days left, beside a Federal Reserve facade whose three columns (cut / no change / hike) fill
+to their probability, the highest in `--primary` and the rest neutral. 25 bp / 50+ bp cut
+subtotals follow,
+then an expected rate path line chart (single `--primary` series, so it follows the chosen palette, dashed
 current-rate reference, hover tooltip with the most likely range) and a meeting ×
-target-range table whose cells are shaded with `--compare-1` by probability. The
+target-range table whose cells are shaded with `--primary` by probability. The
 table is the chart's accessible data view. Below `md` the table becomes
 `FedMeetingOddsList`: one row per meeting with its most likely range and probability;
-tapping a row lists every range with a non-zero probability as a `--compare-1` bar with
+tapping a row lists every range with a non-zero probability as a `--primary` bar with
 its value. One row is open at a time, starting with the next meeting. Values use tabular
 figures.
 Cold reads use ContentLoading, failed reads expose Retry, and retained stale

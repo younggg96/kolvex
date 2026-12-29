@@ -91,7 +91,7 @@ function Sparkline({ days, metric }: { days: GrowthDay[]; metric: GrowthMetric }
       {[...days].reverse().map((day) => (
         <span
           key={day.date}
-          className="min-w-0 flex-1 rounded-t-sm bg-[rgb(var(--compare-1)/0.4)] last:bg-[rgb(var(--compare-1))]"
+          className="min-w-0 flex-1 rounded-t-sm bg-[rgb(var(--primary)/0.4)] last:bg-[rgb(var(--primary))]"
           style={{ height: `${barWidth(day[metric] ?? 0, max)}%` }}
         />
       ))}
@@ -188,10 +188,10 @@ export function GrowthReport({ data }: { data: Data }) {
               </p>
               <div
                 aria-hidden="true"
-                className="mt-auto h-1.5 overflow-hidden rounded-full bg-[rgb(var(--compare-1)/0.2)] max-lg:mt-3"
+                className="mt-auto h-1.5 overflow-hidden rounded-full bg-[rgb(var(--primary)/0.2)] max-lg:mt-3"
               >
                 <div
-                  className="h-full rounded-full bg-[rgb(var(--compare-1))]"
+                  className="h-full rounded-full bg-[rgb(var(--primary))]"
                   style={{ width: `${Math.min(100, rate ?? 0)}%` }}
                 />
               </div>

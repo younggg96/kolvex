@@ -13,7 +13,7 @@ import {
 import { mostLikely, type FedWatchMeeting } from "@/lib/fedwatch";
 import { useCopy } from "./shared";
 
-const LINE = "rgb(var(--compare-1))";
+const LINE = "rgb(var(--primary))";
 
 /** Expected policy rate after each FOMC meeting, from CME's conditional probabilities. */
 export default function FedRatePathChart({

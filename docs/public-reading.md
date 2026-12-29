@@ -329,7 +329,7 @@ returning) with the full table behind "Daily figures", one channel table that
 joins views with conversion, and ranked bars (`GrowthBlocks`) for pages, search
 results and cost. Unrecorded days stay empty in the charts and read "No data
 recorded" in the tooltip. Derivations live in `lib/growthReport.ts`. Bars use
-`--compare-1` and `--compare-2`, never the direction colours.
+the theme colour (`--primary`); new visitors stack on top in a neutral grey.
 
 ## Public company pages
 

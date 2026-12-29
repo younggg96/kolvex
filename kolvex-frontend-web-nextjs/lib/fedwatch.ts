@@ -37,6 +37,12 @@ export function mostLikely(outcomes: FedWatchOutcome[]): FedWatchOutcome | undef
   );
 }
 
+/** Calendar days in New York from `now` to an FOMC meeting date; negative once it has passed. */
+export function daysUntilMeeting(meetingDate: string, now = new Date()): number {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(now);
+  return Math.round((Date.parse(meetingDate) - Date.parse(today)) / 86_400_000);
+}
+
 /** Rows for the meeting × target-range grid; falls back to the next meeting alone. */
 export function meetingGrid(snapshot: FedWatchSnapshot) {
   const meetings: Pick<FedWatchMeeting, "meeting_date" | "outcomes">[] = snapshot.meetings?.length

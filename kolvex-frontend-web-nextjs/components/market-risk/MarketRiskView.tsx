@@ -70,7 +70,7 @@ import {
 import { cn } from "@/lib/utils";
 
 import { LinkedHistory, MarketBackdrop } from "./MarketBackdrop";
-import { riskColor, TONE_TEXT } from "./palette";
+import { markColor, stageFill, TONE_TEXT } from "./palette";
 import {
   HISTORY_AXIS_WIDTH,
   HISTORY_MARGIN,
@@ -412,7 +412,10 @@ function DataStatus({ latest }: { latest: MarketRiskLatest }) {
   return (
     <div role="status" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium">
       {late && (
-        <Chip tone={latest.freshness === "delayed" ? "warning" : "negative"}>
+        <Chip
+          tone={latest.freshness === "delayed" ? "warning" : "negative"}
+          className={latest.freshness === "delayed" ? "text-warning" : undefined}
+        >
           <Clock className="h-4 w-4" aria-hidden />
           {latest.freshness === "delayed" ? c("Awaiting update", "待更新") : c("Stale", "已过期")}
           <span className="figure">
@@ -436,10 +439,6 @@ function DataStatus({ latest }: { latest: MarketRiskLatest }) {
       )}
     </div>
   );
-}
-
-function bandFill(tone: ReturnType<typeof levelTone>, opacity = 0.6) {
-  return `rgb(var(--risk-${tone}-fill) / ${opacity})`;
 }
 
 /** Level bands of the 0–100 score, matching the backend (<40 low … ≥90 extreme). */
@@ -475,7 +474,7 @@ function ScoreScale({ latest }: { latest: MarketRiskLatest }) {
                 width: `${item.to - item.from}%`,
                 background:
                   item.level === score.level
-                    ? bandFill(tone, 0.8)
+                    ? markColor(tone, 0.55)
                     : "rgb(var(--foreground) / 0.12)",
               }}
             />
@@ -490,10 +489,8 @@ function ScoreScale({ latest }: { latest: MarketRiskLatest }) {
         <span
           className={cn(
             "absolute top-1/2 h-5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full outline outline-2 outline-card",
-            TONE_TEXT[tone],
-            "bg-current",
           )}
-          style={{ left: `${clamp(score.value)}%` }}
+          style={{ background: markColor(tone), left: `${clamp(score.value)}%` }}
         />
       </div>
       <div className="mt-3 flex text-xs leading-4" aria-hidden>
@@ -777,7 +774,7 @@ function StageTimeline({ latest }: { latest: MarketRiskLatest }) {
                   style={{
                     flexGrow: share,
                     flexBasis: 0,
-                    background: riskColor(stageTone(stretch.stage), now ? 0.38 : 0.16),
+                    background: stageFill(stretch.stage, now ? 1 : 0.45),
                   }}
                 >
                   <span className="sr-only">
@@ -815,7 +812,7 @@ function StageTimeline({ latest }: { latest: MarketRiskLatest }) {
               >
                 <span
                   className="h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ background: riskColor(stageTone(key)) }}
+                  style={{ background: stageFill(key) }}
                   aria-hidden
                 />
                 {stageCopy(key, c).label}
@@ -878,7 +875,7 @@ function TermStructure({ latest }: { latest: MarketRiskLatest }) {
       : shape === "flat"
         ? "warning"
         : "muted";
-  const todayColor = riskColor(curveTone);
+  const todayColor = markColor(curveTone);
   const prior = row("vix")?.previous_date;
   return (
     <Card className="min-w-0 space-y-6 p-6 md:p-8">
@@ -1010,7 +1007,7 @@ function BandGauge({ row, label }: { row: MetricRow; label: string }) {
               style={{
                 background:
                   statusTone(row.status) === tone
-                    ? bandFill(tone, 0.8)
+                    ? markColor(tone, 0.55)
                     : "rgb(var(--foreground) / 0.12)",
                 width: `${stops[i + 1] - stops[i]}%`,
               }}
@@ -1019,7 +1016,7 @@ function BandGauge({ row, label }: { row: MetricRow; label: string }) {
         </div>
         <span
           className="absolute top-1/2 h-4 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full outline outline-2 outline-card"
-          style={{ background: riskColor(statusTone(row.status)), left: `${at(row.value)}%` }}
+          style={{ background: markColor(statusTone(row.status)), left: `${at(row.value)}%` }}
         />
       </div>
       <div className="figure relative mt-1.5 h-4 text-xs text-muted-foreground" aria-hidden>
@@ -1199,7 +1196,7 @@ function Checklist({ latest }: { latest: MarketRiskLatest }) {
   );
 }
 
-const CROSS_TONE = { up: "negative", down: "recovery" } as const;
+const CROSS_COLOR = { up: "rgb(var(--negative))", down: "rgb(var(--foreground))" } as const;
 
 function crossLabel(direction: TermCross["direction"], c: Copy) {
   return direction === "up" ? c("Risk rising", "风险升高") : c("Stress easing", "压力缓和");
@@ -1221,7 +1218,7 @@ function CrossMark({
   return (
     <path
       d={`M${cx - size},${cy - tip}L${cx + size},${cy - tip}L${cx},${cy + tip}Z`}
-      fill={riskColor(CROSS_TONE[direction])}
+      fill={CROSS_COLOR[direction]}
       stroke="rgb(var(--background))"
       strokeWidth={1}
     />
@@ -1279,10 +1276,7 @@ function HistorySection({
       <>
         {date(value)}
         {cross && (
-          <span
-            className="block font-medium"
-            style={{ color: riskColor(CROSS_TONE[cross.direction]) }}
-          >
+          <span className="block font-medium" style={{ color: CROSS_COLOR[cross.direction] }}>
             {crossLabel(cross.direction, c)} · VIX / VIX3M {formatMetric(cross.ratio, "ratio")}
           </span>
         )}
@@ -1325,7 +1319,7 @@ function HistorySection({
                       yAxisId="score"
                       x1={span.start}
                       x2={span.end}
-                      fill={riskColor(stageTone(span.stage), 0.12)}
+                      fill={stageFill(span.stage, 0.3)}
                       fillOpacity={1}
                       strokeOpacity={0}
                     />
@@ -1377,7 +1371,7 @@ function HistorySection({
                     yAxisId="score"
                     dataKey="score"
                     name={c("Score", "评分")}
-                    stroke="rgb(var(--foreground))"
+                    stroke="rgb(var(--primary))"
                     strokeWidth={2}
                     dot={false}
                     isAnimationActive={false}
@@ -1401,7 +1395,7 @@ function HistorySection({
               aria-label={c("Chart legend", "图例")}
             >
               <li className="inline-flex items-center gap-1.5">
-                <span className="h-0.5 w-4 bg-foreground" aria-hidden />
+                <span className="h-0.5 w-4 bg-[rgb(var(--primary))]" aria-hidden />
                 {c("Score", "评分")}
               </li>
               <li className="inline-flex items-center gap-1.5">
@@ -1412,7 +1406,7 @@ function HistorySection({
                 <li key={stage} className="inline-flex items-center gap-1.5">
                   <span
                     className="h-2.5 w-2.5 rounded-sm"
-                    style={{ background: riskColor(stageTone(stage), 0.65) }}
+                    style={{ background: stageFill(stage) }}
                     aria-hidden
                   />
                   {stageCopy(stage, c).label}

@@ -85,10 +85,10 @@ export function GrowthTrend({ days }: { days: GrowthDay[] }) {
   const series: Series[] =
     metric === "visitors"
       ? [
-          { key: "returning", label: c("Returning", "回访"), color: "rgb(var(--compare-1))" },
-          { key: "new", label: c("New", "新访"), color: "rgb(var(--compare-2))" },
+          { key: "returning", label: c("Returning", "回访"), color: "rgb(var(--primary))" },
+          { key: "new", label: c("New", "新访"), color: "rgb(var(--muted-foreground) / 0.45)" },
         ]
-      : [{ key: metric, label, color: "rgb(var(--compare-1))" }];
+      : [{ key: metric, label, color: "rgb(var(--primary))" }];
   const recorded = days.filter((day) => day.visitors !== undefined).length;
 
   return (
