@@ -52,7 +52,7 @@ test("only topics with matching data have a mapping", () => {
   for (const key of ["dollar_fx", "commodities", "crypto", "index_trend", "other"])
     assert.equal(lib.TOPIC_MARKET_DATA[key], undefined);
   assert.equal(lib.MACRO_TAB_HREF, "/dashboard?tab=macro");
-  assert.equal(lib.EXPECTATIONS_TAB_HREF, "/dashboard?tab=expectations");
+  assert.equal(lib.RATES_TAB_HREF, "/dashboard?tab=rates");
 });
 
 test("indicator facts keep mapping order, skip missing values and mark stale ones", () => {

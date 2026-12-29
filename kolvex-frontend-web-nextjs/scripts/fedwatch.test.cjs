@@ -33,7 +33,28 @@ function load(file, dependencies = {}) {
               auth: { getSession: async () => ({ data: { session: dependencies.session } }) },
             }),
           };
-        if (name === "react") return { ...React, useState: () => [true, () => {}] };
+        if (name === "./MarketOddsPanel")
+          return load("components/decision/MarketOddsPanel.tsx", dependencies);
+        if (name === "./MarketToolbar")
+          return {
+            MarketToolbarControls: ({ children }) =>
+              React.createElement("div", { "data-toolbar": true }, children),
+            MarketInfoButton: ({ label, children }) =>
+              React.createElement(
+                "details",
+                null,
+                React.createElement("summary", null, label),
+                children,
+              ),
+            MarketRefreshButton: () => React.createElement("button", null, "refresh"),
+          };
+        if (name === "@/components/ui/skeleton") return { Skeleton: () => null };
+        if (name === "@/components/ui/list-card")
+          return {
+            ListCard: ({ children }) => React.createElement("div", null, children),
+            ListToolbar: ({ children }) => React.createElement("div", null, children),
+            ListEmptyState: ({ title, action }) => React.createElement("div", null, title, action),
+          };
         if (name === "react/jsx-runtime" || name === "lucide-react") return require(name);
         if (name === "./shared")
           return { useCopy: () => (en, zh) => (dependencies.locale === "en" ? en : zh) };
@@ -133,7 +154,7 @@ test("panel displays genuine zero odds, stale label and source time in both lang
     assert.match(html, /98\.6%/);
     assert.match(html, /2026-12-09/);
     assert.match(html, /CME FedWatch/);
-    assert.match(html, /<details[^>]* open=""/);
+    assert.match(html, /data-toolbar.*refresh/);
     assert.match(html, locale === "en" ? /Interest rate outlook/ : /利率走势/);
     assert.doesNotMatch(html, /降息概率|rate cut probability/);
     assert.match(html, /CT/);
@@ -145,7 +166,7 @@ test("loading and failure remain distinct from zero odds with retry action", () 
   assert.match(render({ loading: true }), /正在获取 FedWatch 数据/);
   const html = render({ error: Error("offline") });
   assert.match(html, /数据暂不可用/);
-  assert.match(html, /刷新/);
+  assert.match(html, /重试/);
   assert.doesNotMatch(html, /0\.0%/);
   assert.match(render({ error: { status: 401 } }), /请登录/);
 });

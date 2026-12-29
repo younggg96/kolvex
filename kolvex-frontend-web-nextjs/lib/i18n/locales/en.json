@@ -1721,7 +1721,7 @@
         "stale": " (may be stale)",
         "unavailable": "Market data unavailable",
         "open": "Open macro indicators",
-        "openExpectations": "Open market expectations"
+        "openRates": "Open rate outlook"
       }
     },
     "review": {

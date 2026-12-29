@@ -72,8 +72,12 @@ function load(file, dependencies = {}) {
             SelectContent: () => null,
             SelectItem: () => null,
           };
+        if (name === "./MarketOddsPanel")
+          return load("components/decision/MarketOddsPanel.tsx", dependencies);
         if (name === "./MarketToolbar")
           return {
+            MarketToolbarControls: ({ children }) =>
+              React.createElement("div", { "data-toolbar": true }, children),
             MarketInfoButton: ({ label, children }) =>
               React.createElement(
                 "details",
@@ -81,8 +85,9 @@ function load(file, dependencies = {}) {
                 React.createElement("summary", null, label),
                 children,
               ),
-            MarketRefreshButton: () => null,
+            MarketRefreshButton: () => React.createElement("button", null, "refresh"),
           };
+        if (name === "@/components/ui/skeleton") return { Skeleton: () => null };
         if (name === "@/components/ui/list-card")
           return {
             ListCard: ({ children }) => React.createElement("div", null, children),

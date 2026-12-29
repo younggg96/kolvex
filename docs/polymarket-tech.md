@@ -1,7 +1,7 @@
 # Polymarket 科技股预测事件
 
-入口：Web `/dashboard?tab=expectations`（市场 → 市场预期，默认展开）→「科技股预测事件」· 功能开关 `home`。
-降息概率继续使用 CME FedWatch；两个来源独立采集、缓存和展示。
+入口：Web `/dashboard?tab=predictions`（市场 → 市场预测）· 功能开关 `home`。
+降息概率继续使用 CME FedWatch，在独立的「利率走势」tab（`/dashboard?tab=rates`）；两个 tab 共用 `components/decision/MarketOddsPanel.tsx` 的外壳；两个来源独立采集、缓存和展示。
 
 ## 用户能做什么
 
@@ -57,7 +57,7 @@ Redis 不可用时退为进程内缓存／锁。整轮50秒超时，单请求10�
 | --- | --- |
 | 后端 | `app/services/polymarket_tech.py`、`app/api/routes/polymarket_tech.py`、`main.py` |
 | 接口 | 已注册且需登录的 `GET /api/v1/market/polymarket-tech`，private/no-store |
-| Web | `components/decision/PolymarketTechMarkets.tsx`、`lib/polymarketTech.ts`、`app/api/market/polymarket-tech/route.ts` |
+| Web | `components/decision/PolymarketTechMarkets.tsx`、`components/decision/MarketOddsPanel.tsx`、`lib/polymarketTech.ts`、`app/api/market/polymarket-tech/route.ts` |
 | App | `kolvex-mobile/src/components/PolymarketTechMarkets.tsx`、`src/lib/polymarketTech.ts`；`/macro` 页，直接读取共享后端 |
 | 数据库 | 不涉及迁移或生产写入，仅 Redis／进程内快照 |
 

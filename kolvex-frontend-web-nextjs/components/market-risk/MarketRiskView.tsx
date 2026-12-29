@@ -9,6 +9,7 @@ import {
   ComposedChart,
   Line,
   ReferenceArea,
+  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   LabelList,
@@ -53,6 +54,7 @@ import {
   stageSpans,
   stageTone,
   statusTone,
+  termCrosses,
   termStructureShape,
   type ChecklistItem,
   type HistoryRange,
@@ -62,6 +64,7 @@ import {
   type RiskLevel,
   type RiskStage,
   type RiskTone as Tone,
+  type TermCross,
 } from "@/lib/marketRisk";
 import { cn } from "@/lib/utils";
 
@@ -1214,6 +1217,35 @@ function Checklist({ latest }: { latest: MarketRiskLatest }) {
   );
 }
 
+const CROSS_TONE = { up: "negative", down: "recovery" } as const;
+
+function crossLabel(direction: TermCross["direction"], c: Copy) {
+  return direction === "up" ? c("Risk rising", "风险升高") : c("Stress easing", "压力缓和");
+}
+
+/** Triangle centred on (cx, cy): up for risk rising, down for stress easing. */
+function CrossMark({
+  cx = 0,
+  cy = 0,
+  size,
+  direction,
+}: {
+  cx?: number;
+  cy?: number;
+  size: number;
+  direction: TermCross["direction"];
+}) {
+  const tip = direction === "up" ? -size : size;
+  return (
+    <path
+      d={`M${cx - size},${cy - tip}L${cx + size},${cy - tip}L${cx},${cy + tip}Z`}
+      fill={riskColor(CROSS_TONE[direction])}
+      stroke="rgb(var(--background))"
+      strokeWidth={1}
+    />
+  );
+}
+
 function HistorySection({
   history,
   error,
@@ -1256,6 +1288,25 @@ function HistorySection({
     [history, context, range],
   );
   const spans = stageSpans(points);
+  const crosses = termCrosses(points);
+  const crossOn = new Map(crosses.map((cross) => [cross.date, cross]));
+  const markSize = range === "MAX" ? 3 : range === "3Y" ? 4 : 6;
+  const tooltipLabel = (value: string) => {
+    const cross = crossOn.get(value);
+    return (
+      <>
+        {date(value)}
+        {cross && (
+          <span
+            className="block font-medium"
+            style={{ color: riskColor(CROSS_TONE[cross.direction]) }}
+          >
+            {crossLabel(cross.direction, c)} · VIX / VIX3M {formatMetric(cross.ratio, "ratio")}
+          </span>
+        )}
+      </>
+    );
+  };
   const events = history?.range === range ? history.events.slice(-6).reverse() : [];
   return (
     <section className="space-y-3">
@@ -1323,7 +1374,7 @@ function HistorySection({
                     strokeDasharray="3 4"
                   />
                   <Tooltip
-                    labelFormatter={(value) => date(String(value))}
+                    labelFormatter={(value) => tooltipLabel(String(value))}
                     formatter={(value: number, name: string) => [
                       value?.toFixed(name === "VIX" ? 2 : 1),
                       name,
@@ -1349,6 +1400,17 @@ function HistorySection({
                     dot={false}
                     isAnimationActive={false}
                   />
+                  {crosses.map((cross) => (
+                    <ReferenceDot
+                      key={cross.date}
+                      yAxisId="score"
+                      x={cross.date}
+                      y={cross.score}
+                      shape={({ cx, cy }: { cx?: number; cy?: number }) => (
+                        <CrossMark cx={cx} cy={cy} size={markSize} direction={cross.direction} />
+                      )}
+                    />
+                  ))}
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
@@ -1377,6 +1439,25 @@ function HistorySection({
                   {stageCopy(stage, c).label}
                 </li>
               ))}
+              {(["up", "down"] as const).map((direction) => (
+                <li key={direction} className="inline-flex items-center gap-1.5">
+                  <svg className="h-3 w-3" viewBox="0 0 12 12" aria-hidden>
+                    <CrossMark cx={6} cy={6} size={5} direction={direction} />
+                  </svg>
+                  {crossLabel(direction, c)}
+                  <span className="figure">
+                    {crosses.filter((cross) => cross.direction === direction).length}
+                  </span>
+                </li>
+              ))}
+              <li>
+                <InfoTip label={c("About the markers", "标记说明")}>
+                  {c(
+                    "Risk rising: VIX / VIX3M closed above 1. Stress easing: it closed back below 1. The number is how many fall in this range. They describe volatility conditions, not market direction, and are not buy or sell signals.",
+                    "风险升高：VIX / VIX3M 收盘升破 1。压力缓和：收盘回落到 1 以下。数字是该区间内的次数。标记只反映波动率状态，不代表涨跌方向，不是买卖信号。",
+                  )}
+                </InfoTip>
+              </li>
             </ul>
             {linked ? (
               <LinkedHistory

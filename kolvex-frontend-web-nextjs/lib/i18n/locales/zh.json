@@ -1704,7 +1704,7 @@
         "stale": "（可能过时）",
         "unavailable": "市场数据暂不可用",
         "open": "查看宏观指标",
-        "openExpectations": "查看市场预期"
+        "openRates": "查看利率走势"
       }
     },
     "review": {

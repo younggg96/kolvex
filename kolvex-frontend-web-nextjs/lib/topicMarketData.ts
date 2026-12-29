@@ -18,7 +18,7 @@ export const TOPIC_MARKET_DATA: Record<
 
 export const MACRO_TAB_HREF = "/dashboard?tab=macro";
 /** Where the FedWatch panel lives. */
-export const EXPECTATIONS_TAB_HREF = "/dashboard?tab=expectations";
+export const RATES_TAB_HREF = "/dashboard?tab=rates";
 
 export type IndicatorFact = Pick<
   EconomicIndicator,

@@ -904,14 +904,24 @@ function MarketOverview({
   );
 }
 
-const MARKET_TABS = ["overview", "heatmap", "trends", "calendar", "macro", "expectations"] as const;
+const MARKET_TABS = [
+  "overview",
+  "heatmap",
+  "trends",
+  "calendar",
+  "macro",
+  "rates",
+  "predictions",
+] as const;
 
 export default function Market() {
   const c = useCopy();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const requestedTab = searchParams.get("tab");
+  // `expectations` held both panels before they became separate tabs; keep old links working.
+  const requestedTab =
+    searchParams.get("tab") === "expectations" ? "rates" : searchParams.get("tab");
   const tab = MARKET_TABS.find((value) => value === requestedTab) ?? "overview";
   const [range, setRange] = useState<RangeKey>("1D");
   const [view, setViewState] = useState<MarketView>("card");
@@ -1003,10 +1013,17 @@ export default function Market() {
                 </TabsTrigger>
                 <TabsTrigger
                   variant="pill"
-                  value="expectations"
+                  value="rates"
                   className="max-md:!min-h-10 max-md:!px-4 max-md:!text-[0.9375rem]"
                 >
-                  {c("Market expectations", "市场预期")}
+                  {c("Rate outlook", "利率走势")}
+                </TabsTrigger>
+                <TabsTrigger
+                  variant="pill"
+                  value="predictions"
+                  className="max-md:!min-h-10 max-md:!px-4 max-md:!text-[0.9375rem]"
+                >
+                  {c("Prediction markets", "市场预测")}
                 </TabsTrigger>
               </TabsList>
               <div
@@ -1014,8 +1031,7 @@ export default function Market() {
                 className={cn(
                   "flex min-w-0 max-w-full items-center justify-end gap-3 max-md:mt-[16px] max-md:w-full max-md:justify-between md:ml-auto",
                   tab === "heatmap" && "max-md:flex-wrap",
-                  (tab === "calendar" || tab === "overview" || tab === "expectations") &&
-                    "max-md:hidden",
+                  (tab === "calendar" || tab === "overview") && "max-md:hidden",
                 )}
               >
                 {tab === "trends" && (
@@ -1057,14 +1073,11 @@ export default function Market() {
             <TabsContent value="macro">
               <MacroIndicators toolbar={toolbar} />
             </TabsContent>
-            <TabsContent value="expectations">
-              <section aria-labelledby="market-expectations-heading" className="pt-2 max-md:pt-0">
-                <h1 id="market-expectations-heading" className="sr-only">
-                  {c("Market expectations", "市场预期")}
-                </h1>
-                <FedCutChart />
-                <PolymarketTechMarkets />
-              </section>
+            <TabsContent value="rates">
+              <FedCutChart toolbar={toolbar} />
+            </TabsContent>
+            <TabsContent value="predictions">
+              <PolymarketTechMarkets toolbar={toolbar} />
             </TabsContent>
           </Tabs>
         </div>

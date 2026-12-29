@@ -138,6 +138,11 @@ Trend comparison charts (`MarketCompareChart`) open full screen and plot change 
 instruments. Lines use `--compare-1` to `--compare-5`, which mark identity and deliberately avoid the green and orange
 direction hues. The order passed the palette validator in both themes, so do not reorder it, and a symbol keeps its
 color while selected. Daily series are unavailable in the 1D range because they have no intraday line.
+The answer comes first: one sentence names the highest, the lowest and the gap in percentage points, replaced by a
+caution when the lines cover different periods. A ranked list (right of the plot on desktop, above it on phones) is both
+the legend and the readout. Scrubbing changes its values and date but not its order, and no tooltip covers the lines.
+Pointing at a row, or pressing it, fades the other lines. 1Y and YTD plot the last value of each week with month
+labels; returns always use the latest value. The logic is in `lib/marketCompare.ts`.
 Editable controls are a fixed-pixel exception: `app/globals.css` owns a
 16px input font and a 44px minimum single-line field height on narrow screens
 and touch devices, including landscape. Inputs, textareas, selects and editable
@@ -1125,25 +1130,27 @@ then Research. Chinese navigation labels are 行情、日报、新闻、KOL 观�
 `components/layout/navItems.ts` owns this order for the sidebar and mobile tabs;
 existing destination routes and active-state matching remain canonical.
 
-### Market expectations and macro indicators in Markets
+### Rate outlook, prediction markets and macro indicators in Markets
 
-The Market expectations tab (市场预期, `tab=expectations`) holds the two market-implied
-probability panels, FedWatch then Polymarket, both expanded by default.
+Rate outlook (利率走势, `tab=rates`, CME FedWatch) and Prediction markets (市场预测,
+`tab=predictions`, Polymarket) are separate tabs that share the `MarketOddsPanel` shell:
+filter, refresh and info controls in the tab row; one ListCard with a summary line and
+source name on top; one warning notice for stale or partial data; `OddsTile` for headline
+probabilities; and a footer with the source link and time. Neither tab collapses. The old
+`tab=expectations` address opens Rate outlook.
 
-The interest rate outlook disclosure (利率走势) uses the same glass surface and
-native details/summary as the macro rows and is expanded by default. It shows the
-next meeting's cut/no-change/hike in three columns and 25 bp / 50+ bp subtotals,
+Rate outlook shows the
+next meeting's cut/no-change/hike in three tiles and 25 bp / 50+ bp subtotals,
 then an expected rate path line chart (single `--compare-1` series, dashed
 current-rate reference, hover tooltip with the most likely range) and a meeting ×
 target-range table whose cells are shaded with `--compare-1` by probability. The
 table is the chart's accessible data view and scrolls inside the card on phones. Values
-use tabular figures; source time and the official link sit in the panel footer.
-Cold reads use ContentLoading, failed reads expose Refresh, and retained stale
+use tabular figures.
+Cold reads use ContentLoading, failed reads expose Retry, and retained stale
 snapshots carry a visible stale label. No external iframe or history of past
-probabilities is shown. The panel loads on first render and pauses polling when collapsed.
+probabilities is shown. Each panel loads only while its tab is open.
 
-The independent Polymarket tech-stock disclosure below FedWatch uses one canonical
-ListCard with flat rows. Desktop rows align company logos and linked questions,
+Prediction markets lists Polymarket tech-stock events as flat rows. Desktop rows align company logos and linked questions,
 outcome probabilities, and USD volume and ET deadlines in three columns. Phones
 stack those groups, with outcomes side by side and source details below.
 The stock filter narrows the current snapshot without changing its volume ranking.
@@ -1153,7 +1160,7 @@ labels use zh/en. Stale rows and partial-source failures keep visible status lab
 
 
 Markets uses the shared Radix Tabs primitive in this order: Market overview,
-Heatmap, Market trends, Event calendar, Macro indicators, Market expectations. Market trends owns the 27 added cards (sectors, styles
+Heatmap, Market trends, Event calendar, Macro indicators, Rate outlook, Prediction markets. Market trends owns the 27 added cards (sectors, styles
 and cross-assets) and their range controls. The five major index cards remain
 in Market overview above the stock list.
 `/dashboard?tab=trends` restores it on refresh. Market overview retains index cards, stock

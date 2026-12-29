@@ -203,6 +203,32 @@ export function stageSpans(points: Pick<HistoryPoint, "date" | "stage">[]) {
   return spans;
 }
 
+export interface TermCross {
+  date: string;
+  score: number;
+  ratio: number;
+  /** "up": VIX / VIX3M closed above 1. "down": it closed back below 1. */
+  direction: "up" | "down";
+}
+
+/**
+ * Sessions where VIX / VIX3M closed on the other side of 1. Exactly 1 keeps the previous side,
+ * and the first session only sets the starting side. These mark conditions, not buy/sell points.
+ */
+export function termCrosses(
+  points: Pick<HistoryPoint, "date" | "score" | "vix" | "vix3m">[],
+): TermCross[] {
+  const crosses: TermCross[] = [];
+  let side: TermCross["direction"] | null = null;
+  for (const { date, score, vix, vix3m } of points) {
+    if (vix == null || !vix3m || vix === vix3m) continue;
+    const direction = vix > vix3m ? "up" : "down";
+    if (side && side !== direction) crosses.push({ date, score, ratio: vix / vix3m, direction });
+    side = direction;
+  }
+  return crosses;
+}
+
 async function request<T>(endpoint: string): Promise<T> {
   const response = await fetch(`${MARKET_RISK_API_PREFIX}${endpoint}`, { cache: "no-store" });
   const body = await response.json().catch(() => ({}));

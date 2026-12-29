@@ -67,6 +67,31 @@ test("stage spans merge consecutive sessions", () => {
   ]);
 });
 
+test("term crosses mark only closes that change side of 1", () => {
+  const day = (date, vix, vix3m) => ({ date, score: 50, vix, vix3m });
+  const crosses = risk.termCrosses([
+    day("d1", 21, 20), // starting side only
+    day("d2", 20, 20), // exactly 1 keeps the side
+    day("d3", 22, 20),
+    day("d4", null, 20),
+    day("d5", 18, 20),
+    day("d6", 20, 20),
+    day("d7", 17, 20),
+    day("d8", 25, 20),
+  ]);
+  assert.deepEqual(plain(crosses), [
+    { date: "d5", score: 50, ratio: 0.9, direction: "down" },
+    { date: "d8", score: 50, ratio: 1.25, direction: "up" },
+  ]);
+  assert.deepEqual(plain(risk.termCrosses([])), []);
+});
+
+test("cross markers are never worded as trades", () => {
+  const view = read("components/market-risk/MarketRiskView.tsx");
+  assert.match(view, /不是买卖信号/);
+  assert.doesNotMatch(view, /买入点|卖出点|"Buy"|"Sell"/);
+});
+
 test("indicator bands and score levels share the risk scale and recovery is distinct", () => {
   const scale = ["positive", "warning", "elevated", "negative"];
   assert.deepEqual(["normal", "watch", "elevated", "critical"].map(risk.statusTone), scale);
