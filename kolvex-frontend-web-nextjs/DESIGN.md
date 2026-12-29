@@ -1094,7 +1094,7 @@ compact horizontal scale split into CNN's five ranges (0–25, 25–45, 45–55,
 55–75, 75–100). It shares the market risk colours (`moodTone` in
 `components/market-risk/palette.ts`): in fear the score, current band and marker use
 `--negative`; in greed they use `--primary`; in neutral the score stays foreground and the
-band and marker use `--primary`. The other bands stay grey. The market risk page's Fear &
+band and marker use `--primary`. The other bands stay grey. The Sentiment tab's Fear &
 Greed column uses the same `MoodBar`. A neutral line shows the month ending on the latest observation. CSV administration uses the shared
 Input, Textarea, Card and Button. Preview shows count and dates before import.
 
@@ -1186,7 +1186,10 @@ labels use zh/en. Stale rows and partial-source failures keep visible status lab
 
 
 Markets uses the shared Radix Tabs primitive in this order: Market overview,
-Heatmap, Market trends, Event calendar, Macro indicators, Rate outlook, Prediction markets. Market trends owns the index ETF, sector and
+Heatmap, Market trends, Event calendar, Macro indicators, Sentiment, Rate outlook, Prediction markets, CTA model
+(Sentiment and CTA follow the `marketRisk` flag). Sentiment (`tab=sentiment`) holds the market backdrop, the
+put/call and AAII panels and the volatility curve. On phones a quote-card strip runs to the screen edge and its cards
+take 44% of the width, so the third card always peeks in. Market trends owns the index ETF, sector and
 style cards and their range controls. The five major index cards remain
 in Market overview above the stock list.
 `/dashboard?tab=trends` restores it on refresh. Market overview retains index cards, stock

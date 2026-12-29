@@ -176,6 +176,19 @@ test("CTA is exposed through the experimental market risk feature and signed-in 
   assert.match(read("components/market-risk/CtaView.tsx"), /\/api\/market-risk\/cta\//);
 });
 
+test("sentiment lives in its own markets tab, not on the risk page", () => {
+  assert.match(
+    read("components/decision/Market.tsx"),
+    /<TabsContent value="sentiment"[^>]*>\s*<SentimentView \/>/,
+  );
+  const tab = read("components/market-risk/SentimentView.tsx");
+  const page = read("components/market-risk/MarketRiskView.tsx");
+  for (const part of ["MarketBackdrop", "TermStructure"]) {
+    assert.match(tab, new RegExp(`<${part}\\b`));
+    assert.doesNotMatch(page, new RegExp(`<${part}\\b`));
+  }
+});
+
 test("the pages use the theme colour, neutrals and one danger colour", () => {
   const palette = compile("components/market-risk/palette.ts");
   const tones = ["positive", "warning", "elevated", "negative", "recovery"];
@@ -196,6 +209,13 @@ test("the pages use the theme colour, neutrals and one danger colour", () => {
     "positive",
   ]);
   assert.equal(new Set(risk.STAGE_ORDER.map((stage) => palette.stageFill(stage))).size, 4);
-  for (const file of ["palette.ts", "MarketRiskView.tsx", "MarketBackdrop.tsx", "MoodBar.tsx"])
+  for (const file of [
+    "palette.ts",
+    "MarketRiskView.tsx",
+    "MarketBackdrop.tsx",
+    "TermStructure.tsx",
+    "SentimentView.tsx",
+    "MoodBar.tsx",
+  ])
     assert.doesNotMatch(read(`components/market-risk/${file}`), /--risk-|text-risk-|--compare-/);
 });

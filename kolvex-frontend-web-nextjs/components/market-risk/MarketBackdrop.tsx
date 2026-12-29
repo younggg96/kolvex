@@ -97,7 +97,7 @@ export function MarketBackdrop({
   const missing = (
     <p className="text-sm text-muted-foreground">{c("Unavailable right now", "暂时无法加载")}</p>
   );
-  // The page footer carries the score's date; only a part from another session names its own.
+  // The page footer carries the shared date; only a part from another session names its own.
   const ownDate = (value: string | undefined) =>
     value && value !== asOf ? (
       <span className="figure text-xs font-normal text-muted-foreground">{date(value, true)}</span>
@@ -114,8 +114,8 @@ export function MarketBackdrop({
           {c("Market backdrop", "大盘状态")}
           <InfoTip label={c("About the market backdrop", "大盘状态说明")}>
             {c(
-              "Facts shown beside the score; none of them enters it. The 52-week high is the highest daily close of the last 252 sessions. Breadth covers US-listed stocks worth $10B or more today, each against its own average; past days use today's list, which leans toward stocks that have risen. Put/call divides put volume by call volume on Cboe's own exchanges; heavy put trading can be hedging, not a bearish bet. AAII asks its members each week where stocks go over the next six months.",
-              "这些是评分之外的事实，不计入评分。52 周高点取近 252 个交易日的最高收盘价。市场宽度统计今天市值 100 亿美元以上的美股，看各自是否站上自己的均线；过去的比例也按今天的名单回算，名单偏向已经上涨的股票。看跌/看涨比是 Cboe 旗下交易所的看跌期权成交量除以看涨期权成交量；看跌成交多也可能是对冲，不等于看空。AAII 每周调查会员对未来六个月股市的看法。",
+              "Facts, not signals; none of them enters the market risk score. The 52-week high is the highest daily close of the last 252 sessions. Breadth covers US-listed stocks worth $10B or more today, each against its own average; past days use today's list, which leans toward stocks that have risen. Put/call divides put volume by call volume on Cboe's own exchanges; heavy put trading can be hedging, not a bearish bet. AAII asks its members each week where stocks go over the next six months.",
+              "这些是事实对照，不是买卖信号，也不计入市场风险评分。52 周高点取近 252 个交易日的最高收盘价。市场宽度统计今天市值 100 亿美元以上的美股，看各自是否站上自己的均线；过去的比例也按今天的名单回算，名单偏向已经上涨的股票。看跌/看涨比是 Cboe 旗下交易所的看跌期权成交量除以看涨期权成交量；看跌成交多也可能是对冲，不等于看空。AAII 每周调查会员对未来六个月股市的看法。",
             )}
           </InfoTip>
         </h2>

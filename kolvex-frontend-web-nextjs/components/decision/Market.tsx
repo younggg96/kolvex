@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { HeaderLink } from "@/components/ui/header-link";
 import { AssetComparison } from "@/components/market-risk/AssetComparison";
 import { CtaView } from "@/components/market-risk/CtaView";
+import { SentimentView } from "@/components/market-risk/SentimentView";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -364,7 +365,7 @@ function MarketInstrumentCard({
     <article
       ref={host}
       className={cn(
-        "relative w-60 shrink-0 snap-start max-md:w-[13.25rem] overflow-hidden rounded-3xl border glass-card bg-card-glass transition-colors duration-200 hover:bg-foreground/[0.04] dark:hover:!bg-foreground/[0.08] xl:w-auto xl:min-w-0",
+        "relative w-60 shrink-0 snap-start max-md:w-[min(44%,13.25rem)] overflow-hidden rounded-3xl border glass-card bg-card-glass transition-colors duration-200 hover:bg-foreground/[0.04] dark:hover:!bg-foreground/[0.08] xl:w-auto xl:min-w-0",
         quietCardClass,
       )}
     >
@@ -443,9 +444,13 @@ function MarketInstrumentCard({
         </div>
         {showTime && (
           <p className="figure mt-1 min-h-4 text-xs text-muted-foreground">
-            {!scrub &&
-              quoteTimeText &&
-              c(`Latest · ${quoteTimeText} ET`, `最新价 · 美东 ${quoteTimeText}`)}
+            {!scrub && quoteTimeText && (
+              <>
+                {/* Phone cards are too narrow for the prefix on one line. */}
+                <span className="max-md:hidden">{c("Latest · ", "最新价 · ")}</span>
+                {c(`${quoteTimeText} ET`, `美东 ${quoteTimeText}`)}
+              </>
+            )}
           </p>
         )}
         <div className="mt-4 h-16 max-md:mt-3 max-md:h-12" aria-busy={seriesState === "loading"}>
@@ -697,7 +702,8 @@ function MarketCharts({
               role="region"
               aria-label={c(`${group.en}, scroll horizontally`, `${group.zh}，可横向滚动`)}
               tabIndex={0}
-              className="flex snap-x snap-proximity gap-4 overflow-x-auto overscroll-x-contain scrollbar-hide xl:grid xl:grid-cols-5 focus-visible:outline-none"
+              // On phones the strip runs to the screen edge and the next card always peeks in.
+              className="flex snap-x snap-proximity gap-4 overflow-x-auto overscroll-x-contain scrollbar-hide max-md:-mx-[16px] max-md:scroll-px-[16px] max-md:px-[16px] xl:grid xl:grid-cols-5 focus-visible:outline-none"
             >
               {group.instruments.map((item) => (
                 <MarketInstrumentCard
@@ -961,10 +967,14 @@ const MARKET_TABS = [
   "trends",
   "calendar",
   "macro",
+  "sentiment",
   "rates",
   "predictions",
   "cta",
 ] as const;
+
+/** Tabs that read the experimental market risk API. */
+const RISK_TABS = new Set<string>(["sentiment", "cta"]);
 
 export default function Market() {
   const c = useCopy();
@@ -974,9 +984,9 @@ export default function Market() {
   // `expectations` held both panels before they became separate tabs; keep old links working.
   const requestedTab =
     searchParams.get("tab") === "expectations" ? "rates" : searchParams.get("tab");
-  const ctaEnabled = isProductFeatureEnabled("marketRisk");
+  const riskEnabled = isProductFeatureEnabled("marketRisk");
   const tab =
-    MARKET_TABS.find((value) => value === requestedTab && (value !== "cta" || ctaEnabled)) ??
+    MARKET_TABS.find((value) => value === requestedTab && (riskEnabled || !RISK_TABS.has(value))) ??
     "overview";
   const [range, setRange] = useState<RangeKey>("1D");
   const [view, setViewState] = useState<MarketView>("card");
@@ -1069,6 +1079,15 @@ export default function Market() {
                 >
                   {c("Macro indicators", "宏观指标")}
                 </TabsTrigger>
+                {riskEnabled && (
+                  <TabsTrigger
+                    variant="pill"
+                    value="sentiment"
+                    className="max-md:!min-h-10 max-md:!px-4 max-md:!text-[0.9375rem]"
+                  >
+                    {c("Sentiment", "市场情绪")}
+                  </TabsTrigger>
+                )}
                 <TabsTrigger
                   variant="pill"
                   value="rates"
@@ -1083,7 +1102,7 @@ export default function Market() {
                 >
                   {c("Prediction markets", "市场预测")}
                 </TabsTrigger>
-                {ctaEnabled && (
+                {riskEnabled && (
                   <TabsTrigger
                     variant="pill"
                     value="cta"
@@ -1098,7 +1117,8 @@ export default function Market() {
                 className={cn(
                   "flex min-w-0 max-w-full items-center justify-end gap-3 max-md:mt-[16px] max-md:w-full max-md:justify-between md:ml-auto",
                   tab === "heatmap" && "max-md:flex-wrap",
-                  (tab === "calendar" || tab === "overview" || tab === "cta") && "max-md:hidden",
+                  (tab === "calendar" || tab === "overview" || RISK_TABS.has(tab)) &&
+                    "max-md:hidden",
                 )}
               >
                 {tab === "trends" && (
@@ -1155,13 +1175,18 @@ export default function Market() {
                 }
               />
             </TabsContent>
+            {riskEnabled && (
+              <TabsContent value="sentiment" className="pt-10 max-md:pt-6">
+                <SentimentView />
+              </TabsContent>
+            )}
             <TabsContent value="rates">
               <FedCutChart toolbar={toolbar} />
             </TabsContent>
             <TabsContent value="predictions">
               <PolymarketTechMarkets toolbar={toolbar} />
             </TabsContent>
-            {ctaEnabled && (
+            {riskEnabled && (
               <TabsContent value="cta" className="pt-10 max-md:pt-6">
                 <CtaView />
               </TabsContent>
