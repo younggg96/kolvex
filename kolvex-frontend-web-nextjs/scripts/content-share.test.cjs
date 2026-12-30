@@ -102,6 +102,29 @@ test("markdown becomes readable text for chat apps", () => {
   );
 });
 
+test("a chart block becomes its title and values in shared text, never JSON", () => {
+  const chart = (json) => "前文\n\n```chart\n" + json + "\n```\n\n后文";
+  const spec =
+    '{"type":"bar","title":"近14天博主意见条数","unit":"条","items":[{"label":"NVDA","value":20},{"label":"AMD","value":"12"},{"label":"MU","value":null}]}';
+  assert.equal(
+    share.markdownToText(chart(spec)),
+    "前文\n\n近14天博主意见条数\nNVDA · 20条\nAMD · 12条\n\n后文",
+  );
+  assert.equal(share.markdownToText(chart('{"items": [')), "前文\n\n后文");
+  const shared = {
+    ...chat,
+    card: { ...chat.card, data: { ...chat.card.data, answer: chart(spec) } },
+  };
+  for (const text of [
+    share.shareText(shared, true, "u"),
+    share.shareSummary(shared, true),
+    share.sharePosterContent(shared).body,
+  ]) {
+    assert.match(text, /NVDA · 20条/);
+    assert.doesNotMatch(text, /[{}"]|chart/);
+  }
+});
+
 test("headline and text name the source and the link", () => {
   assert.equal(share.shareHeadline(chat, true), "Kolvex AI 回答：NVDA 基本面怎么样？");
   const text = share.shareText(chat, true, "https://kolvex.app/share/AbCdEf1234");

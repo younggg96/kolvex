@@ -63,6 +63,68 @@ class HistoryPointTests(unittest.TestCase):
         self.assertEqual(bar["dividends"], 0.25)
 
 
+class FuturesHistoryTests(unittest.TestCase):
+    """Yahoo answers 1d and 5d futures requests without bars, but 1mo ones with them."""
+
+    # Friday 18 Dec to Sunday evening 27 Dec; Christmas has no bars.
+    STAMPS = [
+        "2026-12-18 16:55",
+        "2026-12-20 18:00",
+        "2026-12-21 00:00",
+        "2026-12-22 00:00",
+        "2026-12-23 00:00",
+        "2026-12-24 00:00",
+        "2026-12-24 13:25",
+        "2026-12-27 18:00",
+    ]
+
+    def history(self, symbol, stamps=STAMPS, **params):
+        ticker = Mock()
+        index = pd.DatetimeIndex(stamps, tz="America/New_York", name="Datetime")
+        bars = pd.DataFrame(
+            {"Open": 77, "High": 78, "Low": 76, "Close": 77.4, "Volume": 10}, index=index
+        )
+        ticker.history.side_effect = lambda **kwargs: (
+            bars if kwargs.get("period") == "1mo" or "start" in kwargs else bars.iloc[:0]
+        )
+        service = YFinanceService()
+        with (
+            patch.object(service, "get_ticker", return_value=ticker),
+            patch.object(service, "_overnight_bars", return_value=[]),
+        ):
+            result = service.get_history(symbol, **params)
+        return [bar["date"][:16].replace("T", " ") for bar in result], ticker.history.call_args
+
+    def test_one_day_is_cut_from_a_month_and_survives_the_sunday_reopening(self):
+        dates, _ = self.history("CL=F", period="1d", interval="5m", prepost=True)
+        self.assertEqual(dates, self.STAMPS[-3:])
+        weekday, _ = self.history(
+            "GC=F", stamps=self.STAMPS[:5], period="1d", interval="5m", prepost=True
+        )
+        self.assertEqual(weekday, ["2026-12-23 00:00"])
+
+    def test_one_week_keeps_five_weekdays(self):
+        dates, _ = self.history("CL=F", period="5d", interval="30m", prepost=True)
+        self.assertEqual(dates, self.STAMPS)
+        later, _ = self.history(
+            "CL=F", stamps=[*self.STAMPS, "2026-12-28 00:00"], period="5d", interval="30m"
+        )
+        self.assertEqual(later[0], "2026-12-21 00:00")
+
+    def test_other_requests_are_passed_through_unchanged(self):
+        for symbol, params in (
+            ("CL=F", {"period": "5d", "interval": "1d"}),
+            ("CL=F", {"period": "1d", "interval": "1m"}),
+            ("DX-Y.NYB", {"period": "1d", "interval": "5m"}),
+        ):
+            _, call = self.history(symbol, **params)
+            self.assertEqual(call.kwargs["period"], params["period"])
+        _, call = self.history(
+            "CL=F", period="1d", interval="5m", start="2026-12-21", end="2026-12-24"
+        )
+        self.assertNotIn("period", call.kwargs)
+
+
 class OvernightHistoryTests(unittest.TestCase):
     def test_one_day_joins_sunday_and_monday_without_losing_friday_close(self):
         ticker = Mock()

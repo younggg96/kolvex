@@ -271,6 +271,19 @@ def _latest_us_session(df, interval):
     return visible
 
 
+# Yahoo dropped the 1d and 5d ranges for futures (2026-12): it answers them without any bars,
+# while the same bars still come back inside a one-month request. 1m bars do not reach a month.
+_FUTURES_SHORT_PERIODS = {"1d": 1, "5d": 5}
+_FUTURES_INTERVALS = _INTRADAY_INTERVALS - {"1m"}
+
+
+def _last_weekdays(df, days: int):
+    """Bars from the last `days` weekdays. Sunday evening's reopening is kept but not counted."""
+    dates = pd.Index(df.index.date)
+    weekdays = [day for day in dates.unique() if day.weekday() < 5]
+    return df[dates >= weekdays[-days:][0]] if weekdays else df
+
+
 def _parse_option_row(row) -> Dict[str, Any]:
     """Parse a single options row from a pandas DataFrame with NaN safety."""
     return {
@@ -590,7 +603,14 @@ class YFinanceService:
             and (source_interval in overnight.INTERVALS)
             and overnight.is_us_symbol(symbol)
         )
-        yahoo_period = "5d" if latest_session else period
+        futures_days = (
+            _FUTURES_SHORT_PERIODS.get(period)
+            if symbol.upper().endswith("=F")
+            and source_interval in _FUTURES_INTERVALS
+            and not (start and end)
+            else None
+        )
+        yahoo_period = "1mo" if futures_days else "5d" if latest_session else period
 
         window = {"start": start, "end": end} if start and end else {"period": yahoo_period}
         try:
@@ -601,6 +621,9 @@ class YFinanceService:
             with self._history_rate_limit_lock:
                 self._history_retry_at = time.monotonic() + _HISTORY_RATE_LIMIT_COOLDOWN
             raise HistoryRateLimited(_HISTORY_RATE_LIMIT_COOLDOWN) from error
+
+        if futures_days and not df.empty:
+            df = _last_weekdays(df, futures_days)
 
         if not df.empty and source_interval in _INTRADAY_INTERVALS:
             df = _drop_cumulative_volume(df)

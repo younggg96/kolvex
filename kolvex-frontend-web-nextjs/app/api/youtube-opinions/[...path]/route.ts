@@ -43,7 +43,7 @@ async function proxyJson(
     method === "GET" &&
     ((path.length === 1 &&
       ["dashboard", "videos", "coverage", "review", "activity", "digest"].includes(path[0])) ||
-      (path.length === 2 && path[0] === "stocks") ||
+      (path.length === 2 && ["stocks", "themes"].includes(path[0])) ||
       (path.length === 2 && path[0] === "topics" && path[1] === "trending") ||
       (path.length === 3 && path[0] === "topics" && path[2] === "views") ||
       (path.length === 2 && path[0] === "review" && ["opinions", "creators"].includes(path[1])) ||

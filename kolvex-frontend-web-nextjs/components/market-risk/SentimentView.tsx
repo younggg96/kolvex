@@ -16,10 +16,12 @@ import {
   type IndexKey,
 } from "@/lib/marketContext";
 import { fetchMarketRiskHistory, fetchMarketRiskLatest, type HistoryRange } from "@/lib/marketRisk";
+import { timingDays, timingPoints, timingReady } from "@/lib/marketTiming";
 
 import { MarketBackdrop } from "./MarketBackdrop";
 import { RangeSwitch } from "./RangeSwitch";
 import { TermStructure } from "./TermStructure";
+import { TimingTimeline } from "./TimingTimeline";
 
 // AAII and put/call history is a year at most, so longer ranges would be mostly blank.
 const RANGES = ["1M", "3M", "6M", "1Y"] as const;
@@ -30,7 +32,7 @@ export function SentimentView({ toolbar }: { toolbar: HTMLElement | null }) {
   const c = useCopy();
   const { setContext } = useDecisionCommand();
   const [index, setIndex] = useState<IndexKey>("SPX");
-  const [range, setRange] = useState<HistoryRange>("6M");
+  const [range, setRange] = useState<HistoryRange>("1Y");
   // One year is loaded once; the switch only changes how much of it the charts draw.
   const backdrop = useCachedResource(
     "market-risk:context:1Y",
@@ -55,6 +57,12 @@ export function SentimentView({ toolbar }: { toolbar: HTMLElement | null }) {
     [volatility.data, range],
   );
 
+  const timing = useMemo(() => {
+    if (!facts || !volatility.data) return null;
+    const days = timingDays(facts.points, volatility.data.points, index);
+    return { days, points: timingPoints(days), ready: timingReady(days) };
+  }, [facts, volatility.data, index]);
+
   const summary = JSON.stringify({
     workspace: "Markets / Sentiment",
     indexes: facts?.indexes,
@@ -62,6 +70,7 @@ export function SentimentView({ toolbar }: { toolbar: HTMLElement | null }) {
     fearGreed: facts?.fear_greed,
     putCall: facts?.put_call,
     aaii: facts?.aaii,
+    timingPoints: timing?.ready ? { index, points: timing.points } : undefined,
     volatility: latest?.metrics
       .filter((row) => ["vix9d", "vix", "vix3m"].includes(row.metric_key))
       .map((row) => ({ key: row.metric_key, value: row.value, previous: row.previous_value })),
@@ -82,6 +91,18 @@ export function SentimentView({ toolbar }: { toolbar: HTMLElement | null }) {
         narrowRallies={rallies}
         error={Boolean(backdrop.error)}
         onRetry={backdrop.refresh}
+        index={index}
+        onIndex={setIndex}
+      />
+      <TimingTimeline
+        days={timing?.ready ? timing.days : null}
+        timingPoints={timing?.points ?? []}
+        range={range}
+        failed={Boolean(backdrop.error || volatility.error) || timing?.ready === false}
+        onRetry={() => {
+          backdrop.refresh();
+          volatility.refresh();
+        }}
         index={index}
         onIndex={setIndex}
       />

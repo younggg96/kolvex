@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import {
   Bar,
   BarChart,
@@ -19,13 +19,14 @@ import { Reveal } from "@/components/ui/reveal";
 import { useChartMotion } from "@/hooks/useChartMotion";
 import { withSign } from "@/lib/format";
 import { signedLimit } from "@/lib/marketContext";
-import type { RiskStage } from "@/lib/marketRisk";
 
-import { stageFill } from "./palette";
 import { HISTORY_AXIS_WIDTH, HISTORY_MARGIN, TOOLTIP_STYLE, useDate } from "./shared";
 
 export const LINE_COLOR = "rgb(var(--primary))";
 export const SECOND_LINE_COLOR = "rgb(var(--muted-foreground))";
+/** Up against down. Unlike the theme colour, these stay green and red in every palette. */
+export const UP_COLOR = "rgb(var(--chart-up))";
+export const DOWN_COLOR = "rgb(var(--chart-down))";
 
 export interface TrendSeries<Row> {
   key: keyof Row & string;
@@ -62,6 +63,7 @@ export function TrendLines<Row extends { date: string }>({
   axis,
   syncId,
   spans = [],
+  overlay,
   onActive,
 }: {
   points: Row[];
@@ -72,7 +74,10 @@ export function TrendLines<Row extends { date: string }>({
   tick: (value: number) => string;
   axis?: "short" | "full";
   syncId?: string;
-  spans?: { stage: RiskStage; start: string; end: string }[];
+  /** Shaded stretches of time behind the lines. */
+  spans?: { start: string; end: string; fill: string }[];
+  /** Extra recharts reference marks, drawn over the lines. */
+  overlay?: ReactNode;
   /** The hovered session, or null once the pointer leaves. */
   onActive?: (point: Row | null) => void;
 }) {
@@ -98,10 +103,10 @@ export function TrendLines<Row extends { date: string }>({
       >
         {spans.map((span) => (
           <ReferenceArea
-            key={`${span.start}-${span.stage}`}
+            key={`${span.start}-${span.fill}`}
             x1={span.start}
             x2={span.end}
-            fill={stageFill(span.stage, 0.2)}
+            fill={span.fill}
             fillOpacity={1}
             strokeOpacity={0}
           />
@@ -155,12 +160,13 @@ export function TrendLines<Row extends { date: string }>({
             {...motion}
           />
         ))}
+        {overlay}
       </LineChart>
     </ChartFrame>
   );
 }
 
-/** One column per reading, up or down from zero; the side of the line carries the sign. */
+/** One column per reading, green up or red down from zero; the side of the line carries the sign too. */
 export function SignedColumns<Row extends { date: string; value: number }>({
   points,
   name,
@@ -204,10 +210,7 @@ export function SignedColumns<Row extends { date: string; value: number }>({
         />
         <Bar dataKey="value" name={name} maxBarSize={18} radius={3} {...motion}>
           {points.map((point) => (
-            <Cell
-              key={point.date}
-              fill={point.value < 0 ? "rgb(var(--foreground) / 0.5)" : LINE_COLOR}
-            />
+            <Cell key={point.date} fill={point.value < 0 ? DOWN_COLOR : UP_COLOR} />
           ))}
         </Bar>
       </BarChart>

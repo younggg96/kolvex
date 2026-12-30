@@ -25,6 +25,7 @@ class PublicReadCacheMiddleware:
             "youtube_topics",
             60,
         ),
+        (re.compile(r"^/api/v1/youtube-opinions/themes/[a-z0-9_-]{1,40}$"), "youtube_themes", 60),
         (
             re.compile(r"^/api/v1/youtube-opinions/creators/[^/]+/latest-video$"),
             "youtube_video",

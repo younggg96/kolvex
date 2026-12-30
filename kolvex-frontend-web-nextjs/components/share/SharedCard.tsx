@@ -8,6 +8,7 @@ import { marketStockHref } from "@/lib/stockLinks";
 import { useCopy } from "@/components/decision/shared";
 import { useTranslation } from "@/lib/i18n";
 import { formatOpinionDate } from "@/lib/opinionDates";
+import { RICH_MARKDOWN_COMPONENTS } from "@/components/markdown/rich-markdown";
 import { richRemarkPlugins, richUrlTransform, stripEmoji } from "@/lib/markdown/prose";
 import CreatorAvatar from "@/components/youtube/CreatorAvatar";
 import { personShareAvatar } from "@/lib/personUpdates";
@@ -30,7 +31,11 @@ const list = (value: unknown) =>
 function Markdown({ children }: { children: string }) {
   return (
     <div className={PROSE}>
-      <ReactMarkdown remarkPlugins={richRemarkPlugins()} urlTransform={richUrlTransform}>
+      <ReactMarkdown
+        remarkPlugins={richRemarkPlugins()}
+        urlTransform={richUrlTransform}
+        components={RICH_MARKDOWN_COMPONENTS}
+      >
         {stripEmoji(children)}
       </ReactMarkdown>
     </div>

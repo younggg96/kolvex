@@ -109,9 +109,29 @@ const SENTIMENT: Record<string, [string, string]> = {
 const str = (value: unknown): string =>
   typeof value === "string" ? value.trim() : "";
 
+/** A ```chart block as its title and values; malformed JSON has nothing readable to keep. */
+function chartText(json: string): string {
+  try {
+    const { title, unit, items } = JSON.parse(json);
+    const rows = items
+      .filter(
+        (item: any) =>
+          item?.label && item.value != null && Number.isFinite(+item.value),
+      )
+      .map((item: any) => `${item.label} · ${item.value}${unit || ""}`);
+    return [title, ...rows].filter(Boolean).join("\n");
+  } catch {
+    return "";
+  }
+}
+
 /** Markdown reduced to readable plain text for chat apps that do not render it. */
 export function markdownToText(markdown: string): string {
   return markdown
+    .replace(
+      /^[ \t]*```chart[^\n]*\n([\s\S]*?)```[ \t]*$/gm,
+      (_, json: string) => chartText(json),
+    )
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/^[ \t]*\|?[ \t:|-]+\|[ \t:|-]*(\n|$)/gm, "")
     .replace(/^\s{0,3}#{1,6}\s+/gm, "")

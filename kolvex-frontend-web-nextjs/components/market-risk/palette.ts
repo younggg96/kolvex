@@ -5,6 +5,8 @@ import type { RiskStage, RiskTone } from "@/lib/marketRisk";
  * The market risk pages use three colours: the theme colour for data and calm readings,
  * neutrals for everything in between, and `--negative` only for real danger (high / extreme,
  * critical, inverted, acceleration, triggered). The words beside each colour carry the level.
+ * Up against down (risers and fallers, new highs and lows, calls and puts, bulls and bears) is
+ * the exception: it takes the market green and red, `UP_COLOR` / `DOWN_COLOR` in TrendLines.
  */
 export const TONE_TEXT: Record<RiskTone, string> = {
   positive: "text-primary",

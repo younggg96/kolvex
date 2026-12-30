@@ -76,3 +76,14 @@ test("returns are only ranked when the lines cover about the same period", () =>
   assert.equal(sameWindow([line("d", ["2026-01-01", "2026-04-01"]), lagging]), true);
   assert.equal(sameWindow([futures]), true);
 });
+
+test("the dollar, oil and gold comparison opens with the S&P 500", () => {
+  const market = fs.readFileSync(path.join(__dirname, "../components/decision/Market.tsx"), "utf8");
+  assert.match(market, /BENCHMARKS\.filter\(\(item\) => item\.symbol === "\^GSPC"\)/);
+  assert.match(
+    market,
+    /DOLLAR_GROUPS\.includes\(group\) \? \[\.\.\.SP500, \.\.\.group\.instruments\]/,
+  );
+  assert.match(market, /instruments=\{comparedInstruments\(comparing\)\}/);
+  assert.doesNotMatch(market, /AssetComparison/);
+});

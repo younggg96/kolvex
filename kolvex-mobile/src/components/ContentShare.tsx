@@ -31,6 +31,7 @@ import {
   MAX_SELECTION_CHARS,
   SHARE_KIND_LABELS,
   SHARE_ORIGIN,
+  markdownToText,
   shareEmailLink,
   shareHeadline,
   sharePath,
@@ -607,7 +608,7 @@ function ConfirmChat({
               color={t.secondaryOnTint}
               localize={false}
             >
-              {answer}
+              {markdownToText(answer)}
             </Copy>
           ) : (
             <>

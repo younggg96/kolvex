@@ -247,6 +247,7 @@ for (const [file, names] of [
       "sharePath",
       "shareUrl",
       "SHARE_KIND_LABELS",
+      "chartText",
       "markdownToText",
       "shareHeadline",
       "shareBody",

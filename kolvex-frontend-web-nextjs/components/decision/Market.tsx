@@ -15,7 +15,6 @@ import { ListCard, ListRow, ListRows } from "@/components/ui/list-card";
 import OpinionStrength from "@/components/youtube/OpinionStrength";
 import { Button } from "@/components/ui/button";
 import { HeaderLink } from "@/components/ui/header-link";
-import { AssetComparison } from "@/components/market-risk/AssetComparison";
 import { CtaView } from "@/components/market-risk/CtaView";
 import { SentimentView } from "@/components/market-risk/SentimentView";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -82,6 +81,10 @@ const MACRO_QUOTE_SYMBOLS = MACRO_GROUPS.flatMap((group) =>
 const OVERVIEW_QUOTE_SYMBOLS = BENCHMARKS.flatMap((item) =>
   "extendedProxy" in item ? [item.symbol, item.extendedProxy] : [item.symbol],
 );
+/** Dollar, oil and gold are read against the stock market, so their comparison opens with the S&P 500. */
+const SP500 = BENCHMARKS.filter((item) => item.symbol === "^GSPC");
+const comparedInstruments = (group: MarketGroup): readonly MarketInstrument[] =>
+  DOLLAR_GROUPS.includes(group) ? [...SP500, ...group.instruments] : group.instruments;
 const RANGES = MARKET_RANGES;
 /** Equity ETF groups whose cards open the fund's top holdings. */
 const HOLDINGS_GROUPS = new Set<string>(["sectors", "styles"]);
@@ -755,7 +758,7 @@ function MarketCharts({
       )}
       {comparing && (
         <MarketCompareDialog
-          instruments={comparing.instruments}
+          instruments={comparedInstruments(comparing)}
           initialRange={range}
           attempt={attempt}
           title={c(comparing.en, comparing.zh)}
@@ -813,7 +816,7 @@ function MarketTrends({ range, view, attempt, retry }: MarketTabProps) {
   );
 }
 
-/** Government indicators, then the dollar, oil and gold with their comparison, then bonds. */
+/** Government indicators, then the dollar, oil and gold, then bonds. */
 function MacroTab({
   range,
   view,
@@ -829,7 +832,6 @@ function MacroTab({
     <div className="min-w-0 space-y-12 max-md:space-y-10">
       <MacroIndicators toolbar={toolbar} markets={markets} />
       <MarketCharts {...shared} groups={DOLLAR_GROUPS} sectionControls={controls} />
-      <AssetComparison />
       <MarketCharts {...shared} groups={BOND_GROUPS} sectionControls={controls} />
     </div>
   );
@@ -1065,9 +1067,8 @@ export default function Market() {
     const params = new URLSearchParams(searchParams.toString());
     if (value === "overview") params.delete("tab");
     else params.set("tab", value);
-    // The focused industry and the period belong to the heatmap only.
-    params.delete("industry");
-    params.delete("period");
+    // These belong to the heatmap only.
+    for (const key of ["group", "industry", "theme", "period"]) params.delete(key);
     router.replace(`${pathname}${params.size ? `?${params.toString()}` : ""}`, { scroll: false });
   }
 

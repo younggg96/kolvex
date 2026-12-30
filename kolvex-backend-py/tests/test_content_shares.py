@@ -118,6 +118,11 @@ def test_excerpt_match_ignores_markdown_and_rendered_whitespace():
     assert not shares.excerpt_matches("   ", MARKDOWN)
 
 
+def test_summary_leaves_out_chart_json():
+    chart = '```chart\n{"type": "bar", "items": [{"label": "NVDA", "value": 20}]}\n```'
+    assert shares.plain(f"讨论热度\n\n{chart}\n\n来源：观点库") == "讨论热度 来源：观点库"
+
+
 def test_chat_share_keeps_question_without_page_evidence_and_dedupes():
     db = chat_db()
     first = shares.create_share(db, USER, "chat", ANSWER, "zh", "毛利率 75%", True)

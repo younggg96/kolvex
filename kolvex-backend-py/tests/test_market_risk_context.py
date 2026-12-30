@@ -12,6 +12,7 @@ from app.api.routes import market_risk
 from app.services import market_heatmap_periods as periods
 from app.services.market_risk import context
 from app.services.market_risk.calendar import trading_days
+from app.services.technical_analysis import rsi, rsi_series
 
 DAY = date(2026, 12, 28)
 SESSIONS = [d.isoformat() for d in trading_days(context.HISTORY_START, DAY)]
@@ -33,6 +34,18 @@ def test_index_facts_measure_from_the_highest_close_of_the_year():
     assert facts["average_distance"] == pytest.approx((150 / average - 1) * 100, abs=0.01)
     assert facts["history"][198][2] is None
     assert facts["history"][199][2] == 100
+
+
+def test_index_history_carries_the_rsi_of_every_session():
+    closes = [100.0 + (i % 7) - (i % 3) for i in range(len(SESSIONS))]
+    facts = context.index_facts(rows(closes), DAY)
+    assert facts["history"][13][3] is None and facts["history"][14][3] is not None
+    assert facts["history"][-1][3] == facts["rsi"]
+    # Each day's value uses only the closes up to that day.
+    assert facts["history"][500][3] == round(rsi(closes[:501]), 1)
+    flat_then_up = rsi_series([1.0, 1.0, 2.0], period=2)
+    assert flat_then_up == [None, None, 100.0]
+    assert rsi([]) is None and rsi([1.0] * 14) is None
 
 
 def test_a_missing_index_session_is_not_filled():
@@ -146,7 +159,7 @@ def test_daily_part_is_computed_once_and_failures_pause(monkeypatch):
 
     asyncio.run(run())
     assert calls == ["fail", "ok"]
-    assert list(redis.values) == [f"market-risk:context:v2:indexes:{DAY}"]
+    assert list(redis.values) == [f"market-risk:context:v3:indexes:{DAY}"]
 
 
 def loaded(**patches):
@@ -196,6 +209,7 @@ def test_context_payload(client):
         75,
         52.2,
     )
+    assert last["spx_rsi"] == last["ndx_rsi"] == 100
     assert (last["up"], last["down"], last["new_highs"], last["new_lows"]) == (4, 1, 3, 1)
     assert "fear_greed" not in body["points"][0]
     assert (last["put_call"], last["put_call_equity"], last["aaii_spread"]) == (0.85, 0.62, 8.3)

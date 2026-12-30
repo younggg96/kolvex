@@ -10,6 +10,7 @@ import type {
 } from "@/lib/opinionReview";
 import type { VideoOpinionGroup } from "./youtubeVideoHistory";
 import type { OpinionDigest } from "./briefCreatorViews";
+import type { ThemeOpinions } from "./themeOpinions";
 import type { TopicViews, TopicWindow, TrendingTopics } from "./topicTrending";
 
 export type OpinionSentiment = "bullish" | "bearish" | "neutral" | "mixed";
@@ -398,6 +399,14 @@ export async function getOpinionDigest(
   signal?: AbortSignal,
 ): Promise<OpinionDigest> {
   return apiRequest<OpinionDigest>(`/digest?until=${encodeURIComponent(until)}`, { signal });
+}
+
+/** Creators' newest views on each stock of a heatmap theme over the last 30 days. */
+export async function getThemeOpinions(
+  theme: string,
+  signal?: AbortSignal,
+): Promise<ThemeOpinions> {
+  return apiRequest<ThemeOpinions>(`/themes/${encodeURIComponent(theme)}`, { signal });
 }
 
 /** How stocks moved after bullish / bearish opinions across all opinions; 503 while first built. */

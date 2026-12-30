@@ -2,6 +2,7 @@
 
 入口：Web `/dashboard?tab=heatmap`（行情页「热力图」标签）· 功能开关 `home`。
 `&industry=<key>` 打开单个行业，如 `industry=semiconductors`；`&period=<区间>` 打开指定区间（`1w`、`1m`、`3m`、`ytd`、`1y`，缺省或无效值为 `1d`）。
+`&group=theme` 按主题分组（仅 Web），`&theme=<key>` 打开单个主题，如 `group=theme&theme=memory`。
 
 ## 用户能做什么
 
@@ -13,7 +14,35 @@
 - 方块放不下文字时先去掉涨跌幅，再去掉代码，不裁切。此时涨跌幅仍在悬停卡片、读屏标签和行业放大视图里。
 - 键盘：全图用 Tab 在行业名之间移动；放大后可逐只移动。
 
+## 主题视图（Web）
+
+「行业 / 主题」切换。31 个主题、380 只股票，分四大类：科技与 AI、能源与资源、出行太空与国防、金融消费与医药。交互、区间、颜色和灰色含义与行业视图相同，另有：
+
+- 主题名旁是成分股涨跌幅的简单平均，不按市值加权，灰色股票不计入；名称行放不下时只在悬停时显示。
+- 主题之间的面积按「成分股市值平方根之和」再开一次平方根，压小差距，小盘主题才看得清；主题内部仍按市值平方根。所以方块大小只能在同一主题内比较。
+- 同一只股票可以出现在多个主题里（如 TSLA）。
+
+成分股是人工维护的名单：`app/services/market_themes.py`。收录标准：主题是公司的主要业务，在纽交所、纳斯达克或美交所上市（不收场外交易），加入时市值不低于 3 亿美元；加入后市值下跌不会自动移除。
+
+退市或改代码的股票会从图上消失，后端日志写「Heatmap theme stocks without a quote」，看到后要改名单。退市后 7 天内仍有旧报价，显示为灰色。这种情况不标 `partial`，因为重试没有用。
+
+数据：`GET /api/v1/market/heatmap?group=theme`（缺省 `industry`），响应格式不变，`industries` 里是主题，`sector` 是大类，另有 `group` 字段。前端要求 `group` 与请求一致，旧后端忽略该参数时按失败处理，不会把行业当成主题。报价按代码批量读取（每次 100 只，共 4 个请求），与行业视图各自缓存，一边失败不影响另一边；任何一批失败则整次刷新作废。
+
+### 博主观点
+
+打开单个主题后，热力图下面列出近 30 天博主谈过的成分股（`youtubeOpinions` 开启时才显示）：每只股票几位博主、看多 / 看空 / 中性各几位和最新一条观点，可展开看每位博主的最新观点。每条都有原视频链接，点股票进入它的观点页。
+
+- 只按股票计票，不给整个主题下看多或看空的结论：同一位博主可能看多 NVDA、看空 AMD。标题旁的博主数按主题去重。
+- 每只股票每位博主只算一票，取窗口内最新一条；分歧计入中性（与个股页、早晚报一致）。一位博主谈过就列出，没人谈过的股票不列出。
+- 用 30 天而不是 7 天：2026-12-30 查过，近 7 天有 5 个主题没人谈、另有 4 个只有 1 位博主；近 30 天只剩天然气、黄金与白银、铜没人谈。
+- 同一家公司的其他代码并入主题里的那只：GOOG → GOOGL、000660.KS → SKHY、ANTH → ANT（`theme_opinions.py` 的 `ALIASES`）。点进观点页只看到主题里那个代码的观点，条数可能更少。
+- 没人谈过显示一句话和「看全部博主观点」；加载失败只影响这一块，可单独重试。英文界面标出中文原文，不翻译。
+
+数据：`GET /api/v1/youtube-opinions/themes/{key}`，公开只读，缓存 60 秒，不调用模型。未知主题 404，读不完 503 `theme_incomplete`。
+
 ## 数据口径
+
+以下范围和行业两条只适用于行业视图。
 
 `GET /api/v1/market/heatmap?period=1d|1w|1m|3m|ytd|1y`（同源代理 `GET /api/market/heatmap`，无需登录），来源 Yahoo Finance 筛选器（`yfinance.screen`）。
 
@@ -40,10 +69,10 @@
 
 | 部分 | 位置 |
 | --- | --- |
-| 后端 | `app/services/market_heatmap.py`、`app/services/market_heatmap_periods.py`（各区间基准价）、`app/services/market_industries.py`、`app/schemas/market_heatmap.py`、`app/api/routes/market_data.py` |
-| Web | `components/decision/MarketHeatmap.tsx`、`lib/marketHeatmap.ts`（校验、布局、配色）、`lib/treemap.ts`、`app/api/market/heatmap/route.ts` |
+| 后端 | `app/services/market_heatmap.py`、`app/services/market_heatmap_periods.py`（各区间基准价）、`app/services/market_industries.py`、`app/services/market_themes.py`（主题名单）、`app/services/theme_opinions.py`（主题的博主观点，接口在 `app/api/routes/youtube_opinions.py`）、`app/schemas/market_heatmap.py`、`app/api/routes/market_data.py` |
+| Web | `components/decision/MarketHeatmap.tsx`、`components/decision/ThemeOpinions.tsx`（主题的博主观点）、`lib/marketHeatmap.ts`（校验、布局、配色）、`lib/heatmapGroups.ts`（主题分组、平均涨跌和主题布局）、`lib/treemap.ts`、`app/api/market/heatmap/route.ts` |
 | 颜色 | 与全站图表共用 `--chart-up` / `--chart-down`，不单独设颜色；深浅由 `app/globals.css` 的 `--heat-strength` 控制（浅色 1、深色 0.65），取文字对比度仍达 AA（4.5:1）的深度，由 `scripts/theme-palettes.test.cjs` 检查 |
-| 测试 | `kolvex-backend-py/tests/test_market_heatmap.py`、`kolvex-frontend-web-nextjs/scripts/market-heatmap.test.cjs` |
+| 测试 | `kolvex-backend-py/tests/test_market_heatmap.py`、`kolvex-backend-py/tests/test_theme_opinions.py`、`kolvex-frontend-web-nextjs/scripts/market-heatmap.test.cjs` |
 
 ## App
 
@@ -58,7 +87,7 @@
 - 性能：全图每个行业只有一个可点区域，方块只负责绘制；数据没变的方块不重画。
 - 深链接：`/dashboard?tab=heatmap` 打开完整热力图，带 `&industry=<key>` 打开该行业，带 `&period=<区间>` 打开该区间。
 
-与 Web 的差异：iPad 窄窗口也先放大行业（Web 640px 以上直接进个股）；没有悬停卡片；宽窗口（≥ 960pt，含 Mac）的探索页不显示预览，但深链接可用。
+与 Web 的差异：没有主题视图，`group=theme` 的链接打开行业热力图；iPad 窄窗口也先放大行业（Web 640px 以上直接进个股）；没有悬停卡片；宽窗口（≥ 960pt，含 Mac）的探索页不显示预览，但深链接可用。
 
 | 部分 | 位置 |
 | --- | --- |

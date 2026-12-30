@@ -68,35 +68,71 @@ test("narrow rallies are days the index rose while more stocks fell", () => {
   assert.deepEqual(plain(context.narrowRallies(points, "NDX")), ["2026-12-28"]);
 });
 
+const timing = compile("lib/marketTiming.ts");
+const calm = { spx: 100, spx_ma200: 100, spx_rsi: 50, fear_greed: 50, vix: 18 };
+const timingRows = (rows) => {
+  const points = rows.map((row, i) => ({
+    date: `d${String(i).padStart(2, "0")}`,
+    ...calm,
+    ...row,
+  }));
+  return timing.timingDays(points, points, "SPX");
+};
+
+test("a point needs two of three extremes on one close, limits included", () => {
+  const days = timingRows([
+    { spx_rsi: 30 }, // one is not enough
+    { spx_rsi: 30, vix: 28 },
+    { fear_greed: 25, vix: 27.99 },
+    { spx_rsi: 70, spx: 110 },
+    { spx_rsi: 69.9, spx: 110 },
+    { fear_greed: 75, spx_rsi: 70 },
+  ]);
+  assert.deepEqual(plain(days.map((day) => [day.buy, day.sell])), [
+    [["rsi"], []],
+    [["vix", "rsi"], []],
+    [["fear_greed"], []],
+    [[], ["stretch", "rsi"]],
+    [[], ["stretch"]],
+    [[], ["fear_greed", "rsi"]],
+  ]);
+});
+
+test("one point per run, with what the index did afterwards", () => {
+  const low = { spx_rsi: 28, vix: 30 };
+  const rows = Array.from({ length: 30 }, () => ({}));
+  rows[2] = { ...low, spx: 80 };
+  rows[7] = low; // five sessions later: the same run
+  rows[13] = { ...low, spx: 90 }; // six after that: a new one
+  rows[22] = { spx: 88 };
+  rows[29] = { spx: 120 };
+  const points = timing.timingPoints(timingRows(rows));
+  assert.deepEqual(plain(points.map((p) => [p.day.date, p.side, p.close, Math.round(p.since)])), [
+    ["d02", "buy", 80, 50],
+    ["d13", "buy", 90, 33],
+  ]);
+  assert.equal(Math.round(points[0].later), 10);
+  assert.equal(points[1].later, null);
+  assert.deepEqual(plain(timing.timingSpans(timingRows(rows)).map((s) => [s.start, s.end])), [
+    ["d02", "d03"],
+    ["d07", "d08"],
+    ["d13", "d14"],
+  ]);
+});
+
+test("a missing reading never counts as an extreme and blocks the timeline when absent", () => {
+  const days = timingRows([{ spx_rsi: null, vix: null, fear_greed: null, spx_ma200: null }]);
+  assert.deepEqual(plain([days[0].buy, days[0].sell]), [[], []]);
+  assert.equal(timing.timingReady(days), false);
+  assert.equal(timing.timingReady(timingRows([{}])), true);
+  assert.deepEqual(plain(timing.timingPoints([])), []);
+});
+
 test("a signed axis is even on both sides and holds every value", () => {
   assert.equal(context.signedLimit([352, -727]), 800);
   assert.equal(context.signedLimit([-24.5, 8.3]), 40);
   assert.equal(context.signedLimit([-95]), 100);
   assert.equal(context.signedLimit([]), 1);
-});
-
-test("asset comparison starts every line at zero on the first shared session", () => {
-  const compared = context.compareReturns(
-    [
-      { date: "2020-04-17", spx: 90, gold: 1700 },
-      { date: "2020-04-20", spx: 95, gold: 1700, wti: -36.98 },
-      { date: "2020-04-21", spx: 100, gold: 1600, wti: 8 },
-      { date: "2020-04-22", spx: 110, gold: null, wti: 12 },
-      { date: "2020-04-23", spx: 90, gold: 1760, wti: -4 },
-    ],
-    ["spx", "dxy", "wti", "gold"],
-  );
-  assert.equal(compared.start, "2020-04-21");
-  assert.deepEqual(plain(compared.keys), ["spx", "wti", "gold"]);
-  assert.deepEqual(
-    plain(compared.rows).map((row) => [row.wti, row.gold === undefined, Math.round(row.spx)]),
-    [
-      [0, false, 0],
-      [50, true, 10],
-      [-150, false, -10],
-    ],
-  );
-  assert.equal(context.compareReturns([{ date: "2026-12-28", spx: 1 }], ["gold"]), null);
 });
 
 test("missing values stay missing, never zero", () => {
@@ -223,6 +259,21 @@ test("every sentiment reading has a trend, all driven by the tab's one range", (
   assert.equal(shown.match(/<TrendLines\b/g).length, 5);
   assert.equal(shown.match(/<SignedColumns\b/g).length, 2);
   assert.match(read("components/market-risk/TermStructure.tsx"), /<TrendLines points=\{history\}/);
+});
+
+test("up against down is green against red, whatever the palette", () => {
+  const backdrop = read("components/market-risk/MarketBackdrop.tsx");
+  const lines = read("components/market-risk/TrendLines.tsx");
+  const glance = read("components/decision/MarketGlance.tsx");
+  assert.match(lines, /UP_COLOR = "rgb\(var\(--chart-up\)\)"/);
+  assert.match(lines, /DOWN_COLOR = "rgb\(var\(--chart-down\)\)"/);
+  assert.match(lines, /point\.value < 0 \? DOWN_COLOR : UP_COLOR/);
+  assert.match(backdrop, /key: "new_highs",[^}]*color: UP_COLOR/);
+  assert.match(backdrop, /key: "new_lows",[^}]*color: DOWN_COLOR/);
+  assert.match(backdrop, /key: "bullish",[^}]*fill: "bg-positive-fill"/);
+  assert.match(backdrop, /key: "bearish",[^}]*fill: "bg-negative-fill"/);
+  assert.match(glance, /BULL = "bg-positive-fill"/);
+  assert.match(glance, /BEAR = "bg-negative-fill"/);
 });
 
 test("the pages use the theme colour, neutrals and one danger colour", () => {

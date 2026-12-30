@@ -26,8 +26,10 @@ export interface ContextPoint {
   date: string;
   spx?: number | null;
   spx_ma200?: number | null;
+  spx_rsi?: number | null;
   ndx?: number | null;
   ndx_ma200?: number | null;
+  ndx_rsi?: number | null;
   above_50?: number | null;
   above_200?: number | null;
   up?: number;
@@ -42,8 +44,6 @@ export interface ContextPoint {
   wti?: number | null;
   gold?: number | null;
 }
-
-export type AssetKey = "dxy" | "wti" | "gold";
 
 /** Cboe put volume divided by call volume for one session, by product group. */
 export interface PutCallDay {
@@ -98,29 +98,6 @@ export function linkContext(points: HistoryPoint[], context: ContextPoint[]): Li
 export function valueSpan(points: LinkedPoint[], key: keyof ContextPoint) {
   const present = points.filter((point) => point[key] != null);
   return present.length ? { first: present[0], last: present[present.length - 1] } : null;
-}
-
-type PriceKey = "spx" | "ndx" | AssetKey;
-
-/**
- * Percent change of each series since the first session on which all of them have a positive
- * price, so every line starts at 0 on the same day. Series without any price are left out.
- */
-export function compareReturns(points: ContextPoint[], keys: PriceKey[]) {
-  const priced = (point: ContextPoint, key: PriceKey) => (point[key] ?? 0) > 0;
-  const shown = keys.filter((key) => points.some((point) => priced(point, key)));
-  const start = points.findIndex((point) => shown.every((key) => priced(point, key)));
-  if (!shown.length || start < 0) return null;
-  const base = points[start];
-  const rows = points.slice(start).map((point) => {
-    const row: { date: string } & Partial<Record<PriceKey, number>> = { date: point.date };
-    for (const key of shown) {
-      const value = point[key];
-      if (value != null) row[key] = (value / base[key]! - 1) * 100;
-    }
-    return row;
-  });
-  return { start: base.date, keys: shown, rows };
 }
 
 const RANGE_MONTHS = { "1M": 1, "3M": 3, "6M": 6, "1Y": 12, "3Y": 36 } as const;

@@ -198,22 +198,25 @@ def ema(values: List[float], period: int) -> List[Optional[float]]:
     return out
 
 
-def rsi(closes: List[float], period: int = 14) -> Optional[float]:
+def rsi_series(closes: List[float], period: int = 14) -> List[Optional[float]]:
+    """Wilder RSI for every close; the first ``period`` have none."""
+    values: List[Optional[float]] = [None] * len(closes)
     if len(closes) <= period:
-        return None
-    gains = losses = 0.0
-    for index in range(1, period + 1):
-        change = closes[index] - closes[index - 1]
-        gains += max(change, 0)
-        losses += max(-change, 0)
-    avg_gain, avg_loss = gains / period, losses / period
-    for index in range(period + 1, len(closes)):
-        change = closes[index] - closes[index - 1]
-        avg_gain = (avg_gain * (period - 1) + max(change, 0)) / period
-        avg_loss = (avg_loss * (period - 1) + max(-change, 0)) / period
-    if avg_loss == 0:
-        return 100.0
-    return 100 - 100 / (1 + avg_gain / avg_loss)
+        return values
+    changes = [current - previous for previous, current in zip(closes, closes[1:])]
+    avg_gain = sum(max(change, 0) for change in changes[:period]) / period
+    avg_loss = sum(max(-change, 0) for change in changes[:period]) / period
+    for index in range(period, len(closes)):
+        if index > period:
+            change = changes[index - 1]
+            avg_gain = (avg_gain * (period - 1) + max(change, 0)) / period
+            avg_loss = (avg_loss * (period - 1) + max(-change, 0)) / period
+        values[index] = 100.0 if avg_loss == 0 else 100 - 100 / (1 + avg_gain / avg_loss)
+    return values
+
+
+def rsi(closes: List[float], period: int = 14) -> Optional[float]:
+    return rsi_series(closes, period)[-1] if closes else None
 
 
 def atr(bars: List[Dict[str, Any]], period: int = 14) -> float:

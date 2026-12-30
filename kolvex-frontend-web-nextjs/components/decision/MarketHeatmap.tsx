@@ -24,7 +24,16 @@ import { useIsPhone } from "@/hooks/useIsPhone";
 import { useVisiblePolling } from "@/hooks/useVisiblePolling";
 import { signedPercent } from "@/lib/format";
 import {
-  fetchMarketHeatmap,
+  averageChange,
+  fetchHeatmap,
+  heatmapGroup,
+  heatmapQuery,
+  HEATMAP_GROUPS,
+  showsThemeChange,
+  themeLayout,
+  type HeatmapGroup,
+} from "@/lib/heatmapGroups";
+import {
   heatColor,
   heatFullPercent,
   heatmapHeight,
@@ -34,14 +43,17 @@ import {
   type HeatmapBox,
   type HeatmapIndustry,
   type HeatmapPeriod,
+  type HeatmapStock,
   type HeatmapTile,
   type MarketHeatmapData,
 } from "@/lib/marketHeatmap";
+import { isProductFeatureEnabled } from "@/lib/productFeatures";
 import { marketStockHref } from "@/lib/stockLinks";
 import { cn } from "@/lib/utils";
 import { useDecisionCommand } from "./CommandLayer";
 import { MarketInfoButton, MarketRefreshButton, MarketToolbarControls } from "./MarketToolbar";
 import { money, useCopy } from "./shared";
+import ThemeOpinions from "./ThemeOpinions";
 
 const ALL = "all";
 /** Legend steps as shares of the full-colour move. */
@@ -53,10 +65,28 @@ const place = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) =
   height: h,
 });
 
+/** A theme's equal-weighted move beside its name. */
+function ThemeChange({ stocks, className }: { stocks: HeatmapStock[]; className?: string }) {
+  const change = averageChange(stocks);
+  return (
+    <span
+      className={cn(
+        "shrink-0 tabular-nums",
+        change !== null && change > 0 && "text-positive",
+        change !== null && change < 0 && "text-negative",
+        className,
+      )}
+    >
+      {signedPercent(change)}
+    </span>
+  );
+}
+
 type Active = { tile: HeatmapTile; industry: HeatmapIndustry };
 
 const HeatmapTiles = memo(function HeatmapTiles({
   boxes,
+  themed,
   full,
   focused,
   returnTo,
@@ -65,6 +95,8 @@ const HeatmapTiles = memo(function HeatmapTiles({
   onActive,
 }: {
   boxes: HeatmapBox[];
+  /** Boxes are themes: their name row also shows the theme's move. */
+  themed: boolean;
   /** The move shown in full colour. */
   full: number;
   focused: boolean;
@@ -84,11 +116,14 @@ const HeatmapTiles = memo(function HeatmapTiles({
               <button
                 type="button"
                 onClick={() => onIndustry(industry.key)}
-                title={name}
-                className="absolute truncate rounded-t-md bg-foreground/[0.06] px-1.5 text-left text-xs font-medium leading-5 text-foreground transition-colors hover:bg-foreground/[0.14] focus-visible:bg-foreground/[0.14] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                title={themed ? `${name} ${signedPercent(averageChange(industry.stocks))}` : name}
+                className="absolute flex justify-between gap-1.5 rounded-t-md bg-foreground/[0.06] px-1.5 text-left text-xs font-medium leading-5 text-foreground transition-colors hover:bg-foreground/[0.14] focus-visible:bg-foreground/[0.14] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                 style={place({ ...box, h: header })}
               >
-                {name}
+                <span className="truncate">{name}</span>
+                {themed && showsThemeChange(name, box.w) && (
+                  <ThemeChange stocks={industry.stocks} />
+                )}
               </button>
             )}
             {tiles.map((tile) => {
@@ -159,10 +194,12 @@ const CARD_HEIGHT = 124;
 
 function StockCard({
   active: { tile, industry },
+  themed,
   width,
   height,
 }: {
   active: Active;
+  themed: boolean;
   width: number;
   height: number;
 }) {
@@ -212,7 +249,7 @@ function StockCard({
             maximumFractionDigits: 2,
           }).format(stock.market_cap)}
         </dd>
-        <dt>{c("Industry", "行业")}</dt>
+        <dt>{themed ? c("Theme", "主题") : c("Industry", "行业")}</dt>
         <dd>{c(industry.name, industry.name_zh)}</dd>
       </dl>
     </div>
@@ -226,14 +263,16 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
   const searchParams = useSearchParams();
   const phone = useIsPhone();
   const period = heatmapPeriod(searchParams.get("period"));
+  const group = heatmapGroup(searchParams.get("group"));
+  const themed = group === "theme";
   const { setContext } = useDecisionCommand();
   const [map, setMap] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
   const [active, setActive] = useState<Active | null>(null);
   const { data, error, loading, refreshing, refresh, revalidate } =
     useCachedResource<MarketHeatmapData>(
-      `/api/market/heatmap?period=${period}`,
-      (signal) => fetchMarketHeatmap(period, signal),
+      `/api/market/heatmap?${heatmapQuery(group, period)}`,
+      (signal) => fetchHeatmap(group, period, signal),
       { ttl: 60_000, maxAge: 15 * 60_000, timeout: 60_000 },
     );
   useVisiblePolling(revalidate, 60_000);
@@ -247,7 +286,7 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
     return () => observer.disconnect();
   }, [map]);
 
-  const selected = data?.industries.find(({ key }) => key === searchParams.get("industry"));
+  const selected = data?.industries.find(({ key }) => key === searchParams.get(group));
   const shown = useMemo(() => (selected ? [selected] : (data?.industries ?? [])), [data, selected]);
   const total = shown.reduce((sum, industry) => sum + industry.stocks.length, 0);
   const height = width ? heatmapHeight(width, total, Boolean(selected)) : 0;
@@ -256,8 +295,11 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
   if (data && height && height !== lastHeight) setLastHeight(height);
   const full = data ? heatFullPercent(data) : 0;
   const boxes = useMemo(
-    () => heatmapLayout(shown, width, height, !selected),
-    [shown, width, height, selected],
+    () =>
+      themed && !selected
+        ? themeLayout(shown, width, height)
+        : heatmapLayout(shown, width, height, !selected),
+    [shown, width, height, selected, themed],
   );
   useEffect(() => setActive(null), [boxes]);
 
@@ -271,12 +313,18 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
   const selectIndustry = useCallback(
     (key: string) => {
       const params = new URLSearchParams(searchParams.toString());
-      if (key === ALL) params.delete("industry");
-      else params.set("industry", key);
+      if (key === ALL) params.delete(group);
+      else params.set(group, key);
       router.push(`${pathname}?${params}`, { scroll: false });
     },
-    [pathname, router, searchParams],
+    [group, pathname, router, searchParams],
   );
+  function selectGroup(key: HeatmapGroup) {
+    const params = new URLSearchParams(searchParams.toString());
+    for (const name of ["group", "industry", "theme"]) params.delete(name);
+    if (key === "theme") params.set("group", key);
+    window.history.replaceState(null, "", `${pathname}?${params}`);
+  }
   function selectPeriod(key: HeatmapPeriod) {
     const params = new URLSearchParams(searchParams.toString());
     if (key === "1d") params.delete("period");
@@ -288,15 +336,16 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
   const context = data
     ? JSON.stringify({
         workspace: "Markets / Heatmap",
+        grouped_by: group,
         period: data.period,
         change_from_close_of: data.start_date ?? "previous session",
         session_date: data.session_date,
-        industry: selected?.name ?? "All",
+        [group]: selected?.name ?? "All",
         largest_stocks: shown
           .flatMap((industry) =>
             industry.stocks.map((stock) => ({
               symbol: stock.symbol,
-              industry: industry.name,
+              [group]: industry.name,
               change_percent: stock.change_percent,
               market_cap: stock.market_cap,
             })),
@@ -322,12 +371,20 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
       <MarketToolbarControls toolbar={toolbar}>
         <SegmentedControl
           size="toolbar"
+          label={c("Group by", "分组方式")}
+          value={group}
+          onChange={selectGroup}
+          className={cn(quietTrackClass, "shrink-0")}
+          options={HEATMAP_GROUPS.map(({ key, en, zh }) => ({ value: key, label: c(en, zh) }))}
+        />
+        <SegmentedControl
+          size="toolbar"
           label={c("Change period", "涨跌区间")}
           value={period}
           onChange={selectPeriod}
           className={cn(
             quietTrackClass,
-            "min-w-0 !shrink flex-nowrap overflow-x-auto scrollbar-hide max-md:w-full max-md:justify-between",
+            "min-w-0 !shrink flex-nowrap overflow-x-auto scrollbar-hide max-md:order-first max-md:w-full max-md:justify-between",
           )}
           itemClassName="max-md:flex-1 max-md:px-1"
           options={HEATMAP_PERIODS.map(({ key, en, zh }) => ({
@@ -341,14 +398,16 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
         />
         <Select value={selected?.key ?? ALL} onValueChange={selectIndustry} disabled={!data}>
           <SelectTrigger
-            aria-label={c("Industry", "行业")}
+            aria-label={themed ? c("Theme", "主题") : c("Industry", "行业")}
             className="h-11 md:!w-52 md:shrink-0 max-md:h-10 max-md:!w-0 max-md:min-w-0 max-md:flex-1"
           >
             <SelectValue />
           </SelectTrigger>
           {/* Opaque: the tiles behind would show through the glass menu. */}
           <SelectContent className="!bg-card !bg-none !backdrop-blur-none">
-            <SelectItem value={ALL}>{c("All industries", "全部行业")}</SelectItem>
+            <SelectItem value={ALL}>
+              {themed ? c("All themes", "全部主题") : c("All industries", "全部行业")}
+            </SelectItem>
             {sectors.map((industries) => (
               <SelectGroup key={industries[0].sector}>
                 <SelectLabel>{c(industries[0].sector, industries[0].sector_zh)}</SelectLabel>
@@ -364,10 +423,15 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
         <div className="flex shrink-0 items-center gap-2">
           <MarketInfoButton label={c("About the heatmap", "热力图说明")}>
             <p>
-              {c(
-                "US-listed stocks worth at least $10 billion, grouped by Yahoo Finance industry.",
-                "美国三大交易所市值不低于 100 亿美元的股票，按 Yahoo Finance 行业分组。",
-              )}
+              {themed
+                ? c(
+                    "US-listed stocks picked by Kolvex for each theme, small caps included. A stock can be in more than one theme. The figure beside a theme is the plain average of its stocks' changes, not weighted by market cap.",
+                    "各主题的成分股由 Kolvex 挑选，都在美国三大交易所上市，包括小市值股票；同一只股票可以出现在多个主题里。主题名旁的涨跌幅是成分股的简单平均，不按市值加权。",
+                  )
+                : c(
+                    "US-listed stocks worth at least $10 billion, grouped by Yahoo Finance industry.",
+                    "美国三大交易所市值不低于 100 亿美元的股票，按 Yahoo Finance 行业分组。",
+                  )}
             </p>
             <p>
               {c(
@@ -381,6 +445,14 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
                 "1天与昨收比较；更长区间与一周、一月、三月、一年前同日或之前最近的收盘价比较；YTD 与去年最后一个收盘价比较。均不含分红。",
               )}
             </p>
+            {themed && (
+              <p>
+                {c(
+                  "Theme areas are evened out so small-cap themes stay readable; compare tile sizes within a theme only.",
+                  "主题之间的面积差距已压小，方便看清小盘主题；方块大小只适合在同一主题内比较。",
+                )}
+              </p>
+            )}
             <p>
               {c(
                 "A grey tile is unchanged, has no quote for this session, or was not trading yet when the period began.",
@@ -408,12 +480,17 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
             variant="ghost"
             size="icon"
             className="shrink-0"
-            aria-label={c("Back to all industries", "返回全部行业")}
+            aria-label={
+              themed
+                ? c("Back to all themes", "返回全部主题")
+                : c("Back to all industries", "返回全部行业")
+            }
             onClick={() => selectIndustry(ALL)}
           >
             <ArrowLeft className="h-4 w-4" aria-hidden />
           </Button>
           <h3 className="truncate text-lg font-semibold">{c(selected.name, selected.name_zh)}</h3>
+          {themed && <ThemeChange stocks={selected.stocks} className="text-sm font-medium" />}
         </div>
       )}
       {error && !data ? (
@@ -441,6 +518,7 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
           >
             <HeatmapTiles
               boxes={boxes}
+              themed={themed}
               full={full}
               focused={Boolean(selected)}
               returnTo={`${pathname}?${searchParams}`}
@@ -448,7 +526,7 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
               onIndustry={selectIndustry}
               onActive={setActive}
             />
-            {active && <StockCard active={active} width={width} height={height} />}
+            {active && <StockCard active={active} themed={themed} width={width} height={height} />}
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted-foreground">
             <p className="tabular-nums">
@@ -480,6 +558,9 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
               ))}
             </div>
           </div>
+          {themed && selected && isProductFeatureEnabled("youtubeOpinions") && (
+            <ThemeOpinions key={selected.key} theme={selected} />
+          )}
         </>
       )}
     </section>

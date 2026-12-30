@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictStr
 from app.api.dependencies.auth import verify_admin
 from app.core.config import settings
 from app.core.supabase import get_supabase_service
-from app.services import creator_distill, opinion_outcomes, opinion_review
+from app.services import creator_distill, opinion_outcomes, opinion_review, theme_opinions
 from app.services import youtube_brief_digest as digest
 from app.services import youtube_topic_views as topic_views
 from app.services.youtube_stock_opinions import YouTubeStockOpinionService
@@ -386,6 +386,36 @@ async def get_topic_views(
         "window": window,
         "views": [_named(row, names) for row in topic_views.topic_creator_views(rows)],
     }
+
+
+@router.get("/themes/{theme_key}")
+async def get_theme_opinions(
+    theme_key: str,
+    supabase: Client = Depends(get_supabase_service),
+    service: YouTubeStockOpinionService = Depends(get_service),
+) -> Dict[str, Any]:
+    """Creators' newest views on each stock of a heatmap theme over the last 30 days."""
+    theme = theme_opinions.find_theme(theme_key)
+    if theme is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown_theme")
+    try:
+        result = await asyncio.to_thread(
+            theme_opinions.load, supabase, theme, datetime.now(timezone.utc)
+        )
+        names = await asyncio.to_thread(_creator_names, service)
+    except topic_views.IncompleteRead as e:
+        logger.error("Theme opinion read incomplete: %s", e)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "theme_incomplete") from e
+    except Exception as e:
+        logger.exception("Failed to load opinions for theme %s", theme_key)
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "theme_failed") from e
+    for stock in result["stocks"]:
+        for view in stock["views"]:
+            # The directory has the current name and avatar; keep the stored name as a fallback.
+            known = names.get(view["channel_id"], {})
+            view["channel_title"] = known.get("channel_title") or view["channel_title"]
+            view["channel_avatar_url"] = known.get("channel_avatar_url")
+    return result
 
 
 @router.get("/digest")

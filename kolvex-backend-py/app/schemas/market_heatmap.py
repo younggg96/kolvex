@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from app.services.market_heatmap import HeatmapGroup
 from app.services.market_heatmap_periods import HeatmapPeriod
 
 
@@ -19,6 +20,8 @@ class HeatmapStock(BaseModel):
 
 
 class HeatmapIndustry(BaseModel):
+    """One industry, or one theme under its heading (`sector`) when `group` is theme."""
+
     key: str
     sector: str
     sector_zh: str
@@ -29,6 +32,7 @@ class HeatmapIndustry(BaseModel):
 
 class MarketHeatmapResponse(BaseModel):
     source: Literal["Yahoo Finance"]
+    group: HeatmapGroup
     period: HeatmapPeriod
     session_date: date
     # The close most stocks are measured from; None for 1d, which uses the previous close.

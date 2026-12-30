@@ -84,8 +84,9 @@ def _clip(text: Optional[str], limit: int) -> str:
 
 
 def plain(text: Optional[str], limit: int = 200) -> str:
-    """One-line summary for link previews."""
-    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", text or "")
+    """One-line summary for link previews. Chart JSON is not prose, so it is left out."""
+    text = re.sub(r"^[ \t]*```chart\b.*?(```|\Z)", "", text or "", flags=re.M | re.S)
+    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", text)
     text = re.sub(r"[*_`#>|]+", "", text)
     return _clip(re.sub(r"\s+", " ", text), limit)
 

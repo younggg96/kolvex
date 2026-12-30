@@ -12,6 +12,7 @@ from app.api.routes import market_data
 from app.services import market_heatmap as service
 from app.services import market_heatmap_periods as periods
 from app.services.market_industries import INDUSTRIES
+from app.services.market_themes import THEMES, Theme
 
 NOW = time.time()
 
@@ -64,14 +65,16 @@ def yahoo(monkeypatch):
     fake = Yahoo()
     monkeypatch.setattr(service, "_screen", fake)
     monkeypatch.setattr(service, "_members", {})
-    monkeypatch.setattr(service, "_snapshot", None)
-    monkeypatch.setattr(service, "_failed_at", None)
+    for snapshot in service._snapshots.values():
+        monkeypatch.setattr(snapshot, "stored", None)
+        monkeypatch.setattr(snapshot, "failed_at", None)
     return fake
 
 
-def age_snapshot(seconds):
-    stored_at, payload = service._snapshot
-    service._snapshot = (stored_at - seconds, payload)
+def age_snapshot(seconds, group="industry"):
+    snapshot = service._snapshots[group]
+    stored_at, payload = snapshot.stored
+    snapshot.stored = (stored_at - seconds, payload)
 
 
 def symbols(data):
@@ -178,7 +181,7 @@ def test_failed_refresh_serves_a_labelled_recent_snapshot_then_gives_up(yahoo):
 def test_callers_during_a_refresh_get_the_current_snapshot(yahoo):
     service.get_market_heatmap()
     age_snapshot(service.TTL)
-    with service._refresh_lock:
+    with service._snapshots["industry"].lock:
         data = service.get_market_heatmap()
     assert symbols(data)["semiconductors"] == ["NVDA", "AMD"]
     assert not data["stale"]
@@ -191,6 +194,7 @@ def test_route_returns_the_contract_or_503(yahoo):
     body = client.get("/market/heatmap").json()
     assert set(body) == {
         "source",
+        "group",
         "period",
         "session_date",
         "start_date",
@@ -199,10 +203,11 @@ def test_route_returns_the_contract_or_503(yahoo):
         "partial",
         "industries",
     }
-    assert (body["period"], body["start_date"]) == ("1d", None)
+    assert (body["group"], body["period"], body["start_date"]) == ("industry", "1d", None)
     assert "previous_close" not in body["industries"][0]["stocks"][0]
     assert client.get("/market/heatmap?period=5y").status_code == 422
-    service._snapshot = None
+    assert client.get("/market/heatmap?group=sector").status_code == 422
+    service._snapshots["industry"].stored = None
     yahoo.fail_quotes = True
     assert client.get("/market/heatmap").status_code == 503
 
@@ -319,3 +324,89 @@ def test_no_closes_at_all_is_unavailable_but_the_day_map_still_works(spark):
     with pytest.raises(service.HeatmapUnavailable):
         service.get_market_heatmap("1m")
     assert moves(service.get_market_heatmap())["NVDA"] == 11.75
+
+
+class Quotes:
+    """Fake quotes by symbol: every stock moves 1.5% unless `patches` overrides it."""
+
+    def __init__(self):
+        self.calls = []
+        self.fail = False
+        self.missing = set()
+        self.patches = {}
+
+    def __call__(self, symbols):
+        self.calls.append(symbols)
+        if self.fail:
+            raise RuntimeError("rate limited")
+        return {
+            "quotes": [
+                quote(symbol, **self.patches.get(symbol, {}))
+                for symbol in symbols
+                if symbol not in self.missing
+            ]
+        }
+
+
+@pytest.fixture
+def themes(yahoo, monkeypatch):
+    fake = Quotes()
+    monkeypatch.setattr(service, "_quote", fake)
+    monkeypatch.setattr(
+        service,
+        "THEMES",
+        (
+            Theme("cloud", "AI", "人工智能", "Cloud", "云", ("GLXY", "ORCL")),
+            Theme("crypto", "Frontier", "前沿", "Crypto", "加密", ("COIN", "GLXY")),
+        ),
+    )
+    return fake
+
+
+def test_the_theme_list_is_well_formed():
+    assert len({theme.key for theme in THEMES}) == len(THEMES)
+    for theme in THEMES:
+        assert all(theme), theme.key
+        assert len(set(theme.symbols)) == len(theme.symbols), theme.key
+        assert all(service._SYMBOL.fullmatch(symbol) for symbol in theme.symbols), theme.key
+
+
+def test_groups_by_theme_with_small_caps_and_shared_stocks(yahoo, themes):
+    themes.patches = {"GLXY": {"marketCap": 4e9}}
+    data = service.get_market_heatmap(group="theme")
+    assert data["group"] == "theme" and not data["partial"]
+    assert symbols(data) == {"cloud": ["ORCL", "GLXY"], "crypto": ["COIN", "GLXY"]}
+    assert (data["industries"][0]["sector_zh"], data["industries"][0]["name_zh"]) == (
+        "人工智能",
+        "云",
+    )
+    assert themes.calls == [("COIN", "GLXY", "ORCL")], "a shared stock is read once"
+    assert yahoo.quote_calls == 0 and yahoo.member_calls == []
+
+
+def test_a_delisted_theme_stock_is_logged_and_left_out(themes, caplog):
+    themes.missing = {"COIN"}
+    data = service.get_market_heatmap(group="theme")
+    assert symbols(data)["crypto"] == ["GLXY"]
+    assert "COIN" in caplog.text
+    assert not data["partial"], "a delisting is a fact, not a failed read"
+
+
+def test_one_failed_theme_batch_fails_the_refresh(themes, monkeypatch):
+    service.get_market_heatmap(group="theme")
+    monkeypatch.setattr(service, "QUOTE_CHUNK_SIZE", 2)
+    themes.fail = True
+    age_snapshot(service.TTL, "theme")
+    assert service.get_market_heatmap(group="theme")["stale"]
+    age_snapshot(service.MAX_AGE, "theme")
+    with pytest.raises(service.HeatmapUnavailable):
+        service.get_market_heatmap(group="theme")
+    assert not service.get_market_heatmap()["stale"], "the industry map does not depend on it"
+
+
+def test_themes_have_periods_too(spark, themes):
+    stamp = pd.Timestamp(f"{SESSION} 16:00", tz="America/New_York").timestamp()
+    themes.patches = {s: {"regularMarketTime": int(stamp)} for s in ("COIN", "GLXY", "ORCL")}
+    data = service.get_market_heatmap("1m", "theme")
+    assert (data["group"], data["start_date"]) == ("theme", "2026-02-27")
+    assert moves(data) == {"COIN": 25, "GLXY": 25, "ORCL": 25}

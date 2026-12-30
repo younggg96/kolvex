@@ -362,9 +362,9 @@ function HeatmapGlance({ title }: { title: string }) {
   );
 }
 
-const BULL = "bg-[rgb(var(--primary))]";
+const BULL = "bg-positive-fill";
 const NEUTRAL = "bg-foreground/15";
-const BEAR = "bg-foreground/50";
+const BEAR = "bg-negative-fill";
 
 /** Fear & Greed on its scale, how traders and individual investors lean, and market breadth. */
 function SentimentGlance({ title }: { title: string }) {
@@ -858,7 +858,7 @@ function PredictionsGlance({ title }: { title: string }) {
                   <SplitBar
                     parts={market.outcomes.map(({ probability }, i) => [
                       probability ?? 0,
-                      i ? "bg-foreground/25" : BULL,
+                      i ? "bg-foreground/25" : "bg-[rgb(var(--primary))]",
                     ])}
                   />
                 </div>

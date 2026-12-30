@@ -1199,12 +1199,18 @@ picture has its number or a text label, and names cut short keep the full text i
 Each figure appears once on the overview: no separate summary row repeats the cards. The pictures in a row stretch to its tallest card. It is a four-column grid
 from `xl` and a peeking strip below. On phones the strip has two rows of cards 45% wide, so four show at once and
 the next column peeks in; there the cards use short labels, nine heat tiles and two predictions. The full reading of a figure lives only in its own tab. Sentiment (`tab=sentiment`) holds the market backdrop, the
-put/call and AAII panels and the volatility curve. Every reading there has a chart of its history below the
+put/call and AAII panels, the buy and sell point timeline and the volatility curve. The timeline
+(`components/market-risk/TimingTimeline.tsx`) stacks the index, Fear & Greed, VIX and RSI on one time axis: figure and limits on
+the left, history on the right. Days that meet the rule are shaded in the market green or red through every row, a dashed line
+marks each point, and the triangle on the index (up and below the line for buy, down and above it for sell) carries its name.
+Every reading there has a chart of its history below the
 figure (`components/market-risk/TrendLines.tsx`, shared with the market risk history): the index under its dashed
 52-week high, both breadth shares, daily risers minus fallers, new highs beside new lows, Fear & Greed, put/call around 1, weekly AAII columns from zero, and VIX beside
-the 3-month index. One toolbar range (1M / 3M / 6M / 1Y, 6M first) drives them all, charts in a row share their height
+the 3-month index. One toolbar range (1M / 3M / 6M / 1Y, 1Y first) drives them all, charts in a row share their height
 and time axis, and the session charts of the backdrop move their cursor together. The first line is `--primary`, the second
-muted. RSI and the put/call groups also sit on a small scale with their marks explained in the ⓘ. On phones a quote-card strip runs to the screen edge and its cards
+muted. Up against down is the exception, here and in 「市场速览」: risers and fallers, new highs and lows, calls and
+puts, bulls and bears take the market green and red (`--positive-fill` / `--negative-fill`, `--chart-up` /
+`--chart-down`) in every palette, grey is left for unchanged and neutral, and each side keeps its name, sign or number. RSI and the put/call groups also sit on a small scale with their marks explained in the ⓘ. On phones a quote-card strip runs to the screen edge and its cards
 take 44% of the width, so the third card always peeks in. Market trends owns the index ETF, sector and
 style cards and their range controls. The five major index cards remain
 in Market overview above the stock list.
@@ -1218,7 +1224,9 @@ root of market cap. Tiles use the shared `--chart-up` / `--chart-down` colours a
 `--heat-strength`, over an opaque page-colour backing, so foreground text stays readable in both themes; a tile drops its
 change, then its ticker, before any text is clipped. A segmented control picks the change period
 (1D, 1W, 1M, 3M, YTD, 1Y); the full-colour move widens with the days covered, and the legend always
-shows the current scale. On phones the control takes its own row. See `docs/market-heatmap.md`.
+shows the current scale. On phones the control takes its own row. A second segmented control
+switches between industries and themes; a theme's name row adds its plain average change, and theme
+areas are evened out so small-cap themes stay readable. See `docs/market-heatmap.md`.
 `/dashboard?tab=macro` restores the selected tab on refresh; other query parameters
 are preserved. Each panel mounts its own data
 requests and Ask Kolvex context, so macro figures do not mix with intraday quotes.
@@ -1298,13 +1306,13 @@ covers the range selected on the page, on the same basis as the cards (`marketRa
 before the range shows a dash, and failed histories offer a retry; today's move never stands in.
 
 Below the government indicators, the Macro indicators tab shows the dollar (DXY), WTI and
-gold futures cards, each with the latest price's own time (ET), then `AssetComparison` (a
-percent-change chart of the same three instruments against the S&P 500, with its own range), then bonds and Bitcoin: 2-/10-year Treasury yields, TLT,
+gold futures cards, each with the latest price's own time (ET), then bonds and Bitcoin: 2-/10-year Treasury yields, TLT,
 MOVE, high-yield OAS and bitcoin. Index values are points,
 prices are USD, yields/spreads are percentages with changes in basis points.
 Gold is USD per troy ounce; WTI is USD per barrel. Treasury yields and ICE BofA
 high-yield OAS use allowlisted FRED observations via
 `/api/market/observations/[series]`, which proxies the backend, cached for six hours with source attribution.
+The "Compare" dialog of the dollar, oil and gold group adds the S&P 500 and draws all four lines at first.
 These series remain distinct from the government-only macro snapshot service.
 Daily cards show actual observation dates; 1D compares the last two observations.
 MOVE also uses daily history. Source cards link to FRED or Yahoo; tradable ETF

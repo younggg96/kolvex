@@ -21,7 +21,7 @@ from app.services.market_risk.calendar import (
     trading_days,
 )
 from app.services.market_risk.service import RANGES
-from app.services.technical_analysis import rsi
+from app.services.technical_analysis import rsi_series
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +52,10 @@ def _round(value: float, digits: int = 2) -> float | None:
 
 
 def index_facts(rows: list[dict], day: date) -> dict:
-    """Latest pullback figures plus close / 200-day average history. A missing session raises."""
+    """Latest pullback figures plus close / 200-day average / RSI history.
+
+    A missing session raises.
+    """
     sessions = [d.isoformat() for d in trading_days(HISTORY_START, day)]
     close = pd.Series({row["date"][:10]: row["close"] for row in rows}, dtype=float)
     close = close.reindex(sessions)
@@ -61,6 +64,7 @@ def index_facts(rows: list[dict], day: date) -> dict:
             f"Missing or invalid daily close: {close[~(close > 0)].index[:3].tolist()}"
         )
     average = close.rolling(AVERAGE).mean()
+    strength = rsi_series(close.tolist(), RSI_PERIOD)
     year = close.tail(YEAR)
     last, high = float(close.iloc[-1]), float(year.max())
     return {
@@ -71,10 +75,10 @@ def index_facts(rows: list[dict], day: date) -> dict:
         "high_date": year.idxmax(),
         "drawdown": _round((last / high - 1) * 100),
         "average_distance": _round((last / average.iloc[-1] - 1) * 100),
-        "rsi": _round(rsi(close.tolist(), RSI_PERIOD), 1),
+        "rsi": _round(strength[-1], 1),
         "history": [
-            [day_, _round(value), _round(mean)]
-            for day_, value, mean in zip(sessions, close, average)
+            [day_, _round(value), _round(mean), _round(strength_, 1)]
+            for day_, value, mean, strength_ in zip(sessions, close, average, strength)
         ],
     }
 
@@ -160,7 +164,7 @@ def _read_breadth(day: date) -> dict:
 
 async def _daily(part: str, day: date, read: Callable[[date], dict]) -> dict | None:
     """One computation per session, shared through Redis; a failure pauses retries briefly."""
-    key = f"market-risk:context:v2:{part}:{day}"
+    key = f"market-risk:context:v3:{part}:{day}"
     async with _locks[part]:
         cached = _cache.get(part)
         if cached and cached[0] == key:
@@ -269,8 +273,9 @@ def build(data: dict, range_key: str) -> dict:
             points.setdefault(day, {"date": day}).update(values)
 
     for key, facts in (indexes or {}).items():
-        for day, close, average in facts["history"]:
-            put(day, **{key.lower(): close, f"{key.lower()}_ma200": average})
+        name = key.lower()
+        for day, close, average, strength in facts["history"]:
+            put(day, **{name: close, f"{name}_ma200": average, f"{name}_rsi": strength})
     for day, above_50, above_200 in breadth["history"] if breadth else []:
         put(day, above_50=_percent(above_50), above_200=_percent(above_200))
     for day, moved, extremes in moves:

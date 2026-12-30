@@ -7,7 +7,7 @@ old issue shows what creators said then, not now. See docs/brief-creator-views.m
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from app.services.youtube_topic_views import IncompleteRead
 from supabase import Client
@@ -57,15 +57,21 @@ def iso(value: datetime) -> str:
     return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-def stock_rows_between(supabase: Client, start: datetime, end: datetime) -> List[Dict[str, Any]]:
-    """Every stock-opinion row published in [start, end), page by page (video-level rows included)."""
+def stock_rows_between(
+    supabase: Client, start: datetime, end: datetime, tickers: Optional[Sequence[str]] = None
+) -> List[Dict[str, Any]]:
+    """Every stock-opinion row published in [start, end), page by page.
+
+    Video-level rows are included unless ``tickers`` limits the read to those stocks.
+    """
     rows: List[Dict[str, Any]] = []
     for page in range(MAX_PAGES):
         offset = page * PAGE_SIZE
+        query = supabase.table(STOCK_TABLE).select(STOCK_COLUMNS)
+        if tickers is not None:
+            query = query.in_("ticker", list(tickers))
         batch = (
-            supabase.table(STOCK_TABLE)
-            .select(STOCK_COLUMNS)
-            .gte("video_published_at", iso(start))
+            query.gte("video_published_at", iso(start))
             .lt("video_published_at", iso(end))
             .order("id")
             .range(offset, offset + PAGE_SIZE - 1)
@@ -79,12 +85,15 @@ def stock_rows_between(supabase: Client, start: datetime, end: datetime) -> List
     raise IncompleteRead(f"more than {MAX_PAGES * PAGE_SIZE} stock opinions in the window")
 
 
-def top_stocks(rows: List[Dict[str, Any]], start: datetime, end: datetime) -> List[Dict[str, Any]]:
-    """Stocks the most distinct creators discussed in [start, end); one vote per creator.
+def recency(row: Dict[str, Any]) -> Tuple[datetime, str]:
+    """Sort key for opinions by publication; the id settles ties."""
+    return _published(row), str(row.get("id"))
 
-    Each creator counts with their newest opinion on the stock. Mixed counts as neutral, as in
-    the stock page's creator distribution.
-    """
+
+def latest_calls(
+    rows: List[Dict[str, Any]], start: datetime, end: datetime
+) -> Tuple[Dict[str, List[Dict[str, Any]]], Dict[str, int]]:
+    """Each creator's newest opinion per ticker in [start, end), and how many opinions there were."""
     latest: Dict[str, Dict[str, Dict[str, Any]]] = {}
     opinions: Dict[str, int] = {}
     for row in rows:
@@ -98,31 +107,33 @@ def top_stocks(rows: List[Dict[str, Any]], start: datetime, end: datetime) -> Li
         opinions[ticker] = opinions.get(ticker, 0) + 1
         creators = latest.setdefault(ticker, {})
         current = creators.get(channel)
-        if current is None or (published, str(row.get("id"))) > (
-            _published(current),
-            str(current.get("id")),
-        ):
+        if current is None or recency(row) > recency(current):
             creators[channel] = row
+    return {ticker: list(creators.values()) for ticker, creators in latest.items()}, opinions
 
+
+def distribution(calls: List[Dict[str, Any]]) -> Dict[str, int]:
+    """Bullish, bearish and neutral creators; mixed is neutral, as on the stock page."""
+    bullish = sum(1 for row in calls if row.get("sentiment") == "bullish")
+    bearish = sum(1 for row in calls if row.get("sentiment") == "bearish")
+    return {"bullish": bullish, "bearish": bearish, "neutral": len(calls) - bullish - bearish}
+
+
+def top_stocks(rows: List[Dict[str, Any]], start: datetime, end: datetime) -> List[Dict[str, Any]]:
+    """Stocks the most distinct creators discussed in [start, end); one vote per creator."""
+    latest, opinions = latest_calls(rows, start, end)
     stocks = []
-    for ticker, creators in latest.items():
-        if len(creators) < MIN_CREATORS:
+    for ticker, calls in latest.items():
+        if len(calls) < MIN_CREATORS:
             continue
-        calls = list(creators.values())
-        bullish = sum(1 for row in calls if row.get("sentiment") == "bullish")
-        bearish = sum(1 for row in calls if row.get("sentiment") == "bearish")
-        newest = max(calls, key=lambda row: (_published(row), str(row.get("id"))))
+        newest = max(calls, key=recency)
         stocks.append(
             {
                 "ticker": ticker,
                 "company_name": newest.get("company_name"),
                 "creators": len(calls),
                 "opinions": opinions[ticker],
-                "distribution": {
-                    "bullish": bullish,
-                    "bearish": bearish,
-                    "neutral": len(calls) - bullish - bearish,
-                },
+                "distribution": distribution(calls),
                 "latest": {
                     "channel_id": newest["channel_id"],
                     "channel_title": newest.get("channel_title"),

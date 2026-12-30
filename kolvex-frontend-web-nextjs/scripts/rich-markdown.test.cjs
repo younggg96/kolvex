@@ -266,6 +266,7 @@ test("chat and research surfaces both strip emoji and share the renderer", () =>
     "components/chat/ChatBubble.tsx",
     "components/chat/workspace/parts.tsx",
     "components/trading-analysis/markdown.tsx",
+    "components/share/SharedCard.tsx",
   ]) {
     const source = fs.readFileSync(path.join(root, file), "utf8");
     assert.match(source, /RICH_MARKDOWN_COMPONENTS/, `${file} uses the shared renderer`);

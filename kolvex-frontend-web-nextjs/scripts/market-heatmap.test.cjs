@@ -37,6 +37,11 @@ const model = load("lib/marketHeatmap.ts", {
   "./treemap": load("lib/treemap.ts"),
 });
 
+const groups = load("lib/heatmapGroups.ts", {
+  "./marketHeatmap": model,
+  "./treemap": load("lib/treemap.ts"),
+});
+
 const stock = (symbol, cap, change = 1) => ({
   symbol,
   name: `${symbol} Inc`,
@@ -93,6 +98,51 @@ test("an unknown period in the address bar is the one-day map", () => {
   assert.equal(model.heatmapPeriod("ytd"), "ytd");
   for (const value of [null, "", "5y", "1D", "__proto__"])
     assert.equal(model.heatmapPeriod(value), "1d");
+});
+
+test("industries never pass as themes, and a backend without `group` still serves industries", () => {
+  assert.equal(groups.heatmapGroup("theme"), "theme");
+  for (const value of [null, "", "sector", "__proto__"])
+    assert.equal(groups.heatmapGroup(value), "industry");
+  const themes = payload({ group: "theme" });
+  assert.equal(groups.isHeatmapOf(themes, "theme", "1d"), true);
+  assert.equal(groups.isHeatmapOf(themes, "industry", "1d"), false);
+  assert.equal(groups.isHeatmapOf(payload(), "theme", "1d"), false);
+  assert.equal(groups.isHeatmapOf(payload(), "industry", "1d"), true);
+  assert.equal(groups.isHeatmapOf(payload({ group: "industry" }), "industry", "1d"), true);
+  assert.equal(groups.isHeatmapOf(themes, "theme", "1m"), false);
+});
+
+test("a theme's move is the plain average of the stocks that have one", () => {
+  assert.equal(groups.averageChange([stock("NVDA", 4e12, 3), stock("POET", 5e8, -1)]), 1);
+  assert.equal(groups.averageChange([stock("NVDA", 4e12, 3), stock("CBRS", 3e10, null)]), 3);
+  assert.equal(groups.averageChange([stock("CBRS", 3e10, null)]), null);
+});
+
+test("small-cap themes stay readable beside giants, inside the map", () => {
+  const themes = [
+    industry("big-tech", [stock("AAPL", 4e12), stock("NVDA", 4e12)]),
+    industry("quantum", [stock("IONQ", 1.6e10), stock("RGTI", 4e9)]),
+  ];
+  const area = ({ w, h }) => w * h;
+  const [big, small] = groups.themeLayout(themes, 800, 500);
+  const [plainBig, plainSmall] = model.heatmapLayout(themes, 800, 500);
+  assert.ok(area(small) > 3 * area(plainSmall) && area(small) < area(big));
+  assert.ok(area(plainBig) > area(big));
+  for (const box of [big, small])
+    for (const tile of box.tiles) {
+      assert.ok(tile.x >= box.x && tile.x + tile.w <= box.x + box.w + 1e-6);
+      assert.ok(tile.y >= box.y + box.header && tile.y + tile.h <= box.y + box.h + 1e-6);
+    }
+  assert.ok(big.x + big.w <= small.x || big.y + big.h <= small.y);
+  // Tiles inside a theme still follow the square root of market cap.
+  assert.ok(Math.abs(area(small.tiles[0]) / area(small.tiles[1]) - 2) < 0.15);
+});
+
+test("a name row drops the move before it hides the name", () => {
+  assert.equal(groups.showsThemeChange("存储", 90), true);
+  assert.equal(groups.showsThemeChange("半导体设备与材料", 110), false);
+  assert.equal(groups.showsThemeChange("Rare earths, lithium & critical minerals", 160), true);
 });
 
 test("the scale widens with the days covered", () => {
@@ -199,6 +249,7 @@ test("proxy passes a valid payload through and turns anything else into 503", as
         NextResponse: { json: (data, init) => ({ data, status: init.status ?? 200 }) },
       },
       "@/lib/marketHeatmap": model,
+      "@/lib/heatmapGroups": groups,
     },
     {
       fetch: async (target) => {
@@ -219,11 +270,50 @@ test("proxy passes a valid payload through and turns anything else into 503", as
   body = payload({ period: "1y", start_date: "2025-12-17" });
   assert.equal((await GET(asking("?period=1y"))).data, body);
   body = payload();
+  assert.equal((await GET(asking("?group=theme"))).status, 503, "industries are not themes");
+  assert.equal(url, "https://backend.example/api/v1/market/heatmap?period=1d&group=theme");
+  body = payload({ group: "theme" });
+  assert.equal((await GET(asking("?group=theme"))).data, body);
+  body = payload();
   ok = false;
   assert.equal((await GET(request)).status, 503);
   ok = true;
   body = { industries: [] };
   assert.equal((await GET(request)).status, 503);
+});
+
+test("theme opinions are read through the public proxy without a session", async () => {
+  let sessions = 0;
+  const calls = [];
+  const { GET } = load(
+    "app/api/youtube-opinions/[...path]/route.ts",
+    {
+      "next/server": {
+        NextResponse: { json: (data, init) => ({ data, status: init?.status ?? 200 }) },
+      },
+      "@/lib/supabase/server": {
+        createServerSupabaseClient: async () => {
+          sessions += 1;
+          return { auth: { getSession: async () => ({ data: { session: null } }) } };
+        },
+      },
+    },
+    {
+      fetch: async (url, init) => {
+        calls.push([url, init.headers.Authorization]);
+        return { ok: true, status: 200, json: async () => ({ stocks: [] }) };
+      },
+    },
+  );
+  const response = await GET(
+    { nextUrl: new URL("https://kolvex.example/api/youtube-opinions/themes/memory") },
+    { params: Promise.resolve({ path: ["themes", "memory"] }) },
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(calls, [
+    ["https://backend.example/api/v1/youtube-opinions/themes/memory", undefined],
+  ]);
+  assert.equal(sessions, 0);
 });
 
 test("the App keeps the same treemap algorithm", () => {

@@ -31,14 +31,16 @@ import { stageSpans } from "@/lib/marketRisk";
 import { cn } from "@/lib/utils";
 
 import { MoodBar } from "./MoodBar";
-import { TONE_TEXT, moodTone } from "./palette";
+import { TONE_TEXT, moodTone, stageFill } from "./palette";
 import { HISTORY_SYNC_ID, useDate } from "./shared";
 import {
+  DOWN_COLOR,
   LINE_COLOR,
   SECOND_LINE_COLOR,
   SignedColumns,
   TrendLegend,
   TrendLines,
+  UP_COLOR,
   type TrendSeries,
 } from "./TrendLines";
 
@@ -437,16 +439,17 @@ function PutCall({
             text={product.value.toFixed(2)}
             max={scale}
             marks={[1]}
+            fill={leanFill(product.value)}
           />
         ))}
       </dl>
       <div className="space-y-2 text-sm">
         <div className="data-wipe flex h-2 gap-px overflow-hidden rounded-full" aria-hidden>
           <span
-            className="bg-foreground/50"
+            className="bg-negative-fill"
             style={{ width: `${(100 * day.put_volume) / (day.put_volume + day.call_volume)}%` }}
           />
-          <span className="flex-1 bg-[rgb(var(--primary))]" />
+          <span className="flex-1 bg-positive-fill" />
         </div>
         <p className="figure flex justify-between gap-3 text-muted-foreground">
           <span>
@@ -478,7 +481,7 @@ function PutCall({
   );
 }
 
-/** Two counts side by side, over the bar they split. */
+/** Two opposite counts side by side, over the green and red bar they split. */
 function Versus({
   sides,
   rest = 0,
@@ -488,9 +491,9 @@ function Versus({
   rest?: number;
 }) {
   const parts = [
-    { value: sides[0].value, fill: "bg-[rgb(var(--primary))]" },
+    { value: sides[0].value, fill: "bg-positive-fill" },
     { value: rest, fill: "bg-foreground/15" },
-    { value: sides[1].value, fill: "bg-foreground/50" },
+    { value: sides[1].value, fill: "bg-negative-fill" },
   ];
   return (
     <div className="space-y-4">
@@ -584,8 +587,8 @@ function Moves({
 }
 
 const extremeSeries = (c: Copy): TrendSeries<ContextPoint>[] => [
-  { key: "new_highs", name: c("New highs", "新高"), color: LINE_COLOR, format: String },
-  { key: "new_lows", name: c("New lows", "新低"), color: SECOND_LINE_COLOR, format: String },
+  { key: "new_highs", name: c("New highs", "新高"), color: UP_COLOR, format: String },
+  { key: "new_lows", name: c("New lows", "新低"), color: DOWN_COLOR, format: String },
 ];
 
 function Extremes({
@@ -629,11 +632,15 @@ function Extremes({
 
 const ratioChange = (value: number) => withSign(value, (m) => m.toFixed(2), { digits: 2 });
 
-/** No red or green: a camp is an opinion, and its name and figure say which one it is. */
+/** The side that traded more, as in the headline: puts above 1, calls below. */
+const leanFill = (ratio: number) =>
+  ratio > 1 ? "bg-negative-fill" : ratio < 1 ? "bg-positive-fill" : "bg-foreground/50";
+
+/** Bullish and bearish read as up and down; the name and figure say which one it is too. */
 const CAMPS = [
-  { key: "bullish", en: "Bullish", zh: "看涨", fill: "bg-[rgb(var(--primary))]" },
+  { key: "bullish", en: "Bullish", zh: "看涨", fill: "bg-positive-fill" },
   { key: "neutral", en: "Neutral", zh: "中性", fill: "bg-foreground/15" },
-  { key: "bearish", en: "Bearish", zh: "看跌", fill: "bg-foreground/50" },
+  { key: "bearish", en: "Bearish", zh: "看跌", fill: "bg-negative-fill" },
 ] as const;
 
 function Survey({
@@ -724,6 +731,7 @@ function Gauge({
   max,
   marks,
   dot,
+  fill,
 }: {
   label: string;
   value: number | null;
@@ -731,6 +739,8 @@ function Gauge({
   max: number;
   marks: number[];
   dot?: boolean;
+  /** Colour class of the bar. */
+  fill?: string;
 }) {
   const place = (at: number) => `${Math.min(100, Math.max(0, (100 * at) / max))}%`;
   return (
@@ -739,7 +749,7 @@ function Gauge({
       <dd className="relative h-1.5 rounded-full bg-foreground/10" aria-hidden>
         {value != null && !dot && (
           <span
-            className="data-wipe absolute inset-y-0 left-0 rounded-full bg-foreground/50"
+            className={cn("data-wipe absolute inset-y-0 left-0 rounded-full", fill)}
             style={{ width: place(value) }}
           />
         )}
@@ -1009,7 +1019,10 @@ function Panel({
             tick={tick}
             axis={axis}
             syncId={HISTORY_SYNC_ID}
-            spans={stageSpans(points)}
+            spans={stageSpans(points).map((span) => ({
+              ...span,
+              fill: stageFill(span.stage, 0.2),
+            }))}
           />
         </div>
       )}
