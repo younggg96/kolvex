@@ -1,6 +1,8 @@
 // The Web's FearGreedCard (components/decision/FearGreedCard.tsx) on a phone: the latest
 // CNN Fear & Greed score with its rating, a five-band scale and the past month's line.
-// The month line is static here; the Web lets a pointer scrub it to show one day's score.
+// Dragging sideways along the month line shows that day's score, rating and band, as hovering
+// or dragging the Web's line does.
+import { useState } from "react";
 import { Linking, View } from "react-native";
 import {
   FEAR_GREED_BANDS,
@@ -13,8 +15,8 @@ import { useText } from "../lib/i18n";
 import { useTheme } from "../lib/theme";
 import { useResource } from "../lib/useResource";
 import { usePreferences } from "../state/Preferences";
-import { Sparkline } from "./MarketCards";
 import { RailHeading } from "./MarketWatchlist";
+import { ScrubLine } from "./ScrubLine";
 import {
   Button,
   Copy,
@@ -141,16 +143,17 @@ function CardSkeleton() {
 
 export function FearGreedCard({ revision }: { revision: number }) {
   const t = useTheme();
-  const text = useText();
   const { locale } = usePreferences();
+  // Index into `month` while a finger scrubs the line.
+  const [scrub, setScrub] = useState<number | null>(null);
   const r = useResource(
     `market-fear-greed:${revision}`,
     (signal) => readFearGreed(signal),
     15000,
     { cache: true },
   );
-  const current = r.data?.at(-1);
   const month = lastMonth(r.data ?? []);
+  const current = (scrub !== null && month[scrub]) || r.data?.at(-1);
   const rating = current?.rating ? FEAR_GREED_RATINGS[current.rating] : null;
   const title = "恐慌与贪婪指数";
   const score = current?.score.toLocaleString(
@@ -226,18 +229,12 @@ export function FearGreedCard({ revision }: { revision: number }) {
                       paddingTop: 12,
                     }}
                   >
-                    <View
-                      accessible
-                      accessibilityRole="image"
-                      accessibilityLabel={`${text("恐慌与贪婪指数近一个月走势")}: ${month[0].score} → ${month.at(-1)?.score}`}
-                      style={{ opacity: 0.7 }}
-                    >
-                      <Sparkline
-                        values={month.map((point) => point.score)}
-                        color={t.text}
-                        height={phone(56)}
-                      />
-                    </View>
+                    <ScrubLine
+                      values={month.map((point) => point.score)}
+                      height={phone(56)}
+                      label="恐慌与贪婪指数近一个月走势"
+                      onScrub={setScrub}
+                    />
                     <View style={styles.row}>
                       <Copy size={12} muted localize={false}>
                         {month[0].date}
