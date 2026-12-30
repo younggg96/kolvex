@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCachedResource } from "@/hooks/useCachedResource";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, quietTrackClass } from "@/components/ui/card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import StockBadge from "@/components/ui/stock-badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -136,11 +136,11 @@ export default function MarketEventCalendar({ toolbar }: { toolbar: HTMLElement 
       </h2>
       <MarketToolbarControls toolbar={toolbar}>
         <SegmentedControl
+          size="toolbar"
           label={c("Event view", "事件视图")}
           value={view}
           onChange={setView}
-          className="border border-border"
-          itemClassName="min-h-9 px-4"
+          className={quietTrackClass}
           options={[
             { value: "calendar", label: c("Calendar", "日历") },
             { value: "list", label: c("List", "列表") },

@@ -196,6 +196,9 @@ reflows, font loads and horizontal scrolling. Labels never move. The control kee
 `aria-pressed` / `aria-selected` / `aria-checked` / `aria-current` for whichever
 pattern the caller needs, supports roving focus with arrow, Home and End keys, and
 re-measures instead of animating on first paint.
+Range and view switches on the Markets and market risk pages all use its `toolbar` size with
+`quietTrackClass`: 36px segments with 14px text, 32px with 13px on phones. Do not set another height or
+text size there; `max-md:` overrides only fit the segments to the row.
 all labels remain full text. The `tab` query parameter restores the selected module
 without losing the Markets return filter or legacy creator deep links. Indices retain
 the chart/research modules without stock-only financial tabs.

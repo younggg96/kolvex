@@ -544,6 +544,7 @@ export default function StockObservationList({
         action={
           <>
             <SegmentedControl
+              size="toolbar"
               label={c("Stock list", "股票列表")}
               value={state.scope}
               onChange={changeScope}
@@ -551,7 +552,6 @@ export default function StockObservationList({
                 quietTrackClass,
                 "col-span-2 row-start-2 w-fit min-w-0 justify-self-center lg:col-span-1 lg:col-start-2 lg:row-start-1",
               )}
-              itemClassName="min-h-9 px-3"
               options={scopeOptions}
             />
             <div className="col-start-2 row-start-1 flex items-center justify-self-end gap-1 lg:col-start-3">

@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { quietTrackClass } from "@/components/ui/card";
 import CompanyLogo from "@/components/ui/company-logo";
 import { ContentLoading } from "@/components/ui/content-loading";
 import {
@@ -320,11 +321,15 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
       </h2>
       <MarketToolbarControls toolbar={toolbar}>
         <SegmentedControl
+          size="toolbar"
           label={c("Change period", "涨跌区间")}
           value={period}
           onChange={selectPeriod}
-          className="min-w-0 !shrink flex-nowrap overflow-x-auto border border-border scrollbar-hide max-md:w-full max-md:justify-between"
-          itemClassName="!min-h-9 max-md:!min-h-8 max-md:flex-1 max-md:!px-1 max-md:!text-[0.8125rem]"
+          className={cn(
+            quietTrackClass,
+            "min-w-0 !shrink flex-nowrap overflow-x-auto scrollbar-hide max-md:w-full max-md:justify-between",
+          )}
+          itemClassName="max-md:flex-1 max-md:px-1"
           options={HEATMAP_PERIODS.map(({ key, en, zh }) => ({
             value: key,
             label: c(en, zh),

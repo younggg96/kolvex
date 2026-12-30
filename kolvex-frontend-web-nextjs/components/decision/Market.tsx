@@ -554,15 +554,15 @@ function MarketRangeControls({
     >
       {view === "card" ? (
         <SegmentedControl
+          size="toolbar"
           label={c("Chart range", "走势区间")}
           value={range}
           onChange={setRange}
           className={cn(
             quietTrackClass,
-            "min-w-0 !shrink flex-nowrap overflow-x-auto scrollbar-hide max-md:!max-w-[9.75rem] max-md:!gap-0.5",
+            "min-w-0 !shrink flex-nowrap overflow-x-auto scrollbar-hide max-md:!max-w-[9.75rem]",
             !inline && "max-md:mr-auto",
           )}
-          itemClassName="!min-h-9 max-md:!min-h-8 max-md:!px-2.5 max-md:!text-[0.8125rem]"
           options={RANGES.map((item) => ({
             value: item.key,
             label: c(item.en, item.zh),
@@ -591,11 +591,12 @@ function MarketRangeControls({
         </p>
       )}
       <SegmentedControl
+        size="toolbar"
         label={c("Display mode", "显示方式")}
         value={view}
         onChange={setView}
-        className={cn(quietTrackClass, "max-md:!gap-0.5")}
-        itemClassName="!min-h-9 max-md:!min-h-8 max-md:!w-8 max-md:!px-0"
+        className={quietTrackClass}
+        itemClassName="max-md:w-8 max-md:px-0"
         options={[
           {
             value: "card",

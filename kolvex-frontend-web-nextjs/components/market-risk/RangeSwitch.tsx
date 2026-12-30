@@ -1,4 +1,5 @@
 import { useCopy } from "@/components/decision/shared";
+import { quietTrackClass } from "@/components/ui/card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { HISTORY_RANGES, type HistoryRange } from "@/lib/marketRisk";
 
@@ -21,7 +22,8 @@ export function RangeSwitch({
   };
   return (
     <SegmentedControl
-      size="sm"
+      size="toolbar"
+      className={quietTrackClass}
       label={c("History range", "历史区间")}
       options={HISTORY_RANGES.map((value) => ({ value, label: labels[value] }))}
       value={range}

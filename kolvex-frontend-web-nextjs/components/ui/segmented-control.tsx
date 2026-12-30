@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
  * scrolls sideways (scrollbar hidden) and keeps the chosen option in view.
  */
 
-type Size = "sm" | "md";
+type Size = "sm" | "md" | "toolbar";
 
 const SIZES: Record<Size, { item: string; gap: string; pad: string }> = {
   sm: {
@@ -34,6 +34,13 @@ const SIZES: Record<Size, { item: string; gap: string; pad: string }> = {
     item: "min-h-8 px-3 text-sm sm:min-h-10 sm:px-4",
     // Same track as TabsList pills, so every switcher looks alike.
     gap: "gap-0.5 sm:gap-1",
+    pad: "p-0.5 sm:p-1",
+  },
+  // Every range and view switch on the Markets and market risk pages: they sit in one row or
+  // one above the other, so they share a height, text size and padding.
+  toolbar: {
+    item: "min-h-8 px-2.5 text-[0.8125rem] md:min-h-9 md:px-4 md:text-sm",
+    gap: "gap-0.5 md:gap-1",
     pad: "p-0.5 sm:p-1",
   },
 };

@@ -14,6 +14,7 @@ import {
   YAxis,
 } from "recharts";
 import { Button } from "@/components/ui/button";
+import { quietTrackClass } from "@/components/ui/card";
 import {
   Dialog,
   DialogClose,
@@ -535,11 +536,15 @@ export default function MarketCompareDialog({
           </DialogClose>
         </div>
         <SegmentedControl
+          size="toolbar"
           label={c("Chart range", "走势区间")}
           value={range}
           onChange={setRange}
-          className="shrink-0 self-start overflow-x-auto border border-border scrollbar-hide max-md:!flex max-md:w-full max-md:!gap-0.5"
-          itemClassName="!min-h-8 max-md:!flex-1 max-md:!px-1 max-md:!text-[0.8125rem]"
+          className={cn(
+            quietTrackClass,
+            "shrink-0 self-start overflow-x-auto scrollbar-hide max-md:!flex max-md:w-full",
+          )}
+          itemClassName="max-md:flex-1 max-md:px-1"
           options={MARKET_RANGES.map((item) => ({ value: item.key, label: c(item.en, item.zh) }))}
         />
         <CompareChart instruments={instruments} range={range} attempt={attempt} label={title} />

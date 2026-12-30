@@ -11,7 +11,7 @@ import {
   YAxis,
 } from "recharts";
 import { useCopy } from "@/components/decision/shared";
-import { Card } from "@/components/ui/card";
+import { Card, quietTrackClass } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -167,7 +167,8 @@ function Details({ data: d, name }: { data: Snapshot; name: string }) {
             </p>
           </div>
           <SegmentedControl
-            size="sm"
+            size="toolbar"
+            className={quietTrackClass}
             label={c("Range", "历史区间")}
             options={(Object.keys(ranges) as (keyof typeof ranges)[]).map((value) => ({
               value,

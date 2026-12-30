@@ -16,7 +16,7 @@ import { useMemo, useState } from "react";
 import ScrubChart, { type ScrubPoint } from "@/components/decision/ScrubChart";
 import { useCopy } from "@/components/decision/shared";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, quietTrackClass } from "@/components/ui/card";
 import { ContentLoading } from "@/components/ui/content-loading";
 import { InfoTip } from "@/components/ui/info-tip";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -75,7 +75,8 @@ export function IndexSwitch({
   const c = useCopy();
   return (
     <SegmentedControl
-      size="sm"
+      size="toolbar"
+      className={quietTrackClass}
       label={c("Index", "指数")}
       options={(Object.keys(INDEX_LABELS) as IndexKey[]).map((value) => ({
         value,

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { quietTrackClass } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsPhone } from "@/hooks/useIsPhone";
 import { useTranslation } from "@/lib/i18n";
@@ -445,12 +446,12 @@ export default function MacroIndicators({
       </h1>
       <MarketToolbarControls toolbar={toolbar}>
         <SegmentedControl<MacroRange>
-          size="sm"
+          size="toolbar"
           label={c("Indicator history range", "指标走势区间")}
           value={range}
           onChange={setRange}
-          className="border border-border max-md:flex-1"
-          itemClassName="!min-h-9 max-md:!min-w-0 max-md:!flex-1 max-md:!px-0"
+          className={cn(quietTrackClass, "max-md:flex-1")}
+          itemClassName="max-md:min-w-0 max-md:flex-1 max-md:px-0"
           options={MACRO_RANGES.map((option) => ({
             value: option.value,
             label: c(option.value, option.zh),
