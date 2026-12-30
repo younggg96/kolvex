@@ -1088,14 +1088,12 @@ show localized index names and point values without a currency prefix. Card
 retry buttons remain separate from the link, with independent keyboard focus.
 
 
-The CNN Fear & Greed panel sits at the top of the Markets right rail, above
-the Watchlist. The large score and the imported rating in words sit above a
-compact horizontal scale split into CNN's five ranges (0–25, 25–45, 45–55,
+The CNN Fear & Greed reading is a column of the Sentiment tab's market backdrop, with its source link,
+the rating in words and a compact horizontal scale split into CNN's five ranges (0–25, 25–45, 45–55,
 55–75, 75–100). It shares the market risk colours (`moodTone` in
 `components/market-risk/palette.ts`): in fear the score, current band and marker use
 `--negative`; in greed they use `--primary`; in neutral the score stays foreground and the
-band and marker use `--primary`. The other bands stay grey. The Sentiment tab's Fear &
-Greed column uses the same `MoodBar`. A neutral line shows the month ending on the latest observation. CSV administration uses the shared
+band and marker use `--primary`. The other bands stay grey. A neutral line shows the month ending on the latest observation. CSV administration uses the shared
 Input, Textarea, Card and Button. Preview shows count and dates before import.
 
 ### Featured investors
@@ -1185,9 +1183,12 @@ shared primitives. Original questions retain their source language, and interfac
 labels use zh/en. Stale rows and partial-source failures keep visible status labels.
 
 
-Markets uses the shared Radix Tabs primitive in this order: Market overview,
-Heatmap, Market trends, Event calendar, Macro indicators, Sentiment, Rate outlook, Prediction markets, CTA model
-(Sentiment and CTA follow the `marketRisk` flag). Sentiment (`tab=sentiment`) holds the market backdrop, the
+Markets uses the shared Radix Tabs primitive in this order: Market overview, Market trends, Heatmap,
+Sentiment, CTA model, Macro indicators, Rate outlook, Event calendar, Prediction markets (prices, then mood
+and positioning, then the economy and rates, then what is coming up; Sentiment and CTA follow the `marketRisk`
+flag). Below the index cards the overview shows 「市场速览」 (`MarketGlance`): one card per other tab in the same
+order, at most three lines each, with a 「更多」 link into the tab. It is a four-column grid from `xl` and a
+peeking strip below. The full reading of a figure lives only in its own tab. Sentiment (`tab=sentiment`) holds the market backdrop, the
 put/call and AAII panels and the volatility curve. On phones a quote-card strip runs to the screen edge and its cards
 take 44% of the width, so the third card always peeks in. Market trends owns the index ETF, sector and
 style cards and their range controls. The five major index cards remain
@@ -1195,8 +1196,8 @@ in Market overview above the stock list.
 `/dashboard?tab=trends` restores it on refresh. Market overview retains index cards, stock
 movers and creator updates, with range controls shared by indices and stock previews. Each tab places its range, view and refresh controls at the right of the row shared with the Markets tabs, wrapping below them when space runs out; on phones both groups center and the active tab scrolls into the middle; the overview, calendar and macro tabs show no visible section title. `MarketRefreshButton` is the one refresh style. The
 selected chart range is shared across overview and trends while switching tabs.
-Each tab loads only its own quotes/context; visiting overview does not request
-all market instrument quotes.
+Each tab loads only its own quotes/context. The overview also loads the glance cards' summaries, through the
+same cache keys as the tabs; of the market trends quotes it asks for the sector ETFs only.
 The Heatmap tab (`tab=heatmap`) fills industry groups with stock tiles sized by the square
 root of market cap. Tiles use the shared `--chart-up` / `--chart-down` colours at an opacity scaled by
 `--heat-strength`, over an opaque page-colour backing, so foreground text stays readable in both themes; a tile drops its
@@ -1340,7 +1341,7 @@ API key values are excluded. Detailed policies and verification are recorded in
 
 ### Market event calendar
 
-Markets adds Event calendar between Market trends and Macro indicators; URL state
+Markets has an Event calendar tab; URL state
 uses `tab=calendar`. Shared Radix Tabs own the outer view and the three week
 selectors. The server fixes the window to last/current/next Monday-based weeks
 in America/New_York, including DST. Only published high-impact or hot events

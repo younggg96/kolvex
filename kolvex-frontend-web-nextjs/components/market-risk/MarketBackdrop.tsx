@@ -12,6 +12,8 @@ import {
   YAxis,
 } from "recharts";
 import { ArrowUpRight } from "lucide-react";
+import { useMemo, useState } from "react";
+import ScrubChart, { type ScrubPoint } from "@/components/decision/ScrubChart";
 import { useCopy } from "@/components/decision/shared";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -19,7 +21,15 @@ import { ContentLoading } from "@/components/ui/content-loading";
 import { InfoTip } from "@/components/ui/info-tip";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FEAR_GREED_BANDS, FEAR_GREED_RATINGS, bandFor } from "@/lib/fearGreed";
+import { useCachedResource } from "@/hooks/useCachedResource";
+import {
+  FEAR_GREED_BANDS,
+  FEAR_GREED_HISTORY_PATH,
+  FEAR_GREED_RATINGS,
+  bandFor,
+  lastMonth,
+  readFearGreed,
+} from "@/lib/fearGreed";
 import { signedPercent, withSign } from "@/lib/format";
 import {
   INDEX_LABELS,
@@ -48,6 +58,7 @@ import {
   useDate,
 } from "./shared";
 
+const CNN_SOURCE = "https://www.cnn.com/markets/fear-and-greed";
 const CBOE_SOURCE = "https://www.cboe.com/markets/us/options/market-statistics/daily";
 const AAII_SOURCE = "https://www.aaii.com/sentimentsurvey/sent_results?adv=yes";
 
@@ -81,14 +92,12 @@ export function MarketBackdrop({
   context,
   error,
   onRetry,
-  asOf,
   index,
   onIndex,
 }: {
   context: MarketContext | null;
   error: boolean;
   onRetry: () => void;
-  asOf: string;
   index: IndexKey;
   onIndex: (index: IndexKey) => void;
 }) {
@@ -97,9 +106,9 @@ export function MarketBackdrop({
   const missing = (
     <p className="text-sm text-muted-foreground">{c("Unavailable right now", "暂时无法加载")}</p>
   );
-  // The page footer carries the shared date; only a part from another session names its own.
+  // Sources publish on different days, so each part names its own date.
   const ownDate = (value: string | undefined) =>
-    value && value !== asOf ? (
+    value ? (
       <span className="figure text-xs font-normal text-muted-foreground">{date(value, true)}</span>
     ) : null;
   const facts = context?.indexes?.[index];
@@ -148,7 +157,6 @@ export function MarketBackdrop({
                     {signedPercent(facts.drawdown)}
                   </p>
                   <dl className="space-y-3 text-sm">
-                    <Fact label={c("Close", "收盘")}>{price(facts.close)}</Fact>
                     <Fact label={c("High", "高点")}>
                       {price(facts.high)}
                       <span className="ml-2 text-xs font-normal text-muted-foreground">
@@ -185,13 +193,7 @@ export function MarketBackdrop({
                 missing
               )}
             </div>
-            <div className="min-w-0 space-y-6">
-              <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
-                {c("CNN Fear & Greed", "CNN 恐慌与贪婪")}
-                {ownDate(mood?.date)}
-              </h3>
-              {mood ? <MoodScale score={mood.score} /> : missing}
-            </div>
+            <Mood latest={mood ?? null} missing={missing} />
           </Card>
           <Card className="grid gap-12 p-6 md:p-8 lg:grid-cols-2 lg:gap-14">
             <div className="min-w-0 space-y-6">
@@ -365,6 +367,51 @@ function BreadthBar({ label, share }: { label: string; share: Share }) {
       <p className="figure text-xs text-muted-foreground">
         {c(`${share[0]} of ${share[1]} stocks`, `${share[1]} 只中 ${share[0]} 只`)}
       </p>
+    </div>
+  );
+}
+
+/** CNN's reading and its past month; scrubbing the line shows that day's reading instead. */
+function Mood({
+  latest,
+  missing,
+}: {
+  latest: MarketContext["fear_greed"];
+  missing: React.ReactNode;
+}) {
+  const c = useCopy();
+  const date = useDate();
+  const [scrub, setScrub] = useState<ScrubPoint | null>(null);
+  const history = useCachedResource(FEAR_GREED_HISTORY_PATH, readFearGreed, {
+    ttl: 60_000,
+    maxAge: 5 * 60_000,
+  });
+  const points = useMemo(
+    () => lastMonth(history.data ?? []).map((point) => ({ date: point.date, value: point.score })),
+    [history.data],
+  );
+  const shown = scrub ? { date: scrub.date, score: scrub.value } : latest;
+  return (
+    <div className="min-w-0 space-y-6">
+      <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
+        <SourceLink href={CNN_SOURCE}>{c("CNN Fear & Greed", "CNN 恐慌与贪婪")}</SourceLink>
+        {shown && (
+          <span className="figure text-xs font-normal text-muted-foreground">
+            {date(shown.date, true)}
+          </span>
+        )}
+      </h3>
+      {shown ? <MoodScale score={shown.score} /> : missing}
+      {points.length > 1 && (
+        <ScrubChart
+          data={points}
+          positive
+          tone="neutral"
+          height={56}
+          onScrub={setScrub}
+          label={c("Fear & Greed score, past month", "恐慌与贪婪指数近一个月走势")}
+        />
+      )}
     </div>
   );
 }

@@ -86,6 +86,10 @@ export function TermStructure({ latest }: { latest: MarketRiskLatest }) {
               "Cboe 的 9 天、30 天（VIX）与 3 个月隐含波动率指数，即期权市场对不同期限内波动幅度的定价。正常时曲线向上倾斜；短期高于长期（倒挂）说明市场在为近期保护付出更高价格。这里是指数值，不是 VIX 期货。",
             )}
           </InfoTip>
+          {/* The overview's VIX is live; these are closing values. */}
+          <span className="figure ml-1 text-xs font-normal text-muted-foreground">
+            {c(`${date(latest.as_of, true)} close`, `${date(latest.as_of, true)}收盘`)}
+          </span>
         </h2>
         {reading && (
           <span

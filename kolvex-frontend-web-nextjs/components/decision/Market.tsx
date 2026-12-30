@@ -45,7 +45,7 @@ import MarketHeatmap from "./MarketHeatmap";
 import StockObservationList from "./StockObservationList";
 import MarketComparison from "./MarketComparison";
 import MarketCompareDialog from "./MarketCompareChart";
-import FearGreedCard from "./FearGreedCard";
+import MarketGlance from "./MarketGlance";
 import MarketRiskCard from "./MarketRiskCard";
 import KolSentimentCard from "./KolSentimentCard";
 import FundHoldingsDialog from "./FundHoldingsDialog";
@@ -864,6 +864,9 @@ function MarketOverview({
           sectionControls={sectionControls}
         />
       </div>
+      <div className="min-w-0 xl:col-span-2">
+        <MarketGlance labels={TAB_LABELS} />
+      </div>
       <div className="min-w-0 space-y-10">
         <StockObservationList
           range={range}
@@ -875,7 +878,6 @@ function MarketOverview({
       </div>
 
       <aside className="min-w-0 space-y-12 max-md:space-y-10 xl:sticky xl:top-8 xl:self-start">
-        <FearGreedCard />
         {isProductFeatureEnabled("marketRisk") && <MarketRiskCard />}
         <KolSentimentCard />
         <section aria-labelledby="market-creator-updates-title" className="min-w-0">
@@ -961,17 +963,29 @@ function MarketOverview({
   );
 }
 
+/** Prices, then mood and positioning, then the economy and rates, then what is coming up. */
 const MARKET_TABS = [
   "overview",
-  "heatmap",
   "trends",
-  "calendar",
-  "macro",
+  "heatmap",
   "sentiment",
-  "rates",
-  "predictions",
   "cta",
+  "macro",
+  "rates",
+  "calendar",
+  "predictions",
 ] as const;
+const TAB_LABELS: Record<(typeof MARKET_TABS)[number], readonly [string, string]> = {
+  overview: ["Market overview", "市场概览"],
+  trends: ["Market trends", "市场走势"],
+  heatmap: ["Heatmap", "热力图"],
+  sentiment: ["Sentiment", "市场情绪"],
+  cta: ["CTA model", "CTA 仓位"],
+  macro: ["Macro indicators", "宏观指标"],
+  rates: ["Rate outlook", "利率走势"],
+  calendar: ["Event calendar", "事件日历"],
+  predictions: ["Prediction markets", "市场预测"],
+};
 
 /** Tabs that read the experimental market risk API. */
 const RISK_TABS = new Set<string>(["sentiment", "cta"]);
@@ -1044,72 +1058,17 @@ export default function Market() {
                   "max-md:sticky max-md:top-[max(0.75rem,env(safe-area-inset-top))] max-md:z-30 max-md:min-h-12 max-md:gap-1 max-md:self-start max-md:p-1",
                 )}
               >
-                <TabsTrigger
-                  variant="pill"
-                  value="overview"
-                  className="max-md:!min-h-10 max-md:!px-4 max-md:!text-[0.9375rem]"
-                >
-                  {c("Market overview", "市场概览")}
-                </TabsTrigger>
-                <TabsTrigger
-                  variant="pill"
-                  value="heatmap"
-                  className="max-md:!min-h-10 max-md:!px-4 max-md:!text-[0.9375rem]"
-                >
-                  {c("Heatmap", "热力图")}
-                </TabsTrigger>
-                <TabsTrigger
-                  variant="pill"
-                  value="trends"
-                  className="max-md:!min-h-10 max-md:!px-4 max-md:!text-[0.9375rem]"
-                >
-                  {c("Market trends", "市场走势")}
-                </TabsTrigger>
-                <TabsTrigger
-                  variant="pill"
-                  value="calendar"
-                  className="max-md:!min-h-10 max-md:!px-4 max-md:!text-[0.9375rem]"
-                >
-                  {c("Event calendar", "事件日历")}
-                </TabsTrigger>
-                <TabsTrigger
-                  variant="pill"
-                  value="macro"
-                  className="max-md:!min-h-10 max-md:!px-4 max-md:!text-[0.9375rem]"
-                >
-                  {c("Macro indicators", "宏观指标")}
-                </TabsTrigger>
-                {riskEnabled && (
-                  <TabsTrigger
-                    variant="pill"
-                    value="sentiment"
-                    className="max-md:!min-h-10 max-md:!px-4 max-md:!text-[0.9375rem]"
-                  >
-                    {c("Sentiment", "市场情绪")}
-                  </TabsTrigger>
-                )}
-                <TabsTrigger
-                  variant="pill"
-                  value="rates"
-                  className="max-md:!min-h-10 max-md:!px-4 max-md:!text-[0.9375rem]"
-                >
-                  {c("Rate outlook", "利率走势")}
-                </TabsTrigger>
-                <TabsTrigger
-                  variant="pill"
-                  value="predictions"
-                  className="max-md:!min-h-10 max-md:!px-4 max-md:!text-[0.9375rem]"
-                >
-                  {c("Prediction markets", "市场预测")}
-                </TabsTrigger>
-                {riskEnabled && (
-                  <TabsTrigger
-                    variant="pill"
-                    value="cta"
-                    className="max-md:!min-h-10 max-md:!px-4 max-md:!text-[0.9375rem]"
-                  >
-                    {c("CTA model", "CTA 仓位")}
-                  </TabsTrigger>
+                {MARKET_TABS.filter((value) => riskEnabled || !RISK_TABS.has(value)).map(
+                  (value) => (
+                    <TabsTrigger
+                      key={value}
+                      variant="pill"
+                      value={value}
+                      className="max-md:!min-h-10 max-md:!px-4 max-md:!text-[0.9375rem]"
+                    >
+                      {c(...TAB_LABELS[value])}
+                    </TabsTrigger>
+                  ),
                 )}
               </TabsList>
               <div

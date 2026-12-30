@@ -13,14 +13,12 @@ import { fetchMarketRiskLatest } from "@/lib/marketRisk";
 
 import { MarketBackdrop } from "./MarketBackdrop";
 import { TermStructure } from "./TermStructure";
-import { useDate } from "./shared";
 
 const CACHE = { ttl: 5 * 60_000, maxAge: 30 * 60_000 };
 
 /** Markets tab: backdrop, sentiment gauges and the volatility curve. Each part loads on its own. */
 export function SentimentView() {
   const c = useCopy();
-  const date = useDate();
   const { setContext } = useDecisionCommand();
   const [index, setIndex] = useState<IndexKey>("SPX");
   // Only the current facts are shown here, so the shortest range is enough.
@@ -55,7 +53,6 @@ export function SentimentView() {
         context={facts ?? null}
         error={Boolean(backdrop.error)}
         onRetry={backdrop.refresh}
-        asOf={latest?.as_of ?? ""}
         index={index}
         onIndex={setIndex}
       />
@@ -82,11 +79,6 @@ export function SentimentView() {
             "来源：Yahoo Finance、CNN、Cboe、AAII。不构成投资建议。",
           )}
         </span>
-        {latest && (
-          <span>
-            {c("Data through", "数据截至")} {date(latest.as_of)}
-          </span>
-        )}
       </footer>
     </div>
   );
