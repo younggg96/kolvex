@@ -1189,15 +1189,14 @@ labels use zh/en. Stale rows and partial-source failures keep visible status lab
 Markets uses the shared Radix Tabs primitive in this order: Market overview, Market trends, Heatmap,
 Sentiment, CTA model, Macro indicators, Rate outlook, Event calendar, Prediction markets (prices, then mood
 and positioning, then the economy and rates, then what is coming up; Sentiment and CTA follow the `marketRisk`
-flag). The overview opens with 「今日读数」 (`MarketReadings`): one quiet card of six figures (stocks up / down, share above
-the 200-day average, 52-week highs / lows, Fear & Greed, 10-year Treasury, the likeliest result of the next Fed meeting),
-each with a plain word for its state and its own date, linking to the tab that explains it. It is six columns from `xl` and
-three below, so phones see all six in two rows, and it reads the glance cards' cache keys. Below the index cards the overview shows 「市场速览」 (`MarketGlance`): one card per other tab in the same
+flag). Below the index cards the overview shows 「市场速览」 (`MarketGlance`): one card per other tab in the same
 order, each one picture with only its key numbers, and a 「更多」 link into the tab: sector bars from zero with the
 two ends named; the ten largest companies as heat tiles over the rise/fall split; the Fear & Greed scale over the
-put/call and AAII splits; three months of model exposure; a one-year line per indicator; cut / hold / hike columns;
+put/call and AAII splits, with the share above the 200-day average and
+52-week highs / lows beneath; three months of model exposure; a one-year line per indicator; cut / hold / hike columns;
 seven days with a dot per important event; and odds bars. Colours follow the tab each picture comes from, every
-picture has its number or a text label, and names cut short keep the full text in `title`. It is a four-column grid
+picture has its number or a text label, and names cut short keep the full text in `title`.
+Each figure appears once on the overview: no separate summary row repeats the cards. The pictures in a row stretch to its tallest card. It is a four-column grid
 from `xl` and a peeking strip below. On phones the strip has two rows of cards 45% wide, so four show at once and
 the next column peeks in; there the cards use short labels, nine heat tiles and two predictions. The full reading of a figure lives only in its own tab. Sentiment (`tab=sentiment`) holds the market backdrop, the
 put/call and AAII panels and the volatility curve. Every reading there has a chart of its history below the

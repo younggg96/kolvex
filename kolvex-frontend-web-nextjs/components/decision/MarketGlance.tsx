@@ -24,7 +24,7 @@ import { FEAR_GREED_RATINGS, bandFor } from "@/lib/fearGreed";
 import { getFedWatch } from "@/lib/fedwatch";
 import { signedPercent, withSign } from "@/lib/format";
 import { MARKET_GROUPS } from "@/lib/marketBenchmarks";
-import { bullBearSpread, fetchMarketContext } from "@/lib/marketContext";
+import { bullBearSpread, fetchMarketContext, sharePercent } from "@/lib/marketContext";
 import { calendarDays, eventTime, loadMarketCalendar } from "@/lib/marketEvents";
 import {
   eventName,
@@ -256,7 +256,7 @@ function TrendsGlance({ title }: { title: string }) {
             ))}
           </div>
           <ul
-            className="relative flex h-16 gap-1 max-md:h-auto max-md:min-h-20 max-md:flex-1 max-md:gap-0.5"
+            className="relative flex min-h-16 flex-1 gap-1 max-md:min-h-20 max-md:gap-0.5"
             aria-label={c("Sectors today", "今日各板块")}
           >
             <li
@@ -313,7 +313,7 @@ function HeatmapGlance({ title }: { title: string }) {
     >
       {data && counts && (
         <>
-          <ul className="grid grid-cols-5 gap-0.5 overflow-hidden rounded-lg max-md:grid-cols-3">
+          <ul className="grid flex-1 auto-rows-fr grid-cols-5 gap-0.5 overflow-hidden rounded-lg max-md:grid-cols-3">
             {largestStocks(data, 10).map((stock, i) => {
               const percent = signedPercent(stock.change_percent);
               return (
@@ -325,7 +325,7 @@ function HeatmapGlance({ title }: { title: string }) {
                   <Link
                     href={marketStockHref(stock.symbol)}
                     aria-label={`${stock.symbol} ${stock.name} ${percent}`}
-                    className="flex h-10 flex-col items-center max-md:h-9 justify-center leading-tight transition-[background-color] duration-500 hover:outline hover:outline-2 hover:-outline-offset-2 hover:outline-foreground/70 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                    className="flex h-full min-h-10 flex-col items-center max-md:min-h-9 justify-center leading-tight transition-[background-color] duration-500 hover:outline hover:outline-2 hover:-outline-offset-2 hover:outline-foreground/70 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
                     style={{
                       backgroundColor: heatColor(stock.change_percent, heatFullPercent(data)),
                     }}
@@ -366,7 +366,7 @@ const BULL = "bg-[rgb(var(--primary))]";
 const NEUTRAL = "bg-foreground/15";
 const BEAR = "bg-foreground/50";
 
-/** Fear & Greed on its scale, over how traders and individual investors lean. */
+/** Fear & Greed on its scale, how traders and individual investors lean, and market breadth. */
 function SentimentGlance({ title }: { title: string }) {
   const c = useCopy();
   const { data, loading, error, refresh } = useCachedResource(
@@ -409,6 +409,27 @@ function SentimentGlance({ title }: { title: string }) {
         },
       ]
     : [];
+  const breadth = data?.breadth;
+  const above = breadth && `${sharePercent(breadth.above_200).toFixed(1)}%`;
+  const extremes = breadth?.extremes;
+  const figures = [
+    {
+      short: c("> 200-day", "站上200日"),
+      label: c("Above 200-day", "站上 200 日线"),
+      value: above && <RollingNumber text={above} />,
+    },
+    {
+      short: c("Hi / Lo", "新高 / 低"),
+      label: c("52w high / low", "52 周新高 / 低"),
+      value: extremes && (
+        <>
+          <RollingNumber value={extremes[0]} text={String(extremes[0])} />
+          <span className="mx-0.5 font-normal text-muted-foreground">/</span>
+          <RollingNumber value={extremes[1]} text={String(extremes[1])} />
+        </>
+      ),
+    },
+  ];
   return (
     <GlanceCard
       tab="sentiment"
@@ -467,6 +488,16 @@ function SentimentGlance({ title }: { title: string }) {
               </span>
             ))}
           </p>
+          <dl className="flex flex-wrap justify-between gap-x-4 gap-y-1 max-md:grid max-md:grid-cols-2 max-md:gap-3">
+            {figures.map(({ short, label, value }) => (
+              <div key={label} className="flex min-w-0 items-baseline gap-2 max-md:block">
+                <dt className="truncate text-xs text-muted-foreground" title={label}>
+                  <Label short={short}>{label}</Label>
+                </dt>
+                <dd className="figure shrink-0 font-semibold">{value ?? "—"}</dd>
+              </div>
+            ))}
+          </dl>
         </>
       )}
     </GlanceCard>
@@ -511,11 +542,7 @@ function CtaGlance({ title }: { title: string }) {
               {c("S&P 500", "标普 500")}
             </span>
           </p>
-          <GlanceLine
-            values={data.line}
-            zero
-            className="h-14 max-md:h-auto max-md:min-h-14 max-md:flex-1"
-          />
+          <GlanceLine values={data.line} zero className="min-h-14 flex-1" />
           <p className="flex justify-between gap-3 text-xs text-muted-foreground">
             <span>
               <Label short={c("3M", "3 个月")}>{c("Past 3 months", "近 3 个月")}</Label>
