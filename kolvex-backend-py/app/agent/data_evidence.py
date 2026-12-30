@@ -14,9 +14,10 @@ _PCT_WORDS = {
     "pce": r"PCE",
     "unemployment": r"失业率|unemployment",
     "gdp": r"GDP",
-    "2y": r"2\s*年|2-year|two-year|2Y",
-    "10y": r"10\s*年|10-year|ten-year|10Y",
-    "30y": r"30\s*年|30-year|thirty-year|30Y",
+    # No digit before: "2022 年" is a calendar year, not the 2-year yield.
+    "2y": r"(?<!\d)2\s*年|(?<!\d)2-year|two-year|(?<!\d)2Y",
+    "10y": r"(?<!\d)10\s*年|(?<!\d)10-year|ten-year|(?<!\d)10Y",
+    "30y": r"(?<!\d)30\s*年|(?<!\d)30-year|thirty-year|(?<!\d)30Y",
     "spread": r"利差|spread",
 }
 
@@ -44,32 +45,36 @@ def _item(value: Any, kind: str, label: str, words: str, signed: bool = False) -
 
 def _macro_words(indicator: dict) -> str:
     text = " ".join(str(indicator.get(k) or "") for k in ("id", "name_en", "name_zh")).lower()
-    words = [w for key, w in _PCT_WORDS.items() if key in text]
+    if (
+        "spread" in text
+    ):  # Named "10Y − 2Y": a figure beside "10 年期" alone is that yield, not the spread.
+        words = [_PCT_WORDS["spread"]]
+    else:
+        words = [w for key, w in _PCT_WORDS.items() if key in text]
     names = [str(indicator.get(k)) for k in ("name_zh", "name_en") if indicator.get(k)]
     return "|".join(words + [re.escape(n) for n in names]) or r"(?!)"
 
 
 def macro(data: dict) -> list[dict]:
+    """Percent readings, and the 10Y-2Y spread (in points) as both percent and bp."""
     items = []
     for ind in data.get("indicators") or []:
-        if not isinstance(ind, dict) or ind.get("unit") != "%":
-            continue  # Payrolls in thousands, index levels: no unit the answer check reads.
+        # Units as economic_indicators.py writes them. Payrolls (thousands) have none the check reads.
+        if not isinstance(ind, dict) or ind.get("unit") not in ("percent", "pp"):
+            continue
         name, words = ind.get("name_en") or ind.get("id"), _macro_words(ind)
-        items.append(
-            _item(ind.get("value"), "percent", f"{name} {ind.get('period')} (macro)", words)
-        )
-        items.append(
-            _item(
-                ind.get("previous_value"),
-                "percent",
-                f"{name} {ind.get('previous_period')} (macro)",
-                words,
-            )
-        )
+        readings = [
+            (ind.get("value"), f"{name} {ind.get('period')} (macro)"),
+            (ind.get("previous_value"), f"{name} {ind.get('previous_period')} (macro)"),
+        ]
         for point in ind.get("recent") or []:
             value = point.get("value") if isinstance(point, dict) else point
             when = point.get("period") or point.get("date") if isinstance(point, dict) else ""
-            items.append(_item(value, "percent", f"{name} {when} (macro history)", words))
+            readings.append((value, f"{name} {when} (macro history)"))
+        for value, label in readings:
+            items.append(_item(value, "percent", label, words))
+            if ind["unit"] == "pp" and _number(value) is not None:
+                items.append(_item(round(value * 100, 2), "bp", label, words))
     return items
 
 
@@ -440,7 +445,166 @@ def polymarket(data: dict) -> list[dict]:
     return items
 
 
+def _named(row: dict, *keys: str) -> str:
+    """The words that name a row: its ticker and its names in both languages."""
+    names = [str(row[key]) for key in keys if row.get(key)]
+    return "|".join(re.escape(name) for name in names) or r"(?!)"
+
+
+def market_trends(data: dict) -> list[dict]:
+    """Each instrument's move (percent), and the FRED rates with their moves (bp)."""
+    period = data.get("period")
+    items = [
+        _item(
+            (data.get("sp500") or {}).get("change_pct"),
+            "percent",
+            f"S&P 500 {period} change",
+            r"标普|S&P|SPX",
+            signed=True,
+        )
+    ]
+    for row in data.get("ranked") or []:
+        words = _named(row, "symbol", "name_en", "name_zh")
+        label = f"{row.get('symbol')} {period} change"
+        items.append(_item(row.get("change_pct"), "percent", label, words, signed=True))
+    for row in data.get("rates") or []:
+        words = _named(row, "symbol", "name_en", "name_zh")
+        label = f"{row.get('name_en')} {row.get('date')}"
+        items.append(_item(row.get("value_pct"), "percent", label, words))
+        items.append(_item(row.get("change_bp"), "bp", f"{label} {period} change", words))
+    return items
+
+
+def market_heatmap(data: dict) -> list[dict]:
+    """Moves (percent) of sectors, industries and stocks."""
+    period = data.get("period")
+    items = []
+    for row in data.get("sectors") or []:
+        zh, _, en = str(row.get("sector") or "").partition(" / ")
+        words = _named({"zh": zh, "en": en}, "zh", "en")
+        label = f"{en} sector {period} change"
+        items.append(_item(row.get("change_pct"), "percent", label, words, signed=True))
+    for key in ("strongest_industries", "weakest_industries", "industries"):
+        for row in data.get(key) or []:
+            if isinstance(row, dict):
+                words = _named(row, "name", "name_zh")
+                label = f"{row.get('name')} industry {period} change"
+                items.append(_item(row.get("change_pct"), "percent", label, words, signed=True))
+    for key in ("largest_stocks", "top_gainers", "top_losers", "stocks_by_market_cap"):
+        for row in data.get(key) or []:
+            words = _named(row, "symbol", "name")
+            label = f"{row.get('symbol')} {period} change"
+            items.append(_item(row.get("change_pct"), "percent", label, words, signed=True))
+    return items
+
+
+def fund_holdings(data: dict) -> list[dict]:
+    """Weights (percent of fund assets)."""
+    fund = data.get("symbol")
+    items = [
+        _item(
+            row.get("weight_pct"),
+            "percent",
+            f"{fund} weight of {row.get('symbol') or row.get('name')}",
+            _named(row, "symbol", "name"),
+        )
+        for row in data.get("top_holdings") or []
+    ]
+    total = data.get("top_holdings_total_pct")
+    items.append(_item(total, "percent", f"{fund} top holdings total", r"合计|总计|前十|total|top"))
+    return items
+
+
+_BREADTH = r"均线|宽度|average|breadth|{days}\s*(?:日|天|-?day)"
+
+
+def market_backdrop(data: dict) -> list[dict]:
+    """Index pullback, breadth and AAII shares (percent), and the put/call ratios."""
+    items = []
+    for name, row in (data.get("indexes") or {}).items():
+        items.append(
+            _item(row.get("below_high_pct"), "percent", f"{name} from high", r"高点|回撤|high")
+        )
+        items.append(
+            _item(
+                row.get("vs_200_day_average_pct"),
+                "percent",
+                f"{name} vs 200-day average",
+                r"200\s*(?:日|天|-?day)",
+                signed=True,
+            )
+        )
+    breadth = data.get("breadth") or {}
+    for key in ("latest", "one_week_ago", "one_month_ago"):
+        point = breadth.get(key) or {}
+        for days in ("50", "200"):
+            share = point.get(f"above_{days}_day_average") or {}
+            label = f"stocks above {days}-day average {point.get('date')}"
+            words = _BREADTH.replace("{days}", days)
+            items.append(_item(share.get("pct"), "percent", label, words))
+    put_call = data.get("put_call") or {}
+    for key in ("latest", "previous", "one_month_ago"):
+        point = put_call.get(key) or {}
+        for ratio in ("total", "equity", "index_options", "etp"):
+            label = f"Cboe {ratio} put/call {point.get('date')}"
+            items.append(_item(point.get(ratio), "multiple", label, r"put\s*/\s*call|看跌"))
+    aaii = data.get("aaii") or {}
+    for key in ("latest", "previous", "four_weeks_ago", "one_year_average"):
+        point = aaii.get(key) or {}
+        for stance, words in (
+            ("bullish", r"看多|看涨|bullish"),
+            ("neutral", r"中性|neutral"),
+            ("bearish", r"看空|看跌|bearish"),
+        ):
+            label = f"AAII {stance} {point.get('week_ending') or key}"
+            items.append(_item(point.get(f"{stance}_pct"), "percent", label, words))
+    return items
+
+
+def cta_positioning(data: dict) -> list[dict]:
+    """Model exposure, percentile, trigger distance and backtest figures (percent)."""
+    items = []
+    exposure = r"仓位|敞口|CTA|position|exposure"
+    for name, row in (data.get("indexes") or {}).items():
+        items.append(
+            _item(row.get("position_pct"), "percent", f"CTA {name} {row.get('as_of')}", exposure)
+        )
+        for key in ("one_week_ago", "one_month_ago"):
+            point = row.get(key) or {}
+            label = f"CTA {name} {point.get('date')}"
+            items.append(_item(point.get("position_pct"), "percent", label, exposure))
+        items.append(
+            _item(row.get("ten_year_percentile"), "percent", f"CTA {name} percentile", _PERCENTILE)
+        )
+        for trigger in row.get("trend_triggers") or []:
+            days = trigger.get("moving_average_days")
+            items.append(
+                _item(
+                    trigger.get("distance_from_close_pct"),
+                    "percent",
+                    f"CTA {name} {days}-day trigger distance",
+                    r"触发|均线|trigger|average",
+                )
+            )
+        backtest = row.get("ten_year_backtest") or {}
+        for key in ("model_return_pct", "model_max_drawdown_pct", "index_return_pct"):
+            items.append(
+                _item(
+                    backtest.get(key),
+                    "percent",
+                    f"CTA {name} {key}",
+                    r"回测|回撤|backtest|drawdown",
+                )
+            )
+    return items
+
+
 EXTRACTORS: dict[str, Callable[[dict], list]] = {
+    "get_market_trends": market_trends,
+    "get_market_heatmap_summary": market_heatmap,
+    "get_fund_holdings": fund_holdings,
+    "get_market_backdrop": market_backdrop,
+    "get_cta_positioning": cta_positioning,
     "get_earnings_estimates": earnings_estimates,
     "get_polymarket_tech": polymarket,
     "get_fedwatch": fedwatch,

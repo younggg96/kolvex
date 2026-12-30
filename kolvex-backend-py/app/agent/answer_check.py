@@ -56,12 +56,19 @@ _BOUND_BEFORE = re.compile(
     r"(超过|高于|低于|逾|近|above|over|below|under|more than|less than|nearly)\s*$", re.IGNORECASE
 )
 _BOUND_AFTER = re.compile(r"\s*(以上|以下|左右|上下|\+)")
+# Words between a direction and its figure: "下跌了约 **3%**", "increase of 3%". Not 至 / to: "降至 3%" is a level.
+_THEN = r"\s*(?:(?:了|约|达|为|by|about|roughly|of)\s*)*[*_]*$"
 _DOWN = re.compile(
-    r"(下降|下滑|减少|下跌|萎缩|负增长|declin\w*|fell|fall\w*|drop\w*|down|decrease\w*|shrank|[-−–])\s*(?:了|约|by|about|roughly)?\s*$",
+    r"(?:下降|下滑|减少|萎缩|负增长|下挫|走低|回落|下行|缩水|减持|减仓|(?<!涨)跌幅?|降幅|(?:不及|低于)预期"
+    r"|(?<![A-Za-z])(?:declin\w*|fell|fall\w*|drop\w*|down|decreas\w*|shrank|lost|slid|cut|reduced|trimmed|miss\w*)"
+    # A minus sign, but not the dash of a range: "3%-5%", "3 – 5%".
+    r"|(?:^|[^\d%％\s])\s*[-−–])" + _THEN,
     re.IGNORECASE,
 )
 _UP = re.compile(
-    r"(增长|上升|增加|上涨|提升|grew|grow\w*|rose|ris\w*|up|increase\w*|gain\w*|\+)\s*(?:了|约|by|about|roughly)?\s*$",
+    r"(?:增长|上升|增加|提升|走高|回升|上行|增持|加仓|(?<!跌)涨幅?|增幅|升幅|(?:超出?|高于)预期"
+    r"|(?<![A-Za-z])(?:grew|grow\w*|rose|ris(?:e|es|en|ing)|up|increas\w*|gain\w*|climb\w*|beat\w*)|\+)"
+    + _THEN,
     re.IGNORECASE,
 )
 # "45.2 倍" / "45.2x", or a named ratio followed by its value: "P/E 45.2", "市盈率约 45.2".
@@ -91,6 +98,19 @@ _GROWTH_WORDS = re.compile(
     r"year[- ]over[- ]year|yoy|y/y|growth|grew|increase|同比|增长|增幅|上升|下降", re.IGNORECASE
 )
 
+_COMPANY_GROWTH = re.compile(r"(?:revenue|earnings|EPS) growth")
+
+
+def _about(expected: dict, context: str) -> bool:
+    """Whether the answer is talking about this figure. "Up 106% year over year" is company growth
+    even when the word revenue is out of reach, and so is "+106%" in a table's revenue row."""
+    if expected["source"] != "financials" or words_match(expected, context):
+        return True
+    return bool(
+        _COMPANY_GROWTH.search(expected["label"])
+        and (_GROWTH_WORDS.search(context) or _REVENUE_WORDS.search(context))
+    )
+
 
 def _decimals(raw: str) -> int:
     return len(raw.split(".")[1]) if "." in raw else 0
@@ -116,7 +136,7 @@ def _claims(text: str) -> Iterable[dict[str, Any]]:
             "value": float(raw.replace(",", "")),
             "half_step": 0.5 * 10 ** -_decimals(raw),
             "bound": bound,
-            "sign": _direction(text[max(0, match.start() - 12) : match.start()]),
+            "sign": _direction(text[max(0, match.start() - 24) : match.start()]),
         }
     for kind, pattern in (("bp", _BP), ("points", _POINTS)):
         for match in pattern.finditer(text):
@@ -214,7 +234,7 @@ def _expected(
                 }
             )
     for item in financials or []:
-        signed = "growth" in item["label"]
+        signed = bool(item.get("signed")) or "growth" in item["label"]
         expected[item["kind"]].append({**item, "signed": signed})
     return expected
 
@@ -256,19 +276,25 @@ def _judge(
     # Growth is often written without its sign ("fell 3%"), so percentages compare by size.
     unsigned = claim["kind"] in _UNSIGNED
     value = abs(claim["value"]) if unsigned else claim["value"]
+    wrong_way = unsigned_match = None
     for expected in candidates:
         target = abs(expected["value"]) if unsigned else expected["value"]
-        if _close(value, target, claim["half_step"]):
-            # Sizes are compared unsigned, so "fell 3%" can match -3; "rose 3%" must not.
-            if (
-                claim["kind"] == "percent"
-                and expected.get("signed")
-                and claim.get("sign")
-                and expected["value"]
-                and claim["sign"] != (1 if expected["value"] > 0 else -1)
-            ):
-                return "mismatch", expected
+        if not _close(value, target, claim["half_step"]):
+            continue
+        if not claim.get("sign") or not expected["value"]:
             return "matched", expected
+        if not expected.get("signed"):
+            unsigned_match = unsigned_match or expected
+        elif claim["sign"] == (1 if expected["value"] > 0 else -1):
+            return "matched", expected
+        elif _about(expected, context):
+            wrong_way = wrong_way or expected
+    # Sizes are compared unsigned, so "fell 3%" can match -3; "rose 3%" must not. It is wrong only when
+    # no figure of that size went the stated way: a ranking often holds both +1.2% and -1.2%.
+    if wrong_way and not (unsigned_match and words_match(unsigned_match, context)):
+        return "mismatch", wrong_way
+    if unsigned_match:
+        return "matched", unsigned_match
     # Only revenue figures share a unit and meaning; a price minus a revenue is not a derivation.
     if derived := _derived(claim, [a for a in amounts or [] if a["source"] == "revenue"]):
         return "matched", derived

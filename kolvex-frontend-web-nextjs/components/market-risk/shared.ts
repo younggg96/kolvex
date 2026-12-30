@@ -23,5 +23,5 @@ export const TOOLTIP_STYLE = {
 
 /** Charts with this id move their cursor together; they must share one row per session. */
 export const HISTORY_SYNC_ID = "market-risk-history";
-export const HISTORY_AXIS_WIDTH = 44;
-export const HISTORY_MARGIN = { top: 8, right: 4, bottom: 0, left: -4 };
+export const HISTORY_AXIS_WIDTH = 48;
+export const HISTORY_MARGIN = { top: 8, right: 4, bottom: 0, left: 0 };

@@ -116,6 +116,9 @@ AGENT_TOOL_NAMES: Dict[str, set] = {
         "get_fedwatch",
         "get_fear_greed",
         "get_market_risk",
+        "get_market_backdrop",
+        "get_cta_positioning",
+        "get_market_trends",
         "get_person_updates",
         "get_market_events",
         "get_daily_brief",
@@ -144,6 +147,11 @@ AGENT_TOOL_NAMES: Dict[str, set] = {
         "get_social_sentiment",
         "get_fear_greed",
         "get_market_risk",
+        "get_market_backdrop",
+        "get_cta_positioning",
+        "get_market_trends",
+        "get_market_heatmap_summary",
+        "get_fund_holdings",
         "get_x_creator_posts",
         "get_polymarket_tech",
         "get_creator_opinions",
@@ -186,10 +194,10 @@ Choose ONE of:
 - "portfolio": Questions about the user's own holdings or watchlist as a whole, like "what should I watch in my portfolio this week", "any news on my stocks".
 - "creators": Questions about what YouTube creators, tracked X (Twitter) accounts / KOLs / bloggers said: one creator's recent calls or posts, which creators are bullish on a stock, who mentioned a topic.
 - "earnings": Questions about earnings reports: upcoming earnings dates, consensus estimates, what to watch before a report, how a report came in.
-- "macro": Questions about the economy, the Fed and what Fed officials said, interest rates, rate-cut odds (CME FedWatch), Treasury yields, inflation (CPI), jobs or GDP; market-wide risk and volatility (VIX, VVIX, the volatility term structure, Kolvex's market risk score).
+- "macro": Questions about the economy, the Fed and what Fed officials said, interest rates, rate-cut odds (CME FedWatch), Treasury yields, inflation (CPI), jobs or GDP; market-wide risk and volatility (VIX, VVIX, the volatility term structure, Kolvex's market risk score); CTA / trend-follower positioning; the dollar, oil, gold, bitcoin and credit spreads.
 - "smart_money": Questions about superinvestors' 13F holdings (Buffett, 段永平, ARK ...), congress members' trades, or unusual options activity / options flow.
 - "valuation": Whether a stock is expensive or cheap, its PE versus history, reference value ranges.
-- "buzz": What is moving or trending today: top movers, volume spikes, Reddit or X attention; market mood and retail sentiment (X / Xiaohongshu daily sentiment, CNN Fear & Greed); Polymarket prediction markets.
+- "buzz": What is moving or trending today: top movers, volume spikes, Reddit or X attention; market mood and retail sentiment (X / Xiaohongshu daily sentiment, CNN Fear & Greed, the AAII survey, market-wide put/call); which sectors, industries or styles lead or lag; advancers against decliners and market breadth; Polymarket prediction markets.
 - "paper_review": Reviewing the user's own paper-trading / simulated trades.
 Scheduled alerts and notifications are unavailable. Route market condition questions to "financial".
 
@@ -798,6 +806,10 @@ _MACRO_WORDS = re.compile(
     # Market-wide volatility and the Market Risk Monitor (get_market_risk).
     # A single stock's implied volatility is an options question, so "波动率" alone is not enough.
     r"市场风险|风险评分|压力评分|(?:市场|大盘|美股)波动率?|波动率指数|期限结构|\bV?VIX(?:9D|3M)?\b|"
+    # Trend followers and cross assets (get_cta_positioning, get_market_trends). "黄金交叉 / 黄金分割"
+    # are chart terms and "黄金矿业" a stock group.
+    r"(?<![A-Za-z])CTAs?(?![A-Za-z])|趋势(?:跟踪|资金)|美元指数|(?<![A-Za-z])DXY(?![A-Za-z])|"
+    r"(?:垃圾|高收益)债|信用利差|原油|油价|金价|黄金(?!交叉|分割|坑|矿|股)|"
     r"\b(?:FOMC|the Fed|Fed (?:meeting|rate|decision)|rate (?:cut|hike)s?|interest rates?|inflation|"
     r"treasury yields?|payrolls|unemployment|recession|macro|market risk|volatility index|term structure)\b",
     re.IGNORECASE,
@@ -824,6 +836,11 @@ _BUZZ_WORDS = re.compile(
     r"异动|放量|热门股|热股|热议|热度|在炒|涨幅榜|跌幅榜|reddit|wsb|"
     # Market mood: the X / Xiaohongshu sentiment digests and CNN Fear & Greed.
     r"(?:市场|散户|投资者|大众|社交媒体|推特|X\s*上的?)情绪|预测市场|polymarket|情绪指数|小红书|恐慌.{0,2}贪婪|恐惧.{0,2}贪婪|贪婪指数|"
+    # Sector moves, the heatmap and the backdrop beside the sentiment gauges.
+    r"(?:哪些|哪个|各个?|所有)(?:板块|行业).{0,8}(?:涨|跌|强|弱|领|表现)|"
+    r"(?:板块|行业)(?:轮动|涨跌|表现|走势|排名|领涨|领跌)|热力图|涨跌家数|"
+    r"市场宽度|(?<![A-Za-z])AAII(?![A-Za-z])|散户调查|"
+    r"\b(?:heat\s?map|sector (?:rotation|performance)|market breadth|advancers|decliners)\b|"
     r"\b(?:trending|top (?:movers|gainers|losers)|biggest movers|most active|what'?s (?:hot|moving)|buzz|"
     r"fear\s*(?:&|and)\s*greed|(?:market|retail|social(?: media)?|investor) (?:mood|sentiment))\b",
     re.IGNORECASE,

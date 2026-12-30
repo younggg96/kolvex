@@ -16,6 +16,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useMarketQuotes } from "@/hooks/useMarketQuotes";
 import { loadFundHoldings, type FundHolding } from "@/lib/fundHoldings";
 import type { MarketInstrument } from "@/lib/marketBenchmarks";
+import { MARKET_RANGES, type MarketObservation } from "@/lib/marketObservations";
+import { loadMarketSeries, marketRangePercent, type MarketRangeKey } from "@/lib/marketSeries";
 import { marketStockHref, marketStockUrl } from "@/lib/stockLinks";
 import { cn } from "@/lib/utils";
 import { MarketInfoButton } from "./MarketToolbar";
@@ -24,16 +26,45 @@ import { signedPercent } from "@/lib/format";
 
 type State = { status: "loading" | "ready" | "error"; holdings: FundHolding[] };
 
+/** A holding's range history; `null` once it failed to load, absent while loading. */
+type RangeSeries = Record<string, MarketObservation[] | null>;
+
+/** Histories behind the holdings' range change. 1D needs none: the quote carries it. */
+function useHoldingSeries(symbols: string[], range: MarketRangeKey) {
+  const key = range === "1D" ? "" : symbols.join(",");
+  const [series, setSeries] = useState<RangeSeries>({});
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    setSeries({});
+    if (!key) return;
+    const controller = new AbortController();
+    for (const symbol of key.split(",")) {
+      const settle = (points: MarketObservation[] | null) => {
+        if (!controller.signal.aborted)
+          setSeries((previous) => ({ ...previous, [symbol]: points }));
+      };
+      // Loaded histories come from the cache, so a retry only refetches the failed ones.
+      loadMarketSeries({ symbol, en: symbol, zh: symbol }, range, { signal: controller.signal })
+        .then(settle)
+        .catch(() => settle(null));
+    }
+    return () => controller.abort();
+  }, [key, range, attempt]);
+  return { series, retry: () => setAttempt((value) => value + 1) };
+}
+
 const weightText = (weight: number) => `${(weight * 100).toFixed(2)}%`;
 
 function HoldingRow({
   holding,
   scale,
   changePercent,
+  changeLoading,
 }: {
   holding: FundHolding;
   scale: number;
   changePercent?: number;
+  changeLoading: boolean;
 }) {
   const c = useCopy();
   const href = holding.symbol ? marketStockUrl(holding.symbol) : null;
@@ -72,7 +103,13 @@ function HoldingRow({
               : "text-negative",
         )}
       >
-        {changePercent === undefined ? "—" : signedPercent(changePercent)}
+        {changePercent !== undefined ? (
+          signedPercent(changePercent)
+        ) : changeLoading ? (
+          <Skeleton className="ml-auto h-4 w-12" />
+        ) : (
+          "—"
+        )}
       </span>
     </>
   );
@@ -103,9 +140,12 @@ function HoldingRow({
 
 export default function FundHoldingsDialog({
   instrument,
+  range,
   onClose,
 }: {
   instrument: MarketInstrument;
+  /** The page's selected range; every holding's change covers it. */
+  range: MarketRangeKey;
   onClose: () => void;
 }) {
   const c = useCopy();
@@ -127,7 +167,11 @@ export default function FundHoldingsDialog({
   }, [instrument.symbol, attempt]);
 
   const symbols = state.holdings.flatMap((item) => (item.symbol ? [item.symbol] : []));
-  const { quotes } = useMarketQuotes(symbols, symbols.length > 0);
+  const { quotes, loading: quotesLoading } = useMarketQuotes(symbols, symbols.length > 0);
+  const { series, retry } = useHoldingSeries(symbols, range);
+  const seriesFailed = range !== "1D" && symbols.some((symbol) => series[symbol] === null);
+  const rangeSpec = MARKET_RANGES.find((item) => item.key === range)!;
+  const rangeName = c(rangeSpec.en, rangeSpec.zh);
   const total = state.holdings.reduce((sum, item) => sum + item.weight, 0);
   const scale = state.holdings[0]?.weight ?? 1;
   const name = c(instrument.en, instrument.zh);
@@ -160,7 +204,8 @@ export default function FundHoldingsDialog({
                       `Top ${state.holdings.length} = ${weightText(total)} of fund`,
                       `前 ${state.holdings.length} 大合计 ${weightText(total)}`,
                     )}
-                  </span>
+                  </span>{" "}
+                  · {c(`${rangeName} change`, `涨跌：${rangeName}`)}
                 </>
               )}
             </DialogDescription>
@@ -169,8 +214,8 @@ export default function FundHoldingsDialog({
             <MarketInfoButton label={c("About holdings data", "持仓数据说明")}>
               <p>
                 {c(
-                  "Weights come from the fund's latest disclosed holdings via Yahoo Finance and can lag the market by days or weeks. Change is today's move for each stock.",
-                  "权重来自 Yahoo Finance 汇总的基金最新披露持仓，可能比实际滞后数天到数周。涨跌为个股今日表现。",
+                  "Weights come from the fund's latest disclosed holdings via Yahoo Finance and can lag the market by days or weeks. Each stock's change covers the range selected on the page.",
+                  "权重来自 Yahoo Finance 汇总的基金最新披露持仓，可能比实际滞后数天到数周。个股涨跌按页面所选时间范围计算。",
                 )}
               </p>
             </MarketInfoButton>
@@ -201,7 +246,19 @@ export default function FundHoldingsDialog({
                   key={`${holding.symbol}-${holding.name}`}
                   holding={holding}
                   scale={scale}
-                  changePercent={holding.symbol ? quotes[holding.symbol]?.changePercent : undefined}
+                  changePercent={
+                    holding.symbol
+                      ? marketRangePercent(
+                          range,
+                          quotes[holding.symbol],
+                          series[holding.symbol] ?? [],
+                        )
+                      : undefined
+                  }
+                  changeLoading={
+                    holding.symbol !== null &&
+                    (range === "1D" ? quotesLoading : series[holding.symbol] === undefined)
+                  }
                 />
               ))}
             </ol>
@@ -232,6 +289,12 @@ export default function FundHoldingsDialog({
             </div>
           )}
         </div>
+
+        {seriesFailed && (
+          <Button size="xs" variant="ghost" className="shrink-0 self-center" onClick={retry}>
+            {c("Retry missing changes", "重试缺失涨跌")}
+          </Button>
+        )}
 
         <Button asChild variant="outline" className="shrink-0 rounded-full">
           <Link href={marketStockHref(instrument.symbol)}>

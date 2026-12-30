@@ -1,13 +1,37 @@
+import { latestChartQuote } from "./chart/quote";
 import { loadClientCache } from "./clientCache";
 import type { MarketInstrument } from "./marketBenchmarks";
-import { MARKET_RANGES, observationRange, type MarketObservation } from "./marketObservations";
+import {
+  MARKET_RANGES,
+  marketRangeBaseline,
+  observationRange,
+  type MarketObservation,
+} from "./marketObservations";
 import { loadMarketObservations } from "./marketObservationsApi";
+import type { StockQuote } from "./stockApi";
 import { loadStockTrend } from "./stockTrends";
 
 export type MarketRangeKey = (typeof MARKET_RANGES)[number]["key"];
 
 export const marketSeriesKey = (symbol: string, range: MarketRangeKey) =>
   `/market-series/${symbol}/${range}`;
+
+/**
+ * Percent change of a stock or ETF over a range, on the trend cards' basis: 1D is the latest
+ * session's move, longer ranges compare the regular price with the range baseline.
+ */
+export function marketRangePercent(
+  range: MarketRangeKey,
+  quote: StockQuote | undefined,
+  series: MarketObservation[],
+): number | undefined {
+  if (range === "1D") return latestChartQuote(quote)?.changePercent ?? undefined;
+  const value = quote?.price ?? series.at(-1)?.value;
+  const baseline = marketRangeBaseline(series, range);
+  return value !== undefined && baseline
+    ? ((value - baseline) / Math.abs(baseline)) * 100
+    : undefined;
+}
 
 /** One range of one instrument, shared by the trend cards and the comparison chart. */
 export function loadMarketSeries(

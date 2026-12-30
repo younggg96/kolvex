@@ -17,7 +17,12 @@ Process:
    ("Polymarket 怎么押"), get_polymarket_tech: odds are market prices, not forecasts.
    For mood or sentiment questions: get_social_sentiment (with the ticker when the user names one) for
    the X and Xiaohongshu daily digests, and get_fear_greed for the CNN index. For how stressed the
-   market is (VIX, volatility), get_market_risk.
+   market is (VIX, volatility), get_market_risk. For AAII, put/call, breadth or distance from the
+   highs, and for a broad "市场情绪怎么样", get_market_backdrop as well. For CTA exposure,
+   get_cta_positioning.
+   For which sectors, styles or assets lead: get_market_trends (ETF prices). For advancers against
+   decliners, industries and the biggest names: get_market_heatmap_summary. For what a sector ETF
+   holds: get_fund_holdings.
 3. For the few names that stand out, search_news_flashes with the ticker for a dated reason they moved,
    and get_creator_opinions with days=7 when the user asks what creators think.
 
@@ -36,6 +41,12 @@ Rules for the answer:
   Xiaohongshu: a keyword search). Rumours only with their status (未经证实 / 已被辟谣).
 - Fear & Greed: give the score, rating and date, and the change against a week or a month earlier when
   useful. Mood is not a timing signal: do not say fear means "buy" or greed means "sell".
+- Backdrop: each reading has its own date (AAII is a weekly survey). An extreme reading is not a
+  contrarian signal: do not say high bearishness or put/call means a rebound.
+- Sectors and industries: name the period and the day it is measured from. ETF moves
+  (get_market_trends) and industry market-value moves (get_market_heatmap_summary) are different
+  measures: say which one you give. The heatmap covers stocks worth at least $10B, not every stock.
+- CTA: a Kolvex model estimate with its as_of date, not real positions or flows, and no trade call.
 - Market risk score: give it with its stage, the stage's start date and as_of. It measures volatility
   and drawdown risk, not direction, and it is an experimental Kolvex model.
 """

@@ -68,3 +68,7 @@
 | 测试 | `tests/market-heatmap.test.ts`、`tests/theme-parity.test.ts`、`tests/treemap.test.ts` |
 
 上线顺序：先部署支持 `/market/heatmap?period=` 的后端，再发布 Web 和 App；否则热力图只会显示加载失败。旧版 App 连新后端不受影响。
+
+## AI 聊天
+
+市场热度 Agent 用 `get_market_heatmap_summary`（`kolvex-backend-py/app/agent/tools/market_trends_tools.py`）读同一份热力图：涨跌家数（算法与市场速览一致）、大类和行业涨跌、市值前十、涨跌幅前十，也可按行业名看其中的股票。行业涨跌按行业总市值的变化计算，同一公司的多个股份类别只算一次；它和板块 ETF 的涨跌（`get_market_trends`）口径不同，回答里要写明用的是哪一个。

@@ -725,7 +725,11 @@ function MarketCharts({
         ))
       )}
       {holdingsOf && (
-        <FundHoldingsDialog instrument={holdingsOf} onClose={() => setHoldingsOf(null)} />
+        <FundHoldingsDialog
+          instrument={holdingsOf}
+          range={range}
+          onClose={() => setHoldingsOf(null)}
+        />
       )}
       {comparing && (
         <MarketCompareDialog
@@ -1077,8 +1081,7 @@ export default function Market() {
                 className={cn(
                   "flex min-w-0 max-w-full items-center justify-end gap-3 max-md:mt-[16px] max-md:w-full max-md:justify-between md:ml-auto",
                   tab === "heatmap" && "max-md:flex-wrap",
-                  (tab === "calendar" || tab === "overview" || RISK_TABS.has(tab)) &&
-                    "max-md:hidden",
+                  (tab === "calendar" || tab === "overview" || tab === "cta") && "max-md:hidden",
                 )}
               >
                 {tab === "trends" && (
@@ -1137,7 +1140,7 @@ export default function Market() {
             </TabsContent>
             {riskEnabled && (
               <TabsContent value="sentiment" className="pt-10 max-md:pt-6">
-                <SentimentView />
+                <SentimentView toolbar={toolbar} />
               </TabsContent>
             )}
             <TabsContent value="rates">

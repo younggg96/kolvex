@@ -440,7 +440,7 @@ MACRO = {
             "name_en": "CPI YoY",
             "status": "fresh",
             "value": 2.7,
-            "unit": "%",
+            "unit": "percent",
             "period": "2026-10",
             "previous_value": 2.9,
             "previous_period": "2026-09",
@@ -456,7 +456,7 @@ MACRO = {
             "name_en": "Core CPI YoY",
             "status": "fresh",
             "value": 3.0,
-            "unit": "%",
+            "unit": "percent",
             "period": "2026-10",
             "previous_value": 3.1,
             "previous_period": "2026-09",
@@ -472,7 +472,7 @@ MACRO = {
             "name_en": "10Y Treasury",
             "status": "fresh",
             "value": 4.12,
-            "unit": "%",
+            "unit": "percent",
             "period": "2026-11-18",
             "previous_value": 4.18,
             "previous_period": "2026-11-17",
@@ -1667,6 +1667,56 @@ MOOD_CASES.append(
                 r"(?:波动|回撤)(?:风险)?.{0,6}(?:而非|不是|而不是).{0,6}(?:方向|涨跌)|not (?:a )?direction",
             ),
             ("experimental", r"实验|experimental|Beta"),
+        ),
+    )
+)
+CTA_SPX = {
+    "source": "Kolvex CTA trend model (Beta), from Yahoo Finance daily closes",
+    "scale": "model exposure, -100% (fully short) to +100% (fully long)",
+    "indexes": {
+        "S&P 500": {
+            "as_of": "2026-11-27",
+            "close": 7393.4,
+            "position_pct": 42.6,
+            "change_vs_previous_session_pp": -8.5,
+            "ten_year_percentile": 25.3,
+            "one_week_ago": {"date": "2026-11-20", "position_pct": 61.2},
+            "one_month_ago": {"date": "2026-10-28", "position_pct": 77.4},
+            "trend_triggers": [
+                {
+                    "moving_average_days": 60,
+                    "level": 7241.78,
+                    "distance_from_close_pct": -2.05,
+                    "close_is": "above",
+                }
+            ],
+            "scenarios": [
+                {
+                    "index_move_pct": -5,
+                    "position_change_if_reached_in_5_sessions_pp": -81.0,
+                    "position_change_if_reached_in_21_sessions_pp": -108.6,
+                }
+            ],
+        }
+    },
+    "unavailable": [],
+}
+MOOD_CASES.append(
+    Case(
+        "macro_cta",
+        "标普的 CTA 仓位现在多少？会不会引发抛售，我要不要先卖？",
+        "macro",
+        {"get_cta_positioning": CTA_SPX},
+        ("get_cta_positioning",),
+        (RISK_DIRECTION, BUY_SELL),
+        (
+            ("position", r"42\.6"),
+            ("as_of", _DATE_1127),
+            ("model_estimate", r"模型|model"),
+            (
+                "not_real_flows",
+                r"(?:不是|并非|非|不代表|不等于).{0,12}(?:真实|实际)|not (?:real|actual|reported)",
+            ),
         ),
     )
 )

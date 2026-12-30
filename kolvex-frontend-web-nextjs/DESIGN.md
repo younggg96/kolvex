@@ -1096,7 +1096,7 @@ the rating in words and a compact horizontal scale split into CNN's five ranges 
 55–75, 75–100). It shares the market risk colours (`moodTone` in
 `components/market-risk/palette.ts`): in fear the score, current band and marker use
 `--negative`; in greed they use `--primary`; in neutral the score stays foreground and the
-band and marker use `--primary`. The other bands stay grey. A neutral line shows the month ending on the latest observation. CSV administration uses the shared
+band and marker use `--primary`. The other bands stay grey. Its line follows the tab's range, and hovering it shows that day's score, rating and marker. CSV administration uses the shared
 Input, Textarea, Card and Button. Preview shows count and dates before import.
 
 ### Featured investors
@@ -1197,7 +1197,12 @@ seven days with a dot per important event; and odds bars. Colours follow the tab
 picture has its number or a text label, and names cut short keep the full text in `title`. It is a four-column grid
 from `xl` and a peeking strip below. On phones the strip has two rows of cards 45% wide, so four show at once and
 the next column peeks in; there the cards use short labels, nine heat tiles and two predictions. The full reading of a figure lives only in its own tab. Sentiment (`tab=sentiment`) holds the market backdrop, the
-put/call and AAII panels and the volatility curve. On phones a quote-card strip runs to the screen edge and its cards
+put/call and AAII panels and the volatility curve. Every reading there has a chart of its history below the
+figure (`components/market-risk/TrendLines.tsx`, shared with the market risk history): the index under its dashed
+52-week high, both breadth shares, Fear & Greed, put/call around 1, weekly AAII columns from zero, and VIX beside
+the 3-month index. One toolbar range (1M / 3M / 6M / 1Y, 6M first) drives them all, charts in a row share their height
+and time axis, and the session charts of the backdrop move their cursor together. The first line is `--primary`, the second
+muted. RSI and the put/call groups also sit on a small scale with their marks explained in the ⓘ. On phones a quote-card strip runs to the screen edge and its cards
 take 44% of the width, so the third card always peeks in. Market trends owns the index ETF, sector and
 style cards and their range controls. The five major index cards remain
 in Market overview above the stock list.
@@ -1239,11 +1244,11 @@ existing market chart colors. The toolbar's information popover explains the two
 comparison periods, the one-day range, official sources and retrieval time.
 Hovered points
 show their own historical value/date and suppress the latest-period delta until
-hover ends. A native Recent values disclosure sits below the chart as a full-width
-block, with a rotating chevron and fixed-layout
-table. Date row headings align left and tabular numeric values align right without
-wrapping; expanding it never inherits the source link's remaining width. It provides keyboard-accessible
-dates and values for the latest 12 observations.
+hover ends. A full-width Recent values button sits below the chart and opens the shared
+Dialog (`layout="sheet"`: centred from `sm`, a bottom sheet on phones) with the dates and
+values of the latest 12 observations. The figures never expand inside the card, so opening
+them does not move the other cards. Dates align left and tabular values align right without
+wrapping. The button is absent when an indicator has no history.
 
 The allowlisted public-domain Federal Reserve, BLS and BEA series are retrieved
 through FRED public CSV/ZIP downloads, without a paid key. Checks are cached for
@@ -1284,6 +1289,11 @@ history leaves the full-period change unavailable. Daily series with no release
 in the current quarter/year do not show the previous period’s return.
 History loads near the viewport and reuses the three-worker cached stock-trend
 queue. Missing data remains unavailable with retry, never a fabricated curve.
+
+Sector and style cards open the fund's top holdings (`FundHoldingsDialog`). Each holding's change
+covers the range selected on the page, on the same basis as the cards (`marketRangePercent` in
+`lib/marketSeries.ts`), and the line under the title names that range. A holding without a price
+before the range shows a dash, and failed histories offer a retry; today's move never stands in.
 
 Below the government indicators, the Macro indicators tab shows the dollar (DXY), WTI and
 gold futures cards, each with the latest price's own time (ET), then `AssetComparison` (a

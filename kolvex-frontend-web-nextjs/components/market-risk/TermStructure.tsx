@@ -12,13 +12,22 @@ import {
 } from "recharts";
 import { AlertTriangle } from "lucide-react";
 import { useCopy } from "@/components/decision/shared";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { InfoTip } from "@/components/ui/info-tip";
-import { termStructureShape, type MarketRiskLatest } from "@/lib/marketRisk";
+import { Skeleton } from "@/components/ui/skeleton";
+import { termStructureShape, type HistoryPoint, type MarketRiskLatest } from "@/lib/marketRisk";
 import { cn } from "@/lib/utils";
 
 import { TONE_TEXT, markColor } from "./palette";
 import { TOOLTIP_STYLE, useDate } from "./shared";
+import {
+  LINE_COLOR,
+  SECOND_LINE_COLOR,
+  TrendLegend,
+  TrendLines,
+  type TrendSeries,
+} from "./TrendLines";
 
 type Copy = ReturnType<typeof useCopy>;
 
@@ -51,8 +60,18 @@ function termReading(
   return null;
 }
 
-/** Implied volatility over 9 days, 30 days and 3 months, against the prior session. */
-export function TermStructure({ latest }: { latest: MarketRiskLatest }) {
+/** Implied volatility by horizon against the prior session, and how two of them moved. */
+export function TermStructure({
+  latest,
+  history,
+  error,
+  onRetry,
+}: {
+  latest: MarketRiskLatest;
+  history: HistoryPoint[] | null;
+  error: boolean;
+  onRetry: () => void;
+}) {
   const c = useCopy();
   const date = useDate();
   const row = (key: string) => latest.metrics.find((m) => m.metric_key === key);
@@ -104,68 +123,115 @@ export function TermStructure({ latest }: { latest: MarketRiskLatest }) {
         )}
       </div>
       {reading && <p className="text-sm leading-6 text-foreground/90">{reading.body}</p>}
-      <div className="h-56 min-w-0">
-        <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart
-            data={data}
-            margin={{ top: 22, right: 24, bottom: 0, left: 24 }}
-            accessibilityLayer
-          >
-            <CartesianGrid vertical={false} stroke="rgb(var(--foreground) / 0.06)" />
-            <XAxis
-              dataKey="name"
-              tickLine={false}
-              axisLine={false}
-              interval={0}
-              padding={{ left: 8, right: 8 }}
-              tick={{ fill: "rgb(var(--muted-foreground))", fontSize: 12 }}
-            />
-            <YAxis hide domain={["dataMin - 2", "dataMax + 2"]} />
-            <Tooltip
-              cursor={{ stroke: "rgb(var(--border))" }}
-              formatter={(value: number) => value?.toFixed(2)}
-              contentStyle={TOOLTIP_STYLE}
-            />
-            <Line
-              dataKey="prior"
-              name={prior ? date(prior, true) : c("Prior session", "上一交易日")}
-              stroke="rgb(var(--muted-foreground))"
-              strokeDasharray="4 4"
-              strokeWidth={1.5}
-              dot={{ r: 3, fill: "rgb(var(--muted-foreground))", strokeWidth: 0 }}
-              isAnimationActive={false}
-            />
-            <Line
-              dataKey="today"
-              name={date(latest.as_of, true)}
-              stroke={todayColor}
-              strokeWidth={2.5}
-              dot={{ r: 4, fill: todayColor, strokeWidth: 0 }}
-              isAnimationActive={false}
-            >
-              <LabelList
-                dataKey="today"
-                position="top"
-                offset={10}
-                formatter={(value: number | null) => (value == null ? "" : value.toFixed(2))}
-                style={{ fill: "rgb(var(--foreground))", fontSize: 16, fontWeight: 600 }}
+      <div className="grid gap-10 lg:grid-cols-2 lg:gap-14">
+        <div className="min-w-0 space-y-3">
+          <div className="h-56 min-w-0">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart
+                data={data}
+                margin={{ top: 22, right: 24, bottom: 0, left: 24 }}
+                accessibilityLayer
+              >
+                <CartesianGrid vertical={false} stroke="rgb(var(--foreground) / 0.06)" />
+                <XAxis
+                  dataKey="name"
+                  tickLine={false}
+                  axisLine={false}
+                  interval={0}
+                  padding={{ left: 8, right: 8 }}
+                  tick={{ fill: "rgb(var(--muted-foreground))", fontSize: 12 }}
+                />
+                <YAxis hide domain={["dataMin - 2", "dataMax + 2"]} />
+                <Tooltip
+                  cursor={{ stroke: "rgb(var(--border))" }}
+                  formatter={(value: number) => value?.toFixed(2)}
+                  contentStyle={TOOLTIP_STYLE}
+                />
+                <Line
+                  dataKey="prior"
+                  name={prior ? date(prior, true) : c("Prior session", "上一交易日")}
+                  stroke="rgb(var(--muted-foreground))"
+                  strokeDasharray="4 4"
+                  strokeWidth={1.5}
+                  dot={{ r: 3, fill: "rgb(var(--muted-foreground))", strokeWidth: 0 }}
+                  isAnimationActive={false}
+                />
+                <Line
+                  dataKey="today"
+                  name={date(latest.as_of, true)}
+                  stroke={todayColor}
+                  strokeWidth={2.5}
+                  dot={{ r: 4, fill: todayColor, strokeWidth: 0 }}
+                  isAnimationActive={false}
+                >
+                  <LabelList
+                    dataKey="today"
+                    position="top"
+                    offset={10}
+                    formatter={(value: number | null) => (value == null ? "" : value.toFixed(2))}
+                    style={{ fill: "rgb(var(--foreground))", fontSize: 16, fontWeight: 600 }}
+                  />
+                </Line>
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+          <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className="h-0.5 w-4 rounded-full"
+                style={{ background: todayColor }}
+                aria-hidden
               />
-            </Line>
-          </ComposedChart>
-        </ResponsiveContainer>
+              {date(latest.as_of)}
+            </span>
+            {prior && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-4 border-t border-dashed border-muted-foreground" aria-hidden />
+                {date(prior)}
+              </span>
+            )}
+          </p>
+        </div>
+        <VolatilityTrend history={history} error={error} onRetry={onRetry} />
       </div>
-      <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-0.5 w-4 rounded-full" style={{ background: todayColor }} aria-hidden />
-          {date(latest.as_of)}
-        </span>
-        {prior && (
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-4 border-t border-dashed border-muted-foreground" aria-hidden />
-            {date(prior)}
-          </span>
-        )}
-      </p>
     </Card>
+  );
+}
+
+/** VIX beside the 3-month index: where the first crosses above the second, the curve inverted. */
+function VolatilityTrend({
+  history,
+  error,
+  onRetry,
+}: {
+  history: HistoryPoint[] | null;
+  error: boolean;
+  onRetry: () => void;
+}) {
+  const c = useCopy();
+  const format = (value: number) => value.toFixed(2);
+  const series: TrendSeries<HistoryPoint>[] = [
+    { key: "vix", name: c("30 days (VIX)", "30 天（VIX）"), color: LINE_COLOR, format },
+    { key: "vix3m", name: c("3 months", "3 个月"), color: SECOND_LINE_COLOR, format },
+  ];
+  if (!history && error)
+    return (
+      <div className="flex flex-col items-start justify-center gap-4" role="alert">
+        <p className="text-sm text-muted-foreground">
+          {c("Volatility history failed to load.", "波动率走势加载失败。")}
+        </p>
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          {c("Retry", "重试")}
+        </Button>
+      </div>
+    );
+  if (!history) return <Skeleton className="h-56 w-full rounded-2xl" aria-hidden />;
+  return (
+    <div className="min-w-0 space-y-3">
+      <div className="h-56 min-w-0">
+        <TrendLines points={history} series={series} tick={String} axis="short" />
+      </div>
+      <TrendLegend items={series} />
+    </div>
   );
 }

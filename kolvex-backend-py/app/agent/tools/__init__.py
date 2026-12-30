@@ -22,7 +22,13 @@ from app.agent.tools.creator_tools import (
 from app.agent.tools.earnings_release import get_earnings_release, release_without_web
 from app.agent.tools.estimates_tools import get_earnings_estimates
 from app.agent.tools.macro_tools import get_fedwatch, get_macro_indicators
+from app.agent.tools.market_backdrop_tools import get_cta_positioning, get_market_backdrop
 from app.agent.tools.market_risk_tools import get_market_risk
+from app.agent.tools.market_trends_tools import (
+    get_fund_holdings,
+    get_market_heatmap_summary,
+    get_market_trends,
+)
 from app.agent.tools.news_flash_tools import search_news_flashes
 from app.agent.tools.options_tools import (
     get_options_chain_summary,
@@ -72,6 +78,11 @@ get_macro_indicators = cached(get_macro_indicators)
 get_fedwatch = cached(get_fedwatch)
 get_fear_greed = cached(get_fear_greed)
 get_market_risk = cached(get_market_risk)
+get_market_backdrop = cached(get_market_backdrop)
+get_cta_positioning = cached(get_cta_positioning)
+get_market_trends = cached(get_market_trends)
+get_market_heatmap_summary = cached(get_market_heatmap_summary)
+get_fund_holdings = cached(get_fund_holdings)
 get_social_sentiment = cached(get_social_sentiment)
 get_x_creator_posts = cached(get_x_creator_posts)
 get_research_reports = cached(get_research_reports)
@@ -112,6 +123,11 @@ AGENT_TOOLS = [
     get_fedwatch,
     get_fear_greed,
     get_market_risk,
+    get_market_backdrop,
+    get_cta_positioning,
+    get_market_trends,
+    get_market_heatmap_summary,
+    get_fund_holdings,
     get_social_sentiment,
     get_institutional_holders,
     get_superinvestor_portfolio,
@@ -147,6 +163,11 @@ _CHAT_TOOL_SKILLS = {
     "get_fedwatch": "news",
     "get_fear_greed": "news",
     "get_market_risk": "news",
+    "get_market_backdrop": "news",
+    "get_cta_positioning": "news",
+    "get_market_trends": "market",
+    "get_market_heatmap_summary": "market",
+    "get_fund_holdings": "market",
     "get_social_sentiment": "news",
     "get_institutional_holders": "fundamentals",
     "get_superinvestor_portfolio": "fundamentals",
@@ -248,6 +269,11 @@ __all__ = [
     "get_fedwatch",
     "get_fear_greed",
     "get_market_risk",
+    "get_market_backdrop",
+    "get_cta_positioning",
+    "get_market_trends",
+    "get_market_heatmap_summary",
+    "get_fund_holdings",
     "get_social_sentiment",
     "get_technical_indicators",
     "get_daily_brief",

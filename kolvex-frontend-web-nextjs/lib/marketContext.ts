@@ -113,7 +113,10 @@ export function compareReturns(points: ContextPoint[], keys: PriceKey[]) {
 const RANGE_MONTHS = { "1M": 1, "3M": 3, "6M": 6, "1Y": 12, "3Y": 36 } as const;
 
 /** Sessions within the calendar range that ends on the last one; the API sends a few extra. */
-export function pointsInRange(points: ContextPoint[], range: HistoryRange): ContextPoint[] {
+export function pointsInRange<Row extends { date: string }>(
+  points: Row[],
+  range: HistoryRange,
+): Row[] {
   if (range === "MAX" || !points.length) return points;
   const start = new Date(`${points[points.length - 1].date}T00:00:00Z`);
   const day = start.getUTCDate();

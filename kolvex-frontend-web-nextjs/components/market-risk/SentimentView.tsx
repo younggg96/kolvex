@@ -1,35 +1,50 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useDecisionCommand } from "@/components/decision/CommandLayer";
+import { MarketToolbarControls } from "@/components/decision/MarketToolbar";
 import { useCopy } from "@/components/decision/shared";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ContentLoading } from "@/components/ui/content-loading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCachedResource } from "@/hooks/useCachedResource";
-import { fetchMarketContext, type IndexKey } from "@/lib/marketContext";
-import { fetchMarketRiskLatest } from "@/lib/marketRisk";
+import { fetchMarketContext, pointsInRange, type IndexKey } from "@/lib/marketContext";
+import { fetchMarketRiskHistory, fetchMarketRiskLatest, type HistoryRange } from "@/lib/marketRisk";
 
 import { MarketBackdrop } from "./MarketBackdrop";
+import { RangeSwitch } from "./RangeSwitch";
 import { TermStructure } from "./TermStructure";
 
+// AAII and put/call history is a year at most, so longer ranges would be mostly blank.
+const RANGES = ["1M", "3M", "6M", "1Y"] as const;
 const CACHE = { ttl: 5 * 60_000, maxAge: 30 * 60_000 };
 
 /** Markets tab: backdrop, sentiment gauges and the volatility curve. Each part loads on its own. */
-export function SentimentView() {
+export function SentimentView({ toolbar }: { toolbar: HTMLElement | null }) {
   const c = useCopy();
   const { setContext } = useDecisionCommand();
   const [index, setIndex] = useState<IndexKey>("SPX");
-  // Only the current facts are shown here, so the shortest range is enough.
+  const [range, setRange] = useState<HistoryRange>("6M");
+  // One year is loaded once; the switch only changes how much of it the charts draw.
   const backdrop = useCachedResource(
-    "market-risk:context:1M",
-    () => fetchMarketContext("1M"),
+    "market-risk:context:1Y",
+    () => fetchMarketContext("1Y"),
     CACHE,
   );
   const risk = useCachedResource("market-risk:latest", () => fetchMarketRiskLatest(), CACHE);
+  const volatility = useCachedResource(
+    "market-risk:history:1Y",
+    () => fetchMarketRiskHistory("1Y"),
+    CACHE,
+  );
   const facts = backdrop.data;
   const latest = risk.data;
+  const points = useMemo(() => pointsInRange(facts?.points ?? [], range), [facts, range]);
+  const curve = useMemo(
+    () => volatility.data && pointsInRange(volatility.data.points, range),
+    [volatility.data, range],
+  );
 
   const summary = JSON.stringify({
     workspace: "Markets / Sentiment",
@@ -49,15 +64,24 @@ export function SentimentView() {
 
   return (
     <div className="min-w-0 space-y-12 max-md:space-y-10">
+      <MarketToolbarControls toolbar={toolbar}>
+        <RangeSwitch range={range} onRange={setRange} ranges={RANGES} fill />
+      </MarketToolbarControls>
       <MarketBackdrop
         context={facts ?? null}
+        points={points}
         error={Boolean(backdrop.error)}
         onRetry={backdrop.refresh}
         index={index}
         onIndex={setIndex}
       />
       {latest ? (
-        <TermStructure latest={latest} />
+        <TermStructure
+          latest={latest}
+          history={curve ?? null}
+          error={Boolean(volatility.error)}
+          onRetry={volatility.refresh}
+        />
       ) : risk.error ? (
         <Card className="space-y-4 p-6" role="alert">
           <p className="text-sm text-muted-foreground">

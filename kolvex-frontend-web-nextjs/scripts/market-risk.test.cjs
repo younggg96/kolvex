@@ -179,7 +179,7 @@ test("CTA is exposed through the experimental market risk feature and signed-in 
 test("sentiment lives in its own markets tab, not on the risk page", () => {
   assert.match(
     read("components/decision/Market.tsx"),
-    /<TabsContent value="sentiment"[^>]*>\s*<SentimentView \/>/,
+    /<TabsContent value="sentiment"[^>]*>\s*<SentimentView toolbar=\{toolbar\} \/>/,
   );
   const tab = read("components/market-risk/SentimentView.tsx");
   const page = read("components/market-risk/MarketRiskView.tsx");
@@ -187,6 +187,21 @@ test("sentiment lives in its own markets tab, not on the risk page", () => {
     assert.match(tab, new RegExp(`<${part}\\b`));
     assert.doesNotMatch(page, new RegExp(`<${part}\\b`));
   }
+});
+
+test("every sentiment reading has a trend, all driven by the tab's one range", () => {
+  const tab = read("components/market-risk/SentimentView.tsx");
+  const market = read("components/decision/Market.tsx");
+  assert.match(tab, /<MarketToolbarControls toolbar=\{toolbar\}>\s*<RangeSwitch /);
+  assert.match(tab, /pointsInRange\(facts\?\.points \?\? \[\], range\)/);
+  assert.match(tab, /pointsInRange\(volatility\.data\.points, range\)/);
+  // The toolbar row holds the switch, so phones must not hide it on this tab.
+  assert.doesNotMatch(market, /RISK_TABS\.has\(tab\)\) &&\s*"max-md:hidden"/);
+  const backdrop = read("components/market-risk/MarketBackdrop.tsx");
+  const shown = backdrop.slice(0, backdrop.indexOf("export function LinkedHistory"));
+  assert.equal(shown.match(/<TrendLines\b/g).length, 4);
+  assert.equal(shown.match(/<SignedColumns\b/g).length, 1);
+  assert.match(read("components/market-risk/TermStructure.tsx"), /<TrendLines points=\{history\}/);
 });
 
 test("the pages use the theme colour, neutrals and one danger colour", () => {
@@ -215,6 +230,7 @@ test("the pages use the theme colour, neutrals and one danger colour", () => {
     "MarketBackdrop.tsx",
     "TermStructure.tsx",
     "SentimentView.tsx",
+    "TrendLines.tsx",
     "MoodBar.tsx",
   ])
     assert.doesNotMatch(read(`components/market-risk/${file}`), /--risk-|text-risk-|--compare-/);

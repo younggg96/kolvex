@@ -492,7 +492,8 @@ class AgentToolSetTests(unittest.TestCase):
         self.assertNotIn("get_options_activity", macro)
         no_news = get_tools_for_sources([], user_id="u1", skills=["market"])
         self.assertEqual(
-            {t.name for t in supervisor.tools_for_agent("macro", no_news)}, {"get_stock_quote"}
+            {t.name for t in supervisor.tools_for_agent("macro", no_news)},
+            {"get_stock_quote", "get_market_trends"},
         )
 
 

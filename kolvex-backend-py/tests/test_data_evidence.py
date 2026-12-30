@@ -4,11 +4,14 @@ Fixtures are the guardrail eval's synthetic tool results, so the shapes match wh
 
 import json
 import unittest
+from datetime import date, datetime, timezone
 
 from langchain_core.messages import ToolMessage
 
 from app.agent.answer_check import check_answer
 from app.agent.financial_evidence import extract_financial_evidence
+from app.agent.tools.macro_tools import macro_payload
+from app.services.economic_indicators import INDICATORS, build_indicator
 from evals.chat_guardrails import AAPL_VALUATION, BUFFETT, MACRO, OPTIONS_ACTIVITY
 
 
@@ -21,6 +24,55 @@ def evidence(name, data):
 def verdict(text, name, data):
     check = check_answer(text, [], [], evidence(name, data))
     return check["matched"], check["mismatch"]
+
+
+def macro_snapshot():
+    """The tool's payload built by the real service code, so its units and ids are the real ones."""
+    days = (date(2026, 11, 17), date(2026, 11, 18))
+    months = [date(2025 + i // 12, i % 12 + 1, 1) for i in range(22)]
+    series = {
+        "DGS2": dict(zip(days, (3.60, 3.58))),
+        "DGS10": dict(zip(days, (4.18, 4.12))),
+        "DGS30": dict(zip(days, (4.75, 4.71))),
+        "CPIAUCNS": {m: 100.0 if m.year == 2025 else 102.7 for m in months},
+        "CPILFENS": {m: 100.0 if m.year == 2025 else 103.0 for m in months},
+        "UNRATE": {months[-2]: 4.4, months[-1]: 4.3},
+        "PAYEMS": {months[-3]: 159000.0, months[-2]: 159100.0, months[-1]: 159250.0},
+        "A191RL1Q225SBEA": {date(2026, 4, 1): 3.1, date(2026, 7, 1): -0.6},
+    }
+    now = datetime(2026, 11, 19, 13, tzinfo=timezone.utc)
+    return macro_payload({"indicators": [build_indicator(i, series, now) for i in INDICATORS]})
+
+
+class RealMacroUnitsTests(unittest.TestCase):
+    def check(self, text):
+        return verdict(text, "get_macro_indicators", macro_snapshot())
+
+    def test_every_percent_indicator_is_checked(self):
+        text = (
+            "2 年期美债收益率 3.58%，10 年期 4.12%，前值 4.18%，30 年期 4.71%。"
+            "CPI 同比 2.7%，核心 CPI 3.0%，失业率 4.3%，GDP 环比年化下降 0.6%。"
+        )
+        self.assertEqual(self.check(text), (8, 0))
+
+    def test_a_miscopied_figure_is_flagged(self):
+        self.assertEqual(self.check("CPI 同比 2.4%。"), (0, 1))
+        self.assertEqual(self.check("10 年期美债收益率 4.21%。"), (0, 1))
+        self.assertEqual(self.check("失业率 4.6%。"), (0, 1))
+
+    def test_the_spread_is_read_in_percent_or_basis_points(self):
+        self.assertEqual(self.check("10年－2年美债利差 0.54%，即 54bp。"), (2, 0))
+        self.assertEqual(self.check("10年－2年美债利差 45bp。"), (0, 1))
+        # A move in one yield is not the spread, however close the number.
+        self.assertEqual(self.check("10 年期美债收益率今年上行 50bp。"), (0, 0))
+
+    def test_a_calendar_year_is_not_a_maturity(self):
+        self.assertEqual(self.check("2022 年目标利率上限 4.0%。"), (0, 0))
+        self.assertEqual(self.check("2030年预测为 5.0%。"), (0, 0))
+
+    def test_payrolls_in_thousands_are_left_unread(self):
+        labels = [i["label"] for i in evidence("get_macro_indicators", macro_snapshot())]
+        self.assertFalse([label for label in labels if "payrolls" in label.lower()])
 
 
 class DataEvidenceTests(unittest.TestCase):

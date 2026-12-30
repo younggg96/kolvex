@@ -2,13 +2,19 @@ import { useCopy } from "@/components/decision/shared";
 import { quietTrackClass } from "@/components/ui/card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { HISTORY_RANGES, type HistoryRange } from "@/lib/marketRisk";
+import { cn } from "@/lib/utils";
 
-/** The page has one range; each section with charts over time shows the same switch. */
+/** A page has one range; each section with charts over time shows the same switch. */
 export function RangeSwitch({
   range,
   onRange,
+  ranges = HISTORY_RANGES,
+  fill,
 }: {
   range: HistoryRange;
+  ranges?: readonly HistoryRange[];
+  /** Spans the toolbar row on phones, like the other Markets tabs. */
+  fill?: boolean;
   onRange: (range: HistoryRange) => void;
 }) {
   const c = useCopy();
@@ -23,9 +29,10 @@ export function RangeSwitch({
   return (
     <SegmentedControl
       size="toolbar"
-      className={quietTrackClass}
+      className={cn(quietTrackClass, fill && "max-md:flex-1")}
+      itemClassName={fill ? "max-md:min-w-0 max-md:flex-1 max-md:px-0" : undefined}
       label={c("History range", "历史区间")}
-      options={HISTORY_RANGES.map((value) => ({ value, label: labels[value] }))}
+      options={ranges.map((value) => ({ value, label: labels[value] }))}
       value={range}
       onChange={onRange}
     />

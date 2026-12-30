@@ -29,6 +29,12 @@ TOOL_CACHE_SECONDS: dict[str, float] = {
     "get_fear_greed": 30 * 60,
     # End-of-day data; the service keeps its own 15-minute evaluation cache.
     "get_market_risk": 15 * 60,
+    "get_market_backdrop": 15 * 60,
+    "get_cta_positioning": 15 * 60,
+    # Live quotes; the heatmap refreshes every minute.
+    "get_market_trends": 60,
+    "get_market_heatmap_summary": 60,
+    "get_fund_holdings": 6 * 3600,
     "get_social_sentiment": 30 * 60,
     "get_x_creator_posts": 5 * 60,
     "get_research_reports": 10 * 60,

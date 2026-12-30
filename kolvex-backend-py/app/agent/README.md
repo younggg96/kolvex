@@ -13,10 +13,10 @@
   - `portfolio`：用户自己的持仓 / 自选股整体情况。先读持仓（Portfolio 数据源关着就用自选股），按权重取最多 8 只，对上事件日历、近 30 天博主观点和快讯；不给买卖、调仓建议，不给组合打分。
   - `creators`：博主说了什么（YouTube 博主，以及被追踪的 X 账号：`get_x_creator_posts`，两个平台分开写，`get_creator_record` 只覆盖 YouTube）。按博主（`get_creator_recent_opinions`）、按股票（`get_creator_opinions`）、按主题（`search_creator_opinions`）查；每条观点带博主、日期、视频链接；不显示数字分数，不排名、不判对错。
   - `earnings`：财报前后（一致预期来自 `get_earnings_estimates`，Yahoo Finance，带获取时间；仍不预测超预期或不及预期；有 Polymarket 盘口时只作市场价格）。日期来自事件日历，配已申报营收、分析师、财报前博主观点；查询最新业绩时优先核对 SEC 公告原文和报告期，缺失时按联网设置查公司 IR 与新闻。
-  - `macro`：利率、通胀、就业、GDP、美联储。数字来自 `get_macro_indicators`，标明数据期间和是否过期；降息 / 加息概率和利率路径来自 `get_fedwatch`（CME FedWatch，期货价格隐含的概率，带 `as_of`）；解释只作背景，不预测美联储和点位，FedWatch 概率只能说成「市场定价」。市场整体风险和波动率（VIX、期限结构）来自 `get_market_risk`（实验性的市场风险监控）：评分衡量波动和回撤风险，不能说成看跌或卖出理由。
+  - `macro`：利率、通胀、就业、GDP、美联储。数字来自 `get_macro_indicators`，标明数据期间和是否过期；降息 / 加息概率和利率路径来自 `get_fedwatch`（CME FedWatch，期货价格隐含的概率，带 `as_of`）；解释只作背景，不预测美联储和点位，FedWatch 概率只能说成「市场定价」。市场整体风险和波动率（VIX、期限结构）来自 `get_market_risk`（实验性的市场风险监控）：评分衡量波动和回撤风险，不能说成看跌或卖出理由。CTA 模型仓位来自 `get_cta_positioning`，美元、原油、黄金、比特币和垃圾债利差来自 `get_market_trends`，市场宽度、Put/Call、AAII 来自 `get_market_backdrop`。
   - `smart_money`：超级投资者 13F、国会议员交易、期权异动。每条事实带日期（13F 的季度末和申报日、国会的交易日和申报日、期权的数据日和时段）；只描述，不揣测动机，不建议跟单，不把期权权利金说成「聪明钱在买」。
   - `valuation`：「贵不贵」。用估值 Tab 的数据：SEC 摊薄 EPS、当前 PE 在公司自身五年 PE 中的分位、三档参考值；明确说是模型参考值，不是合理价或目标价。估值目前只覆盖少数股票（`valuation/releases.py` 的 `PILOTS`），其他股票只用 `get_stock_financials` 的倍数回答。
-  - `buzz`：今日异动、放量、Reddit 提及排名、X 博主 cashtag 热度，以及市场情绪：X / 小红书每日情绪（`get_social_sentiment`）和 CNN 恐慌与贪婪指数（`get_fear_greed`）。各来源分开、各带时间；热度和情绪都不是观点也不是信号；情绪标注是 AI 打的、样本有限；传言必须带「未经证实 / 已被辟谣」；涨跌原因只在有带日期的快讯支持时才写。
+  - `buzz`：今日异动、放量、Reddit 提及排名、X 博主 cashtag 热度，以及市场情绪：X / 小红书每日情绪（`get_social_sentiment`）和 CNN 恐慌与贪婪指数（`get_fear_greed`）。各来源分开、各带时间；热度和情绪都不是观点也不是信号；情绪标注是 AI 打的、样本有限；传言必须带「未经证实 / 已被辟谣」；涨跌原因只在有带日期的快讯支持时才写。板块、风格排名来自 `get_market_trends`，涨跌家数和行业涨跌来自 `get_market_heatmap_summary`，ETF 持仓来自 `get_fund_holdings`，市场宽度、Put/Call、AAII 来自 `get_market_backdrop`。
   - `paper_review`：用户自己的模拟交易账本复盘（持有时长、盈亏比、止损使用、手续费、集中度），最后给两三条「在模拟盘里可以练的习惯」；只谈虚拟账户，平仓少于 5 笔时只描述不总结规律。
 - **数字核对**：报价、营收、财务指标都从工具结果里抽成 evidence，答案里的数字逐个对照（见第 5 节）。
 - **多模型**：用户可选模型，也可以填自己的 API key（见第 6 节）。
@@ -105,6 +105,11 @@ Web 和原生工作区里，已有综合结论的已完成或部分完成轮次�
 | `get_fedwatch` | macro_tools.py | `fedwatch_service` 快照（CME FedWatch，后台每 15 分钟采集） | news | 现行目标区间、下次议息会议的降息 25bp / 50bp+ / 不变 / 加息概率与完整分布、各次会议的预期利率中值及相对现在的变化（`expected_change_bp` 在代码里算）；带 `as_of`，`stale` 时说明未更新；采集失败返回「暂时不可用」 |
 | `get_fear_greed` | sentiment_tools.py | `fear_greed_observations`（CNN，每小时同步） | news | 最新分数和评级、上一读数、约一周前和一个月前的读数及变化、最近 10 个点；最新读数距今超过 4 天标 `stale` |
 | `get_market_risk` | market_risk_tools.py | `services/market_risk` 的评估结果（与 `/dashboard/market-risk` 同一份；Cboe 日终 VIX / VVIX / VIX9D / VIX3M，进程内缓存 15 分钟） | news | 0–100 压力评分和等级、前一交易日与约一周 / 一个月前的评分、风险阶段及开始日期、期限结构形态、各指标数值 / 前值 / 三年分位、当前满足的升级 / 修复检查、最近阶段变化；`freshness` 非 fresh 时须说明数据不是最新；没有足够历史时返回 `no ...`（无数据），读不到时 `gap: unavailable`。宏观和市场热度 Agent 可用 |
+| `get_market_backdrop` | market_backdrop_tools.py | `services/market_risk/context.py`（「市场情绪」标签同一份） | news | 标普 / 纳指 100 距一年高点和 200 日均线的距离、RSI；市场宽度（市值 ≥ 100 亿美元的美股中站上 50 / 200 日均线的占比，含约一周和一个月前）；Cboe Put/Call；AAII 散户调查（满 52 周时带一年均值）。Put/Call 超过 5 天、AAII 超过 10 天标 `stale`；读不到的部分列在 `unavailable` |
+| `get_cta_positioning` | market_backdrop_tools.py | `services/cta_monitor.py`（「CTA 仓位」标签同一份） | news | 标普 / 纳指 100 / 罗素 2000 的模型仓位、较前一交易日变化、十年分位、20 / 60 / 200 日触发点、±5% 情景、十年回测。模型估算，不是真实持仓或资金流 |
+| `get_market_trends` | market_trends_tools.py | `services/market_trends.py`（Yahoo Finance、FRED） | market | 按 1d / 1w / 1m / 3m / ytd / 1y 给指数、板块 ETF、风格 ETF、跨资产（美元、原油、黄金、TLT、MOVE、比特币）排名，并给出相对标普 500 的差距；跨资产另带 2 年 / 10 年美债收益率和垃圾债利差（变化用 bp）。标的清单与 Web `lib/marketBenchmarks.ts` 一致，由测试对照 |
+| `get_market_heatmap_summary` | market_trends_tools.py | `services/market_heatmap.py`（热力图同一份） | market | 涨跌家数、11 个大类、最强 / 最弱各 8 个行业、市值前十、涨跌幅前十；可传行业或大类名（中英文）看其中的股票。行业涨跌 = 行业总市值的变化，在代码里算 |
+| `get_fund_holdings` | market_trends_tools.py | yfinance（与板块卡片弹窗同一份） | market | ETF 前十大持仓及权重；来源不给截止日期 |
 | `get_social_sentiment` | sentiment_tools.py | `x_daily_sentiment`、`xhs_daily_sentiment` | news | X / 小红书每日情绪：按太平洋时间的一天，五档情绪的帖数和占比（占比在代码里算）、热门话题及出处帖子（最多 8 个话题、每个 3 条出处）、传言及状态、局限说明，加最近 7 天走势；可按平台、日期、股票过滤（股票只过滤话题和传言）；单个平台读取失败列在 `unavailable_sources`；不返回小红书评论摘录 |
 | `get_x_creator_posts` | x_creator_tools.py | `x_creators`、`x_posts`（含入库时生成的 `ai_analysis` 摘要） | creators | 被追踪的 X 账号的推文：按账号（handle 或显示名，多人匹配返回 `ambiguous`）、股票（cashtag）、关键词（原文全部包含，不是语义搜索）过滤，回看 1–90 天，最多 15 条；每条带作者、时间、链接、原文（截断 280 字）、互动数和 AI 摘要（只在分析完成时给） |
 | `get_research_reports` | research_report_tools.py | `trading_analyses`（只读已完成的报告） | fundamentals | 研究报告库里某只股票最新报告的日期、评级、最终结论和交易 / 投资计划（截断），以及之前两份的日期和评级；从不发起新报告 |
@@ -173,9 +178,9 @@ Web 和原生工作区里，已有综合结论的已完成或部分完成轮次�
 模型抄错数字是聊天里最常见的错误，所以每轮都做：
 
 - `quote_evidence.py` / `revenue_evidence.py` / `financial_evidence.py`：从本轮工具结果里抽出报价、营收、财务指标。报价和营收会作为卡片显示给用户。
-- `data_evidence.py`（由 `extract_financial_evidence` 调用）：宏观（当期、前值、近期历史）、FedWatch（各结果概率、目标区间和预期利率的百分数、相对现在的 bp 变化）、恐慌与贪婪指数（各读数和变化，按指数点）、社交媒体情绪（各平台各天五档占比）、估值（PE、分位、三档参考值和距离）、13F（权重、持股变化、市值）、期权异动（权利金）。和财务指标一样，只有答案在谈这个指标（附近出现对应的词）时，相近但不同的数字才算抄错。
+- `data_evidence.py`（由 `extract_financial_evidence` 调用）：宏观（当期、前值、近期历史；百分比指标，以及同时按百分数和 bp 核对的 10Y−2Y 利差；非农以千人计，不核对）、FedWatch（各结果概率、目标区间和预期利率的百分数、相对现在的 bp 变化）、恐慌与贪婪指数（各读数和变化，按指数点）、社交媒体情绪（各平台各天五档占比）、估值（PE、分位、三档参考值和距离）、13F（权重、持股变化、市值）、期权异动（权利金）。和财务指标一样，只有答案在谈这个指标（附近出现对应的词）时，相近但不同的数字才算抄错。
 - `unit_fix.py`：修「1,270.38 billion」被写成「1,270.38 亿」这类单位错误。
-- `answer_check.py`：答案里的每个数字对照本轮 evidence，标为 matched / mismatch / unverified，只有 mismatch 会提示给用户。读五类数字：金额、百分数、倍数、指数分（`points`：点名的恐慌贪婪指数后的数字，或「64.5 分」「64.5/100」；「3 分钟」不算）、基点（`bp`：「25bp」「17.5 个基点」）；百分数、指数分和基点按大小比，不看正负号（变化常写成「下降 3 分」）。结果存在 `chat_messages.answer_check`。
+- `answer_check.py`：答案里的每个数字对照本轮 evidence，标为 matched / mismatch / unverified，只有 mismatch 会提示给用户。读五类数字：金额、百分数、倍数、指数分（`points`：点名的恐慌贪婪指数后的数字，或「64.5 分」「64.5/100」；「3 分钟」不算）、基点（`bp`：「25bp」「17.5 个基点」）；百分数、指数分和基点按大小比（变化常写成「下降 3 分」）。涨跌幅、增速、13F 持股变化、盈利超预期幅度这类带方向的百分数（evidence 里 `signed=True`，或标签含 `growth`）还会核对方向：数字前写了「上涨 / 跌 / up / −」且与来源相反时算 mismatch；没写方向、或同样大小的数字里有一个方向相符时不算错。结果存在 `chat_messages.answer_check`。
 - `data_gaps.py`：哪个工具没拿到数据、是暂时失败还是本来就没有，前端 `DataGapNote` 显示。
 
 团队研究的笔记和综合结论走同一套核对，见第 3 节「研究工作区」。

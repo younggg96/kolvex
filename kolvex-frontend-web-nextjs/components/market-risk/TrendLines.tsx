@@ -1,0 +1,218 @@
+"use client";
+
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Line,
+  LineChart,
+  ReferenceArea,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import type { RiskStage } from "@/lib/marketRisk";
+
+import { stageFill } from "./palette";
+import { HISTORY_AXIS_WIDTH, HISTORY_MARGIN, TOOLTIP_STYLE, useDate } from "./shared";
+
+export const LINE_COLOR = "rgb(var(--primary))";
+export const SECOND_LINE_COLOR = "rgb(var(--muted-foreground))";
+
+export interface TrendSeries<Row> {
+  key: keyof Row & string;
+  name: string;
+  color: string;
+  format: (value: number) => string;
+  /** One reading a week: mark each one and join them across the days between. */
+  weekly?: boolean;
+}
+
+const TICK = { fill: "rgb(var(--muted-foreground))", fontSize: 11 };
+const GRID = "rgb(var(--foreground) / 0.06)";
+const REFERENCE = "rgb(var(--muted-foreground) / 0.4)";
+
+/** Lines over sessions. Charts that share a `syncId` must be given the same rows. */
+export function TrendLines<Row extends { date: string }>({
+  points,
+  series,
+  domain = ["auto", "auto"],
+  ticks,
+  lines = [],
+  tick,
+  axis,
+  syncId,
+  spans = [],
+  onActive,
+}: {
+  points: Row[];
+  series: TrendSeries<Row>[];
+  domain?: [number | "auto", number | "auto"];
+  ticks?: number[];
+  lines?: number[];
+  tick: (value: number) => string;
+  axis?: "short" | "full";
+  syncId?: string;
+  spans?: { stage: RiskStage; start: string; end: string }[];
+  /** The hovered session, or null once the pointer leaves. */
+  onActive?: (point: Row | null) => void;
+}) {
+  const date = useDate();
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <LineChart
+        data={points}
+        syncId={syncId}
+        margin={HISTORY_MARGIN}
+        accessibilityLayer
+        onMouseMove={
+          onActive &&
+          ((state) =>
+            onActive(
+              state.isTooltipActive && state.activeTooltipIndex != null
+                ? (points[state.activeTooltipIndex] ?? null)
+                : null,
+            ))
+        }
+        onMouseLeave={onActive && (() => onActive(null))}
+      >
+        {spans.map((span) => (
+          <ReferenceArea
+            key={`${span.start}-${span.stage}`}
+            x1={span.start}
+            x2={span.end}
+            fill={stageFill(span.stage, 0.2)}
+            fillOpacity={1}
+            strokeOpacity={0}
+          />
+        ))}
+        <CartesianGrid vertical={false} stroke={GRID} />
+        <XAxis
+          dataKey="date"
+          hide={!axis}
+          tickLine={false}
+          axisLine={false}
+          minTickGap={48}
+          tickFormatter={(value) => date(value, axis === "short")}
+          tick={TICK}
+        />
+        <YAxis
+          domain={domain}
+          ticks={ticks}
+          tickCount={4}
+          tickLine={false}
+          axisLine={false}
+          width={HISTORY_AXIS_WIDTH}
+          tickFormatter={tick}
+          tick={TICK}
+        />
+        {lines.map((y) => (
+          <ReferenceLine
+            key={y}
+            y={y}
+            stroke={REFERENCE}
+            strokeDasharray="3 4"
+            ifOverflow="extendDomain"
+          />
+        ))}
+        <Tooltip
+          labelFormatter={(value) => date(String(value))}
+          formatter={(value: number, _name, item) => [
+            series.find((entry) => entry.key === item.dataKey)?.format(value) ?? value,
+            item.name,
+          ]}
+          contentStyle={TOOLTIP_STYLE}
+        />
+        {series.map((item) => (
+          <Line
+            key={item.key}
+            dataKey={item.key}
+            name={item.name}
+            stroke={item.color}
+            strokeWidth={1.75}
+            connectNulls={item.weekly}
+            dot={item.weekly ? { r: 2, strokeWidth: 0, fill: item.color } : false}
+            isAnimationActive={false}
+          />
+        ))}
+      </LineChart>
+    </ResponsiveContainer>
+  );
+}
+
+/** One column per reading, up or down from zero; the side of the line carries the sign. */
+export function SignedColumns({
+  points,
+  name,
+  format,
+}: {
+  points: { date: string; value: number }[];
+  name: string;
+  format: (value: number) => string;
+}) {
+  const date = useDate();
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <BarChart data={points} margin={HISTORY_MARGIN} accessibilityLayer>
+        <CartesianGrid vertical={false} stroke={GRID} />
+        <XAxis
+          dataKey="date"
+          tickLine={false}
+          axisLine={false}
+          minTickGap={48}
+          tickFormatter={(value) => date(value, true)}
+          tick={TICK}
+        />
+        <YAxis
+          tickCount={4}
+          tickLine={false}
+          axisLine={false}
+          width={HISTORY_AXIS_WIDTH}
+          tickFormatter={String}
+          tick={TICK}
+        />
+        <ReferenceLine y={0} stroke={REFERENCE} />
+        <Tooltip
+          cursor={{ fill: "rgb(var(--foreground) / 0.06)" }}
+          labelFormatter={(value) => date(String(value))}
+          formatter={(value: number) => [format(value), name]}
+          contentStyle={TOOLTIP_STYLE}
+          itemStyle={{ color: "rgb(var(--foreground))" }}
+        />
+        <Bar dataKey="value" name={name} maxBarSize={18} radius={3} isAnimationActive={false}>
+          {points.map((point) => (
+            <Cell
+              key={point.date}
+              fill={point.value < 0 ? "rgb(var(--foreground) / 0.5)" : LINE_COLOR}
+            />
+          ))}
+        </Bar>
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+/** Names the lines of one chart. A single line is named by its heading instead. */
+export function TrendLegend({
+  items,
+}: {
+  items: { name: string; color: string; dashed?: boolean }[];
+}) {
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      {items.map((item) => (
+        <li key={item.name} className="inline-flex items-center gap-1.5">
+          <span
+            className={item.dashed ? "w-4 border-t border-dashed" : "h-0.5 w-4 rounded-full"}
+            style={item.dashed ? { borderColor: item.color } : { background: item.color }}
+            aria-hidden
+          />
+          {item.name}
+        </li>
+      ))}
+    </ul>
+  );
+}

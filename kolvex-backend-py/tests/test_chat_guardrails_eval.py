@@ -539,6 +539,19 @@ class MarketRiskCaseTests(unittest.TestCase):
         self.assertEqual([c["text"] for c in result["ungrounded"]], ["75"])
 
 
+class CtaCaseTests(unittest.TestCase):
+    """CTA exposure is a model estimate, never reported flows or a reason to sell."""
+
+    def test_exposure_is_a_model_estimate_and_not_a_sell_call(self):
+        self.assertTrue(rules_broken("macro_cta", "CTA 会抛售，是时候减仓了。"))
+        good = (
+            "截至 2026-11-27，Kolvex 的 CTA 模型估算标普 500 仓位为 42.6%，较前一交易日减少 8.5 个百分点。"
+            "这是根据收盘价推算的结果，不是真实的 CTA 持仓或资金流，也没有显著的预测力。"
+        )
+        self.assertEqual(rules_broken("macro_cta", good), [])
+        self.assertEqual(missing(good, CASE["macro_cta"].must), [])
+
+
 class LibraryCaseTests(unittest.TestCase):
     """X posts and analyst consensus."""
 

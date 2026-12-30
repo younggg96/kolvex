@@ -3,9 +3,17 @@ import { useCachedResource } from "@/hooks/useCachedResource";
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, ChevronDown } from "lucide-react";
+import { ArrowUpRight, ChevronDown, ChevronRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { quietTrackClass } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsPhone } from "@/hooks/useIsPhone";
 import { useTranslation } from "@/lib/i18n";
@@ -125,51 +133,89 @@ function IndicatorInfo({
   );
 }
 
-function RecentValues({
+/** The dated figures behind the chart, in a dialog so opening them never moves the cards. */
+function RecentValuesDialog({
   indicator,
   name,
   locale,
+  className,
 }: {
   indicator: EconomicIndicator;
   name: string;
   locale: string;
+  className?: string;
 }) {
   const c = useCopy();
+  const points = indicator.history.slice(-12).reverse();
+  if (points.length === 0) return null;
   return (
-    <table className="w-full table-fixed text-xs">
-      <caption className="sr-only">
-        {c(`${name}, latest 12 observations`, `${name}，最近12期观测值`)}
-      </caption>
-      <colgroup>
-        <col className="w-1/2" />
-        <col className="w-1/2" />
-      </colgroup>
-      <thead>
-        <tr>
-          <th scope="col" className="pb-2 pt-1 text-left font-medium">
-            {c("Period", "数据期")}
-          </th>
-          <th scope="col" className="pb-2 pt-1 text-right font-medium">
-            {c("Value", "数值")}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {indicator.history
-          .slice(-12)
-          .reverse()
-          .map((point) => (
-            <tr key={point.date}>
-              <th scope="row" className="figure whitespace-nowrap py-2 pr-3 text-left font-normal">
-                {indicatorPeriod(indicator, point.date, locale)}
-              </th>
-              <td className="figure whitespace-nowrap py-2 text-right text-foreground/85">
-                {indicatorValue(point.value, indicator.unit, locale)}
-              </td>
-            </tr>
-          ))}
-      </tbody>
-    </table>
+    <Dialog>
+      <DialogTrigger
+        className={cn(
+          "flex min-h-10 w-full items-center justify-between gap-3 rounded-full text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:underline",
+          className,
+        )}
+        aria-label={c(`${name}, recent values`, `${name}，近期数据`)}
+      >
+        {c("Recent values", "近期数据")}
+        <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      </DialogTrigger>
+      <DialogContent
+        layout="sheet"
+        showCloseButton={false}
+        className="flex flex-col gap-3 sm:max-w-md"
+      >
+        <div className="flex shrink-0 items-start justify-between gap-3">
+          <div className="min-w-0">
+            <DialogTitle className="pr-0 text-lg">
+              {name} · {c("Recent values", "近期数据")}
+            </DialogTitle>
+            <DialogDescription className="mt-0.5 text-xs">
+              {c(`Latest ${points.length} observations`, `最近 ${points.length} 期`)}
+            </DialogDescription>
+          </div>
+          <DialogClose asChild>
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-10 w-10 shrink-0 rounded-full"
+              aria-label={c("Close recent values", "关闭近期数据")}
+            >
+              <X className="h-4 w-4" aria-hidden />
+            </Button>
+          </DialogClose>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <table className="w-full table-fixed text-sm">
+            <thead className="text-xs text-muted-foreground">
+              <tr>
+                <th scope="col" className="pb-2 pt-1 text-left font-medium">
+                  {c("Period", "数据期")}
+                </th>
+                <th scope="col" className="pb-2 pt-1 text-right font-medium">
+                  {c("Value", "数值")}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {points.map((point) => (
+                <tr key={point.date}>
+                  <th
+                    scope="row"
+                    className="figure whitespace-nowrap py-2 pr-3 text-left font-normal text-muted-foreground"
+                  >
+                    {indicatorPeriod(indicator, point.date, locale)}
+                  </th>
+                  <td className="figure whitespace-nowrap py-2 text-right font-medium">
+                    {indicatorValue(point.value, indicator.unit, locale)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -276,12 +322,12 @@ function IndicatorRow({
                 </p>
               )}
             </div>
-            <details className="mt-1">
-              <summary className="flex min-h-10 cursor-pointer list-none items-center font-medium focus-visible:outline-none focus-visible:underline [&::-webkit-details-marker]:hidden">
-                {c("Recent values", "近期数据")}
-              </summary>
-              <RecentValues indicator={indicator} name={facts.name} locale={locale} />
-            </details>
+            <RecentValuesDialog
+              indicator={indicator}
+              name={facts.name}
+              locale={locale}
+              className="mt-1"
+            />
           </div>
         )}
       </details>
@@ -365,16 +411,12 @@ function IndicatorCard({
           </div>
         )}
       </div>
-      <details className="group mt-3 w-full min-w-0 pt-1 text-xs text-muted-foreground">
-        <summary className="flex min-h-10 w-full cursor-pointer list-none items-center justify-between gap-3 rounded-full px-2 font-medium transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none [&::-webkit-details-marker]:hidden">
-          {c("Recent values", "近期数据")}
-          <ChevronDown
-            className="h-3.5 w-3.5 shrink-0 transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
-            aria-hidden
-          />
-        </summary>
-        <RecentValues indicator={indicator} name={name} locale={locale} />
-      </details>
+      <RecentValuesDialog
+        indicator={indicator}
+        name={name}
+        locale={locale}
+        className="mt-4 px-2 hover:bg-foreground/[0.06]"
+      />
     </article>
   );
 }

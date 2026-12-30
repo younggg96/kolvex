@@ -1,19 +1,7 @@
 "use client";
 
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ReferenceArea,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { ArrowUpRight } from "lucide-react";
-import { useMemo, useState } from "react";
-import ScrubChart, { type ScrubPoint } from "@/components/decision/ScrubChart";
+import { useState } from "react";
 import { useCopy } from "@/components/decision/shared";
 import { Button } from "@/components/ui/button";
 import { Card, quietTrackClass } from "@/components/ui/card";
@@ -21,15 +9,7 @@ import { ContentLoading } from "@/components/ui/content-loading";
 import { InfoTip } from "@/components/ui/info-tip";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useCachedResource } from "@/hooks/useCachedResource";
-import {
-  FEAR_GREED_BANDS,
-  FEAR_GREED_HISTORY_PATH,
-  FEAR_GREED_RATINGS,
-  bandFor,
-  lastMonth,
-  readFearGreed,
-} from "@/lib/fearGreed";
+import { FEAR_GREED_BANDS, FEAR_GREED_RATINGS, bandFor } from "@/lib/fearGreed";
 import { signedPercent, withSign } from "@/lib/format";
 import {
   INDEX_LABELS,
@@ -49,18 +29,24 @@ import { stageSpans } from "@/lib/marketRisk";
 import { cn } from "@/lib/utils";
 
 import { MoodBar } from "./MoodBar";
-import { TONE_TEXT, moodTone, stageFill } from "./palette";
+import { TONE_TEXT, moodTone } from "./palette";
+import { HISTORY_SYNC_ID, useDate } from "./shared";
 import {
-  HISTORY_AXIS_WIDTH,
-  HISTORY_MARGIN,
-  HISTORY_SYNC_ID,
-  TOOLTIP_STYLE,
-  useDate,
-} from "./shared";
+  LINE_COLOR,
+  SECOND_LINE_COLOR,
+  SignedColumns,
+  TrendLegend,
+  TrendLines,
+  type TrendSeries,
+} from "./TrendLines";
 
 const CNN_SOURCE = "https://www.cnn.com/markets/fear-and-greed";
 const CBOE_SOURCE = "https://www.cboe.com/markets/us/options/market-statistics/daily";
 const AAII_SOURCE = "https://www.aaii.com/sentimentsurvey/sent_results?adv=yes";
+
+/** The trend charts in one row of a panel share this height, so their time axes line up. */
+const TREND = "mt-auto h-40 min-w-0";
+const BACKDROP_SYNC_ID = "market-backdrop";
 
 const price = (value: number) =>
   value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -91,12 +77,15 @@ export function IndexSwitch({
 /** Where the market stands: pullback, breadth and three sentiment gauges. Facts, not signals. */
 export function MarketBackdrop({
   context,
+  points,
   error,
   onRetry,
   index,
   onIndex,
 }: {
   context: MarketContext | null;
+  /** The sessions to draw; the figures beside the charts are always the latest. */
+  points: ContextPoint[];
   error: boolean;
   onRetry: () => void;
   index: IndexKey;
@@ -124,8 +113,8 @@ export function MarketBackdrop({
           {c("Market backdrop", "大盘状态")}
           <InfoTip label={c("About the market backdrop", "大盘状态说明")}>
             {c(
-              "Facts, not signals; none of them enters the market risk score. The 52-week high is the highest daily close of the last 252 sessions. Breadth covers US-listed stocks worth $10B or more today, each against its own average; past days use today's list, which leans toward stocks that have risen. Put/call divides put volume by call volume on Cboe's own exchanges; heavy put trading can be hedging, not a bearish bet. AAII asks its members each week where stocks go over the next six months.",
-              "这些是事实对照，不是买卖信号，也不计入市场风险评分。52 周高点取近 252 个交易日的最高收盘价。市场宽度统计今天市值 100 亿美元以上的美股，看各自是否站上自己的均线；过去的比例也按今天的名单回算，名单偏向已经上涨的股票。看跌/看涨比是 Cboe 旗下交易所的看跌期权成交量除以看涨期权成交量；看跌成交多也可能是对冲，不等于看空。AAII 每周调查会员对未来六个月股市的看法。",
+              "Facts, not signals; none of them enters the market risk score. The 52-week high is the highest daily close of the last 252 sessions. Breadth covers US-listed stocks worth $10B or more today, each against its own average; past days use today's list, which leans toward stocks that have risen. Put/call divides put volume by call volume on Cboe's own exchanges; heavy put trading can be hedging, not a bearish bet. The marks on the small scales are 30 and 70 for RSI, and 1 for put/call, where both sides trade equally. AAII asks its members each week where stocks go over the next six months.",
+              "这些是事实对照，不是买卖信号，也不计入市场风险评分。52 周高点取近 252 个交易日的最高收盘价。市场宽度统计今天市值 100 亿美元以上的美股，看各自是否站上自己的均线；过去的比例也按今天的名单回算，名单偏向已经上涨的股票。看跌/看涨比是 Cboe 旗下交易所的看跌期权成交量除以看涨期权成交量；看跌成交多也可能是对冲，不等于看空。小刻度条上的竖线：RSI 为 30 和 70，看跌/看涨比为 1（两边成交相等）。AAII 每周调查会员对未来六个月股市的看法。",
             )}
           </InfoTip>
         </h2>
@@ -142,12 +131,12 @@ export function MarketBackdrop({
         </Card>
       ) : !context ? (
         <ContentLoading label={c("Loading market backdrop", "正在加载大盘状态")}>
-          <Skeleton className="h-56 w-full rounded-3xl" />
+          <Skeleton className="h-[30rem] w-full rounded-3xl" />
         </ContentLoading>
       ) : (
         <div className="space-y-6">
           <Card className="grid gap-12 p-6 md:p-8 lg:grid-cols-3 lg:gap-14">
-            <div className="min-w-0 space-y-6">
+            <div className="flex min-w-0 flex-col gap-6">
               <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
                 {c("From the 52-week high", "距 52 周高点")}
                 {ownDate(facts?.date)}
@@ -167,14 +156,22 @@ export function MarketBackdrop({
                     <Fact label={c("From the 200-day average", "距 200 日均线")}>
                       {signedPercent(facts.average_distance)}
                     </Fact>
-                    <Fact label="RSI 14">{facts.rsi?.toFixed(1) ?? "—"}</Fact>
+                    <Gauge
+                      label="RSI 14"
+                      value={facts.rsi}
+                      text={facts.rsi?.toFixed(1) ?? "—"}
+                      max={100}
+                      marks={[30, 70]}
+                      dot
+                    />
                   </dl>
+                  <IndexTrend points={points} index={index} high={facts.high} />
                 </>
               ) : (
                 missing
               )}
             </div>
-            <div className="min-w-0 space-y-6">
+            <div className="flex min-w-0 flex-col gap-6">
               <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
                 {c("Market breadth", "市场宽度")}
                 {ownDate(breadth?.date)}
@@ -188,25 +185,42 @@ export function MarketBackdrop({
                   <BreadthBar
                     label={c("Above the 200-day average", "站上 200 日均线")}
                     share={breadth.above_200}
+                    second
                   />
+                  <div className={TREND}>
+                    <TrendLines
+                      points={points}
+                      syncId={BACKDROP_SYNC_ID}
+                      series={breadthSeries(c)}
+                      domain={[0, 100]}
+                      ticks={[0, 50, 100]}
+                      lines={[50]}
+                      tick={(value) => `${value}%`}
+                      axis="short"
+                    />
+                  </div>
                 </>
               ) : (
                 missing
               )}
             </div>
-            <Mood latest={mood ?? null} missing={missing} />
+            <Mood latest={mood ?? null} points={points} missing={missing} />
           </Card>
           <Card className="grid gap-12 p-6 md:p-8 lg:grid-cols-2 lg:gap-14">
-            <div className="min-w-0 space-y-6">
+            <div className="flex min-w-0 flex-col gap-6">
               <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
                 <SourceLink href={CBOE_SOURCE}>
                   {c("Cboe put/call ratio", "Cboe 看跌/看涨比")}
                 </SourceLink>
                 {ownDate(putCall?.date)}
               </h3>
-              {putCall ? <PutCall day={putCall} previous={putCall.previous} /> : missing}
+              {putCall ? (
+                <PutCall day={putCall} previous={putCall.previous} points={points} />
+              ) : (
+                missing
+              )}
             </div>
-            <div className="min-w-0 space-y-6">
+            <div className="flex min-w-0 flex-col gap-6">
               <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
                 <SourceLink href={AAII_SOURCE}>
                   {c("AAII investor survey", "AAII 散户情绪调查")}
@@ -217,12 +231,106 @@ export function MarketBackdrop({
                   </span>
                 )}
               </h3>
-              {survey ? <Survey week={survey} previous={survey.previous} /> : missing}
+              {survey ? (
+                <Survey week={survey} previous={survey.previous} points={points} />
+              ) : (
+                missing
+              )}
             </div>
           </Card>
         </div>
       )}
     </section>
+  );
+}
+
+type Copy = ReturnType<typeof useCopy>;
+
+const percent = (value: number) => `${value.toFixed(1)}%`;
+
+const breadthSeries = (c: Copy): TrendSeries<ContextPoint>[] => [
+  {
+    key: "above_50",
+    name: c("Above 50-day", "站上 50 日均线"),
+    color: LINE_COLOR,
+    format: percent,
+  },
+  {
+    key: "above_200",
+    name: c("Above 200-day", "站上 200 日均线"),
+    color: SECOND_LINE_COLOR,
+    format: percent,
+  },
+];
+
+const indexSeries = (c: Copy, index: IndexKey): TrendSeries<ContextPoint>[] => {
+  const key = index === "SPX" ? "spx" : "ndx";
+  return [
+    { key, name: c(...INDEX_LABELS[index]), color: LINE_COLOR, format: price },
+    {
+      key: `${key}_ma200`,
+      name: c("200-day average", "200 日均线"),
+      color: SECOND_LINE_COLOR,
+      format: price,
+    },
+  ];
+};
+
+const moodSeries = (c: Copy): TrendSeries<ContextPoint>[] => [
+  {
+    key: "fear_greed",
+    name: c("Reading", "读数"),
+    color: LINE_COLOR,
+    format: (value) => value.toFixed(1),
+  },
+];
+
+const putCallSeries = (c: Copy): TrendSeries<ContextPoint>[] => [
+  {
+    key: "put_call",
+    name: c("Total", "全部"),
+    color: LINE_COLOR,
+    format: (value) => value.toFixed(2),
+  },
+  {
+    key: "put_call_equity",
+    name: c("Single stocks", "个股"),
+    color: SECOND_LINE_COLOR,
+    format: (value) => value.toFixed(2),
+  },
+];
+
+/** The index under its 52-week high: the gap to the dashed line is the pullback. */
+function IndexTrend({
+  points,
+  index,
+  high,
+}: {
+  points: ContextPoint[];
+  index: IndexKey;
+  high: number;
+}) {
+  const c = useCopy();
+  const series = indexSeries(c, index);
+  return (
+    <div className="mt-auto space-y-3">
+      <TrendLegend
+        items={[
+          ...series,
+          { name: c("52-week high", "52 周高点"), color: SECOND_LINE_COLOR, dashed: true },
+        ]}
+      />
+      <div className={TREND}>
+        <TrendLines
+          points={points}
+          syncId={BACKDROP_SYNC_ID}
+          series={series}
+          lines={[high]}
+          tick={(value) => value.toLocaleString("en-US", { maximumFractionDigits: 0 })}
+          axis="short"
+        />
+      </div>
+    </div>
   );
 }
 
@@ -240,7 +348,15 @@ function SourceLink({ href, children }: { href: string; children: React.ReactNod
   );
 }
 
-function PutCall({ day, previous }: { day: PutCallDay; previous: PutCallDay | null }) {
+function PutCall({
+  day,
+  previous,
+  points,
+}: {
+  day: PutCallDay;
+  previous: PutCallDay | null;
+  points: ContextPoint[];
+}) {
   const c = useCopy();
   const date = useDate();
   const { locale } = useTranslation();
@@ -249,6 +365,14 @@ function PutCall({ day, previous }: { day: PutCallDay; previous: PutCallDay | nu
       notation: "compact",
       maximumFractionDigits: 1,
     });
+  const series = putCallSeries(c);
+  const products = [
+    { label: c("Single stocks", "个股期权"), value: day.equity },
+    { label: c("Index options", "指数期权"), value: day.index_options },
+    { label: c("ETFs and ETNs", "ETF 等场内产品"), value: day.etp },
+  ];
+  // The mark at 1, where puts equal calls, stays inside the track on quiet days.
+  const scale = Math.max(1.5, ...products.map((product) => product.value));
   return (
     <>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
@@ -272,13 +396,50 @@ function PutCall({ day, previous }: { day: PutCallDay; previous: PutCallDay | nu
         )}
       </div>
       <dl className="space-y-3 text-sm">
-        <Fact label={c("Single stocks", "个股期权")}>{day.equity.toFixed(2)}</Fact>
-        <Fact label={c("Index options", "指数期权")}>{day.index_options.toFixed(2)}</Fact>
-        <Fact label={c("ETFs and ETNs", "ETF 等场内产品")}>{day.etp.toFixed(2)}</Fact>
-        <Fact label={c("Contracts, puts / calls", "成交张数（看跌 / 看涨）")}>
-          {contracts(day.put_volume)} / {contracts(day.call_volume)}
-        </Fact>
+        {products.map((product) => (
+          <Gauge
+            key={product.label}
+            {...product}
+            text={product.value.toFixed(2)}
+            max={scale}
+            marks={[1]}
+          />
+        ))}
       </dl>
+      <div className="space-y-2 text-sm">
+        <div className="flex h-2 gap-px overflow-hidden rounded-full" aria-hidden>
+          <span
+            className="bg-foreground/50"
+            style={{ width: `${(100 * day.put_volume) / (day.put_volume + day.call_volume)}%` }}
+          />
+          <span className="flex-1 bg-[rgb(var(--primary))]" />
+        </div>
+        <p className="figure flex justify-between gap-3 text-muted-foreground">
+          <span>
+            {c("Puts ", "看跌 ")}
+            <span className="font-medium text-foreground">{contracts(day.put_volume)}</span>
+            {c("", " 张")}
+          </span>
+          <span>
+            {c("Calls ", "看涨 ")}
+            <span className="font-medium text-foreground">{contracts(day.call_volume)}</span>
+            {c("", " 张")}
+          </span>
+        </p>
+      </div>
+      <div className="mt-auto space-y-3">
+        <TrendLegend items={series} />
+        <div className={TREND}>
+          <TrendLines
+            points={points}
+            syncId={BACKDROP_SYNC_ID}
+            series={series}
+            lines={[1]}
+            tick={(value) => value.toFixed(2)}
+            axis="short"
+          />
+        </div>
+      </div>
     </>
   );
 }
@@ -292,10 +453,21 @@ const CAMPS = [
   { key: "bearish", en: "Bearish", zh: "看跌", fill: "bg-foreground/50" },
 ] as const;
 
-function Survey({ week, previous }: { week: AaiiWeek; previous: AaiiWeek | null }) {
+function Survey({
+  week,
+  previous,
+  points: sessions,
+}: {
+  week: AaiiWeek;
+  previous: AaiiWeek | null;
+  points: ContextPoint[];
+}) {
   const c = useCopy();
   const points = (value: number) => withSign(value, (m) => m.toFixed(1), { digits: 1 });
   const spread = bullBearSpread(week);
+  const weeks = sessions.flatMap((point) =>
+    point.aaii_spread == null ? [] : [{ date: point.date, value: point.aaii_spread }],
+  );
   return (
     <>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
@@ -337,6 +509,13 @@ function Survey({ week, previous }: { week: AaiiWeek; previous: AaiiWeek | null 
           </div>
         ))}
       </dl>
+      <div className={TREND}>
+        <SignedColumns
+          points={weeks}
+          name={c("Bullish minus bearish", "看涨减看跌")}
+          format={points}
+        />
+      </div>
     </>
   );
 }
@@ -350,19 +529,66 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-function BreadthBar({ label, share }: { label: string; share: Share }) {
+/** A figure with its place on a scale: a bar from zero, or a dot between the marked zones. */
+function Gauge({
+  label,
+  value,
+  text,
+  max,
+  marks,
+  dot,
+}: {
+  label: string;
+  value: number | null;
+  text: string;
+  max: number;
+  marks: number[];
+  dot?: boolean;
+}) {
+  const place = (at: number) => `${Math.min(100, Math.max(0, (100 * at) / max))}%`;
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_3rem] items-center gap-3">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="relative h-1.5 rounded-full bg-foreground/10" aria-hidden>
+        {value != null && !dot && (
+          <span
+            className="absolute inset-y-0 left-0 rounded-full bg-foreground/50"
+            style={{ width: place(value) }}
+          />
+        )}
+        {marks.map((mark) => (
+          <span
+            key={mark}
+            className="absolute -inset-y-1 w-px bg-muted-foreground"
+            style={{ left: place(mark) }}
+          />
+        ))}
+        {value != null && dot && (
+          <span
+            className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(var(--primary))] outline outline-2 outline-card"
+            style={{ left: place(value) }}
+          />
+        )}
+      </dd>
+      <dd className="figure text-right font-medium">{text}</dd>
+    </div>
+  );
+}
+
+/** The bar wears its line's colour, so it is also the key of the chart below. */
+function BreadthBar({ label, share, second }: { label: string; share: Share; second?: boolean }) {
   const c = useCopy();
-  const percent = sharePercent(share);
+  const value = sharePercent(share);
   return (
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-sm text-muted-foreground">{label}</span>
-        <span className="figure text-3xl font-semibold tracking-tight">{percent.toFixed(1)}%</span>
+        <span className="figure text-3xl font-semibold tracking-tight">{percent(value)}</span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
         <div
-          className="h-full rounded-full bg-[rgb(var(--primary))]"
-          style={{ width: `${percent}%` }}
+          className="h-full rounded-full"
+          style={{ width: `${value}%`, background: second ? SECOND_LINE_COLOR : LINE_COLOR }}
         />
       </div>
       <p className="figure text-xs text-muted-foreground">
@@ -372,28 +598,23 @@ function BreadthBar({ label, share }: { label: string; share: Share }) {
   );
 }
 
-/** CNN's reading and its past month; scrubbing the line shows that day's reading instead. */
+/** CNN's reading and its history; hovering the line shows that day's reading instead. */
 function Mood({
   latest,
+  points,
   missing,
 }: {
   latest: MarketContext["fear_greed"];
+  points: ContextPoint[];
   missing: React.ReactNode;
 }) {
   const c = useCopy();
   const date = useDate();
-  const [scrub, setScrub] = useState<ScrubPoint | null>(null);
-  const history = useCachedResource(FEAR_GREED_HISTORY_PATH, readFearGreed, {
-    ttl: 60_000,
-    maxAge: 5 * 60_000,
-  });
-  const points = useMemo(
-    () => lastMonth(history.data ?? []).map((point) => ({ date: point.date, value: point.score })),
-    [history.data],
-  );
-  const shown = scrub ? { date: scrub.date, score: scrub.value } : latest;
+  const [active, setActive] = useState<ContextPoint | null>(null);
+  const shown =
+    active?.fear_greed != null ? { date: active.date, score: active.fear_greed } : latest;
   return (
-    <div className="min-w-0 space-y-6">
+    <div className="flex min-w-0 flex-col gap-6">
       <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
         <SourceLink href={CNN_SOURCE}>{c("CNN Fear & Greed", "CNN 恐慌与贪婪")}</SourceLink>
         {shown && (
@@ -402,16 +623,25 @@ function Mood({
           </span>
         )}
       </h3>
-      {shown ? <MoodScale score={shown.score} /> : missing}
-      {points.length > 1 && (
-        <ScrubChart
-          data={points}
-          positive
-          tone="neutral"
-          height={56}
-          onScrub={setScrub}
-          label={c("Fear & Greed score, past month", "恐慌与贪婪指数近一个月走势")}
-        />
+      {shown ? (
+        <>
+          <MoodScale score={shown.score} />
+          <div className={TREND}>
+            <TrendLines
+              points={points}
+              syncId={BACKDROP_SYNC_ID}
+              series={moodSeries(c)}
+              domain={[0, 100]}
+              ticks={[0, 25, 50, 75, 100]}
+              lines={[25, 75]}
+              tick={String}
+              axis="short"
+              onActive={setActive}
+            />
+          </div>
+        </>
+      ) : (
+        missing
       )}
     </div>
   );
@@ -453,15 +683,6 @@ function MoodScale({ score }: { score: number }) {
   );
 }
 
-interface Series {
-  key: keyof ContextPoint;
-  name: string;
-  color: string;
-  format: (value: number) => string;
-  /** One reading a week: mark each one and join them across the days between. */
-  weekly?: boolean;
-}
-
 /** The backdrop on the score chart's own sessions: hovering any chart moves the cursor in all. */
 export function LinkedHistory({
   points,
@@ -475,47 +696,19 @@ export function LinkedHistory({
   shortDates: boolean;
 }) {
   const c = useCopy();
-  const percent = (value: number) => `${value.toFixed(1)}%`;
-  const indexKey = index === "SPX" ? "spx" : "ndx";
   return (
     <div className="space-y-10">
       <Panel
         points={points}
         title={<IndexSwitch index={index} onIndex={onIndex} />}
-        series={[
-          {
-            key: indexKey,
-            name: c(...INDEX_LABELS[index]),
-            color: "rgb(var(--primary))",
-            format: price,
-          },
-          {
-            key: `${indexKey}_ma200`,
-            name: c("200-day average", "200 日均线"),
-            color: "rgb(var(--muted-foreground))",
-            format: price,
-          },
-        ]}
+        series={indexSeries(c, index)}
         domain={["auto", "auto"]}
         tick={(value) => value.toLocaleString("en-US")}
       />
       <Panel
         points={points}
         title={c("Market breadth", "市场宽度")}
-        series={[
-          {
-            key: "above_50",
-            name: c("Above 50-day", "站上 50 日均线"),
-            color: "rgb(var(--primary))",
-            format: percent,
-          },
-          {
-            key: "above_200",
-            name: c("Above 200-day", "站上 200 日均线"),
-            color: "rgb(var(--muted-foreground))",
-            format: percent,
-          },
-        ]}
+        series={breadthSeries(c)}
         domain={[0, 100]}
         ticks={[0, 50, 100]}
         lines={[50]}
@@ -524,14 +717,7 @@ export function LinkedHistory({
       <Panel
         points={points}
         title={c("CNN Fear & Greed", "CNN 恐慌与贪婪")}
-        series={[
-          {
-            key: "fear_greed",
-            name: c("Reading", "读数"),
-            color: "rgb(var(--primary))",
-            format: (value) => value.toFixed(1),
-          },
-        ]}
+        series={moodSeries(c)}
         domain={[0, 100]}
         ticks={[0, 25, 50, 75, 100]}
         lines={[25, 75]}
@@ -540,23 +726,10 @@ export function LinkedHistory({
       <Panel
         points={points}
         title={c("Cboe put/call ratio", "Cboe 看跌/看涨比")}
-        series={[
-          {
-            key: "put_call",
-            name: c("Total", "全部"),
-            color: "rgb(var(--primary))",
-            format: (value) => value.toFixed(2),
-          },
-          {
-            key: "put_call_equity",
-            name: c("Single stocks", "个股"),
-            color: "rgb(var(--muted-foreground))",
-            format: (value) => value.toFixed(2),
-          },
-        ]}
+        series={putCallSeries(c)}
         domain={["auto", "auto"]}
         lines={[1]}
-        tick={(value) => value.toFixed(1)}
+        tick={(value) => value.toFixed(2)}
       />
       <Panel
         points={points}
@@ -565,7 +738,7 @@ export function LinkedHistory({
           {
             key: "aaii_spread",
             name: c("Weekly, points", "每周，百分点"),
-            color: "rgb(var(--primary))",
+            color: LINE_COLOR,
             format: (value) => withSign(value, (m) => m.toFixed(1), { digits: 1 }),
             weekly: true,
           },
@@ -591,7 +764,7 @@ function Panel({
 }: {
   points: LinkedPoint[];
   title: React.ReactNode;
-  series: Series[];
+  series: TrendSeries<ContextPoint>[];
   domain: [number | "auto", number | "auto"];
   ticks?: number[];
   lines?: number[];
@@ -637,73 +810,17 @@ function Panel({
         </p>
       ) : (
         <div className={cn("min-w-0", axis ? "h-40" : "h-36")}>
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart
-              data={points}
-              syncId={HISTORY_SYNC_ID}
-              margin={HISTORY_MARGIN}
-              accessibilityLayer
-            >
-              {stageSpans(points).map((span) => (
-                <ReferenceArea
-                  key={`${span.start}-${span.stage}`}
-                  x1={span.start}
-                  x2={span.end}
-                  fill={stageFill(span.stage, 0.2)}
-                  fillOpacity={1}
-                  strokeOpacity={0}
-                />
-              ))}
-              <CartesianGrid vertical={false} stroke="rgb(var(--foreground) / 0.06)" />
-              <XAxis
-                dataKey="date"
-                hide={!axis}
-                tickLine={false}
-                axisLine={false}
-                minTickGap={48}
-                tickFormatter={(value) => date(value, axis === "short")}
-                tick={{ fill: "rgb(var(--muted-foreground))", fontSize: 11 }}
-              />
-              <YAxis
-                domain={domain}
-                ticks={ticks}
-                tickCount={4}
-                tickLine={false}
-                axisLine={false}
-                width={HISTORY_AXIS_WIDTH}
-                tickFormatter={tick}
-                tick={{ fill: "rgb(var(--muted-foreground))", fontSize: 11 }}
-              />
-              {lines.map((y) => (
-                <ReferenceLine
-                  key={y}
-                  y={y}
-                  stroke="rgb(var(--muted-foreground) / 0.4)"
-                  strokeDasharray="3 4"
-                />
-              ))}
-              <Tooltip
-                labelFormatter={(value) => date(String(value))}
-                formatter={(value: number, _name, item) => [
-                  series.find((entry) => entry.key === item.dataKey)?.format(value) ?? value,
-                  item.name,
-                ]}
-                contentStyle={TOOLTIP_STYLE}
-              />
-              {series.map((item) => (
-                <Line
-                  key={item.key}
-                  dataKey={item.key}
-                  name={item.name}
-                  stroke={item.color}
-                  strokeWidth={1.75}
-                  connectNulls={item.weekly}
-                  dot={item.weekly ? { r: 2, strokeWidth: 0, fill: item.color } : false}
-                  isAnimationActive={false}
-                />
-              ))}
-            </LineChart>
-          </ResponsiveContainer>
+          <TrendLines
+            points={points}
+            series={series}
+            domain={domain}
+            ticks={ticks}
+            lines={lines}
+            tick={tick}
+            axis={axis}
+            syncId={HISTORY_SYNC_ID}
+            spans={stageSpans(points)}
+          />
         </div>
       )}
     </div>
