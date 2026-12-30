@@ -1187,8 +1187,13 @@ Markets uses the shared Radix Tabs primitive in this order: Market overview, Mar
 Sentiment, CTA model, Macro indicators, Rate outlook, Event calendar, Prediction markets (prices, then mood
 and positioning, then the economy and rates, then what is coming up; Sentiment and CTA follow the `marketRisk`
 flag). Below the index cards the overview shows 「市场速览」 (`MarketGlance`): one card per other tab in the same
-order, at most three lines each, with a 「更多」 link into the tab. It is a four-column grid from `xl` and a
-peeking strip below. The full reading of a figure lives only in its own tab. Sentiment (`tab=sentiment`) holds the market backdrop, the
+order, each one picture with only its key numbers, and a 「更多」 link into the tab: sector bars from zero with the
+two ends named; the ten largest companies as heat tiles over the rise/fall split; the Fear & Greed scale over the
+put/call and AAII splits; three months of model exposure; a one-year line per indicator; cut / hold / hike columns;
+seven days with a dot per important event; and odds bars. Colours follow the tab each picture comes from, every
+picture has its number or a text label, and names cut short keep the full text in `title`. It is a four-column grid
+from `xl` and a peeking strip below. On phones the strip has two rows of cards 45% wide, so four show at once and
+the next column peeks in; there the cards use short labels, nine heat tiles and two predictions. The full reading of a figure lives only in its own tab. Sentiment (`tab=sentiment`) holds the market backdrop, the
 put/call and AAII panels and the volatility curve. On phones a quote-card strip runs to the screen edge and its cards
 take 44% of the width, so the third card always peeks in. Market trends owns the index ETF, sector and
 style cards and their range controls. The five major index cards remain

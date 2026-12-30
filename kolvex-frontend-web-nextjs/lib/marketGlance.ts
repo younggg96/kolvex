@@ -1,6 +1,6 @@
 /** Pure picks for the Markets overview's glance cards; each tab keeps the full content. */
 import { eventOrder, type MarketEvent } from "./marketEvents";
-import type { MarketHeatmapData } from "./marketHeatmap";
+import type { HeatmapStock, MarketHeatmapData } from "./marketHeatmap";
 import type { TechPredictionMarket } from "./polymarketTech";
 
 /** Stocks up, down and unchanged today; ones without a move are not counted. */
@@ -16,15 +16,27 @@ export function heatmapCounts(data: Pick<MarketHeatmapData, "industries">) {
   return counts;
 }
 
-/** Strongest and weakest of the list, or null unless every one has a move to compare. */
-export function extremes<T extends { symbol: string }>(
+/** The largest companies, biggest first; a second share class (GOOG) does not repeat its company. */
+export function largestStocks(
+  data: Pick<MarketHeatmapData, "industries">,
+  count: number,
+): HeatmapStock[] {
+  const names = new Set<string>();
+  return data.industries
+    .flatMap(({ stocks }) => stocks)
+    .sort((a, b) => b.market_cap - a.market_cap)
+    .filter(({ name }) => !names.has(name) && names.add(name))
+    .slice(0, count);
+}
+
+/** The list from strongest to weakest, or null unless every one has a move to compare. */
+export function rankedMoves<T extends { symbol: string }>(
   items: readonly T[],
   quotes: Record<string, { changePercent: number } | undefined>,
-) {
+): { item: T; change: number }[] | null {
   const moves = items.map((item) => ({ item, change: quotes[item.symbol]?.changePercent }));
   if (!moves.length || !moves.every((move) => Number.isFinite(move.change))) return null;
-  const sorted = (moves as { item: T; change: number }[]).sort((a, b) => b.change - a.change);
-  return { strongest: sorted[0], weakest: sorted[sorted.length - 1] };
+  return (moves as { item: T; change: number }[]).sort((a, b) => b.change - a.change);
 }
 
 /** The next published events, soonest first: the important ones, or any when none is. */
@@ -44,6 +56,20 @@ export function upcomingEvents(
     .sort((a, b) => a.event_date.localeCompare(b.event_date) || eventOrder(a) - eventOrder(b));
   const important = ahead.filter((event) => event.importance === "high" || event.is_hot);
   return (important.length ? important : ahead).slice(0, count);
+}
+
+const DATED_NOTE =
+  /\s*[（(][^（()）]*(?:\d+月\d+日|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d)[^（()）]*[)）].*$/;
+
+/** The event's name alone: titles carry their date in brackets, then forecasts and side notes. */
+export const eventName = (title: string) => title.replace(DATED_NOTE, "") || title;
+
+/** The first markets, one per event: an event's other dates ask the same question again. */
+export function topMarkets(markets: readonly TechPredictionMarket[], count: number) {
+  const events = new Set<string>();
+  return markets
+    .filter(({ event_title: event }) => !events.has(event) && events.add(event))
+    .slice(0, count);
 }
 
 /** The outcome priced highest, or null when none has a price. */

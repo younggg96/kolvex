@@ -27,16 +27,51 @@ test("heatmap counts leave out stocks without a move", () => {
   });
 });
 
-test("strongest and weakest need every quote", () => {
+test("the largest companies come first, one tile per company", () => {
+  const stock = (symbol, name, market_cap) => ({ symbol, name, market_cap });
+  const industries = [
+    { stocks: [stock("GOOG", "Alphabet Inc.", 39), stock("GOOGL", "Alphabet Inc.", 40)] },
+    { stocks: [stock("NVDA", "NVIDIA", 50), stock("JPM", "JPMorgan", 8)] },
+  ];
+  const symbols = (count) => [...glance.largestStocks({ industries }, count)].map((s) => s.symbol);
+  assert.deepEqual(symbols(3), ["NVDA", "GOOGL", "JPM"]);
+  assert.deepEqual(symbols(1), ["NVDA"]);
+});
+
+test("sector bars need every quote", () => {
   const items = [{ symbol: "XLK" }, { symbol: "XLE" }, { symbol: "XLF" }];
   const quotes = {
     XLK: { changePercent: -0.2 },
     XLE: { changePercent: -1.5 },
     XLF: { changePercent: -0.1 },
   };
-  const { strongest, weakest } = glance.extremes(items, quotes);
-  assert.deepEqual([strongest.item.symbol, weakest.item.symbol], ["XLF", "XLE"]);
-  assert.equal(glance.extremes(items, { ...quotes, XLF: undefined }), null);
+  assert.deepEqual(
+    [...glance.rankedMoves(items, quotes)].map((move) => move.item.symbol),
+    ["XLF", "XLK", "XLE"],
+  );
+  assert.equal(glance.rankedMoves(items, { ...quotes, XLF: undefined }), null);
+});
+
+test("an event's name drops its dated note and what follows", () => {
+  const names = [
+    ["12月芝加哥PMI（12月30日9:45）：预期55.3，前值57.4", "12月芝加哥PMI"],
+    ["周度初请失业金（12月31日8:30）；美股全天交易", "周度初请失业金"],
+    ["芯片出口管制法案1月1日自动生效（特朗普不签不否决）：中方警告", null],
+    [
+      "Constellation Brands (STZ) earnings (Jan 6 after close): EPS",
+      "Constellation Brands (STZ) earnings",
+    ],
+    ["（1月4日）", null],
+  ];
+  for (const [title, name] of names) assert.equal(glance.eventName(title), name ?? title);
+});
+
+test("one event's many dates take one prediction row", () => {
+  const markets = ["a", "a", "b", "c"].map((event_title, id) => ({ id, event_title }));
+  assert.deepEqual(
+    [...glance.topMarkets(markets, 2)].map((market) => market.id),
+    [0, 2],
+  );
 });
 
 test("upcoming events skip the past and put important ones first", () => {
