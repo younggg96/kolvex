@@ -16,6 +16,16 @@ export function heatmapCounts(data: Pick<MarketHeatmapData, "industries">) {
   return counts;
 }
 
+/** The move the market prices as most likely at the next Fed meeting. */
+export function likeliestMove(fed: { cut: number; unchanged: number; hike: number | null }) {
+  const moves = [
+    { key: "cut" as const, odds: fed.cut },
+    { key: "unchanged" as const, odds: fed.unchanged },
+    { key: "hike" as const, odds: fed.hike ?? 0 },
+  ];
+  return moves.reduce((best, move) => (move.odds > best.odds ? move : best));
+}
+
 /** The largest companies, biggest first; a second share class (GOOG) does not repeat its company. */
 export function largestStocks(
   data: Pick<MarketHeatmapData, "industries">,

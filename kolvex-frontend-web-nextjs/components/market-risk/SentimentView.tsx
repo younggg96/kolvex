@@ -9,7 +9,12 @@ import { Card } from "@/components/ui/card";
 import { ContentLoading } from "@/components/ui/content-loading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCachedResource } from "@/hooks/useCachedResource";
-import { fetchMarketContext, pointsInRange, type IndexKey } from "@/lib/marketContext";
+import {
+  fetchMarketContext,
+  narrowRallies,
+  pointsInRange,
+  type IndexKey,
+} from "@/lib/marketContext";
 import { fetchMarketRiskHistory, fetchMarketRiskLatest, type HistoryRange } from "@/lib/marketRisk";
 
 import { MarketBackdrop } from "./MarketBackdrop";
@@ -41,6 +46,10 @@ export function SentimentView({ toolbar }: { toolbar: HTMLElement | null }) {
   const facts = backdrop.data;
   const latest = risk.data;
   const points = useMemo(() => pointsInRange(facts?.points ?? [], range), [facts, range]);
+  const rallies = useMemo(() => {
+    const first = points[0]?.date ?? "";
+    return narrowRallies(facts?.points ?? [], index).filter((day) => day >= first);
+  }, [facts, points, index]);
   const curve = useMemo(
     () => volatility.data && pointsInRange(volatility.data.points, range),
     [volatility.data, range],
@@ -70,6 +79,7 @@ export function SentimentView({ toolbar }: { toolbar: HTMLElement | null }) {
       <MarketBackdrop
         context={facts ?? null}
         points={points}
+        narrowRallies={rallies}
         error={Boolean(backdrop.error)}
         onRetry={backdrop.refresh}
         index={index}

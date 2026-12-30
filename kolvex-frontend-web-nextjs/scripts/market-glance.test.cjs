@@ -27,6 +27,23 @@ test("heatmap counts leave out stocks without a move", () => {
   });
 });
 
+test("the next meeting's reading is the likeliest move", () => {
+  const move = (cut, unchanged, hike) => plain(glance.likeliestMove({ cut, unchanged, hike }));
+  assert.deepEqual(move(0, 15, 85), { key: "hike", odds: 85 });
+  assert.deepEqual(move(4, 96, null), { key: "unchanged", odds: 96 });
+});
+
+test("today's readings lead the overview and share the glance cards' requests", () => {
+  const market = read("components/decision/Market.tsx");
+  assert.ok(market.indexOf("<MarketReadings />") < market.indexOf("<MarketGlance "));
+  const cards = read("components/decision/MarketGlance.tsx");
+  const keys = [
+    ...read("components/decision/MarketReadings.tsx").matchAll(/useCachedResource\(\s*("[^"]+")/g),
+  ].map((match) => match[1]);
+  assert.equal(keys.length, 4);
+  for (const key of keys) assert.ok(cards.includes(key), key);
+});
+
 test("the largest companies come first, one tile per company", () => {
   const stock = (symbol, name, market_cap) => ({ symbol, name, market_cap });
   const industries = [

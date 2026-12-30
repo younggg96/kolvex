@@ -66,6 +66,35 @@ def test_breadth_keeps_a_stock_with_an_odd_missing_close():
         context.breadth_facts(closes, DAY)
 
 
+def test_moves_and_new_highs_count_only_stocks_that_can_be_compared():
+    facts = context.breadth_facts(breadth_input(), DAY)
+    # NEW has 60 sessions: it moves every day but has no year to set a high in.
+    assert facts["moves"][-1] == [SESSIONS[-1], [4, 1, 0], [3, 1, 4]]
+    # The first session has nothing to compare with; the year's window fills at the 239th.
+    assert facts["moves"][0] == [SESSIONS[-259], [3, 1, 0], None]
+    assert [row[0] for row in facts["moves"] if row[2]][0] == SESSIONS[-260:][238]
+
+
+def test_matching_the_yearly_high_is_not_a_new_one():
+    closes = breadth_input()
+    for symbol in ("UP1", "UP2"):
+        closes[symbol] = closes[symbol][:-1] + [(SESSIONS[-1], closes[symbol][-2][1])]
+    facts = context.breadth_facts(closes, DAY)
+    assert facts["moves"][-1][1:] == [[2, 1, 2], [1, 1, 4]]
+
+
+def test_moves_need_most_of_the_universe():
+    closes = breadth_input()
+    for symbol in ("UP1", "UP2"):
+        del closes[symbol][-3]
+    facts = context.breadth_facts(closes, DAY)
+    rows = {row[0]: row[1:] for row in facts["moves"]}
+    # Neither the missing day nor the day after it has a move for the two stocks.
+    assert SESSIONS[-3] not in rows
+    assert rows[SESSIONS[-2]] == [None, [3, 1, 4]]
+    assert rows[SESSIONS[-1]] == [[4, 1, 0], [3, 1, 4]]
+
+
 def test_breadth_without_the_latest_session_is_unavailable():
     stale = {symbol: bars[:-1] for symbol, bars in breadth_input().items()}
     with pytest.raises(ValueError):
@@ -117,7 +146,7 @@ def test_daily_part_is_computed_once_and_failures_pause(monkeypatch):
 
     asyncio.run(run())
     assert calls == ["fail", "ok"]
-    assert list(redis.values) == [f"market-risk:context:v1:indexes:{DAY}"]
+    assert list(redis.values) == [f"market-risk:context:v2:indexes:{DAY}"]
 
 
 def loaded(**patches):
@@ -158,6 +187,7 @@ def test_context_payload(client):
     body = http.get("/market-risk/context?range=1M").json()
     assert "history" not in body["indexes"]["SPX"]
     assert body["breadth"]["above_200"] == [3, 4]
+    assert (body["breadth"]["moves"], body["breadth"]["extremes"]) == ([4, 1, 0], [3, 1, 4])
     assert len(body["points"]) == 31
     last = body["points"][-1]
     assert (last["spx"], last["above_50"], last["above_200"], last["fear_greed"]) == (
@@ -166,6 +196,7 @@ def test_context_payload(client):
         75,
         52.2,
     )
+    assert (last["up"], last["down"], last["new_highs"], last["new_lows"]) == (4, 1, 3, 1)
     assert "fear_greed" not in body["points"][0]
     assert (last["put_call"], last["put_call_equity"], last["aaii_spread"]) == (0.85, 0.62, 8.3)
     assert (body["put_call"]["total"], body["put_call"]["previous"]["total"]) == (0.85, 0.61)
@@ -183,7 +214,7 @@ def test_failed_parts_are_null_and_all_failed_is_503(client):
     body = http.get("/market-risk/context").json()
     assert body["breadth"] is None and body["fear_greed"] is None
     assert body["put_call"] is None and body["aaii"] is None
-    assert "above_50" not in body["points"][-1]
+    assert "above_50" not in body["points"][-1] and "up" not in body["points"][-1]
     state["data"] = dict.fromkeys(context.PARTS)
     response = http.get("/market-risk/context")
     assert response.status_code == 503

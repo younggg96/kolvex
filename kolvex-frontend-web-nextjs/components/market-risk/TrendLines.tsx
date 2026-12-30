@@ -14,6 +14,8 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { withSign } from "@/lib/format";
+import { signedLimit } from "@/lib/marketContext";
 import type { RiskStage } from "@/lib/marketRisk";
 
 import { stageFill } from "./palette";
@@ -144,16 +146,17 @@ export function TrendLines<Row extends { date: string }>({
 }
 
 /** One column per reading, up or down from zero; the side of the line carries the sign. */
-export function SignedColumns({
+export function SignedColumns<Row extends { date: string; value: number }>({
   points,
   name,
   format,
 }: {
-  points: { date: string; value: number }[];
+  points: Row[];
   name: string;
-  format: (value: number) => string;
+  format: (value: number, point: Row) => string;
 }) {
   const date = useDate();
+  const limit = signedLimit(points.map((point) => point.value));
   return (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={points} margin={HISTORY_MARGIN} accessibilityLayer>
@@ -167,18 +170,19 @@ export function SignedColumns({
           tick={TICK}
         />
         <YAxis
-          tickCount={4}
+          domain={[-limit, limit]}
+          ticks={[-limit, -limit / 2, 0, limit / 2, limit]}
           tickLine={false}
           axisLine={false}
           width={HISTORY_AXIS_WIDTH}
-          tickFormatter={String}
+          tickFormatter={(value: number) => withSign(value, String, { plus: false })}
           tick={TICK}
         />
         <ReferenceLine y={0} stroke={REFERENCE} />
         <Tooltip
           cursor={{ fill: "rgb(var(--foreground) / 0.06)" }}
           labelFormatter={(value) => date(String(value))}
-          formatter={(value: number) => [format(value), name]}
+          formatter={(value: number, _name, item) => [format(value, item.payload), name]}
           contentStyle={TOOLTIP_STYLE}
           itemStyle={{ color: "rgb(var(--foreground))" }}
         />

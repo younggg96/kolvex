@@ -54,6 +54,27 @@ test("the comparison keeps only sessions inside the calendar range", () => {
   assert.equal(context.pointsInRange([], "1Y").length, 0);
 });
 
+test("narrow rallies are days the index rose while more stocks fell", () => {
+  const points = [
+    { date: "2026-12-21", spx: 100, ndx: 100, up: 1, down: 9 },
+    { date: "2026-12-22", spx: 101, ndx: 99, up: 4, down: 6 },
+    { date: "2026-12-23", spx: 102, ndx: 100, up: 6, down: 4 },
+    { date: "2026-12-24", spx: 103, ndx: 101 },
+    { date: "2026-12-28", ndx: 102, up: 4, down: 6 },
+    { date: "2026-12-29", spx: 104, ndx: 101, up: 4, down: 6 },
+  ];
+  // The first day has nothing before it, and a missing close or count is never guessed.
+  assert.deepEqual(plain(context.narrowRallies(points, "SPX")), ["2026-12-22"]);
+  assert.deepEqual(plain(context.narrowRallies(points, "NDX")), ["2026-12-28"]);
+});
+
+test("a signed axis is even on both sides and holds every value", () => {
+  assert.equal(context.signedLimit([352, -727]), 800);
+  assert.equal(context.signedLimit([-24.5, 8.3]), 40);
+  assert.equal(context.signedLimit([-95]), 100);
+  assert.equal(context.signedLimit([]), 1);
+});
+
 test("asset comparison starts every line at zero on the first shared session", () => {
   const compared = context.compareReturns(
     [
@@ -199,8 +220,8 @@ test("every sentiment reading has a trend, all driven by the tab's one range", (
   assert.doesNotMatch(market, /RISK_TABS\.has\(tab\)\) &&\s*"max-md:hidden"/);
   const backdrop = read("components/market-risk/MarketBackdrop.tsx");
   const shown = backdrop.slice(0, backdrop.indexOf("export function LinkedHistory"));
-  assert.equal(shown.match(/<TrendLines\b/g).length, 4);
-  assert.equal(shown.match(/<SignedColumns\b/g).length, 1);
+  assert.equal(shown.match(/<TrendLines\b/g).length, 5);
+  assert.equal(shown.match(/<SignedColumns\b/g).length, 2);
   assert.match(read("components/market-risk/TermStructure.tsx"), /<TrendLines points=\{history\}/);
 });
 

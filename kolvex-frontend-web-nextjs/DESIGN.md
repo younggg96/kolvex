@@ -1189,7 +1189,10 @@ labels use zh/en. Stale rows and partial-source failures keep visible status lab
 Markets uses the shared Radix Tabs primitive in this order: Market overview, Market trends, Heatmap,
 Sentiment, CTA model, Macro indicators, Rate outlook, Event calendar, Prediction markets (prices, then mood
 and positioning, then the economy and rates, then what is coming up; Sentiment and CTA follow the `marketRisk`
-flag). Below the index cards the overview shows 「市场速览」 (`MarketGlance`): one card per other tab in the same
+flag). The overview opens with 「今日读数」 (`MarketReadings`): one quiet card of six figures (stocks up / down, share above
+the 200-day average, 52-week highs / lows, Fear & Greed, 10-year Treasury, the likeliest result of the next Fed meeting),
+each with a plain word for its state and its own date, linking to the tab that explains it. It is six columns from `xl` and
+three below, so phones see all six in two rows, and it reads the glance cards' cache keys. Below the index cards the overview shows 「市场速览」 (`MarketGlance`): one card per other tab in the same
 order, each one picture with only its key numbers, and a 「更多」 link into the tab: sector bars from zero with the
 two ends named; the ten largest companies as heat tiles over the rise/fall split; the Fear & Greed scale over the
 put/call and AAII splits; three months of model exposure; a one-year line per indicator; cut / hold / hike columns;
@@ -1199,7 +1202,7 @@ from `xl` and a peeking strip below. On phones the strip has two rows of cards 4
 the next column peeks in; there the cards use short labels, nine heat tiles and two predictions. The full reading of a figure lives only in its own tab. Sentiment (`tab=sentiment`) holds the market backdrop, the
 put/call and AAII panels and the volatility curve. Every reading there has a chart of its history below the
 figure (`components/market-risk/TrendLines.tsx`, shared with the market risk history): the index under its dashed
-52-week high, both breadth shares, Fear & Greed, put/call around 1, weekly AAII columns from zero, and VIX beside
+52-week high, both breadth shares, daily risers minus fallers, new highs beside new lows, Fear & Greed, put/call around 1, weekly AAII columns from zero, and VIX beside
 the 3-month index. One toolbar range (1M / 3M / 6M / 1Y, 6M first) drives them all, charts in a row share their height
 and time axis, and the session charts of the backdrop move their cursor together. The first line is `--primary`, the second
 muted. RSI and the put/call groups also sit on a small scale with their marks explained in the ⓘ. On phones a quote-card strip runs to the screen edge and its cards

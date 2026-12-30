@@ -46,6 +46,7 @@ import StockObservationList from "./StockObservationList";
 import MarketComparison from "./MarketComparison";
 import MarketCompareDialog from "./MarketCompareChart";
 import MarketGlance from "./MarketGlance";
+import MarketReadings from "./MarketReadings";
 import MarketRiskCard from "./MarketRiskCard";
 import KolSentimentCard from "./KolSentimentCard";
 import FundHoldingsDialog from "./FundHoldingsDialog";
@@ -857,6 +858,9 @@ function MarketOverview({
     .slice(0, 5);
   return (
     <div className="mx-auto grid gap-x-10 gap-y-12 pt-10 max-md:gap-y-10 max-md:pt-6 xl:grid-cols-[minmax(0,1fr)_340px] 2xl:gap-x-14">
+      <div className="min-w-0 xl:col-span-2">
+        <MarketReadings />
+      </div>
       <div className="min-w-0 xl:col-span-2">
         <MarketCharts
           view={view}

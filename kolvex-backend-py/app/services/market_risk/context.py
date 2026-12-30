@@ -80,7 +80,13 @@ def index_facts(rows: list[dict], day: date) -> dict:
 
 
 def breadth_facts(closes: dict[str, list[tuple[str, float]]], day: date) -> dict:
-    """Share of the universe closing above its own 50- and 200-day average, by session."""
+    """Breadth of the universe by session: shares above the averages, moves and yearly extremes.
+
+    `history` rows are [day, above 50, above 200] as [above, counted]. `moves` rows are
+    [day, [up, down, unchanged], [new highs, new lows, counted]]. A new high is a close above
+    every close of the 251 sessions before it, so a stock without a year of history is not
+    counted. A figure that covers too little of the universe is None.
+    """
     frame = pd.DataFrame({symbol: dict(bars) for symbol, bars in closes.items() if bars})
     first = date.fromisoformat(min(frame.index))
     frame = frame.reindex([d.isoformat() for d in trading_days(first, day)])
@@ -90,6 +96,15 @@ def breadth_facts(closes: dict[str, list[tuple[str, float]]], day: date) -> dict
         counted = (average.notna() & frame.notna()).sum(axis=1)
         counts[days] = ((frame > average).sum(axis=1), counted)
     needed = MIN_COVERAGE * len(closes)
+    change = frame.diff()
+    earlier = frame.shift(1).rolling(YEAR - 1, min_periods=int((YEAR - 1) * MIN_WINDOW))
+    high, low = earlier.max(), earlier.min()
+    moved = [(change > 0).sum(axis=1), (change < 0).sum(axis=1), (change == 0).sum(axis=1)]
+    extremes = [
+        (frame > high).sum(axis=1),
+        (frame < low).sum(axis=1),
+        (high.notna() & frame.notna()).sum(axis=1),
+    ]
 
     def share(days: int, session: str) -> list[int] | None:
         above, counted = counts[days]
@@ -100,7 +115,23 @@ def breadth_facts(closes: dict[str, list[tuple[str, float]]], day: date) -> dict
     history = [row for row in history if row[1] or row[2]]
     if not history or history[-1][0] != day.isoformat() or None in history[-1]:
         raise ValueError("Breadth is incomplete for the latest session")
-    return {"date": day.isoformat(), "universe": len(closes), "history": history}
+    moves = []
+    for s in frame.index:
+        up_down = [int(count[s]) for count in moved]
+        high_low = [int(count[s]) for count in extremes]
+        moves.append(
+            [
+                s,
+                up_down if sum(up_down) >= needed else None,
+                high_low if high_low[2] >= needed else None,
+            ]
+        )
+    return {
+        "date": day.isoformat(),
+        "universe": len(closes),
+        "history": history,
+        "moves": [row for row in moves if row[1] or row[2]],
+    }
 
 
 def _read_indexes(day: date) -> dict:
@@ -129,7 +160,7 @@ def _read_breadth(day: date) -> dict:
 
 async def _daily(part: str, day: date, read: Callable[[date], dict]) -> dict | None:
     """One computation per session, shared through Redis; a failure pauses retries briefly."""
-    key = f"market-risk:context:v1:{part}:{day}"
+    key = f"market-risk:context:v2:{part}:{day}"
     async with _locks[part]:
         cached = _cache.get(part)
         if cached and cached[0] == key:
@@ -229,6 +260,7 @@ def _with_previous(rows: list[dict] | None) -> dict | None:
 def build(data: dict, range_key: str) -> dict:
     """The latest facts and one row per session in the range; absent values stay null."""
     indexes, breadth, fear_greed, put_call, aaii, *_ = (data[part] for part in PARTS)
+    moves = breadth["moves"] if breadth else []
     points: dict[str, dict] = {}
 
     def put(day: str, **values) -> None:
@@ -241,6 +273,11 @@ def build(data: dict, range_key: str) -> dict:
             put(day, **{key.lower(): close, f"{key.lower()}_ma200": average})
     for day, above_50, above_200 in breadth["history"] if breadth else []:
         put(day, above_50=_percent(above_50), above_200=_percent(above_200))
+    for day, moved, extremes in moves:
+        if moved:
+            put(day, up=moved[0], down=moved[1])
+        if extremes:
+            put(day, new_highs=extremes[0], new_lows=extremes[1])
     for row in fear_greed or []:
         put(row["date"], fear_greed=row["score"])
     for row in put_call or []:
@@ -255,6 +292,8 @@ def build(data: dict, range_key: str) -> dict:
     rows = [points[day] for day in sorted(points)]
     sessions = RANGES[range_key]
     latest_breadth = breadth["history"][-1] if breadth else None
+    # The two lists drop thin sessions separately, so match the day instead of the position.
+    latest_moves = next((row for row in moves if row[0] == breadth["date"]), None)
     return {
         "range": range_key,
         "indexes": indexes and {key: _without_history(facts) for key, facts in indexes.items()},
@@ -264,6 +303,8 @@ def build(data: dict, range_key: str) -> dict:
             "universe": breadth["universe"],
             "above_50": latest_breadth[1],
             "above_200": latest_breadth[2],
+            "moves": latest_moves and latest_moves[1],
+            "extremes": latest_moves and latest_moves[2],
         },
         "fear_greed": fear_greed[-1] if fear_greed else None,
         "put_call": _with_previous(put_call),

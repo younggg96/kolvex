@@ -30,6 +30,10 @@ export interface ContextPoint {
   ndx_ma200?: number | null;
   above_50?: number | null;
   above_200?: number | null;
+  up?: number;
+  down?: number;
+  new_highs?: number;
+  new_lows?: number;
   fear_greed?: number | null;
   put_call?: number | null;
   put_call_equity?: number | null;
@@ -63,7 +67,16 @@ export interface AaiiWeek {
 export interface MarketContext {
   range: HistoryRange;
   indexes: Record<IndexKey, IndexFacts> | null;
-  breadth: { date: string; universe: number; above_50: Share; above_200: Share } | null;
+  breadth: {
+    date: string;
+    universe: number;
+    above_50: Share;
+    above_200: Share;
+    /** [up, down, unchanged] against the session before */
+    moves: [number, number, number] | null;
+    /** [52-week closing highs, lows, stocks with a year of history] */
+    extremes: [number, number, number] | null;
+  } | null;
   fear_greed: { date: string; score: number } | null;
   put_call: (PutCallDay & { previous: PutCallDay | null }) | null;
   aaii: (AaiiWeek & { previous: AaiiWeek | null }) | null;
@@ -127,6 +140,28 @@ export function pointsInRange<Row extends { date: string }>(
   start.setUTCDate(Math.min(day, days));
   const first = start.toISOString().slice(0, 10);
   return points.filter((point) => point.date >= first);
+}
+
+/**
+ * Sessions on which the index closed higher while more stocks fell than rose. Needs the session
+ * before each one, so pass every loaded point and narrow the result to the range afterwards.
+ */
+export function narrowRallies(points: ContextPoint[], index: IndexKey): string[] {
+  const key = index === "SPX" ? "spx" : "ndx";
+  return points.flatMap((point, i) => {
+    const close = point[key];
+    const previous = points[i - 1]?.[key];
+    if (close == null || previous == null || point.up == null || point.down == null) return [];
+    return close > previous && point.down > point.up ? [point.date] : [];
+  });
+}
+
+/** A round axis limit that holds every value on both sides of zero. */
+export function signedLimit(values: number[]): number {
+  const largest = Math.max(0, ...values.map(Math.abs));
+  if (!largest) return 1;
+  const unit = 10 ** Math.floor(Math.log10(largest));
+  return unit * ([1, 2, 4, 6, 8].find((step) => step * unit >= largest) ?? 10);
 }
 
 /** Bullish minus bearish, in percentage points. */

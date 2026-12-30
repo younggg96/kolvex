@@ -78,6 +78,7 @@ export function IndexSwitch({
 export function MarketBackdrop({
   context,
   points,
+  narrowRallies,
   error,
   onRetry,
   index,
@@ -86,6 +87,8 @@ export function MarketBackdrop({
   context: MarketContext | null;
   /** The sessions to draw; the figures beside the charts are always the latest. */
   points: ContextPoint[];
+  /** Drawn sessions on which the chosen index rose while more stocks fell. */
+  narrowRallies: string[];
   error: boolean;
   onRetry: () => void;
   index: IndexKey;
@@ -113,8 +116,8 @@ export function MarketBackdrop({
           {c("Market backdrop", "大盘状态")}
           <InfoTip label={c("About the market backdrop", "大盘状态说明")}>
             {c(
-              "Facts, not signals; none of them enters the market risk score. The 52-week high is the highest daily close of the last 252 sessions. Breadth covers US-listed stocks worth $10B or more today, each against its own average; past days use today's list, which leans toward stocks that have risen. Put/call divides put volume by call volume on Cboe's own exchanges; heavy put trading can be hedging, not a bearish bet. The marks on the small scales are 30 and 70 for RSI, and 1 for put/call, where both sides trade equally. AAII asks its members each week where stocks go over the next six months.",
-              "这些是事实对照，不是买卖信号，也不计入市场风险评分。52 周高点取近 252 个交易日的最高收盘价。市场宽度统计今天市值 100 亿美元以上的美股，看各自是否站上自己的均线；过去的比例也按今天的名单回算，名单偏向已经上涨的股票。看跌/看涨比是 Cboe 旗下交易所的看跌期权成交量除以看涨期权成交量；看跌成交多也可能是对冲，不等于看空。小刻度条上的竖线：RSI 为 30 和 70，看跌/看涨比为 1（两边成交相等）。AAII 每周调查会员对未来六个月股市的看法。",
+              "Facts, not signals; none of them enters the market risk score. The 52-week high is the highest daily close of the last 252 sessions. Breadth covers US-listed stocks worth $10B or more today, each against its own average; past days use today's list, which leans toward stocks that have risen. Up and down compare a close with the one before; a new high or low is a close beyond every close of the 251 sessions before it. Put/call divides put volume by call volume on Cboe's own exchanges; heavy put trading can be hedging, not a bearish bet. The marks on the small scales are 30 and 70 for RSI, and 1 for put/call, where both sides trade equally. AAII asks its members each week where stocks go over the next six months.",
+              "这些是事实对照，不是买卖信号，也不计入市场风险评分。52 周高点取近 252 个交易日的最高收盘价。市场宽度统计今天市值 100 亿美元以上的美股，看各自是否站上自己的均线；过去的比例也按今天的名单回算，名单偏向已经上涨的股票。涨跌家数比较当天与前一交易日的收盘价；创新高 / 新低指收盘价超过此前 251 个交易日的全部收盘价。看跌/看涨比是 Cboe 旗下交易所的看跌期权成交量除以看涨期权成交量；看跌成交多也可能是对冲，不等于看空。小刻度条上的竖线：RSI 为 30 和 70，看跌/看涨比为 1（两边成交相等）。AAII 每周调查会员对未来六个月股市的看法。",
             )}
           </InfoTip>
         </h2>
@@ -205,6 +208,35 @@ export function MarketBackdrop({
               )}
             </div>
             <Mood latest={mood ?? null} points={points} missing={missing} />
+          </Card>
+          <Card className="grid gap-12 p-6 md:p-8 lg:grid-cols-2 lg:gap-14">
+            <div className="flex min-w-0 flex-col gap-6">
+              <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
+                {c("Stocks up and down", "涨跌家数")}
+                {ownDate(breadth?.date)}
+              </h3>
+              {breadth?.moves ? (
+                <Moves
+                  moves={breadth.moves}
+                  points={points}
+                  index={index}
+                  narrowRallies={narrowRallies}
+                />
+              ) : (
+                missing
+              )}
+            </div>
+            <div className="flex min-w-0 flex-col gap-6">
+              <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
+                {c("52-week highs and lows", "52 周新高与新低")}
+                {ownDate(breadth?.date)}
+              </h3>
+              {breadth?.extremes ? (
+                <Extremes extremes={breadth.extremes} points={points} />
+              ) : (
+                missing
+              )}
+            </div>
           </Card>
           <Card className="grid gap-12 p-6 md:p-8 lg:grid-cols-2 lg:gap-14">
             <div className="flex min-w-0 flex-col gap-6">
@@ -436,6 +468,151 @@ function PutCall({
             series={series}
             lines={[1]}
             tick={(value) => value.toFixed(2)}
+            axis="short"
+          />
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Two counts side by side, over the bar they split. */
+function Versus({
+  sides,
+  rest = 0,
+}: {
+  sides: [{ label: string; value: number }, { label: string; value: number }];
+  /** Neither side, such as unchanged stocks. */
+  rest?: number;
+}) {
+  const parts = [
+    { value: sides[0].value, fill: "bg-[rgb(var(--primary))]" },
+    { value: rest, fill: "bg-foreground/15" },
+    { value: sides[1].value, fill: "bg-foreground/50" },
+  ];
+  return (
+    <div className="space-y-4">
+      <dl className="flex justify-between gap-4">
+        {sides.map((side, i) => (
+          <div key={side.label} className={cn("space-y-2", i === 1 && "text-right")}>
+            <dt className="text-sm text-muted-foreground">{side.label}</dt>
+            <dd className="figure text-5xl font-semibold leading-none tracking-tight">
+              {side.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="flex h-2 gap-px overflow-hidden rounded-full bg-muted" aria-hidden>
+        {parts.map(
+          (part) =>
+            part.value > 0 && (
+              <span key={part.fill} className={part.fill} style={{ flex: `${part.value} 1 0%` }} />
+            ),
+        )}
+      </div>
+    </div>
+  );
+}
+
+const netCount = (value: number) => withSign(value, String, { digits: 0 });
+
+/** How many stocks took part in the day, and how often the index rose without most of them. */
+function Moves({
+  moves: [up, down, unchanged],
+  points,
+  index,
+  narrowRallies,
+}: {
+  moves: [number, number, number];
+  points: ContextPoint[];
+  index: IndexKey;
+  narrowRallies: string[];
+}) {
+  const c = useCopy();
+  const date = useDate();
+  const days = points.flatMap(({ date, up, down }) =>
+    up == null || down == null ? [] : [{ date, up, down, value: up - down }],
+  );
+  const last = narrowRallies[narrowRallies.length - 1];
+  const [en, zh] = INDEX_LABELS[index];
+  return (
+    <>
+      <Versus
+        sides={[
+          { label: c("Up", "上涨"), value: up },
+          { label: c("Down", "下跌"), value: down },
+        ]}
+        rest={unchanged}
+      />
+      <dl className="space-y-3 text-sm">
+        <Fact label={c("Unchanged", "平盘")}>{unchanged}</Fact>
+        <Fact label={c(`${en} up, more stocks down`, `${zh} 上涨但下跌股票更多`)}>
+          {c(
+            `${narrowRallies.length} of ${days.length} days`,
+            `${days.length} 天中 ${narrowRallies.length} 天`,
+          )}
+          {last && (
+            <span className="ml-2 inline-block whitespace-nowrap text-xs font-normal text-muted-foreground">
+              {c(`last ${date(last, true)}`, `最近 ${date(last, true)}`)}
+            </span>
+          )}
+        </Fact>
+      </dl>
+      <div className="mt-auto space-y-3">
+        <p className="text-xs text-muted-foreground">{c("Up minus down", "上涨减下跌")}</p>
+        <div className={TREND}>
+          <SignedColumns
+            points={days}
+            name={c("Up minus down", "上涨减下跌")}
+            format={(value, day) =>
+              c(
+                `${netCount(value)} (${day.up} up, ${day.down} down)`,
+                `${netCount(value)}（涨 ${day.up}，跌 ${day.down}）`,
+              )
+            }
+          />
+        </div>
+      </div>
+    </>
+  );
+}
+
+const extremeSeries = (c: Copy): TrendSeries<ContextPoint>[] => [
+  { key: "new_highs", name: c("New highs", "新高"), color: LINE_COLOR, format: String },
+  { key: "new_lows", name: c("New lows", "新低"), color: SECOND_LINE_COLOR, format: String },
+];
+
+function Extremes({
+  extremes: [highs, lows, counted],
+  points,
+}: {
+  extremes: [number, number, number];
+  points: ContextPoint[];
+}) {
+  const c = useCopy();
+  const series = extremeSeries(c);
+  return (
+    <>
+      <Versus
+        sides={[
+          { label: c("New highs", "新高"), value: highs },
+          { label: c("New lows", "新低"), value: lows },
+        ]}
+      />
+      <dl className="space-y-3 text-sm">
+        <Fact label={c("Stocks with a year of prices", "有一年价格的股票")}>
+          {c(String(counted), `${counted} 只`)}
+        </Fact>
+      </dl>
+      <div className="mt-auto space-y-3">
+        <TrendLegend items={series} />
+        <div className={TREND}>
+          <TrendLines
+            points={points}
+            syncId={BACKDROP_SYNC_ID}
+            series={series}
+            domain={[0, "auto"]}
+            tick={String}
             axis="short"
           />
         </div>
