@@ -1,12 +1,14 @@
 "use client";
 
 import { ArrowUpRight } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useCopy } from "@/components/decision/shared";
 import { Button } from "@/components/ui/button";
 import { Card, quietTrackClass } from "@/components/ui/card";
 import { ContentLoading } from "@/components/ui/content-loading";
 import { InfoTip } from "@/components/ui/info-tip";
+import { Reveal, RevealCard } from "@/components/ui/reveal";
+import { RollingNumber } from "@/components/ui/rolling-number";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FEAR_GREED_BANDS, FEAR_GREED_RATINGS, bandFor } from "@/lib/fearGreed";
@@ -138,8 +140,8 @@ export function MarketBackdrop({
         </ContentLoading>
       ) : (
         <div className="space-y-6">
-          <Card className="grid gap-12 p-6 md:p-8 lg:grid-cols-3 lg:gap-14">
-            <div className="flex min-w-0 flex-col gap-6">
+          <RevealCard className="grid gap-12 p-6 md:p-8 lg:grid-cols-3 lg:gap-14">
+            <Reveal rise={false} className="flex min-w-0 flex-col gap-6">
               <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
                 {c("From the 52-week high", "距 52 周高点")}
                 {ownDate(facts?.date)}
@@ -147,7 +149,7 @@ export function MarketBackdrop({
               {facts ? (
                 <>
                   <p className="figure text-5xl font-semibold leading-none tracking-tight">
-                    {signedPercent(facts.drawdown)}
+                    <RollingNumber value={facts.drawdown} text={signedPercent(facts.drawdown)} />
                   </p>
                   <dl className="space-y-3 text-sm">
                     <Fact label={c("High", "高点")}>
@@ -173,8 +175,8 @@ export function MarketBackdrop({
               ) : (
                 missing
               )}
-            </div>
-            <div className="flex min-w-0 flex-col gap-6">
+            </Reveal>
+            <Reveal rise={false} className="flex min-w-0 flex-col gap-6">
               <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
                 {c("Market breadth", "市场宽度")}
                 {ownDate(breadth?.date)}
@@ -206,11 +208,11 @@ export function MarketBackdrop({
               ) : (
                 missing
               )}
-            </div>
+            </Reveal>
             <Mood latest={mood ?? null} points={points} missing={missing} />
-          </Card>
-          <Card className="grid gap-12 p-6 md:p-8 lg:grid-cols-2 lg:gap-14">
-            <div className="flex min-w-0 flex-col gap-6">
+          </RevealCard>
+          <RevealCard className="grid gap-12 p-6 md:p-8 lg:grid-cols-2 lg:gap-14">
+            <Reveal rise={false} className="flex min-w-0 flex-col gap-6">
               <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
                 {c("Stocks up and down", "涨跌家数")}
                 {ownDate(breadth?.date)}
@@ -225,8 +227,8 @@ export function MarketBackdrop({
               ) : (
                 missing
               )}
-            </div>
-            <div className="flex min-w-0 flex-col gap-6">
+            </Reveal>
+            <Reveal rise={false} className="flex min-w-0 flex-col gap-6">
               <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
                 {c("52-week highs and lows", "52 周新高与新低")}
                 {ownDate(breadth?.date)}
@@ -236,10 +238,10 @@ export function MarketBackdrop({
               ) : (
                 missing
               )}
-            </div>
-          </Card>
-          <Card className="grid gap-12 p-6 md:p-8 lg:grid-cols-2 lg:gap-14">
-            <div className="flex min-w-0 flex-col gap-6">
+            </Reveal>
+          </RevealCard>
+          <RevealCard className="grid gap-12 p-6 md:p-8 lg:grid-cols-2 lg:gap-14">
+            <Reveal rise={false} className="flex min-w-0 flex-col gap-6">
               <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
                 <SourceLink href={CBOE_SOURCE}>
                   {c("Cboe put/call ratio", "Cboe 看跌/看涨比")}
@@ -251,8 +253,8 @@ export function MarketBackdrop({
               ) : (
                 missing
               )}
-            </div>
-            <div className="flex min-w-0 flex-col gap-6">
+            </Reveal>
+            <Reveal rise={false} className="flex min-w-0 flex-col gap-6">
               <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
                 <SourceLink href={AAII_SOURCE}>
                   {c("AAII investor survey", "AAII 散户情绪调查")}
@@ -268,8 +270,8 @@ export function MarketBackdrop({
               ) : (
                 missing
               )}
-            </div>
-          </Card>
+            </Reveal>
+          </RevealCard>
         </div>
       )}
     </section>
@@ -409,7 +411,7 @@ function PutCall({
     <>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
         <span className="figure text-5xl font-semibold leading-none tracking-tight">
-          {day.total.toFixed(2)}
+          <RollingNumber value={day.total} text={day.total.toFixed(2)} />
         </span>
         <span className="text-base font-semibold">
           {day.total > 1
@@ -439,7 +441,7 @@ function PutCall({
         ))}
       </dl>
       <div className="space-y-2 text-sm">
-        <div className="flex h-2 gap-px overflow-hidden rounded-full" aria-hidden>
+        <div className="data-wipe flex h-2 gap-px overflow-hidden rounded-full" aria-hidden>
           <span
             className="bg-foreground/50"
             style={{ width: `${(100 * day.put_volume) / (day.put_volume + day.call_volume)}%` }}
@@ -497,12 +499,12 @@ function Versus({
           <div key={side.label} className={cn("space-y-2", i === 1 && "text-right")}>
             <dt className="text-sm text-muted-foreground">{side.label}</dt>
             <dd className="figure text-5xl font-semibold leading-none tracking-tight">
-              {side.value}
+              <RollingNumber value={side.value} text={String(side.value)} />
             </dd>
           </div>
         ))}
       </dl>
-      <div className="flex h-2 gap-px overflow-hidden rounded-full bg-muted" aria-hidden>
+      <div className="data-wipe flex h-2 gap-px overflow-hidden rounded-full bg-muted" aria-hidden>
         {parts.map(
           (part) =>
             part.value > 0 && (
@@ -530,8 +532,12 @@ function Moves({
 }) {
   const c = useCopy();
   const date = useDate();
-  const days = points.flatMap(({ date, up, down }) =>
-    up == null || down == null ? [] : [{ date, up, down, value: up - down }],
+  const days = useMemo(
+    () =>
+      points.flatMap(({ date, up, down }) =>
+        up == null || down == null ? [] : [{ date, up, down, value: up - down }],
+      ),
+    [points],
   );
   const last = narrowRallies[narrowRallies.length - 1];
   const [en, zh] = INDEX_LABELS[index];
@@ -642,14 +648,18 @@ function Survey({
   const c = useCopy();
   const points = (value: number) => withSign(value, (m) => m.toFixed(1), { digits: 1 });
   const spread = bullBearSpread(week);
-  const weeks = sessions.flatMap((point) =>
-    point.aaii_spread == null ? [] : [{ date: point.date, value: point.aaii_spread }],
+  const weeks = useMemo(
+    () =>
+      sessions.flatMap((point) =>
+        point.aaii_spread == null ? [] : [{ date: point.date, value: point.aaii_spread }],
+      ),
+    [sessions],
   );
   return (
     <>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
         <span className="figure text-5xl font-semibold leading-none tracking-tight">
-          {points(spread)}
+          <RollingNumber value={spread} text={points(spread)} />
         </span>
         <span className="text-base font-semibold">
           {c("points, bullish minus bearish", "个百分点，看涨减看跌")}
@@ -663,7 +673,7 @@ function Survey({
           </span>
         )}
       </div>
-      <div className="flex h-2 gap-px overflow-hidden rounded-full" aria-hidden>
+      <div className="data-wipe flex h-2 gap-px overflow-hidden rounded-full" aria-hidden>
         {CAMPS.map((camp) => (
           <span key={camp.key} className={camp.fill} style={{ width: `${week[camp.key]}%` }} />
         ))}
@@ -729,7 +739,7 @@ function Gauge({
       <dd className="relative h-1.5 rounded-full bg-foreground/10" aria-hidden>
         {value != null && !dot && (
           <span
-            className="absolute inset-y-0 left-0 rounded-full bg-foreground/50"
+            className="data-wipe absolute inset-y-0 left-0 rounded-full bg-foreground/50"
             style={{ width: place(value) }}
           />
         )}
@@ -742,7 +752,7 @@ function Gauge({
         ))}
         {value != null && dot && (
           <span
-            className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(var(--primary))] outline outline-2 outline-card"
+            className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(var(--primary))] outline outline-2 outline-card transition-[left] duration-500 motion-reduce:transition-none"
             style={{ left: place(value) }}
           />
         )}
@@ -760,11 +770,13 @@ function BreadthBar({ label, share, second }: { label: string; share: Share; sec
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-sm text-muted-foreground">{label}</span>
-        <span className="figure text-3xl font-semibold tracking-tight">{percent(value)}</span>
+        <span className="figure text-3xl font-semibold tracking-tight">
+          <RollingNumber value={value} text={percent(value)} />
+        </span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
         <div
-          className="h-full rounded-full"
+          className="data-wipe h-full rounded-full"
           style={{ width: `${value}%`, background: second ? SECOND_LINE_COLOR : LINE_COLOR }}
         />
       </div>
@@ -791,7 +803,7 @@ function Mood({
   const shown =
     active?.fear_greed != null ? { date: active.date, score: active.fear_greed } : latest;
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <Reveal rise={false} className="flex min-w-0 flex-col gap-6">
       <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
         <SourceLink href={CNN_SOURCE}>{c("CNN Fear & Greed", "CNN 恐慌与贪婪")}</SourceLink>
         {shown && (
@@ -802,7 +814,7 @@ function Mood({
       </h3>
       {shown ? (
         <>
-          <MoodScale score={shown.score} />
+          <MoodScale score={shown.score} still={active !== null} />
           <div className={TREND}>
             <TrendLines
               points={points}
@@ -820,11 +832,12 @@ function Mood({
       ) : (
         missing
       )}
-    </div>
+    </Reveal>
   );
 }
 
-function MoodScale({ score }: { score: number }) {
+/** `still` while the score follows the pointer over the chart. */
+function MoodScale({ score, still }: { score: number; still: boolean }) {
   const c = useCopy();
   const band = bandFor(score);
   const label = (rating: keyof typeof FEAR_GREED_RATINGS) =>
@@ -838,11 +851,11 @@ function MoodScale({ score }: { score: number }) {
             TONE_TEXT[moodTone(band.rating)],
           )}
         >
-          {score.toFixed(1)}
+          <RollingNumber value={score} text={score.toFixed(1)} still={still} />
         </span>
         <span className="text-xl font-semibold">{label(band.rating)}</span>
       </p>
-      <div aria-hidden>
+      <div className="data-wipe" aria-hidden>
         <MoodBar score={score} />
         <div className="figure relative mt-2 h-4 text-xs text-muted-foreground">
           {FEAR_GREED_BANDS.slice(1).map((item) => (

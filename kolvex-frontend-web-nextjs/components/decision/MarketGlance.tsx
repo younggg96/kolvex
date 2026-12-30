@@ -5,10 +5,12 @@ import type { ReactNode } from "react";
 import { markColor } from "@/components/market-risk/palette";
 import { MoodBar } from "@/components/market-risk/MoodBar";
 import { Button } from "@/components/ui/button";
-import { Card, quietCardClass } from "@/components/ui/card";
+import { quietCardClass } from "@/components/ui/card";
 import CompanyLogo from "@/components/ui/company-logo";
 import { ContentLoading } from "@/components/ui/content-loading";
 import { HeaderLink } from "@/components/ui/header-link";
+import { RevealCard, revealStep } from "@/components/ui/reveal";
+import { RollingNumber } from "@/components/ui/rolling-number";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCachedResource } from "@/hooks/useCachedResource";
 import { useMarketQuotes } from "@/hooks/useMarketQuotes";
@@ -55,6 +57,18 @@ function Label({ short, children }: { short: string; children: string }) {
   );
 }
 
+/** The cards' order, so a row of them arrives from left to right. */
+const GLANCE_TABS = [
+  "trends",
+  "heatmap",
+  "sentiment",
+  "cta",
+  "macro",
+  "rates",
+  "calendar",
+  "predictions",
+];
+
 /** One picture from one Markets tab, with the way into it. */
 function GlanceCard({
   tab,
@@ -74,7 +88,8 @@ function GlanceCard({
 }) {
   const c = useCopy();
   return (
-    <Card
+    <RevealCard
+      order={GLANCE_TABS.indexOf(tab) % 4}
       role="group"
       aria-label={title}
       className={cn(
@@ -123,7 +138,7 @@ function GlanceCard({
           </Button>
         </div>
       )}
-    </Card>
+    </RevealCard>
   );
 }
 
@@ -147,7 +162,7 @@ function GlanceLine({
   const y = (value: number) => (high === low ? 50 : ((high - value) / (high - low)) * 100);
   const line = values.map((value, i) => `${(i / (values.length - 1)) * 100},${y(value)}`);
   return (
-    <div className={cn("relative py-1 pr-1", className)} aria-hidden>
+    <div className={cn("data-wipe relative py-1 pr-1", className)} aria-hidden>
       <div className="relative h-full">
         <svg
           viewBox="0 0 100 100"
@@ -191,12 +206,15 @@ function SplitBar({
   className?: string;
 }) {
   return (
-    <div className={cn("flex h-1.5 gap-0.5", className)} aria-hidden>
+    <div className={cn("data-wipe flex h-1.5 gap-0.5", className)} aria-hidden>
       {parts.map(([value, fill], i) =>
         value > 0 ? (
           <span
             key={i}
-            className={cn("min-w-1 rounded-full", fill)}
+            className={cn(
+              "min-w-1 rounded-full transition-[flex-grow] duration-500 motion-reduce:transition-none",
+              fill,
+            )}
             style={{ flex: `${value} 1 0%` }}
           />
         ) : null,
@@ -232,7 +250,7 @@ function TrendsGlance({ title }: { title: string }) {
                     moveTone(change),
                   )}
                 >
-                  {signedPercent(change)}
+                  <RollingNumber value={change} text={signedPercent(change)} />
                 </p>
               </div>
             ))}
@@ -246,18 +264,22 @@ function TrendsGlance({ title }: { title: string }) {
               className="absolute inset-x-0 h-px bg-foreground/25"
               style={{ top: `${(high / span) * 100}%` }}
             />
-            {sectors.map(({ item, change }) => {
+            {sectors.map(({ item, change }, rank) => {
               const label = `${c(item.en, item.zh)} ${signedPercent(change)}`;
               return (
-                <li key={item.symbol} title={label} className="relative h-full flex-1">
+                // Keyed by rank: when the order changes, each place moves to its new height.
+                <li key={rank} title={label} className="relative h-full flex-1">
                   <span className="sr-only">{label}</span>
                   <span
                     aria-hidden
                     className={cn(
-                      "absolute inset-x-0 min-h-px",
-                      change < 0 ? "rounded-b bg-negative-fill" : "rounded-t bg-positive-fill",
+                      "data-grow absolute inset-x-0 min-h-px transition-[top,height] duration-500 motion-reduce:transition-none",
+                      change < 0
+                        ? "origin-top rounded-b bg-negative-fill"
+                        : "origin-bottom rounded-t bg-positive-fill",
                     )}
                     style={{
+                      ...revealStep(rank),
                       top: `${((high - Math.max(change, 0)) / span) * 100}%`,
                       height: `${(Math.abs(change) / span) * 100}%`,
                     }}
@@ -292,14 +314,18 @@ function HeatmapGlance({ title }: { title: string }) {
       {data && counts && (
         <>
           <ul className="grid grid-cols-5 gap-0.5 overflow-hidden rounded-lg max-md:grid-cols-3">
-            {largestStocks(data, 10).map((stock) => {
+            {largestStocks(data, 10).map((stock, i) => {
               const percent = signedPercent(stock.change_percent);
               return (
-                <li key={stock.symbol} className="max-md:last:hidden">
+                <li
+                  key={stock.symbol}
+                  className="data-pop max-md:last:hidden"
+                  style={revealStep(i)}
+                >
                   <Link
                     href={marketStockHref(stock.symbol)}
                     aria-label={`${stock.symbol} ${stock.name} ${percent}`}
-                    className="flex h-10 flex-col items-center max-md:h-9 justify-center leading-tight hover:outline hover:outline-2 hover:-outline-offset-2 hover:outline-foreground/70 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                    className="flex h-10 flex-col items-center max-md:h-9 justify-center leading-tight transition-[background-color] duration-500 hover:outline hover:outline-2 hover:-outline-offset-2 hover:outline-foreground/70 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
                     style={{
                       backgroundColor: heatColor(stock.change_percent, heatFullPercent(data)),
                     }}
@@ -314,10 +340,12 @@ function HeatmapGlance({ title }: { title: string }) {
           <div>
             <div className="mb-1.5 flex justify-between gap-2 text-xs font-medium">
               <span className="figure text-positive">
-                {c(`${counts.up} up`, `${counts.up} 只上涨`)}
+                <RollingNumber value={counts.up} text={String(counts.up)} />
+                {c(" up", " 只上涨")}
               </span>
               <span className="figure text-negative">
-                {c(`${counts.down} down`, `${counts.down} 只下跌`)}
+                <RollingNumber value={counts.down} text={String(counts.down)} />
+                {c(" down", " 只下跌")}
               </span>
             </div>
             <SplitBar
@@ -394,14 +422,18 @@ function SentimentGlance({ title }: { title: string }) {
           <div>
             <p className="mb-2.5 flex items-baseline gap-2">
               <span className="figure text-2xl font-semibold leading-none max-md:text-xl">
-                {mood ? mood.score.toFixed(1) : "—"}
+                {mood ? <RollingNumber value={mood.score} text={mood.score.toFixed(1)} /> : "—"}
               </span>
               {rating && <span className="font-semibold">{c(rating.en, rating.zh)}</span>}
               <span className="ml-auto text-xs text-muted-foreground">
                 <Label short="CNN">{c("CNN Fear & Greed", "CNN 恐慌与贪婪")}</Label>
               </span>
             </p>
-            {mood && <MoodBar score={mood.score} />}
+            {mood && (
+              <div className="data-wipe">
+                <MoodBar score={mood.score} />
+              </div>
+            )}
           </div>
           <dl className="grid grid-cols-2 gap-4 max-md:gap-3">
             {leans.map((lean) => (
@@ -409,7 +441,9 @@ function SentimentGlance({ title }: { title: string }) {
                 <dt className="truncate text-xs text-muted-foreground">
                   <Label short={lean.short}>{lean.label}</Label>
                 </dt>
-                <dd className="figure mb-1.5 font-semibold">{lean.value ?? "—"}</dd>
+                <dd className="figure mb-1.5 font-semibold">
+                  {lean.value ? <RollingNumber text={lean.value} /> : "—"}
+                </dd>
                 <dd>
                   <SplitBar parts={lean.parts} />
                 </dd>
@@ -467,7 +501,7 @@ function CtaGlance({ title }: { title: string }) {
         <>
           <p className="flex flex-wrap items-baseline gap-x-2">
             <span className="figure text-2xl font-semibold leading-none max-md:text-xl">
-              {signedPercent(data.position, 1)}
+              <RollingNumber value={data.position} text={signedPercent(data.position, 1)} />
             </span>
             <span className={cn("figure text-xs font-medium", moveTone(data.change))}>
               {withSign(data.change, (m) => m.toFixed(2), { digits: 2 })}
@@ -546,7 +580,10 @@ function MacroGlance({ title }: { title: string }) {
                 <GlanceLine values={year(fact.id)} className="h-8 max-md:h-5" />
               </dd>
               <dd className="figure text-right font-semibold">
-                {indicatorValue(fact.value, fact.unit, locale)}
+                <RollingNumber
+                  value={fact.value}
+                  text={indicatorValue(fact.value, fact.unit, locale)}
+                />
               </dd>
             </div>
           ))}
@@ -595,7 +632,7 @@ function RatesGlance({ title }: { title: string }) {
             </Label>
           </p>
           <dl className="grid flex-1 grid-cols-3 gap-3 text-center max-md:gap-1.5">
-            {odds.map(({ label, short = label, value }) => (
+            {odds.map(({ label, short = label, value }, i) => (
               <div key={label} className="flex flex-col">
                 <dt className="order-last mt-1.5 text-xs text-muted-foreground">
                   <Label short={short}>{label}</Label>
@@ -606,15 +643,16 @@ function RatesGlance({ title }: { title: string }) {
                     value === highest ? "text-lg leading-tight" : "text-muted-foreground",
                   )}
                 >
-                  {value.toFixed(1)}%
+                  <RollingNumber value={value} text={`${value.toFixed(1)}%`} />
                 </dd>
                 <dd
                   aria-hidden
                   className="relative mt-auto h-14 overflow-hidden max-md:mt-1 max-md:min-h-14 max-md:flex-1 rounded-lg bg-foreground/[0.06]"
                 >
                   <span
-                    className="absolute inset-x-0 bottom-0"
+                    className="data-grow absolute inset-x-0 bottom-0 origin-bottom transition-[height] duration-500 motion-reduce:transition-none"
                     style={{
+                      ...revealStep(i * 3),
                       height: `${value}%`,
                       background: markColor(
                         value === highest ? "positive" : "muted",
@@ -658,7 +696,7 @@ function CalendarGlance({ title }: { title: string }) {
       {data && (
         <>
           <ol className="grid grid-cols-7 gap-1 text-center max-md:gap-0">
-            {calendarDays(data.today, 0).map((date) => {
+            {calendarDays(data.today, 0).map((date, day) => {
               const count = ahead.filter((event) => event.event_date === date).length;
               const label = `${shortDay(date)} · ${c(`${count} ${count === 1 ? "event" : "events"}`, `${count} 个事件`)}`;
               return (
@@ -685,7 +723,8 @@ function CalendarGlance({ title }: { title: string }) {
                     {Number(date.slice(8))}
                   </span>
                   <span
-                    className="mt-0.5 flex h-1.5 items-center gap-0.5 max-md:gap-px"
+                    className="data-pop mt-0.5 flex h-1.5 items-center gap-0.5 max-md:gap-px"
+                    style={revealStep(day * 2)}
                     aria-hidden
                   >
                     {Array.from({ length: Math.min(count, 3) }, (_, i) => (
@@ -776,9 +815,17 @@ function PredictionsGlance({ title }: { title: string }) {
                       {market.question}
                     </span>
                     <span className="figure ml-auto shrink-0 font-semibold max-md:ml-0">
-                      {outcome
-                        ? `${answer(outcome.label)} ${outcome.probability.toFixed(1)}%`
-                        : "—"}
+                      {outcome ? (
+                        <>
+                          {answer(outcome.label)}{" "}
+                          <RollingNumber
+                            value={outcome.probability}
+                            text={`${outcome.probability.toFixed(1)}%`}
+                          />
+                        </>
+                      ) : (
+                        "—"
+                      )}
                     </span>
                   </p>
                   <SplitBar

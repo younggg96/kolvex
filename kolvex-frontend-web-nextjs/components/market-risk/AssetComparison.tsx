@@ -13,10 +13,11 @@ import {
 } from "recharts";
 import { useCopy } from "@/components/decision/shared";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { ContentLoading } from "@/components/ui/content-loading";
 import { InfoTip } from "@/components/ui/info-tip";
+import { Reveal, RevealCard } from "@/components/ui/reveal";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useChartMotion } from "@/hooks/useChartMotion";
 import { signedPercent } from "@/lib/format";
 import {
   INDEX_LABELS,
@@ -77,7 +78,7 @@ export function AssetComparison() {
         </h2>
         <RangeSwitch range={range} onRange={setRange} />
       </div>
-      <Card className="p-6 md:p-8">
+      <RevealCard className="p-6 md:p-8">
         {failed ? (
           <div role="alert" className="space-y-3">
             <p className="text-sm text-muted-foreground">
@@ -98,7 +99,7 @@ export function AssetComparison() {
             {c("No data for this range", "该区间暂无数据")}
           </p>
         )}
-      </Card>
+      </RevealCard>
     </section>
   );
 }
@@ -113,6 +114,7 @@ function Comparison({
   const c = useCopy();
   const date = useDate();
   const { rows, keys, start } = compared;
+  const motion = useChartMotion(rows);
   const end = rows[rows.length - 1].date;
   const series = keys.map((key) => {
     const own = key === "spx" || key === "ndx" ? null : ASSETS[key];
@@ -150,7 +152,7 @@ function Comparison({
           ))}
         </ul>
       </div>
-      <div className="h-64 min-w-0 md:h-72">
+      <Reveal rise={false} className="chart-draw h-64 min-w-0 md:h-72">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={rows} margin={HISTORY_MARGIN} accessibilityLayer>
             <CartesianGrid vertical={false} stroke="rgb(var(--foreground) / 0.06)" />
@@ -188,12 +190,12 @@ function Comparison({
                 strokeWidth={1.75}
                 dot={false}
                 connectNulls
-                isAnimationActive={false}
+                {...motion}
               />
             ))}
           </LineChart>
         </ResponsiveContainer>
-      </div>
+      </Reveal>
     </div>
   );
 }

@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { HeaderLink } from "@/components/ui/header-link";
-import { Card, quietCardClass, quietTrackClass } from "@/components/ui/card";
+import { quietCardClass, quietTrackClass } from "@/components/ui/card";
+import { RevealCard } from "@/components/ui/reveal";
+import { RollingNumber } from "@/components/ui/rolling-number";
 import { ContentLoading } from "@/components/ui/content-loading";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -69,7 +71,7 @@ export default function KolSentimentCard() {
           {c("View details", "查看详情")}
         </HeaderLink>
       </header>
-      <Card className={cn(quietCardClass, "space-y-6 p-5 md:p-6")}>
+      <RevealCard className={cn(quietCardClass, "space-y-6 p-5 md:p-6")}>
         <SegmentedControl
           label={c("Sentiment source", "情绪来源")}
           size="sm"
@@ -116,7 +118,7 @@ export default function KolSentimentCard() {
               <div className="space-y-4">
                 {dominant && (
                   <p className="figure text-6xl font-semibold leading-none tracking-tight">
-                    {shares[dominant]}%
+                    <RollingNumber value={shares[dominant]} text={`${shares[dominant]}%`} />
                   </p>
                 )}
                 <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -140,7 +142,7 @@ export default function KolSentimentCard() {
             ) : null}
           </>
         )}
-      </Card>
+      </RevealCard>
     </section>
   );
 }

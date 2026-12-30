@@ -97,7 +97,7 @@ const HeatmapTiles = memo(function HeatmapTiles({
               const shared = {
                 "aria-label": `${stock.symbol} ${stock.name} ${percent}`,
                 className:
-                  "absolute flex flex-col items-center justify-center overflow-hidden text-foreground hover:z-10 hover:outline hover:outline-2 hover:outline-foreground/70 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary",
+                  "absolute flex flex-col items-center justify-center overflow-hidden text-foreground transition-[background-color] duration-500 hover:z-10 hover:outline hover:outline-2 hover:outline-foreground/70 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary",
                 style: { ...place(tile), backgroundColor: heatColor(stock.change_percent, full) },
                 children: (
                   <>

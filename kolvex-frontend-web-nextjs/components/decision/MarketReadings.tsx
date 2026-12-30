@@ -4,8 +4,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useDate } from "@/components/market-risk/shared";
 import { Button } from "@/components/ui/button";
-import { Card, quietCardClass } from "@/components/ui/card";
+import { quietCardClass } from "@/components/ui/card";
 import { PendingValue } from "@/components/ui/content-loading";
+import { RevealCard, revealOrder } from "@/components/ui/reveal";
+import { RollingNumber } from "@/components/ui/rolling-number";
 import { useCachedResource } from "@/hooks/useCachedResource";
 import { getEconomicIndicators, indicatorValue } from "@/lib/economicIndicators";
 import { FEAR_GREED_RATINGS, bandFor } from "@/lib/fearGreed";
@@ -84,9 +86,9 @@ export default function MarketReadings() {
       resource: heatmap,
       value: counts ? (
         <>
-          <span className="text-positive">{counts.up}</span>
+          <RollingNumber className="text-positive" value={counts.up} text={String(counts.up)} />
           <span className="mx-1 font-normal text-muted-foreground">/</span>
-          <span className="text-negative">{counts.down}</span>
+          <RollingNumber className="text-negative" value={counts.down} text={String(counts.down)} />
         </>
       ) : null,
       state:
@@ -105,7 +107,8 @@ export default function MarketReadings() {
             tab: "sentiment",
             label: c("Above 200-day", "站上 200 日线"),
             resource: context,
-            value: above == null ? null : `${above.toFixed(1)}%`,
+            value:
+              above == null ? null : <RollingNumber value={above} text={`${above.toFixed(1)}%`} />,
             state:
               above == null
                 ? undefined
@@ -122,9 +125,9 @@ export default function MarketReadings() {
             resource: context,
             value: extremes ? (
               <>
-                {extremes[0]}
+                <RollingNumber value={extremes[0]} text={String(extremes[0])} />
                 <span className="mx-1 font-normal text-muted-foreground">/</span>
-                {extremes[1]}
+                <RollingNumber value={extremes[1]} text={String(extremes[1])} />
               </>
             ) : null,
             state:
@@ -140,7 +143,7 @@ export default function MarketReadings() {
             tab: "sentiment",
             label: c("Fear & Greed", "恐慌与贪婪"),
             resource: context,
-            value: mood ? mood.score.toFixed(1) : null,
+            value: mood ? <RollingNumber value={mood.score} text={mood.score.toFixed(1)} /> : null,
             state: rating ? c(rating.en, rating.zh) : undefined,
             date: mood?.date,
           },
@@ -150,7 +153,12 @@ export default function MarketReadings() {
       tab: "macro",
       label: c("10-year Treasury", "10 年期美债"),
       resource: macro,
-      value: tenYear ? indicatorValue(tenYear.value, tenYear.unit, locale) : null,
+      value: tenYear ? (
+        <RollingNumber
+          value={tenYear.value}
+          text={indicatorValue(tenYear.value, tenYear.unit, locale)}
+        />
+      ) : null,
       state:
         tenYear && tenYear.change !== null
           ? tenYear.change === 0
@@ -166,7 +174,7 @@ export default function MarketReadings() {
         ? c(`Fed, ${date(fed.meeting_date, true)}`, `${date(fed.meeting_date, true)}议息`)
         : c("Next Fed meeting", "下次议息"),
       resource: fedwatch,
-      value: move ? `${move.odds.toFixed(1)}%` : null,
+      value: move ? <RollingNumber value={move.odds} text={`${move.odds.toFixed(1)}%`} /> : null,
       state: move ? c(MOVES[move.key].en, MOVES[move.key].zh) : undefined,
       date: fed?.as_of?.slice(0, 10),
       stale: fed?.stale,
@@ -175,15 +183,15 @@ export default function MarketReadings() {
 
   return (
     <section aria-label={c("Today's readings", "今日读数")} className="min-w-0">
-      <Card className={quietCardClass}>
+      <RevealCard className={quietCardClass}>
         <ul className="grid grid-cols-6 gap-x-2 p-3 max-xl:grid-cols-3 max-xl:gap-y-1 max-md:p-1.5">
-          {readings.map((reading) => (
-            <li key={reading.label} className="min-w-0">
+          {readings.map((reading, i) => (
+            <li key={reading.label} className="min-w-0" style={revealOrder(i)}>
               <ReadingCell {...reading} />
             </li>
           ))}
         </ul>
-      </Card>
+      </RevealCard>
     </section>
   );
 }

@@ -60,6 +60,8 @@ import {
   type TrendPoint,
 } from "@/lib/stockTrends";
 import { PriceFlash } from "@/components/ui/price-flash";
+import { Reveal, revealOrder, useReveal } from "@/components/ui/reveal";
+import { RollingNumber } from "@/components/ui/rolling-number";
 
 type MarketGroup = (typeof MARKET_GROUPS)[number];
 const OVERVIEW_GROUPS: MarketGroup[] = MARKET_GROUPS.filter((group) => group.key === "indices");
@@ -110,7 +112,10 @@ function MarketInstrumentCard({
   onOpen,
   proxyQuote,
   showTime = false,
+  order = 0,
 }: {
+  /** Place in its row, so the row arrives from left to right. */
+  order?: number;
   benchmark: MarketInstrument;
   /** Quote of `benchmark.extendedProxy`, for the ETF's extended-hours change. */
   proxyQuote?: StockQuote;
@@ -132,7 +137,7 @@ function MarketInstrumentCard({
     : unit === "percent"
       ? c("FRED · Yield in %", "FRED · 收益率 %")
       : null;
-  const host = useRef<HTMLElement>(null);
+  const host = useReveal<HTMLElement>();
   const [near, setNear] = useState(false);
   useEffect(() => {
     if (!host.current) return;
@@ -151,7 +156,7 @@ function MarketInstrumentCard({
     );
     observer.observe(host.current);
     return () => observer.disconnect();
-  }, []);
+  }, [host]);
   const seriesKey = marketSeriesKey(benchmark.symbol, range);
   const [series, setSeries] = useState<ScrubPoint[]>(
     () => peekClientCache<ScrubPoint[]>(seriesKey) ?? [],
@@ -234,8 +239,11 @@ function MarketInstrumentCard({
         : ((proxyDay.at(-1)!.value - proxyDay[0].value) / proxyDay[0].value) * 100
       : null;
 
-  const live =
-    !benchmark.daily && (range === "1D" || range === "1W") ? latestChartQuote(quote) : null;
+  // Memoised so the chart only moves for new data, not while the reader scrubs it.
+  const live = useMemo(
+    () => (!benchmark.daily && (range === "1D" || range === "1W") ? latestChartQuote(quote) : null),
+    [benchmark.daily, range, quote],
+  );
   const ext = range === "1D" ? live : null;
   const isExtended = Boolean(ext && ext.session !== "regular");
 
@@ -290,21 +298,33 @@ function MarketInstrumentCard({
         <Skeleton className="h-8 w-28" />
       ) : value === undefined ? (
         "—"
-      ) : unit === "percent" ? (
-        `${indexValue(value)}%`
-      ) : unit === "points" ? (
-        indexValue(value)
       ) : (
-        money(value)
+        <RollingNumber
+          value={value}
+          still={Boolean(scrub)}
+          text={
+            unit === "percent"
+              ? `${indexValue(value)}%`
+              : unit === "points"
+                ? indexValue(value)
+                : money(value)
+          }
+        />
       )}
     </>
   );
   const changeDisplay = (
     <>
-      {change !== undefined && unit === "percent" ? (
-        withSign(change, (magnitude) => `${indexValue(magnitude * 100)} bp`)
-      ) : change !== undefined && percent !== undefined ? (
-        signedPercent(percent)
+      {change !== undefined && (unit === "percent" || percent !== undefined) ? (
+        <RollingNumber
+          value={change}
+          still={Boolean(scrub)}
+          text={
+            unit === "percent"
+              ? withSign(change, (magnitude) => `${indexValue(magnitude * 100)} bp`)
+              : signedPercent(percent)
+          }
+        />
       ) : quoteLoading || seriesState === "loading" ? (
         <Skeleton className="inline-block h-4 w-32 align-middle" />
       ) : (
@@ -365,8 +385,9 @@ function MarketInstrumentCard({
   return (
     <article
       ref={host}
+      style={revealOrder(order)}
       className={cn(
-        "relative w-60 shrink-0 snap-start max-md:w-[min(44%,13.25rem)] overflow-hidden rounded-3xl border glass-card bg-card-glass transition-colors duration-200 hover:bg-foreground/[0.04] dark:hover:!bg-foreground/[0.08] xl:w-auto xl:min-w-0",
+        "data-rise relative w-60 shrink-0 snap-start max-md:w-[min(44%,13.25rem)] overflow-hidden rounded-3xl border glass-card bg-card-glass transition-colors duration-200 hover:bg-foreground/[0.04] dark:hover:!bg-foreground/[0.08] xl:w-auto xl:min-w-0",
         quietCardClass,
       )}
     >
@@ -707,10 +728,11 @@ function MarketCharts({
               // On phones the strip runs to the screen edge and the next card always peeks in.
               className="flex snap-x snap-proximity gap-4 overflow-x-auto overscroll-x-contain scrollbar-hide max-md:-mx-[16px] max-md:scroll-px-[16px] max-md:px-[16px] xl:grid xl:grid-cols-5 focus-visible:outline-none"
             >
-              {group.instruments.map((item) => (
+              {group.instruments.map((item, i) => (
                 <MarketInstrumentCard
                   key={item.symbol}
                   benchmark={item}
+                  order={i % 5}
                   quote={quotes[item.symbol]}
                   quoteLoading={loading}
                   range={range}
@@ -902,70 +924,72 @@ function MarketOverview({
               {c("View all", "查看全部")}
             </HeaderLink>
           </header>
-          <ListCard className={quietCardClass} aria-busy={catalogue.loading && !catalogue.data}>
-            {catalogue.loading && !catalogue.data ? (
-              <div role="status" aria-label={c("Loading creator updates", "正在加载博主新动态")}>
-                <RailRowsSkeleton rows={5} />
-              </div>
-            ) : catalogue.error && !catalogue.data ? (
-              <div className="px-3 py-6 text-center">
-                <p className="text-sm font-medium">
-                  {c("Creator updates could not be loaded.", "暂时无法加载博主动态。")}
-                </p>
-                <Button size="sm" variant="outline" className="mt-4" onClick={retry}>
-                  {c("Retry", "重试")}
-                </Button>
-              </div>
-            ) : shifts.length ? (
-              <ListRows>
-                {shifts.map((shift) => (
-                  <ListRow key={shift.ticker} className="pr-0">
-                    <Link
-                      href={marketStockHref(shift.ticker)}
-                      className="grid min-h-12 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-full px-1 text-sm transition-colors duration-150 hover:text-foreground focus-visible:outline-none max-md:px-0"
-                      title={c(`${shift.ticker} creator opinions`, `${shift.ticker} 博主观点`)}
-                    >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className="shrink-0" aria-hidden>
-                          <CompanyLogo
-                            symbol={shift.ticker}
-                            size="sm"
-                            className="md:max-h-5 md:max-w-5 md:!p-0.5"
-                          />
-                        </span>
-                        <span className="truncate font-medium">
-                          {shift.ticker}
-                          {heldSet.has(shift.ticker) && <HeldMark />}
-                        </span>
-                      </span>
-                      <span className="flex shrink-0 items-center gap-3 whitespace-nowrap text-xs">
-                        <OpinionStrength
-                          value={consensus.get(shift.ticker)?.avg_score}
-                          className="text-xs"
-                        />
-                        {shift.change == null ? (
-                          <span className="text-muted-foreground">
-                            {c("First coverage", "首次覆盖")}
+          <Reveal>
+            <ListCard className={quietCardClass} aria-busy={catalogue.loading && !catalogue.data}>
+              {catalogue.loading && !catalogue.data ? (
+                <div role="status" aria-label={c("Loading creator updates", "正在加载博主新动态")}>
+                  <RailRowsSkeleton rows={5} />
+                </div>
+              ) : catalogue.error && !catalogue.data ? (
+                <div className="px-3 py-6 text-center">
+                  <p className="text-sm font-medium">
+                    {c("Creator updates could not be loaded.", "暂时无法加载博主动态。")}
+                  </p>
+                  <Button size="sm" variant="outline" className="mt-4" onClick={retry}>
+                    {c("Retry", "重试")}
+                  </Button>
+                </div>
+              ) : shifts.length ? (
+                <ListRows>
+                  {shifts.map((shift) => (
+                    <ListRow key={shift.ticker} className="pr-0">
+                      <Link
+                        href={marketStockHref(shift.ticker)}
+                        className="grid min-h-12 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-full px-1 text-sm transition-colors duration-150 hover:text-foreground focus-visible:outline-none max-md:px-0"
+                        title={c(`${shift.ticker} creator opinions`, `${shift.ticker} 博主观点`)}
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span className="shrink-0" aria-hidden>
+                            <CompanyLogo
+                              symbol={shift.ticker}
+                              size="sm"
+                              className="md:max-h-5 md:max-w-5 md:!p-0.5"
+                            />
                           </span>
-                        ) : (
+                          <span className="truncate font-medium">
+                            {shift.ticker}
+                            {heldSet.has(shift.ticker) && <HeldMark />}
+                          </span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-3 whitespace-nowrap text-xs">
                           <OpinionStrength
-                            value={shift.change}
-                            change
-                            barsOnly
+                            value={consensus.get(shift.ticker)?.avg_score}
                             className="text-xs"
                           />
-                        )}
-                      </span>
-                    </Link>
-                  </ListRow>
-                ))}
-              </ListRows>
-            ) : (
-              <div className="px-3 py-6 text-center text-sm text-muted-foreground">
-                {c("No creator updates yet.", "暂时没有博主新动态。")}
-              </div>
-            )}
-          </ListCard>
+                          {shift.change == null ? (
+                            <span className="text-muted-foreground">
+                              {c("First coverage", "首次覆盖")}
+                            </span>
+                          ) : (
+                            <OpinionStrength
+                              value={shift.change}
+                              change
+                              barsOnly
+                              className="text-xs"
+                            />
+                          )}
+                        </span>
+                      </Link>
+                    </ListRow>
+                  ))}
+                </ListRows>
+              ) : (
+                <div className="px-3 py-6 text-center text-sm text-muted-foreground">
+                  {c("No creator updates yet.", "暂时没有博主新动态。")}
+                </div>
+              )}
+            </ListCard>
+          </Reveal>
         </section>
       </aside>
     </div>

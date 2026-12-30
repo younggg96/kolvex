@@ -1789,6 +1789,28 @@ Result changes use a 180ms fade and rows use the shared list reveal below. Anima
 gate interaction, and stop under `prefers-reduced-motion`. Refresh and loading
 controls use existing spinners.
 
+### Data motion
+
+Markets figures and charts share three helpers. Do not add a second set.
+
+- **Entrance and scroll:** `Reveal`, `RevealCard` or `useReveal` in
+  `components/ui/reveal.tsx`. A card rises 14px over 441ms, 40ms after its left
+  neighbour, then its contents follow: digits, `.data-pop` tiles, `.data-grow`
+  columns (from the zero line) and `.data-wipe` lines and bars (left to right).
+  Below the fold they wait until scrolled to, and each plays once.
+- **Figures:** `RollingNumber` in `components/ui/rolling-number.tsx`. Only the
+  digits that changed roll, up for a rise and down for a fall. It never counts
+  through values in between, because those were not reported. Pass `still` while
+  the reader scrubs a chart. Screen readers get the plain text.
+- **Charts:** put `.chart-draw` on the chart's `Reveal` and spread
+  `useChartMotion(data)` on each recharts `Line` or `Bar`. The chart draws in
+  once; new data (range, index, refresh) moves the shape over 441ms. Keep `data`
+  memoised, or every render counts as new data. Split bars, columns and heat
+  tiles move with 500ms CSS transitions.
+
+Polling never replays an entrance. Reduced motion and print skip all of it, and
+keyboard focus releases a card that is still waiting.
+
 ### List reveal
 
 Every list row rises 8px and fades up from 55% opacity over 400ms on the

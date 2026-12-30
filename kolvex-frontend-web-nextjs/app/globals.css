@@ -3124,6 +3124,132 @@ html[data-chat-history-open] .app-workbench .app-sidebar {
   }
 }
 
+/* ========================================
+   Data motion: figures and charts on the market pages.
+   `useReveal` marks an element `data-motion="wait"` until it scrolls into view; the
+   entrances inside it are held on their first frame, play once and leave no styles
+   behind. Keyboard focus releases them, print and reduced motion skip them.
+   ======================================== */
+
+@keyframes data-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes data-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+@keyframes data-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+/* The clip reaches past the box so round caps, dots and markers are never cut. */
+@keyframes data-wipe {
+  from {
+    clip-path: inset(-20px 100% -20px -20px);
+  }
+  to {
+    clip-path: inset(-20px);
+  }
+}
+@keyframes digit-climb {
+  from {
+    opacity: 0;
+    transform: translateY(0.45em);
+  }
+}
+@keyframes digit-fall {
+  from {
+    opacity: 0;
+    transform: translateY(-0.45em);
+  }
+}
+@keyframes digit-climb-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-0.45em);
+  }
+}
+@keyframes digit-fall-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(0.45em);
+  }
+}
+
+.digit-previous {
+  opacity: 0;
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* These charts have their own entrance, so the general one must not play on top. */
+  .dashboard-content .chart-draw .recharts-line-curve {
+    animation: none;
+  }
+  .data-rise {
+    animation: data-rise var(--spring-gentle) var(--spring) backwards;
+    animation-delay: calc(var(--reveal-order, 0) * 40ms);
+  }
+  .data-pop {
+    animation: data-pop var(--spring-standard) var(--spring) backwards;
+  }
+  .data-grow {
+    animation: data-grow 600ms var(--spring) backwards;
+  }
+  .data-wipe,
+  .chart-draw :is(.recharts-line, .recharts-bar, .recharts-area) {
+    animation: data-wipe 900ms var(--spring) backwards;
+  }
+  .digit-enter {
+    animation: digit-climb var(--spring-gentle) var(--spring) backwards;
+  }
+  /* The surface arrives first, then what it holds. */
+  .data-pop,
+  .data-grow,
+  .data-wipe,
+  .digit-enter,
+  .chart-draw :is(.recharts-line, .recharts-bar, .recharts-area) {
+    animation-delay: calc(80ms + var(--reveal-order, 0) * 40ms + var(--reveal-step, 0) * 20ms);
+  }
+  .digit-climb {
+    animation: digit-climb var(--spring-gentle) var(--spring) backwards;
+  }
+  .digit-fall {
+    animation: digit-fall var(--spring-gentle) var(--spring) backwards;
+  }
+  .digit-climb-out {
+    animation: digit-climb-out var(--spring-gentle) var(--spring) backwards;
+  }
+  .digit-fall-out {
+    animation: digit-fall-out var(--spring-gentle) var(--spring) backwards;
+  }
+  [data-motion="wait"]:not(:focus-within),
+  [data-motion="wait"]:not(:focus-within)
+    :is(
+      .data-rise,
+      .data-pop,
+      .data-grow,
+      .data-wipe,
+      .digit-enter,
+      .recharts-line,
+      .recharts-bar,
+      .recharts-area
+    ) {
+    animation-play-state: paused;
+  }
+}
+
 /* Live price tick: the value's background flashes the market up/down fill, then fades.
    box-shadow widens the wash past the glyphs without shifting layout. */
 @keyframes price-flash-up {

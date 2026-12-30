@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 type Flash = { dir: "up" | "down"; id: number } | null;
@@ -23,6 +23,7 @@ export function PriceFlash({
 }) {
   const previous = useRef<{ identity?: string; value?: number }>({ identity });
   const [flash, setFlash] = useState<Flash>(null);
+  const host = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     const last = previous.current;
@@ -37,15 +38,18 @@ export function PriceFlash({
     setFlash((current) => ({ dir: value > before ? "up" : "down", id: (current?.id ?? 0) + 1 }));
   }, [value, identity]);
 
+  // Restarts on every tick, even in the same direction, without remounting the figure inside.
+  useLayoutEffect(() => {
+    const element = host.current;
+    if (!flash || !element) return;
+    const name = `price-flash-${flash.dir}`;
+    element.classList.remove(name);
+    void element.offsetWidth;
+    element.classList.add(name);
+  }, [flash]);
+
   return (
-    // A new key restarts the animation on every tick, even in the same direction.
-    <span
-      key={flash?.id ?? 0}
-      className={cn(
-        className,
-        flash && (flash.dir === "up" ? "price-flash-up" : "price-flash-down"),
-      )}
-    >
+    <span ref={host} className={cn(className, flash && `price-flash-${flash.dir}`)}>
       {children}
     </span>
   );

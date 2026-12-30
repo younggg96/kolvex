@@ -13,8 +13,8 @@ import {
 import { AlertTriangle } from "lucide-react";
 import { useCopy } from "@/components/decision/shared";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { InfoTip } from "@/components/ui/info-tip";
+import { Reveal, RevealCard } from "@/components/ui/reveal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { termStructureShape, type HistoryPoint, type MarketRiskLatest } from "@/lib/marketRisk";
 import { cn } from "@/lib/utils";
@@ -95,7 +95,7 @@ export function TermStructure({
   const todayColor = markColor(curveTone);
   const prior = row("vix")?.previous_date;
   return (
-    <Card className="min-w-0 space-y-6 p-6 md:p-8">
+    <RevealCard className="min-w-0 space-y-6 p-6 md:p-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 text-lg font-semibold">
           {c("Volatility curve", "波动率期限结构")}
@@ -125,7 +125,7 @@ export function TermStructure({
       {reading && <p className="text-sm leading-6 text-foreground/90">{reading.body}</p>}
       <div className="grid gap-10 lg:grid-cols-2 lg:gap-14">
         <div className="min-w-0 space-y-3">
-          <div className="h-56 min-w-0">
+          <Reveal rise={false} className="chart-draw h-56 min-w-0">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
                 data={data}
@@ -174,7 +174,7 @@ export function TermStructure({
                 </Line>
               </ComposedChart>
             </ResponsiveContainer>
-          </div>
+          </Reveal>
           <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <span
@@ -194,7 +194,7 @@ export function TermStructure({
         </div>
         <VolatilityTrend history={history} error={error} onRetry={onRetry} />
       </div>
-    </Card>
+    </RevealCard>
   );
 }
 

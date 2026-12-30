@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactElement } from "react";
 import {
   Bar,
   BarChart,
@@ -14,6 +15,8 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { Reveal } from "@/components/ui/reveal";
+import { useChartMotion } from "@/hooks/useChartMotion";
 import { withSign } from "@/lib/format";
 import { signedLimit } from "@/lib/marketContext";
 import type { RiskStage } from "@/lib/marketRisk";
@@ -36,6 +39,17 @@ export interface TrendSeries<Row> {
 const TICK = { fill: "rgb(var(--muted-foreground))", fontSize: 11 };
 const GRID = "rgb(var(--foreground) / 0.06)";
 const REFERENCE = "rgb(var(--muted-foreground) / 0.4)";
+
+/** Fills its box and draws the chart from the left once it is in view. */
+function ChartFrame({ children }: { children: ReactElement }) {
+  return (
+    <Reveal rise={false} className="chart-draw h-full">
+      <ResponsiveContainer width="100%" height="100%">
+        {children}
+      </ResponsiveContainer>
+    </Reveal>
+  );
+}
 
 /** Lines over sessions. Charts that share a `syncId` must be given the same rows. */
 export function TrendLines<Row extends { date: string }>({
@@ -63,8 +77,9 @@ export function TrendLines<Row extends { date: string }>({
   onActive?: (point: Row | null) => void;
 }) {
   const date = useDate();
+  const motion = useChartMotion(points);
   return (
-    <ResponsiveContainer width="100%" height="100%">
+    <ChartFrame>
       <LineChart
         data={points}
         syncId={syncId}
@@ -137,11 +152,11 @@ export function TrendLines<Row extends { date: string }>({
             strokeWidth={1.75}
             connectNulls={item.weekly}
             dot={item.weekly ? { r: 2, strokeWidth: 0, fill: item.color } : false}
-            isAnimationActive={false}
+            {...motion}
           />
         ))}
       </LineChart>
-    </ResponsiveContainer>
+    </ChartFrame>
   );
 }
 
@@ -156,9 +171,10 @@ export function SignedColumns<Row extends { date: string; value: number }>({
   format: (value: number, point: Row) => string;
 }) {
   const date = useDate();
+  const motion = useChartMotion(points);
   const limit = signedLimit(points.map((point) => point.value));
   return (
-    <ResponsiveContainer width="100%" height="100%">
+    <ChartFrame>
       <BarChart data={points} margin={HISTORY_MARGIN} accessibilityLayer>
         <CartesianGrid vertical={false} stroke={GRID} />
         <XAxis
@@ -186,7 +202,7 @@ export function SignedColumns<Row extends { date: string; value: number }>({
           contentStyle={TOOLTIP_STYLE}
           itemStyle={{ color: "rgb(var(--foreground))" }}
         />
-        <Bar dataKey="value" name={name} maxBarSize={18} radius={3} isAnimationActive={false}>
+        <Bar dataKey="value" name={name} maxBarSize={18} radius={3} {...motion}>
           {points.map((point) => (
             <Cell
               key={point.date}
@@ -195,7 +211,7 @@ export function SignedColumns<Row extends { date: string; value: number }>({
           ))}
         </Bar>
       </BarChart>
-    </ResponsiveContainer>
+    </ChartFrame>
   );
 }
 

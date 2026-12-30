@@ -2,7 +2,9 @@
 
 import { Button } from "@/components/ui/button";
 import { HeaderLink } from "@/components/ui/header-link";
-import { Card, quietCardClass } from "@/components/ui/card";
+import { quietCardClass } from "@/components/ui/card";
+import { RevealCard } from "@/components/ui/reveal";
+import { RollingNumber } from "@/components/ui/rolling-number";
 import { ContentLoading } from "@/components/ui/content-loading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCachedResource } from "@/hooks/useCachedResource";
@@ -42,7 +44,7 @@ export default function MarketRiskCard() {
           {c("View details", "查看详情")}
         </HeaderLink>
       </header>
-      <Card className={cn(quietCardClass, "p-5 md:p-6")}>
+      <RevealCard className={cn(quietCardClass, "p-5 md:p-6")}>
         {loading && !data ? (
           <ContentLoading label={c("Loading market risk", "正在加载市场风险")}>
             {/* Mirrors the loaded card: score, then the level and stage line. */}
@@ -79,7 +81,7 @@ export default function MarketRiskCard() {
                     TONE_TEXT[levelTone(score.level)],
                   )}
                 >
-                  {score.value.toFixed(1)}
+                  <RollingNumber value={score.value} text={score.value.toFixed(1)} />
                 </p>
                 <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <span className="text-base font-semibold">
@@ -103,7 +105,7 @@ export default function MarketRiskCard() {
             ) : null}
           </>
         )}
-      </Card>
+      </RevealCard>
     </section>
   );
 }

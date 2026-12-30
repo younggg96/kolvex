@@ -76,6 +76,7 @@ import {
 import StockTrend from "./StockTrend";
 import WatchlistButton from "./WatchlistButton";
 import { PriceFlash } from "@/components/ui/price-flash";
+import { RollingNumber } from "@/components/ui/rolling-number";
 
 const ROW_GRID =
   "grid grid-cols-[minmax(0,1fr)_80px] gap-x-2 min-[360px]:grid-cols-[minmax(0,1fr)_60px_80px] sm:grid-cols-[minmax(0,1fr)_100px_100px] sm:gap-x-4";
@@ -1030,7 +1031,7 @@ export default function StockObservationList({
                                       identity={symbol}
                                       className="figure inline-block text-lg font-semibold leading-6"
                                     >
-                                      {money(ext.price)}
+                                      <RollingNumber value={ext.price} text={money(ext.price)} />
                                     </PriceFlash>
                                     <span className="mt-1 flex flex-wrap items-center justify-end gap-x-1">
                                       <PriceFlash value={ext.price} identity={symbol}>
@@ -1064,7 +1065,10 @@ export default function StockObservationList({
                                     identity={symbol}
                                     className="figure inline-block text-lg font-semibold leading-6"
                                   >
-                                    {money(quotes[symbol]?.price)}
+                                    <RollingNumber
+                                      value={quotes[symbol]?.price}
+                                      text={money(quotes[symbol]?.price)}
+                                    />
                                   </PriceFlash>
                                   <span className="mt-1 block">
                                     <PriceFlash value={quotes[symbol]?.price} identity={symbol}>

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useReveal } from "@/components/ui/reveal";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   augmentTrendWithQuote,
@@ -32,7 +33,7 @@ export default function StockTrend({
   latestQuote?: { price?: number; time?: number; session?: string } | null;
 }) {
   const c = useCopy();
-  const host = useRef<HTMLSpanElement>(null);
+  const host = useReveal<HTMLSpanElement>();
   const [near, setNear] = useState(false);
   const [points, setPoints] = useState<TrendPoint[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -58,7 +59,7 @@ export default function StockTrend({
     );
     observer.observe(host.current);
     return () => observer.disconnect();
-  }, []);
+  }, [host]);
   useEffect(() => {
     if (!near) return;
     const controller = new AbortController();
@@ -126,7 +127,7 @@ export default function StockTrend({
           aria-label={`${label} · ${change > 0 ? c("rising", "上升") : change < 0 ? c("falling", "下降") : c("unchanged", "持平")}`}
           viewBox="0 0 100 40"
           preserveAspectRatio="none"
-          className="h-9 w-full overflow-visible"
+          className="data-wipe h-9 w-full overflow-visible"
         >
           {baselineY && (
             <line

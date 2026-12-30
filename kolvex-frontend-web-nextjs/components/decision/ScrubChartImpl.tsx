@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
+import { Reveal } from "@/components/ui/reveal";
+import { useChartMotion } from "@/hooks/useChartMotion";
 import { Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, YAxis } from "recharts";
 
 export interface ScrubPoint {
@@ -59,10 +61,17 @@ export default function ScrubChart({
       })),
     [data],
   );
+  const motion = useChartMotion(points);
   const hasExtended = points.some((point) => isExtended(point));
 
   return (
-    <div role="img" aria-label={label} style={{ height }} className="touch-pan-y select-none">
+    <Reveal
+      rise={false}
+      role="img"
+      aria-label={label}
+      style={{ height }}
+      className="chart-draw touch-pan-y select-none"
+    >
       <ResponsiveContainer width="100%" height="100%" className="!bg-transparent">
         <LineChart
           data={points}
@@ -95,7 +104,7 @@ export default function ScrubChart({
               strokeWidth={2}
               dot={false}
               activeDot={{ r: 4.5, fill: stroke, stroke: "rgb(var(--background))", strokeWidth: 3 }}
-              isAnimationActive={false}
+              {...motion}
             />
           )}
           <Line
@@ -105,10 +114,10 @@ export default function ScrubChart({
             strokeWidth={2}
             dot={data.length === 1 ? { r: 3, fill: stroke } : false}
             activeDot={{ r: 4.5, fill: stroke, stroke: "rgb(var(--background))", strokeWidth: 3 }}
-            isAnimationActive={false}
+            {...motion}
           />
         </LineChart>
       </ResponsiveContainer>
-    </div>
+    </Reveal>
   );
 }

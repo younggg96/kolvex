@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ComposedChart,
   Line,
@@ -15,7 +15,10 @@ import { Card, quietTrackClass } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { InfoTip } from "@/components/ui/info-tip";
+import { Reveal, RevealCard } from "@/components/ui/reveal";
+import { RollingNumber } from "@/components/ui/rolling-number";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { useChartMotion } from "@/hooks/useChartMotion";
 import { signedPercent, withSign } from "@/lib/format";
 
 const symbols = ["SPX", "NDX", "RUT"] as const;
@@ -109,7 +112,7 @@ export function CtaView() {
               {d ? (
                 <>
                   <div className="my-3 text-xl font-semibold leading-none tracking-tight sm:text-5xl">
-                    {signedPercent(d.position, 1)}
+                    <RollingNumber value={d.position} text={signedPercent(d.position, 1)} />
                   </div>
                   <div className="text-xs text-muted-foreground sm:text-sm">
                     {Math.abs(d.change) < 0.005
@@ -148,14 +151,15 @@ export function CtaView() {
 function Details({ data: d, name }: { data: Snapshot; name: string }) {
   const c = useCopy();
   const [range, setRange] = useState<keyof typeof ranges>("1Y");
-  const history = d.history.slice(-ranges[range]);
+  const history = useMemo(() => d.history.slice(-ranges[range]), [d.history, range]);
+  const motion = useChartMotion(history);
   const position = c("Model exposure", "模型仓位");
   const close = c("Index close", "指数收盘");
   const muted = "rgb(var(--muted-foreground))";
   const bt = d.backtest;
   return (
     <>
-      <Card className="space-y-6 p-5 sm:p-8">
+      <RevealCard className="space-y-6 p-5 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">
@@ -182,7 +186,7 @@ function Details({ data: d, name }: { data: Snapshot; name: string }) {
           <span className="font-medium text-primary">━ {position}</span>
           <span className="text-muted-foreground">{close} ━</span>
         </div>
-        <div className="h-64 sm:h-80">
+        <Reveal rise={false} className="chart-draw h-64 sm:h-80">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={history}>
               <XAxis
@@ -223,7 +227,7 @@ function Details({ data: d, name }: { data: Snapshot; name: string }) {
                 name={close}
                 dataKey="close"
                 dot={false}
-                isAnimationActive={false}
+                {...motion}
                 stroke={muted}
                 strokeWidth={1.5}
               />
@@ -231,16 +235,16 @@ function Details({ data: d, name }: { data: Snapshot; name: string }) {
                 name={position}
                 dataKey="position"
                 dot={false}
-                isAnimationActive={false}
+                {...motion}
                 stroke="rgb(var(--primary))"
                 strokeWidth={2}
               />
             </ComposedChart>
           </ResponsiveContainer>
-        </div>
-      </Card>
+        </Reveal>
+      </RevealCard>
       <div className="grid gap-8 lg:grid-cols-2">
-        <Card className="space-y-6 p-5 sm:p-8">
+        <RevealCard className="space-y-6 p-5 sm:p-8">
           <h2 className="font-semibold">
             {c("Next close · trend thresholds", "下一收盘日 · 趋势触发点")}{" "}
             <InfoTip label={c("About trend thresholds", "趋势触发点说明")}>
@@ -283,8 +287,8 @@ function Details({ data: d, name }: { data: Snapshot; name: string }) {
               </span>
             </div>
           ))}
-        </Card>
-        <Card className="space-y-6 p-5 sm:p-8">
+        </RevealCard>
+        <RevealCard className="space-y-6 p-5 sm:p-8">
           <h2 className="font-semibold">
             {c("Simulated exposure change (pp)", "模拟仓位变化（百分点）")}{" "}
             <InfoTip label={c("About the simulation", "模拟方法说明")}>
@@ -309,9 +313,9 @@ function Details({ data: d, name }: { data: Snapshot; name: string }) {
               ))}
             </div>
           ))}
-        </Card>
+        </RevealCard>
       </div>
-      <Card className="space-y-6 p-5 sm:p-8">
+      <RevealCard className="space-y-6 p-5 sm:p-8">
         <h2 className="font-semibold">
           {c("10Y backtest", "十年回测")}{" "}
           <span className="ml-2 text-xs font-normal text-muted-foreground">
@@ -355,7 +359,7 @@ function Details({ data: d, name }: { data: Snapshot; name: string }) {
             )}
           </p>
         </details>
-      </Card>
+      </RevealCard>
     </>
   );
 }

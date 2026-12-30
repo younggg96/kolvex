@@ -10,6 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { Reveal } from "@/components/ui/reveal";
 import { mostLikely, type FedWatchMeeting } from "@/lib/fedwatch";
 import { useCopy } from "./shared";
 
@@ -48,7 +49,7 @@ export default function FedRatePathChart({
 
   return (
     <figure className="min-w-0">
-      <div className="h-48 min-w-0 md:h-56">
+      <Reveal rise={false} className="chart-draw h-48 min-w-0 md:h-56">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
             data={points}
@@ -119,7 +120,7 @@ export default function FedRatePathChart({
             />
           </LineChart>
         </ResponsiveContainer>
-      </div>
+      </Reveal>
     </figure>
   );
 }
