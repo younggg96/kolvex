@@ -7,7 +7,7 @@ import { isProductFeatureEnabled } from "@/lib/productFeatures";
 
 import { usePathname, useSearchParams } from "next/navigation";
 import PageBreadcrumb from "@/components/layout/PageBreadcrumb";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -24,6 +24,7 @@ import { useResearchTranslation } from "@/hooks/useResearchTranslation";
 import { ResearchTranslationNotice } from "@/components/trading-analysis/ResearchTranslationNotice";
 import CreatorIntelligence from "./CreatorIntelligence";
 import StockNews from "./StockNews";
+import StockThemes from "./StockThemes";
 import dynamic from "next/dynamic";
 import StockFundamentalOverview, { StockCompanyProfile } from "./StockFundamentalOverview";
 import { finite, getStockOverview } from "@/lib/stockFundamentals";
@@ -47,6 +48,7 @@ import {
 } from "@/components/trading-analysis/SavedAnalysisLanguage";
 import SetupTradeLink from "@/components/paper-trading/SetupTradeLink";
 import { signedPercent, withSign } from "@/lib/format";
+import { fetchHeatmap, heatmapQuery, stockThemes } from "@/lib/heatmapGroups";
 
 const StockFinancialsTab = dynamic(() => import("./StockSecFinancials"));
 const StockPeers = dynamic(() => import("./StockPeers"));
@@ -123,6 +125,15 @@ export default function StockWorkspace({
     (signal) => getStockOverview(ticker, signal),
     { ttl: 300_000 },
   );
+  const themesResource = useCachedResource(
+    `/api/market/heatmap?${heatmapQuery("theme", "1d")}`,
+    (signal) => fetchHeatmap("theme", "1d", signal),
+    { ttl: 60_000, maxAge: 15 * 60_000, timeout: 60_000, enabled: !benchmark },
+  );
+  const themes = useMemo(
+    () => stockThemes(themesResource.data?.industries ?? [], ticker),
+    [themesResource.data, ticker],
+  );
   const overview = overviewResource.data;
   const quote = quoteResource.data ?? (initialQuote?.symbol === ticker ? initialQuote : null);
   const latestQuote = latestChartQuote(quote);
@@ -197,6 +208,7 @@ export default function StockWorkspace({
     opinionsResource.error && c("Creators", "博主观点"),
     positionsResource.error && c("Portfolio", "持仓"),
     publishedResource.error && c("AI research", "AI 研究"),
+    themesResource.error && !themesResource.data && c("Themes", "所属主题"),
   ].filter(Boolean) as string[];
   const refreshSources = () => {
     quoteResource.refresh();
@@ -204,6 +216,7 @@ export default function StockWorkspace({
     positionsResource.refresh();
     publishedResource.refresh();
     overviewResource.refresh();
+    themesResource.refresh();
   };
   const onAnalysis = useCallback(
     (
@@ -330,7 +343,7 @@ export default function StockWorkspace({
                     )}
                   </div>
                   {/* Server and browser ICU can name the time zone differently. */}
-                  <p
+                  <div
                     className="mt-1 text-xs text-muted-foreground sm:mt-2 sm:text-xs"
                     suppressHydrationWarning
                   >
@@ -346,7 +359,7 @@ export default function StockWorkspace({
                     ) : (
                       c("Latest available quote", "最新可用报价")
                     )}
-                  </p>
+                  </div>
                 </div>
                 {latestQuote && latestQuote.session !== "regular" && (
                   <div className="sm:pl-6">
@@ -367,6 +380,7 @@ export default function StockWorkspace({
                     </p>
                   </div>
                 )}
+                <StockThemes themes={themes} session={themesResource.data?.session_date ?? ""} />
               </div>
               {!!errors.length && (
                 <div
@@ -503,7 +517,9 @@ export default function StockWorkspace({
                     from=""
                     to=""
                     opinions={[]}
-                    formatDate={date}
+                    formatDate={(day) =>
+                      new Date(day).toLocaleDateString(t("common.intlLocale"), { timeZone: "UTC" })
+                    }
                     t={t}
                     onAnalysisChange={onAnalysis}
                     generationRequest={generationRequest}

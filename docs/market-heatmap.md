@@ -14,6 +14,15 @@
 - 方块放不下文字时先去掉涨跌幅，再去掉代码，不裁切。此时涨跌幅仍在悬停卡片、读屏标签和行业放大视图里。
 - 键盘：全图用 Tab 在行业名之间移动；放大后可逐只移动。
 
+## 持仓和自选标记（Web）
+
+登录后，行业图、主题图和单个行业 / 主题里，持有的股票加粗实线框，自选的股票加虚线框；图下方写明各有几只（同一只股票在多个主题里只算一次）。悬停卡片和读屏标签也会写「持有」或「自选」。主题排行在主题名下面列出其中的持仓和自选代码。
+
+- 同时持有和自选时只显示「持有」。期权不算持有，与全站「持有」标记相同（`useHeldTickers`）。
+- 代码要完全一致，只统一股份类别的写法（券商的 BRK.B = Yahoo 的 BRK-B）。持有 GOOG 不会标出 GOOGL；主题名单里只有 GOOGL。
+- 未登录时不请求持仓，也不显示标记。持仓或自选从未加载成功时，图下方写明哪一项无法加载并可重试，避免被当成没有持仓。
+- 标记只在浏览器里合成，不发给热力图接口，也不进入 AI 聊天的页面上下文。
+
 ## 主题视图（Web）
 
 「行业 / 主题」切换。31 个主题、380 只股票，分四大类：科技与 AI、能源与资源、出行太空与国防、金融消费与医药。交互、区间、颜色和灰色含义与行业视图相同，另有：
@@ -33,10 +42,20 @@
 「行业 / 主题 / 排行」里的「排行」把 31 个主题按平均涨跌从高到低列出，跟随同一个涨跌区间。
 
 - 每行：名次、主题名、从零线起的涨跌柱、平均涨跌（与地图上主题名旁的数字相同）、上涨只数 / 有涨跌幅的只数、涨幅最高和最低的成分股。平均涨跌不按市值加权，个别小盘股大涨会拉高整个主题，所以同时列出上涨只数和最强、最弱两只。
+- 「近 1月名次」一栏是同一主题在更长区间里的名次：1天对比 1周、1周对比 1月、1月对比 3月、3月和 YTD 对比 1年，1年没有对比。旁边的 ▲ / ▼ 是当前区间的名次比它高 / 低几位，▲ 很大表示最近才走强。YTD 在年底和 1年几乎重合，差别会很小。
+- 名次对比要另读更长区间的数据。它加载失败时显示「—」并在表下方提示重试，不影响排行本身。
 - 点一行打开该主题的热力图和博主观点，返回时回到排行。没有任何涨跌幅的主题排在最后，名次显示「—」。
 - 只有一只股票有涨跌幅时不显示「最弱」。
 - 排行只反映价格涨跌，不是资金流向。
-- 与主题热力图用同一份数据和缓存，切换时不再请求；刷新、`stale`、`partial` 和失败的处理也相同。
+- 当前区间与主题热力图用同一份数据和缓存，切换时不再请求；刷新、`stale`、`partial` 和失败的处理也相同。
+
+### 个股页的所属主题
+
+个股页头部、报价旁边列出这只股票所属的主题：1 天平均涨跌和当天名次（如「存储 −0.20% 第 4 / 31」），点一下打开该主题的热力图。不在任何主题里的股票不显示这一块；股票在多个主题里时全部列出，名次高的在前。
+
+- 数字与主题排行 1天 相同，用同一份缓存。鼠标悬停显示是哪个交易日。
+- 代码要完全一致，只统一股份类别的写法（BRK.B = BRK-B）。GOOG 不会显示 GOOGL 所在的主题。
+- 主题数据加载失败时，计入页面已有的「部分数据源未能加载」提示，和其他数据一起重试。
 
 ### 博主观点
 
@@ -80,7 +99,7 @@
 | 部分 | 位置 |
 | --- | --- |
 | 后端 | `app/services/market_heatmap.py`、`app/services/market_heatmap_periods.py`（各区间基准价）、`app/services/market_industries.py`、`app/services/market_themes.py`（主题名单）、`app/services/theme_opinions.py`（主题的博主观点，接口在 `app/api/routes/youtube_opinions.py`）、`app/schemas/market_heatmap.py`、`app/api/routes/market_data.py` |
-| Web | `components/decision/MarketHeatmap.tsx`、`components/decision/ThemeRanking.tsx`（主题排行）、`components/decision/ThemeOpinions.tsx`（主题的博主观点）、`lib/marketHeatmap.ts`（校验、布局、配色）、`lib/heatmapGroups.ts`（主题分组、平均涨跌、排行和主题布局）、`lib/treemap.ts`、`app/api/market/heatmap/route.ts` |
+| Web | `components/decision/MarketHeatmap.tsx`、`components/decision/ThemeRanking.tsx`（主题排行）、`components/decision/ThemeOpinions.tsx`（主题的博主观点）、`components/decision/StockThemes.tsx`（个股页的所属主题）、`lib/marketHeatmap.ts`（校验、布局、配色）、`components/decision/useMyStocks.ts` 与 `lib/myStocks.ts`（持仓和自选标记）、`lib/heatmapGroups.ts`（主题分组、平均涨跌、排行、名次对比和主题布局）、`lib/treemap.ts`、`app/api/market/heatmap/route.ts` |
 | 颜色 | 与全站图表共用 `--chart-up` / `--chart-down`，不单独设颜色；深浅由 `app/globals.css` 的 `--heat-strength` 控制（浅色 1、深色 0.65），取文字对比度仍达 AA（4.5:1）的深度，由 `scripts/theme-palettes.test.cjs` 检查 |
 | 测试 | `kolvex-backend-py/tests/test_market_heatmap.py`、`kolvex-backend-py/tests/test_theme_opinions.py`、`kolvex-frontend-web-nextjs/scripts/market-heatmap.test.cjs` |
 
@@ -97,7 +116,7 @@
 - 性能：全图每个行业只有一个可点区域，方块只负责绘制；数据没变的方块不重画。
 - 深链接：`/dashboard?tab=heatmap` 打开完整热力图，带 `&industry=<key>` 打开该行业，带 `&period=<区间>` 打开该区间。
 
-与 Web 的差异：没有主题视图和主题排行，`group=theme` 的链接打开行业热力图；iPad 窄窗口也先放大行业（Web 640px 以上直接进个股）；没有悬停卡片；宽窗口（≥ 960pt，含 Mac）的探索页不显示预览，但深链接可用。
+与 Web 的差异：没有主题视图、主题排行、个股页的所属主题和持仓 / 自选标记，`group=theme` 的链接打开行业热力图；iPad 窄窗口也先放大行业（Web 640px 以上直接进个股）；没有悬停卡片；宽窗口（≥ 960pt，含 Mac）的探索页不显示预览，但深链接可用。
 
 | 部分 | 位置 |
 | --- | --- |

@@ -8,6 +8,7 @@ import {
   type HeatmapStock,
   type MarketHeatmapData,
 } from "./marketHeatmap";
+import { yahooSymbol } from "./myStocks";
 import { treemap } from "./treemap";
 
 /** How the heatmap groups its stocks. Themes are Web only, so they stay out of `marketHeatmap.ts`. */
@@ -104,6 +105,47 @@ export function rankThemes(themes: readonly HeatmapIndustry[]): RankedTheme[] {
         ? Number(a.change === null) - Number(b.change === null)
         : b.change - a.change,
     );
+}
+
+/** The longer period a ranking is compared with, to tell a fresh move from a lasting one. */
+export const LONGER_PERIOD: Record<HeatmapPeriod, HeatmapPeriod | null> = {
+  "1d": "1w",
+  "1w": "1m",
+  "1m": "3m",
+  "3m": "1y",
+  ytd: "1y",
+  "1y": null,
+};
+
+/** Each theme's place in the ranking, by key; a theme without any move has none. */
+export const themeRanks = (ranked: readonly RankedTheme[]): ReadonlyMap<string, number> =>
+  new Map(
+    ranked.flatMap(({ theme, change }, index) =>
+      change === null ? [] : [[theme.key, index + 1] as const],
+    ),
+  );
+
+export interface StockTheme {
+  theme: HeatmapIndustry;
+  change: number | null;
+  rank: number | null;
+  /** Themes that have a rank. */
+  of: number;
+}
+
+/** The themes a stock belongs to, best ranked first. */
+export function stockThemes(themes: readonly HeatmapIndustry[], ticker: string): StockTheme[] {
+  const symbol = yahooSymbol(ticker);
+  const ranked = rankThemes(themes);
+  const ranks = themeRanks(ranked);
+  return ranked
+    .filter(({ theme }) => theme.stocks.some((stock) => stock.symbol === symbol))
+    .map(({ theme, change }) => ({
+      theme,
+      change,
+      rank: ranks.get(theme.key) ?? null,
+      of: ranks.size,
+    }));
 }
 
 /** Bars from a shared zero line, as percentages of the track's width. */

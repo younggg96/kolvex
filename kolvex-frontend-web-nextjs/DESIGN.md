@@ -216,7 +216,9 @@ axis, and three or four short date labels. Hover or touch scrubs with a dashed
 guide, a dot on the line and a small date/price pill; the plot pans by drag and the
 range bar's crossfade is skipped under `prefers-reduced-motion`. Creator calls stay
 triangles above and below the bar (▲ bullish, ▼ bearish, · neutral, counted when a
-day has several). The workspace plot is 320px on phones and 420px from sm; the
+day has several). Earnings and rating changes are 16px outlined letter badges on the
+plot's bottom edge (`EventBadge`): neutral 财 / E on the lower row, 升 / U in `positive`
+and 降 / D in `negative` above it. The workspace plot is 320px on phones and 420px from sm; the
 Creator Opinions preview is 260px and 320px from sm.
 
 The graph owns its time span. A range row offers 1D, 1W, 1M, 3M, 6M, YTD, 1Y, 5Y,
@@ -1227,7 +1229,10 @@ change, then its ticker, before any text is clipped. A segmented control picks t
 shows the current scale. On phones the control takes its own row. A second segmented control
 switches between industries, themes and the theme ranking (`ThemeRanking`, a `ListCard` sorted by average
 change, bars from one shared zero line, one line per theme from `xl` and stacked below); a theme's name row adds its plain average change, and theme
-areas are evened out so small-cap themes stay readable. See `docs/market-heatmap.md`.
+areas are evened out so small-cap themes stay readable. Signed in, held stocks carry a 2px solid `foreground`
+outline and watched ones a 1px dashed outline, both named under the map; the ranking lists those tickers under
+the theme name. The ranking also shows each theme's rank over the next longer period with ▲ / ▼ places moved, in
+`foreground` because it is not a price move. The stock header lists the stock's themes beside its quote (`StockThemes`). See `docs/market-heatmap.md`.
 `/dashboard?tab=macro` restores the selected tab on refresh; other query parameters
 are preserved. Each panel mounts its own data
 requests and Ask Kolvex context, so macro figures do not mix with intraday quotes.

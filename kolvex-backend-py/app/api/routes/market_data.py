@@ -389,6 +389,34 @@ class EarningsResponse(BaseModel):
     earnings_dates: List[EarningsDate] = []
 
 
+class ReportDate(BaseModel):
+    """一次财报（日期为纽约时间）"""
+
+    date: str
+    session: Optional[Literal["pre", "post"]] = None
+    eps_estimate: Optional[float] = None
+    reported_eps: Optional[float] = None
+    surprise_percent: Optional[float] = None
+
+
+class RatingChange(BaseModel):
+    """一次评级上调或下调"""
+
+    date: str
+    action: Literal["up", "down"]
+    firm: str
+    from_grade: Optional[str] = None
+    to_grade: Optional[str] = None
+
+
+class ChartEventsResponse(BaseModel):
+    """K 线图上的财报日和评级变动；某一项为 null 表示读取失败，空列表表示没有"""
+
+    symbol: str
+    earnings: Optional[List[ReportDate]] = None
+    ratings: Optional[List[RatingChange]] = None
+
+
 class NewsItem(BaseModel):
     """新闻条目"""
 
@@ -1082,6 +1110,29 @@ def get_earnings(symbol: str = Path(..., description="股票代码")):
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"获取盈利数据失败: {str(e)}")
+
+
+@router.get(
+    "/chart-events/{symbol}",
+    response_model=ChartEventsResponse,
+    summary="获取 K 线图事件",
+    description="财报日和分析师评级上调 / 下调，供 K 线图标记",
+)
+def get_chart_events(symbol: str = Path(..., pattern=r"^[A-Za-z0-9.\-]{1,20}$")):
+    """获取财报日和评级变动"""
+    service = get_yfinance_service()
+
+    def read(load):
+        try:
+            return load(symbol.upper())
+        except Exception as error:  # noqa: BLE001 — one source must not hide the other
+            logger.warning("Chart events unavailable for %s: %s", symbol, error)
+            return None
+
+    earnings, ratings = read(service.get_report_dates), read(service.get_rating_changes)
+    if earnings is None and ratings is None:
+        raise HTTPException(status_code=503, detail="财报日和评级变动暂不可用")
+    return ChartEventsResponse(symbol=symbol.upper(), earnings=earnings, ratings=ratings)
 
 
 # ============================================================

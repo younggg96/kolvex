@@ -1932,6 +1932,33 @@
       "finished": "End of history"
     },
     "showCalls": "Show creator bullish/bearish calls on the chart",
+    "marketEvents": {
+      "badge": {
+        "earnings": "E",
+        "up": "U",
+        "down": "D",
+        "mixed": "R"
+      },
+      "earnings": "Earnings",
+      "session": {
+        "pre": "pre-market",
+        "post": "after hours"
+      },
+      "eps": "EPS {value}",
+      "estimate": "est. {value}",
+      "surprise": "surprise {value}",
+      "up": "upgrade",
+      "down": "downgrade",
+      "more": "{count} more",
+      "legendEarnings": "Earnings",
+      "legendRatings": "Upgrade / downgrade",
+      "show": "Show earnings and rating changes on the chart",
+      "unavailable": {
+        "earnings": "Earnings dates could not be loaded",
+        "ratings": "Rating changes could not be loaded",
+        "both": "Earnings dates and rating changes could not be loaded"
+      }
+    },
     "moreCalls": "{count} more opinions",
     "callCount": {
       "bullish": "{count} bullish",

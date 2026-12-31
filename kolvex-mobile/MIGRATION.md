@@ -27,6 +27,7 @@ Status abbreviations: `C` Code, `B` Bundle, `W` RN-Web. `Auth` means the screen 
 Per-post X analysis is implemented on both mobile timelines. Its verification is at Code level.
 
 The Web 看盘 workspace gained fullscreen and the shared advanced chart gained historical bar replay on 2026-11-26.
+The Web charts mark earnings days and analyst rating changes since 2026-12-31 (`lib/chart/events.ts`, `GET /market/chart-events/{symbol}`); native charts do not yet.
 The Web trend comparison dialog (`MarketCompareChart`: result sentence, ranked readout, weekly 1Y/YTD lines, redesigned 2026-12-29) has no native screen yet. Since 2026-12-30 the dollar / oil / gold group's dialog also includes the S&P 500 (`comparedInstruments` in the Web's `components/decision/Market.tsx`); it replaced the separate comparison section on the macro tab.
 Native charts now support historical replay from a candle or timeline, stepping and 1×/2×/4× playback (2026-12-12).
 
@@ -249,6 +250,9 @@ Missing or different:
   An open theme also lists creators' views on its stocks (`ThemeOpinions.tsx`,
   `GET /youtube-opinions/themes/{key}`), to be ported with it, as is the theme ranking added
   2026-12-31 (`view=ranking`, `ThemeRanking.tsx`; `rankThemes` in `lib/heatmapGroups.ts`, no new API).
+- The Web's marks for held and watched stocks (added 2026-12-31, map and ranking, `lib/myStocks.ts`) are
+  not ported, nor are the ranking's comparison with a longer period and the stock page's themes
+  (`StockThemes.tsx`, `stockThemes` in `lib/heatmapGroups.ts`), added the same day.
 - Not verified: Android, a physical device, iPad, VoiceOver, a signed-in session.
 
 See `docs/market-heatmap.md`.

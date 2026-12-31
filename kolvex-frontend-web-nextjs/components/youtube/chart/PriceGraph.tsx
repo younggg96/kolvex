@@ -71,6 +71,8 @@ import {
 } from "@/lib/chart/graph";
 import type { Anchor } from "../chartDrawings";
 import type { StrengthTone } from "../strength";
+import { eventBadges, type BarEvents } from "@/lib/chart/events";
+import { EventBadge } from "./ChartEvents";
 import { CallMarker, ExtremeTag, PriceTag } from "./ChartMarkers";
 import PlotCanvas, { type CanvasPainter } from "./PlotCanvas";
 import {
@@ -98,6 +100,8 @@ const BARS_PER_LABEL = 84;
 const FADE_MS = 190;
 /** Creator-call markers closer than this many px merge into one. */
 const CALL_MIN_GAP = 20;
+/** Event badges closer than this many px merge into one with a count. */
+const EVENT_MIN_GAP = 26;
 const AXIS_BLOCK = { x: 0, y: 0, w: GRAPH_AXIS_WIDTH, h: 0 };
 type PriceDomain = ReturnType<typeof priceDomain>;
 type ScaleAxis = "time" | "price";
@@ -386,7 +390,11 @@ export interface PriceGraphProps {
   rangeStart?: number | null;
   calls?: Map<number, CallCounts>;
   showCalls?: boolean;
-  /** Host content for the active bar popover (creator calls); the price pill is always drawn. */
+  /** Earnings and rating changes, badged along the bottom of the plot. */
+  events?: ReadonlyMap<number, BarEvents>;
+  /** Advanced: what happened on the active bar, added to the slider's value text. */
+  activeNote?: string;
+  /** Host content for the active bar popover (market events); the price pill is always drawn. */
   renderEventPopover?: (index: number) => ReactNode;
   activeIndex: number | null;
   onActiveChange: (index: number | null) => void;
@@ -476,6 +484,8 @@ export default function PriceGraph({
   rangeStart,
   calls,
   showCalls = true,
+  events,
+  activeNote,
   renderEventPopover,
   activeIndex,
   onActiveChange,
@@ -1305,6 +1315,9 @@ export default function PriceGraph({
       fading={fading}
       showCalls={showCalls}
       calls={calls}
+      events={events}
+      activeNote={activeNote}
+      t={t}
       extremes={extremes}
       lastBar={lastBar}
       tone={tone}
@@ -1577,6 +1590,9 @@ export function PriceGraphPlot({
   fading,
   showCalls,
   calls,
+  events,
+  activeNote,
+  t,
   extremes,
   lastBar,
   tone,
@@ -1630,6 +1646,9 @@ export function PriceGraphPlot({
   fading: { bars: PriceBar[]; view: GraphView } | null;
   showCalls: boolean;
   calls?: Map<number, CallCounts>;
+  events?: ReadonlyMap<number, BarEvents>;
+  activeNote?: string;
+  t: Translate;
   extremes: { high: number; low: number } | null;
   lastBar: PriceBar | null;
   tone: StrengthTone;
@@ -1670,7 +1689,11 @@ export function PriceGraphPlot({
         advanced ? (activeIndex ?? Math.max(Math.min(geometry.lastIndex, count - 1), 0)) : undefined
       }
       aria-valuetext={
-        advanced && activeBar ? `${activeLabel} ${formatPrice(activeBar.close)}` : undefined
+        advanced && activeBar
+          ? [`${activeLabel} ${formatPrice(activeBar.close)}`, activeNote]
+              .filter(Boolean)
+              .join("; ")
+          : undefined
       }
       data-price-graph={advanced ? "advanced" : "compact"}
       data-refreshing={refreshing || undefined}
@@ -1880,6 +1903,27 @@ export function PriceGraphPlot({
               );
             })}
 
+          {/* earnings and rating changes, on the bottom edge away from the creator calls */}
+          {events &&
+            eventBadges(events, {
+              first: geometry.firstIndex,
+              last: Math.min(geometry.lastIndex, count - 1),
+              xOf: geometry.xOf,
+              gap: EVENT_MIN_GAP,
+            }).map(({ kind, count: size, index }) => (
+              <EventBadge
+                key={`${kind === "earnings" ? "earnings" : "rating"}-${index}`}
+                kind={kind}
+                count={size}
+                t={t}
+                className="pointer-events-none absolute -translate-x-1/2 -translate-y-full"
+                style={{
+                  left: Math.min(Math.max(geometry.xOf(index), 9), geometry.plotWidth - 9),
+                  top: geometry.plotHeight - (kind === "earnings" ? 2 : 20),
+                }}
+              />
+            ))}
+
           {/* the window's peak: one quiet floating tag, Finsepa-style */}
           {extremes && bars && (
             <ExtremeTag
@@ -2033,7 +2077,7 @@ export function PriceGraphPlot({
             </span>
           ))}
 
-          {/* host popover for the active bar (creator calls) */}
+          {/* host popover for the active bar */}
           {activeBar &&
             activeIndex !== null &&
             (renderEventPopover ? renderEventPopover(activeIndex) : eventsAt?.(activeIndex))}

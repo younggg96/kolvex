@@ -19,7 +19,7 @@ from xml.etree import ElementTree
 import httpx
 import pandas as pd
 import yfinance as yf
-from yfinance.exceptions import YFRateLimitError
+from yfinance.exceptions import YFDataException, YFRateLimitError
 
 from app.services.yfinance import overnight
 from app.services.yfinance.valuation_metrics import consistent_multiples
@@ -1098,6 +1098,63 @@ class YFinanceService:
             "earnings_history": earnings_history,
             "earnings_dates": earnings_dates,
         }
+
+    @_cached(SLOW_TTL)
+    def get_report_dates(self, symbol: str) -> List[Dict[str, Any]]:
+        """Past and scheduled earnings reports, oldest first; EPS is split-adjusted by Yahoo.
+
+        Empty for funds and indexes. Raises when Yahoo cannot be read.
+        """
+        df = self.get_ticker(symbol).get_earnings_dates(limit=100)
+        if df is None or df.empty:
+            return []
+        reports = {
+            at.date().isoformat(): {
+                "date": at.date().isoformat(),
+                "session": "pre"
+                if at.hour * 60 + at.minute < 9 * 60 + 30
+                else "post"
+                if at.hour >= 16
+                else None,
+                "eps_estimate": _financial_number(row.get("EPS Estimate")),
+                "reported_eps": _financial_number(row.get("Reported EPS")),
+                "surprise_percent": _financial_number(row.get("Surprise(%)")),
+            }
+            for at, row in df.iterrows()
+            if not pd.isna(at)
+        }
+        return [reports[date] for date in sorted(reports)]
+
+    @_cached(SLOW_TTL)
+    def get_rating_changes(self, symbol: str) -> List[Dict[str, Any]]:
+        """Analyst upgrades and downgrades, oldest first, dated in New York.
+
+        Reiterations and target-only updates are left out, as are price targets: Yahoo does not
+        adjust old ones for splits. Raises when Yahoo cannot be read.
+        """
+        try:
+            df = self.get_ticker(symbol).upgrades_downgrades
+        except YFDataException as error:
+            if "No upgrade/downgrade history" in str(error):  # Yahoo answered: there is none
+                return []
+            raise
+        if df is None or df.empty:
+            return []
+        changes = []
+        for at, row in df.sort_index().iterrows():
+            firm, action = row.get("Firm"), row.get("Action")
+            if pd.isna(at) or action not in ("up", "down") or not isinstance(firm, str) or not firm:
+                continue
+            changes.append(
+                {
+                    "date": at.tz_localize("UTC").tz_convert("America/New_York").date().isoformat(),
+                    "action": action,
+                    "firm": firm,
+                    "from_grade": row.get("FromGrade") or None,
+                    "to_grade": row.get("ToGrade") or None,
+                }
+            )
+        return changes
 
     # ============================================================
     # 批量操作

@@ -37,7 +37,11 @@ const model = load("lib/marketHeatmap.ts", {
   "./treemap": load("lib/treemap.ts"),
 });
 
+const myStocks = load("lib/myStocks.ts");
+const { stockMarks, markedStocks } = myStocks;
+
 const groups = load("lib/heatmapGroups.ts", {
+  "./myStocks": myStocks,
   "./marketHeatmap": model,
   "./treemap": load("lib/treemap.ts"),
 });
@@ -149,6 +153,39 @@ test("themes rank by average move, and one without quotes comes last", () => {
   assert.equal(themes[0].key, "none", "the map's own order is untouched");
 });
 
+test("a theme without a move has no rank, and every comparison is with a longer period", () => {
+  const themes = [
+    industry("none", [stock("CBRS", 3e10, null)]),
+    industry("down", [stock("AMD", 4e11, -4)]),
+    industry("up", [stock("NVDA", 4e12, 3)]),
+  ];
+  assert.deepEqual(
+    Array.from(groups.themeRanks(groups.rankThemes(themes)), (entry) => entry.join(" ")),
+    ["up 1", "down 2"],
+  );
+  const order = ["1d", "1w", "1m", "3m", "ytd", "1y"];
+  for (const [period, longer] of Object.entries(groups.LONGER_PERIOD))
+    if (longer) assert.ok(order.indexOf(longer) > order.indexOf(period), period);
+  assert.deepEqual(Object.keys(groups.LONGER_PERIOD), order);
+  assert.equal(groups.LONGER_PERIOD["1y"], null);
+});
+
+test("a stock lists its own themes with their rank among the ranked ones", () => {
+  const themes = [
+    industry("space", [stock("TSLA", 1e12, 1)]),
+    industry("new", [stock("TSLA", 1e12, null)]),
+    industry("autos", [stock("TSLA", 1e12, 1), stock("RIVN", 1e10, 5)]),
+    industry("insurance", [stock("BRK-B", 1e12, 2)]),
+  ];
+  const found = (ticker) =>
+    Array.from(groups.stockThemes(themes, ticker), ({ theme, change, rank, of }) =>
+      [theme.key, change, rank, of].join(" "),
+    );
+  assert.deepEqual(found("TSLA"), ["autos 3 1 3", "space 1 3 3", "new   3"]);
+  assert.deepEqual(found("BRK.B"), ["insurance 2 2 3"]);
+  assert.deepEqual(found("KO"), []);
+});
+
 test("ranking bars share one zero line and stay inside the track", () => {
   const { zero, bars } = groups.changeBars([3, 0, null, -1]);
   assert.equal(zero, 25);
@@ -164,6 +201,19 @@ test("ranking bars share one zero line and stay inside the track", () => {
   assert.equal(groups.changeBars([2, 1]).zero, 0);
   assert.equal(groups.changeBars([-2, -1]).zero, 100);
   assert.equal(groups.changeBars([0, null]).bars[0].width, 0);
+});
+
+test("holdings outrank the Watchlist, and share classes match Yahoo's spelling", () => {
+  const marks = stockMarks(["BRK.B", "MU"], ["mu", "NVDA"]);
+  assert.deepEqual(
+    Array.from(marks, (entry) => entry.join(" ")),
+    ["MU held", "NVDA watched", "BRK-B held"],
+  );
+  const stocks = ["NVDA", "AMD", "MU", "NVDA", "BRK-B"].map((symbol) => ({ symbol }));
+  const { held, watched } = markedStocks(stocks, marks);
+  assert.deepEqual(Array.from(held), ["MU", "BRK-B"]);
+  assert.deepEqual(Array.from(watched), ["NVDA"], "a stock in two themes counts once");
+  assert.equal(markedStocks(stocks, stockMarks([], [])).held.length, 0);
 });
 
 test("small-cap themes stay readable beside giants, inside the map", () => {

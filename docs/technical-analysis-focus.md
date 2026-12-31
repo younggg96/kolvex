@@ -118,6 +118,31 @@ enter fullscreen, the chart stays in its regular layout and shows a message. Exi
 same control or Escape. The chart preserves the ticker, period, zoom, drawings and any active
 replay.
 
+### Earnings and rating changes (Web, 2026-12-31)
+
+The compact and advanced charts mark earnings days (财 / E) and analyst upgrades and downgrades
+(升, 降 / U, D) along the bottom of the plot, apart from the creators' ▲ / ▼ on the bars. Pointing at a
+bar opens the details: report session, EPS, estimate and surprise, or the firm and both grades (kept in
+the source's English). Badges closer than 26px share one with a count; a group with both directions
+reads 评 / R. On narrow bars the popover also covers events within 8px.
+
+- `GET /api/v1/market/chart-events/{symbol}` (proxy `/api/market/chart-events/{symbol}`): public, no
+  model call, Yahoo Finance through `yfinance`. Each source is cached for an hour per process, the
+  response for 60 seconds. `earnings` or `ratings` is null when that source failed and `[]` when the symbol
+  has none (funds); both failed is 503. Indexes and futures are not requested.
+- Dates are New York calendar days. An after-close report is marked on its own day, so the price
+  reaction shows on the next bar. Weekends and holidays move to the next session; weekly and monthly bars
+  contain the day; intraday charts use the session's first bar. Scheduled reports are not drawn.
+- Only grade changes count: reiterations, initiations and target-only updates are left out (MU has about
+  900 rating rows but 135 changes). Price targets are not shown because Yahoo does not adjust old ones for
+  splits; its EPS history is adjusted.
+- The advanced toolbar's calendar button hides them. Bar replay hides them too, so it reveals nothing ahead.
+- A failed source is named under the compact chart with a retry; in the advanced chart the calendar button
+  turns into a warning that retries. It never reads as "no events".
+
+Code: `lib/chart/events.ts`, `components/youtube/chart/ChartEvents.tsx`; tests `scripts/chart-events.test.cjs`
+and `kolvex-backend-py/tests/test_chart_events.py`. Deploy the backend before the Web.
+
 ### Historical bar replay
 
 From the terminal or an advanced stock chart, open **K 线回放 / Bar replay**, then click a

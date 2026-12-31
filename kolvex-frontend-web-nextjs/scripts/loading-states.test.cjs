@@ -100,6 +100,7 @@ test("stock workspace first render shows loading placeholders across summary, se
     "./useStockResearch": { useStockResearch: () => ({ history, busy: false, generate() {} }) },
     "./CommandLayer": { useDecisionCommand: () => ({ setContext() {} }) },
     "@/lib/decision": { creatorEvidence: () => ({ count: 0, direction: null }) },
+    "@/lib/heatmapGroups": { heatmapQuery: () => "", stockThemes: () => [] },
     "@/lib/marketBenchmarks": { BENCHMARKS: [], indexValue: String },
     "@/lib/tradingAnalysisApi": { publishedAnalysesKey: () => "/published" },
     "@/lib/chart/quote": compile("lib/chart/quote.ts"),

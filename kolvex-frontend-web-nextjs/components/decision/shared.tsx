@@ -158,13 +158,17 @@ export function TextLink({
   );
 }
 
+const markClass =
+  "ml-1.5 inline-flex h-[1.125rem] items-center rounded-full px-1.5 align-middle text-xs font-medium text-muted-foreground bg-foreground/[0.05]";
+
 export function HeldMark() {
   const c = useCopy();
-  return (
-    <span className="ml-1.5 inline-flex h-[1.125rem] items-center rounded-full px-1.5 align-middle text-xs font-medium text-muted-foreground bg-foreground/[0.05]">
-      {c("Held", "持有")}
-    </span>
-  );
+  return <span className={markClass}>{c("Held", "持有")}</span>;
+}
+
+export function WatchedMark() {
+  const c = useCopy();
+  return <span className={markClass}>{c("Watching", "自选")}</span>;
 }
 
 export function WorkspaceLink({

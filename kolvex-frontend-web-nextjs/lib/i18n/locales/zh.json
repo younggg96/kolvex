@@ -1915,6 +1915,33 @@
       "finished": "已到历史末尾"
     },
     "showCalls": "在K线上显示博主看多/看空",
+    "marketEvents": {
+      "badge": {
+        "earnings": "财",
+        "up": "升",
+        "down": "降",
+        "mixed": "评"
+      },
+      "earnings": "财报",
+      "session": {
+        "pre": "盘前",
+        "post": "盘后"
+      },
+      "eps": "EPS {value}",
+      "estimate": "预期 {value}",
+      "surprise": "较预期 {value}",
+      "up": "上调",
+      "down": "下调",
+      "more": "还有 {count} 条",
+      "legendEarnings": "财报日",
+      "legendRatings": "评级上调 / 下调",
+      "show": "在 K 线上显示财报日和评级变动",
+      "unavailable": {
+        "earnings": "财报日暂时无法加载",
+        "ratings": "评级变动暂时无法加载",
+        "both": "财报日和评级变动暂时无法加载"
+      }
+    },
     "moreCalls": "还有 {count} 条观点",
     "callCount": {
       "bullish": "{count} 条看多",

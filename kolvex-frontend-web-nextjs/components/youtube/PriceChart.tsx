@@ -33,6 +33,7 @@ import { analysisDrawings, planDrawings } from "./aiDrawings";
 import type { AnalysisVersion } from "@/lib/stockAnalysisHistory";
 import ChartView from "./chart/ChartView";
 import TechnicalFocusSelector from "./chart/TechnicalFocusSelector";
+import { chartEventsKey, getChartEvents, hasChartEvents } from "@/lib/chart/events";
 import AdvancedSidePanels, { MobileChartSheet } from "./chart/AdvancedSidePanels";
 import {
   DEFAULT_TECHNICAL_FOCUS,
@@ -279,6 +280,12 @@ export default function PriceChart({
     { ttl: 60_000 },
   );
   const events = opinionResource.data?.opinions ?? [];
+  const eventful = hasChartEvents(symbol);
+  const eventsResource = useCachedResource(
+    chartEventsKey(symbol),
+    (signal) => getChartEvents(symbol, signal),
+    { ttl: 10 * 60_000, maxAge: 60 * 60_000, timeout: 25_000, enabled: eventful },
+  );
   const escapeRef = useRef<(() => boolean) | null>(null);
   const advancedTriggerRef = useRef<HTMLElement | null>(null);
 
@@ -355,6 +362,13 @@ export default function PriceChart({
   const shared = {
     symbol,
     showAi,
+    marketEvents: eventful
+      ? {
+          data: eventsResource.data,
+          failed: Boolean(eventsResource.error) && !eventsResource.data,
+          retry: eventsResource.refresh,
+        }
+      : undefined,
     params: historicalSnapshot
       ? { ...params, interval: historicalSnapshot.payload.interval }
       : params,

@@ -30,9 +30,11 @@ import {
   heatmapQuery,
   heatmapView,
   HEATMAP_VIEWS,
+  LONGER_PERIOD,
   showsThemeChange,
   themeLayout,
   rankThemes,
+  themeRanks,
   type HeatmapView,
 } from "@/lib/heatmapGroups";
 import {
@@ -49,14 +51,16 @@ import {
   type HeatmapTile,
   type MarketHeatmapData,
 } from "@/lib/marketHeatmap";
+import { markedStocks, type StockMark, type StockMarks } from "@/lib/myStocks";
 import { isProductFeatureEnabled } from "@/lib/productFeatures";
 import { marketStockHref } from "@/lib/stockLinks";
 import { cn } from "@/lib/utils";
 import { useDecisionCommand } from "./CommandLayer";
 import { MarketInfoButton, MarketRefreshButton, MarketToolbarControls } from "./MarketToolbar";
-import { money, useCopy } from "./shared";
+import { HeldMark, money, useCopy, WatchedMark } from "./shared";
 import ThemeOpinions from "./ThemeOpinions";
 import ThemeRanking, { ThemeRankingSkeleton } from "./ThemeRanking";
+import { useMyStocks } from "./useMyStocks";
 
 const ALL = "all";
 /** Legend steps as shares of the full-colour move. */
@@ -85,10 +89,17 @@ function ThemeChange({ stocks, className }: { stocks: HeatmapStock[]; className?
   );
 }
 
+/** Outline of a stock the user holds (thick) or watches (dashed), told apart without colour. */
+const markOutline: Record<StockMark, string> = {
+  held: "border-2 border-foreground",
+  watched: "border border-dashed border-foreground",
+};
+
 type Active = { tile: HeatmapTile; industry: HeatmapIndustry };
 
 const HeatmapTiles = memo(function HeatmapTiles({
   boxes,
+  marks,
   themed,
   full,
   focused,
@@ -98,6 +109,7 @@ const HeatmapTiles = memo(function HeatmapTiles({
   onActive,
 }: {
   boxes: HeatmapBox[];
+  marks: StockMarks;
   /** Boxes are themes: their name row also shows the theme's move. */
   themed: boolean;
   /** The move shown in full colour. */
@@ -132,8 +144,12 @@ const HeatmapTiles = memo(function HeatmapTiles({
             {tiles.map((tile) => {
               const { stock, symbolSize, changeSize } = tile;
               const percent = signedPercent(stock.change_percent);
+              const mark = marks.get(stock.symbol);
+              const owned =
+                mark &&
+                (mark === "held" ? c(", held", "，持有") : c(", on your Watchlist", "，自选"));
               const shared = {
-                "aria-label": `${stock.symbol} ${stock.name} ${percent}`,
+                "aria-label": `${stock.symbol} ${stock.name} ${percent}${owned ?? ""}`,
                 className:
                   "absolute flex flex-col items-center justify-center overflow-hidden text-foreground transition-[background-color] duration-500 hover:z-10 hover:outline hover:outline-2 hover:outline-foreground/70 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary",
                 style: { ...place(tile), backgroundColor: heatColor(stock.change_percent, full) },
@@ -154,6 +170,12 @@ const HeatmapTiles = memo(function HeatmapTiles({
                       >
                         {percent}
                       </span>
+                    )}
+                    {mark && (
+                      <span
+                        aria-hidden
+                        className={cn("pointer-events-none absolute inset-0", markOutline[mark])}
+                      />
                     )}
                   </>
                 ),
@@ -197,11 +219,13 @@ const CARD_HEIGHT = 124;
 
 function StockCard({
   active: { tile, industry },
+  mark,
   themed,
   width,
   height,
 }: {
   active: Active;
+  mark?: StockMark;
   themed: boolean;
   width: number;
   height: number;
@@ -225,7 +249,10 @@ function StockCard({
         <CompanyLogo symbol={stock.symbol} name={stock.name} customSize={36} />
         <div className="min-w-0 flex-1">
           <p className="flex items-baseline justify-between gap-2 text-sm font-semibold">
-            <span>{stock.symbol}</span>
+            <span>
+              {stock.symbol}
+              {mark && (mark === "held" ? <HeldMark /> : <WatchedMark />)}
+            </span>
             <span
               className={cn(
                 "tabular-nums",
@@ -270,6 +297,7 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
   const themed = group === "theme";
   const view = heatmapView(group, searchParams.get("view"));
   const { setContext } = useDecisionCommand();
+  const { marks, heldFailed, watchedFailed, retry } = useMyStocks();
   const [map, setMap] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
   const [active, setActive] = useState<Active | null>(null);
@@ -293,6 +321,14 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
   const selected = data?.industries.find(({ key }) => key === searchParams.get(group));
   /** The ranking itself; a theme opened from it shows the theme's own map. */
   const listing = view === "ranking" && !selected;
+  const longerPeriod = listing ? LONGER_PERIOD[period] : null;
+  const longerRange = HEATMAP_PERIODS.find(({ key }) => key === longerPeriod);
+  const longer = useCachedResource<MarketHeatmapData>(
+    `/api/market/heatmap?${heatmapQuery("theme", longerPeriod ?? period)}`,
+    (signal) => fetchHeatmap("theme", longerPeriod ?? period, signal),
+    { ttl: 60_000, maxAge: 15 * 60_000, timeout: 60_000, enabled: Boolean(longerPeriod) },
+  );
+  useVisiblePolling(longer.revalidate, 60_000);
   const shown = useMemo(() => (selected ? [selected] : (data?.industries ?? [])), [data, selected]);
   const total = shown.reduce((sum, industry) => sum + industry.stocks.length, 0);
   const height = width ? heatmapHeight(width, total, Boolean(selected)) : 0;
@@ -308,6 +344,15 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
     [shown, width, height, selected, themed],
   );
   useEffect(() => setActive(null), [boxes]);
+
+  const mine = useMemo(
+    () =>
+      markedStocks(
+        shown.flatMap(({ stocks }) => stocks),
+        marks,
+      ),
+    [shown, marks],
+  );
 
   const sectors = useMemo(() => {
     const groups = new Map<string, HeatmapIndustry[]>();
@@ -344,6 +389,7 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
     window.history.replaceState(null, "", `${pathname}?${params}`);
   }
 
+  const longerRanks = longer.data && themeRanks(rankThemes(longer.data.industries));
   const context = data
     ? JSON.stringify({
         workspace: "Markets / Heatmap",
@@ -353,6 +399,7 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
         session_date: data.session_date,
         [group]: selected?.name ?? "All",
         ...(listing && {
+          ...(longer.data && { longer_period: longer.data.period }),
           themes_by_average_change: rankThemes(data.industries).map(
             ({ theme, change, rising, quoted, best, worst }) => ({
               theme: theme.name,
@@ -360,6 +407,7 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
               rising: `${rising}/${quoted}`,
               best: best?.symbol,
               worst: worst?.symbol,
+              rank_over_longer_period: longerRanks?.get(theme.key),
             }),
           ),
         }),
@@ -475,6 +523,11 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
                   "Rising counts the stocks that are up, out of those with a change for the period.",
                   "上涨一栏是上涨只数 / 有涨跌幅的只数。",
                 )}
+                {longerRange &&
+                  c(
+                    ` ${longerRange.en} rank is the theme's place over that longer period; ▲5 means it ranks 5 places higher in the current one.`,
+                    `近 ${longerRange.zh}名次是主题在这个更长区间里的名次；▲5 表示当前区间的名次比它高 5 位。`,
+                  )}
               </p>
             ) : (
               <p>
@@ -510,11 +563,14 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
           <MarketRefreshButton
             refreshing={refreshing}
             disabled={loading || refreshing}
-            onClick={refresh}
+            onClick={() => {
+              refresh();
+              longer.refresh();
+            }}
           />
         </div>
       </MarketToolbarControls>
-      {data && (Boolean(error) || data.stale || data.partial) && (
+      {data && (Boolean(error) || data.stale || data.partial || longer.data?.partial) && (
         <p role="status" className="mb-3 text-sm text-muted-foreground">
           {error || data.stale
             ? c("Refresh failed. Showing the previous quotes.", "刷新失败，正在显示上次的行情。")
@@ -571,7 +627,20 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
       ) : (
         <>
           {listing ? (
-            <ThemeRanking data={data} hrefFor={hrefFor} />
+            <ThemeRanking
+              data={data}
+              longer={
+                longerRange
+                  ? {
+                      label: c(longerRange.en, longerRange.zh),
+                      data: longer.data,
+                      loading: longer.loading,
+                    }
+                  : null
+              }
+              marks={marks}
+              hrefFor={hrefFor}
+            />
           ) : (
             <div
               ref={setMap}
@@ -582,6 +651,7 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
             >
               <HeatmapTiles
                 boxes={boxes}
+                marks={marks}
                 themed={themed}
                 full={full}
                 focused={Boolean(selected)}
@@ -591,7 +661,13 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
                 onActive={setActive}
               />
               {active && (
-                <StockCard active={active} themed={themed} width={width} height={height} />
+                <StockCard
+                  active={active}
+                  mark={marks.get(active.tile.stock.symbol)}
+                  themed={themed}
+                  width={width}
+                  height={height}
+                />
               )}
             </div>
           )}
@@ -606,6 +682,47 @@ export default function MarketHeatmap({ toolbar }: { toolbar: HTMLElement | null
               )}
               <time>{data.session_date}</time> · Yahoo Finance
             </p>
+            {longerRange && Boolean(longer.error) && !longer.data && (
+              <p role="alert" className="flex items-center gap-2">
+                {c(
+                  `${longerRange.en} ranks could not be loaded.`,
+                  `近 ${longerRange.zh}名次暂时无法加载。`,
+                )}
+                <Button variant="text" className="text-xs" onClick={longer.refresh}>
+                  {c("Retry", "重试")}
+                </Button>
+              </p>
+            )}
+            {(heldFailed || watchedFailed) && (
+              <p role="alert" className="flex items-center gap-2">
+                {!watchedFailed
+                  ? c("Holdings could not be loaded.", "持仓暂时无法加载。")
+                  : !heldFailed
+                    ? c("Watchlist could not be loaded.", "自选暂时无法加载。")
+                    : c("Holdings and Watchlist could not be loaded.", "持仓和自选暂时无法加载。")}
+                <Button variant="text" className="text-xs" onClick={retry}>
+                  {c("Retry", "重试")}
+                </Button>
+              </p>
+            )}
+            {!listing && mine.held.length + mine.watched.length > 0 && (
+              <p className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums md:ml-auto">
+                {(["held", "watched"] as const).map(
+                  (mark) =>
+                    mine[mark].length > 0 && (
+                      <span key={mark} className="flex items-center gap-1.5">
+                        <span aria-hidden className={cn("h-3 w-4", markOutline[mark])} />
+                        {mark === "held"
+                          ? c(`Held (${mine.held.length})`, `持有 ${mine.held.length} 只`)
+                          : c(
+                              `Watching (${mine.watched.length})`,
+                              `自选 ${mine.watched.length} 只`,
+                            )}
+                      </span>
+                    ),
+                )}
+              </p>
+            )}
             {!listing && (
               <div
                 role="img"

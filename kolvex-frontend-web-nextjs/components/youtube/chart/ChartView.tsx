@@ -39,6 +39,7 @@ import {
 import {
   Activity,
   AlertCircle,
+  CalendarDays,
   Cloud,
   ChevronDown,
   ChevronLeft,
@@ -117,6 +118,9 @@ import {
   type SyncStatus,
 } from "../chartDrawings";
 import { toneText, type StrengthTone } from "../strength";
+import { barIndexOf, eventsByBar, eventsNear, type ChartEvents } from "@/lib/chart/events";
+import { opinionDay } from "@/lib/opinionDates";
+import { EventBadge, eventsLabel, EventsPopover } from "./ChartEvents";
 import AiAnalysisPanel from "./AiAnalysisPanel";
 import AiJobProgress, { AiJobStatusChip } from "./AiJobProgress";
 import AiAnalysisEmptyState from "./AiAnalysisEmptyState";
@@ -162,6 +166,7 @@ import {
 import { ExtremeTag } from "./ChartMarkers";
 import {
   GRAPH_AXIS_WIDTH,
+  GRAPH_TIME_AXIS,
   clampGraphView,
   priceDomain,
   type GraphView,
@@ -258,6 +263,8 @@ export interface ChartViewProps {
   /** Compact mode loads this window; advanced mode picks its own range and interval. */
   params: PriceHistoryParams;
   events: YouTubeOpinion[];
+  /** Earnings and rating changes; without `data` they are loading, failed or not applicable. */
+  marketEvents?: { data?: ChartEvents; failed: boolean; retry: () => void };
   drawings: Drawing[];
   setDrawings: (next: Drawing[], recordFrom?: Drawing[] | null) => void;
   undo: () => void;
@@ -325,6 +332,7 @@ export default function ChartView({
   symbol,
   params: compactParams,
   events,
+  marketEvents,
   drawings,
   setDrawings,
   undo,
@@ -447,6 +455,7 @@ export default function ChartView({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [showCalls, setShowCalls] = useState(true);
+  const [showEvents, setShowEvents] = useState(true);
   const [indicators, setIndicators] = useState<IndicatorKey[]>(defaultIndicators[mode]);
   const [localAi, setAi] = useState<{
     status: "idle" | "loading" | "done" | "error";
@@ -765,15 +774,8 @@ export default function ChartView({
     const starts = bars.map((bar) => bar.date.slice(0, 10));
     for (const opinion of events) {
       const date = opinion.opinion_date?.slice(0, 10);
-      if (!date || date < starts[0]) continue;
-      let index = containing
-        ? starts.findLastIndex((start) => start <= date)
-        : starts.findIndex((start) => start >= date);
-      if (index === -1) {
-        if (containing) continue;
-        if ((Date.parse(date) - Date.parse(starts[starts.length - 1])) / 86_400_000 > 4) continue;
-        index = starts.length - 1;
-      }
+      const index = date ? barIndexOf(starts, date, containing) : -1;
+      if (index === -1) continue;
       const entry = byBar.get(index) || { bullish: [], bearish: [], other: [] };
       entry[
         opinion.sentiment === "bullish"
@@ -786,6 +788,18 @@ export default function ChartView({
     }
     return byBar;
   }, [bars, events, params.interval, replayActive]);
+
+  /** Earnings and rating changes land on bars by the same rule; a replay must not reveal them. */
+  const eventData = marketEvents?.data;
+  const eventBars = useMemo(() => {
+    if (!showEvents || replayActive || !bars?.length || !eventData) return undefined;
+    return eventsByBar(
+      bars.map((bar) => bar.date.slice(0, 10)),
+      eventData,
+      params.interval === "1wk" || params.interval === "1mo",
+      opinionDay(new Date().toISOString()),
+    );
+  }, [bars, eventData, params.interval, replayActive, showEvents]);
 
   /** `PriceGraph` wants per-bar counts; the advanced header still reads the opinion lists. */
   const callCounts = useMemo(() => {
@@ -923,6 +937,10 @@ export default function ChartView({
   const activeEvents = activeCalls
     ? [...activeCalls.bullish, ...activeCalls.bearish, ...activeCalls.other]
     : [];
+
+  const nearEvents =
+    active === null || !eventBars ? null : eventsNear(eventBars, active, Math.floor(8 / slot));
+  const eventNote = nearEvents ? eventsLabel(nearEvents, t) : "";
 
   function locate(event: PointerEvent<HTMLDivElement>, plot: GraphGeometry, snap = magnet) {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -2143,6 +2161,53 @@ export default function ChartView({
         <span>{t("youtubeOpinions.opinionMarkers")}</span>
       </span>
     ) : null;
+  const unreadEvents =
+    !marketEvents || replayActive
+      ? null
+      : marketEvents.failed || (eventData && !eventData.earnings && !eventData.ratings)
+        ? "both"
+        : eventData && !eventData.earnings
+          ? "earnings"
+          : eventData && !eventData.ratings
+            ? "ratings"
+            : null;
+  const eventsButtonLabel = unreadEvents
+    ? `${t(`youtubeOpinions.marketEvents.unavailable.${unreadEvents}`)} · ${t("common.retry")}`
+    : t("youtubeOpinions.marketEvents.show");
+  const eventEntries = eventBars ? [...eventBars.values()] : [];
+  const eventsLegend =
+    showEvents && (unreadEvents || eventEntries.length > 0) ? (
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        {eventEntries.some((entry) => entry.earnings.length > 0) && (
+          <span className="inline-flex items-center gap-1">
+            <EventBadge kind="earnings" t={t} />
+            {t("youtubeOpinions.marketEvents.legendEarnings")}
+          </span>
+        )}
+        {eventEntries.some((entry) => entry.ratings.length > 0) && (
+          <span className="inline-flex items-center gap-1">
+            <EventBadge kind="up" t={t} />
+            <EventBadge kind="down" t={t} />
+            {t("youtubeOpinions.marketEvents.legendRatings")}
+          </span>
+        )}
+        {unreadEvents && (
+          <span role="alert" className="inline-flex items-center gap-2">
+            {t(`youtubeOpinions.marketEvents.unavailable.${unreadEvents}`)}
+            <Button variant="text" className="text-xs" onClick={marketEvents?.retry}>
+              {t("common.retry")}
+            </Button>
+          </span>
+        )}
+      </span>
+    ) : null;
+  const markersLegend =
+    callsLegend || eventsLegend ? (
+      <span className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        {callsLegend}
+        {eventsLegend}
+      </span>
+    ) : null;
   const presentGroups = drawingGroups.filter((group) =>
     drawings.some((item) => item.group === group),
   );
@@ -2190,7 +2255,7 @@ export default function ChartView({
         closeLabel={t("common.close")}
       >
         {layerToggles}
-        {callsLegend && <div className="mt-3">{callsLegend}</div>}
+        {markersLegend && <div className="mt-3">{markersLegend}</div>}
       </ChartSection>
     ) : null;
   /** Desktop advanced: the same layer toggles as one control-strip button (TradingView-style). */
@@ -2221,7 +2286,7 @@ export default function ChartView({
         <PopoverContent side="top" align="end" className="w-80 max-w-[calc(100vw-2rem)] p-3">
           <p className="mb-2 text-xs font-semibold">{t("youtubeOpinions.ai.layers.label")}</p>
           {layerToggles}
-          {callsLegend && <div className="mt-3">{callsLegend}</div>}
+          {markersLegend && <div className="mt-3">{markersLegend}</div>}
         </PopoverContent>
       </Popover>
     ) : null;
@@ -2252,7 +2317,7 @@ export default function ChartView({
       )}
     </span>
   ) : layersRow ? null : (
-    callsLegend
+    markersLegend
   );
 
   const graph = (
@@ -2303,6 +2368,25 @@ export default function ChartView({
       }
       calls={callCounts}
       showCalls={showCalls && !replay}
+      events={eventBars}
+      activeNote={eventNote}
+      renderEventPopover={
+        eventNote && nearEvents && !drawing
+          ? (index) => (
+              <EventsPopover
+                events={nearEvents}
+                formatDate={formatDate}
+                t={t}
+                style={{
+                  bottom: GRAPH_TIME_AXIS + 42,
+                  ...(xOf(index) > plotW / 2
+                    ? { right: Math.max(size.width - xOf(index) + 12, 0) }
+                    : { left: Math.min(xOf(index) + 12, Math.max(plotW - 240, 0)) }),
+                }}
+              />
+            )
+          : undefined
+      }
       activeIndex={active}
       onActiveChange={setActive}
       onOpenAdvanced={advanced ? undefined : onOpenAdvanced}
@@ -2783,6 +2867,27 @@ export default function ChartView({
           >
             {showCalls ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
           </Button>
+          {marketEvents && (
+            <Button
+              type="button"
+              disabled={replayActive}
+              title={eventsButtonLabel}
+              aria-label={eventsButtonLabel}
+              aria-pressed={unreadEvents ? undefined : showEvents}
+              onClick={() =>
+                unreadEvents ? marketEvents.retry() : setShowEvents((value) => !value)
+              }
+              variant="toolbar"
+              size="toolbar"
+              selected={showEvents && !unreadEvents}
+            >
+              {unreadEvents ? (
+                <AlertCircle className="h-4 w-4" />
+              ) : (
+                <CalendarDays className="h-4 w-4" />
+              )}
+            </Button>
+          )}
           <Popover>
             <PopoverTrigger asChild>
               <Button
