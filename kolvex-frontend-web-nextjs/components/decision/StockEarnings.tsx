@@ -25,6 +25,7 @@ import {
 import { cn } from "@/lib/utils";
 import { FinancialState, useFinancialFormat } from "./StockFinancialData";
 import StockEarningsMaterials from "./StockEarningsMaterials";
+import StockEarningsMoves from "./StockEarningsMoves";
 import StockEarningsReview from "./StockEarningsReview";
 import { useCopy } from "./shared";
 import { withSign } from "@/lib/format";
@@ -303,6 +304,7 @@ export default function StockEarnings({ symbol, currency }: { symbol: string; cu
           </section>
         </>
       )}
+      <StockEarningsMoves symbol={symbol} />
       {resource.data && (
         <StockEarningsReview symbol={symbol} data={resource.data} currency={currency} />
       )}

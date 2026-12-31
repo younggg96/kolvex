@@ -63,6 +63,11 @@ test("reaction excludes the release day and live candles", () => {
     earningsCloseReaction(bars, "2026-12-04", "2026-12-08")?.percent.toFixed(2),
     "-10.00",
   );
+  // An after-hours report on Friday moves from Friday's close, not Thursday's.
+  assert.equal(
+    earningsCloseReaction(bars, "2026-12-04", "2026-12-08", "post")?.before.day,
+    "2026-12-04",
+  );
 });
 test("opinions keep the latest on each side, prioritize pairs and exclude day zero", () => {
   const item = (d: number, channel_id = "one") =>

@@ -14,7 +14,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useCachedResource } from "@/hooks/useCachedResource";
-import { datedEarnings, earningsCloseReaction, earningsOpinionPairs } from "@/lib/earningsReview";
+import {
+  datedEarnings,
+  earningsCloseReaction,
+  earningsOpinionPairs,
+  reportSession,
+} from "@/lib/earningsReview";
 import { signedPercent } from "@/lib/format";
 import { calendarDays } from "@/lib/marketEvents";
 import {
@@ -54,8 +59,8 @@ export default function StockEarningsReview({
           </h2>
           <InfoTip label={c("Comparison method", "对照口径")}>
             {c(
-              "Opinions are from seven calendar days on either side of the report date (ET). Returns compare the prior close with the first completed close after the report date. EPS estimates are the historical estimates supplied by Yahoo Finance.",
-              "观点取财报日（美东时间）前后各 7 个自然日。股价对比财报日前一交易日和财报日后首个已完成交易日的收盘价。EPS 预期来自 Yahoo Finance 提供的历史记录。",
+              "Opinions are from seven calendar days on either side of the report date (ET). The price move runs from the last close before the report to the first close after it: the same day for a pre-market report, the next session for an after-hours one. EPS estimates are the historical estimates supplied by Yahoo Finance.",
+              "观点取财报日（美东时间）前后各 7 个自然日。股价对比财报发布前最后一次收盘和发布后第一次收盘：盘前发布看当天，盘后发布看下一个交易日。EPS 预期来自 Yahoo Finance 提供的历史记录。",
             )}
           </InfoTip>
         </div>
@@ -140,7 +145,12 @@ function EarningsRelease({
     (signal) => loadOpinionActivity(opinionKey, signal),
     { ttl: 60_000 },
   );
-  const reaction = earningsCloseReaction(history.data ?? [], day, today);
+  const reaction = earningsCloseReaction(
+    history.data ?? [],
+    day,
+    today,
+    reportSession(report.date ?? ""),
+  );
   const comparisons = earningsOpinionPairs(opinions.data ?? [], day);
   const sourcesFailed = Boolean(history.error || opinions.error);
   return (

@@ -1892,7 +1892,7 @@
     "priceLow": "低",
     "priceClose": "收",
     "priceVolume": "量",
-    "opinionMarkers": "为博主观点，悬停查看",
+    "opinionMarkers": "为博主观点，点击查看",
     "terminalFullscreen": "全屏",
     "exitTerminalFullscreen": "退出全屏",
     "terminalFullscreenUnavailable": "当前浏览器环境不支持显示器全屏。",
@@ -1943,6 +1943,8 @@
       }
     },
     "moreCalls": "还有 {count} 条观点",
+    "pinnedCalls": "博主观点",
+    "openCreatorOpinion": "查看观点详情",
     "callCount": {
       "bullish": "{count} 条看多",
       "bearish": "{count} 条看空",

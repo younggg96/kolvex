@@ -1909,7 +1909,7 @@
     "priceLow": "L",
     "priceClose": "C",
     "priceVolume": "Vol",
-    "opinionMarkers": "creator calls; hover for details",
+    "opinionMarkers": "creator calls; click to read",
     "terminalFullscreen": "Fullscreen",
     "exitTerminalFullscreen": "Exit fullscreen",
     "terminalFullscreenUnavailable": "Display fullscreen is unavailable in this browser context.",
@@ -1960,6 +1960,8 @@
       }
     },
     "moreCalls": "{count} more opinions",
+    "pinnedCalls": "Creator opinions",
+    "openCreatorOpinion": "View this opinion",
     "callCount": {
       "bullish": "{count} bullish",
       "bearish": "{count} bearish",

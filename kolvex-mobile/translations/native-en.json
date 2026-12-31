@@ -2471,7 +2471,7 @@
   "财报前后对照": "Before and after earnings",
   "对照口径": "Comparison method",
   "财报发布日期": "Earnings release date",
-  "观点取财报日（美东时间）前后各 7 个自然日。股价对比财报日前一交易日和财报日后首个已完成交易日的收盘价。EPS 预期来自 Yahoo Finance 提供的历史记录。": "Opinions cover seven calendar days on either side of the release date (ET). The move compares the previous close with the first completed close after the release date. Historical EPS estimates come from Yahoo Finance.",
+  "观点取财报日（美东时间）前后各 7 个自然日。股价对比财报发布前最后一次收盘和发布后第一次收盘：盘前发布看当天，盘后发布看下一个交易日。EPS 预期来自 Yahoo Finance 提供的历史记录。": "Opinions cover seven calendar days on either side of the release date (ET). The move runs from the last close before the report to the first close after it: the same day for a pre-market report, the next session for an after-hours one. Historical EPS estimates come from Yahoo Finance.",
   "暂无带明确发布日期的已公布 EPS。": "No reported EPS with a release date is available.",
   "EPS 预期": "EPS estimate",
   "前后收盘涨跌": "Close-to-close move",
@@ -2737,5 +2737,7 @@
   "打开完整图片": "Open full image",
   "美元指数 DXY": "US dollar index (DXY)",
   "美元、石油与黄金": "Dollar, oil and gold",
-  "债券与比特币": "Bonds & Bitcoin"
+  "债券与比特币": "Bonds & Bitcoin",
+  "盘前": "Pre-market",
+  "盘后": "After hours"
 }

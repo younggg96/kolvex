@@ -13,9 +13,17 @@ import { isProductFeatureEnabled } from "@/lib/productFeatures";
 
 import Link from "next/link";
 import { formatOpinionDate, formatOpinionDateShort } from "@/lib/opinionDates";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import PageBreadcrumb, { type BreadcrumbItem } from "@/components/layout/PageBreadcrumb";
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import {
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { LayoutGrid, LineChart, Loader2, X } from "lucide-react";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import {
@@ -83,6 +91,7 @@ import { legacyRangeToPriceRange, priceRangeToLegacyRange, rangeStartDay } from 
 import StrengthChart, { type StrengthPoint } from "./StrengthChart";
 import VideoOpinionCard from "./VideoOpinionCard";
 import { recentVideoCreators, videoHistory } from "@/lib/youtubeVideoHistory";
+import { opinionAnchor, wantedOpinionId } from "@/lib/opinionLinks";
 import { formatPrice } from "@/lib/stockApi";
 import { useStockPerformance } from "@/hooks/useStockPerformance";
 import CreatorShare from "./CreatorShare";
@@ -138,6 +147,15 @@ function routeHref(route: Route) {
   if (route.ticker) params.set("stock", route.ticker);
   if (route.creator) params.set("creator", route.creator);
   return `/dashboard/youtube-opinions?${params}`;
+}
+
+/** Reports query changes. A leaf of its own, so only it waits on `useSearchParams` when prerendering. */
+function QueryWatcher({ onChange }: { onChange: () => void }) {
+  const query = useSearchParams().toString();
+  const latest = useRef(onChange);
+  latest.current = onChange;
+  useEffect(() => latest.current(), [query]);
+  return null;
 }
 
 function ExplorerLink({
@@ -224,6 +242,8 @@ export default function YouTubeOpinionExplorer({ allStocks = false }: { allStock
   const scrollContainer = useRef<HTMLDivElement>(null);
   const [performanceLimit, setPerformanceLimit] = useState(24);
   const opinionHistory = useRef<HTMLElement>(null);
+  /** The opinion a link asked for (`?opinion=`); cleared once it is on screen. */
+  const [wantedOpinion, setWantedOpinion] = useState<string | null>(null);
   const inDetail = Boolean(route.ticker || route.creator);
   const held = useHeldTickers(revision);
   const [stockScope, setStockScope] = useState<StockScope>("all");
@@ -234,6 +254,17 @@ export default function YouTubeOpinionExplorer({ allStocks = false }: { allStock
     setShowUntrackedVideos(false);
   }, [route.creator]);
 
+  const syncFromUrl = useRef<(() => void) | null>(null);
+  /** A plain link into this page (a chart's opinion card) changes the URL without a popstate. */
+  const onQueryChange = () => {
+    if (allStocks) return;
+    const next = readRoute();
+    const wanted = wantedOpinionId(window.location.search);
+    if (next.tab !== route.tab || next.ticker !== route.ticker || next.creator !== route.creator)
+      syncFromUrl.current?.();
+    else if (wanted) setWantedOpinion(wanted);
+  };
+
   useEffect(() => {
     const invalidateNavigation = () => {
       navigationRequest.current++;
@@ -242,6 +273,7 @@ export default function YouTubeOpinionExplorer({ allStocks = false }: { allStock
       navigationRequest.current++;
       setNavigating(false);
       setRoute(allStocks ? { tab: "stocks" } : readRoute());
+      setWantedOpinion(wantedOpinionId(window.location.search));
       setFilters(emptyFilters);
       setChartRange(DEFAULT_CHART_RANGE);
       const params = new URLSearchParams(window.location.search);
@@ -274,8 +306,10 @@ export default function YouTubeOpinionExplorer({ allStocks = false }: { allStock
     };
     sync();
     setReady(true);
+    syncFromUrl.current = sync;
     window.addEventListener("popstate", sync);
     return () => {
+      syncFromUrl.current = null;
       invalidateNavigation();
       window.removeEventListener("popstate", sync);
     };
@@ -453,6 +487,7 @@ export default function YouTubeOpinionExplorer({ allStocks = false }: { allStock
     setLoading(!prepared && Boolean(next.creator || next.ticker));
     window.history.pushState(null, "", routeHref(next));
     setRoute(next);
+    setWantedOpinion(null);
     setSearch("");
     setShowAllCreatorStocks(false);
     setToneFilter("all");
@@ -621,6 +656,25 @@ export default function YouTubeOpinionExplorer({ allStocks = false }: { allStock
   const hasMore =
     detail?.pagination?.has_more ??
     Boolean(detail && opinions.length < detail.summary.total_opinions);
+
+  /** Older opinions sit on later pages, so keep loading until the wanted one is listed. */
+  useEffect(() => {
+    if (!wantedOpinion || !route.ticker || !detail || !context || loading || moreLoading) return;
+    if (opinions.some((opinion) => opinion.id === wantedOpinion)) {
+      document
+        .getElementById(opinionAnchor(wantedOpinion))
+        ?.scrollIntoView({ block: "start", behavior: "instant" });
+    } else if (hasMore && !detailError) {
+      void loadMore();
+      return;
+    }
+    setWantedOpinion(null);
+    // Dropped so the same link works again, and a reload stays where the reader is.
+    window.history.replaceState(null, "", routeHref(route));
+    // `loadMore` only reads the state listed here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantedOpinion, route.ticker, detail, context, loading, moreLoading, opinions, hasMore]);
+
   const refresh = () => {
     clearYouTubeDashboardCache();
     setRevision((value) => value + 1);
@@ -1195,6 +1249,9 @@ export default function YouTubeOpinionExplorer({ allStocks = false }: { allStock
       title={t("youtubeOpinions.title")}
       breadcrumb={breadcrumbItems && <PageBreadcrumb items={breadcrumbItems} />}
     >
+      <Suspense fallback={null}>
+        <QueryWatcher onChange={onQueryChange} />
+      </Suspense>
       <div
         ref={scrollContainer}
         className="relative min-h-0 min-w-0 flex-1 overflow-y-auto"
@@ -2058,7 +2115,11 @@ export default function YouTubeOpinionExplorer({ allStocks = false }: { allStock
                                     </li>
                                   ))
                                 : stockOpinions.map((opinion) => (
-                                    <li key={opinion.id} className={listFeedStaticRowClass}>
+                                    <li
+                                      key={opinion.id}
+                                      id={opinionAnchor(opinion.id)}
+                                      className={cn(listFeedStaticRowClass, "scroll-mt-4")}
+                                    >
                                       <OpinionCard
                                         opinion={opinion}
                                         t={t}

@@ -5,6 +5,7 @@ import {
   datedEarnings,
   earningsCloseReaction,
   earningsOpinionPairs,
+  reportSession,
 } from "../lib/earningsReview";
 import { useNow } from "../lib/useNow";
 import { calendarDays } from "../lib/marketEvents";
@@ -59,7 +60,7 @@ export function StockEarningsReview({ symbol, currency, data }: Props) {
       {info && (
         <Copy muted size={14}>
           观点取财报日（美东时间）前后各 7
-          个自然日。股价对比财报日前一交易日和财报日后首个已完成交易日的收盘价。EPS
+          个自然日。股价对比财报发布前最后一次收盘和发布后第一次收盘：盘前发布看当天，盘后发布看下一个交易日。EPS
           预期来自 Yahoo Finance 提供的历史记录。
         </Copy>
       )}
@@ -128,7 +129,12 @@ function Release({
   const opinions = useResource(key + ":opinions", (signal) =>
     loadOpinionActivity(start, last > today ? today : last, signal, symbol),
   );
-  const reaction = earningsCloseReaction(history.data ?? [], day, today);
+  const reaction = earningsCloseReaction(
+    history.data ?? [],
+    day,
+    today,
+    reportSession(report.date ?? ""),
+  );
   const pairs = earningsOpinionPairs(
     (opinions.data ?? []).filter(
       (o) => o.ticker.toUpperCase() === symbol.toUpperCase(),

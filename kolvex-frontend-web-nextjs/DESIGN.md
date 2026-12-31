@@ -216,7 +216,8 @@ axis, and three or four short date labels. Hover or touch scrubs with a dashed
 guide, a dot on the line and a small date/price pill; the plot pans by drag and the
 range bar's crossfade is skipped under `prefers-reduced-motion`. Creator calls stay
 triangles above and below the bar (▲ bullish, ▼ bearish, · neutral, counted when a
-day has several). Earnings and rating changes are 16px outlined letter badges on the
+day has several). Tapping one pins a 320px popover (`PinnedCalls`) beside the bar, or above or
+below the plot when it is narrower than 640px; each call in it is one link to the creator's opinion. Earnings and rating changes are 16px outlined letter badges on the
 plot's bottom edge (`EventBadge`): neutral 财 / E on the lower row, 升 / U in `positive`
 and 降 / D in `negative` above it. The workspace plot is 320px on phones and 420px from sm; the
 Creator Opinions preview is 260px and 320px from sm.
@@ -295,6 +296,8 @@ table repeats the outcome and delta; missing actuals or estimates have no outcom
 Markers are computed from reported EPS versus estimates (including losses and zero),
 not inferred from source surprise percentages. The chart reserves headroom for
 labels and scrolls horizontally on narrow screens to keep labels readable.
+Moves after earnings (`StockEarningsMoves`) is a ListCard: four facts, then one row per report with a
+bar growing left or right of a shared centre line, in `positive-fill` / `negative-fill`, beside the signed percent.
 Free research data uses SEC EDGAR and the existing Yahoo provider only; nothing here
 calls a paid service. Financials adds a Statements / Long-term, TTM & ratios switch:
 the long-term view reads SEC company facts, keeps a real TTM column only when four

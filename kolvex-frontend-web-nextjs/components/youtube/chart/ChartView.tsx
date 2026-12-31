@@ -93,7 +93,6 @@ import {
   DialogClose,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import CreatorAvatar from "../CreatorAvatar";
 import type { YouTubeOpinion } from "@/lib/youtubeOpinionsApi";
 import {
   formatChangePercent,
@@ -163,6 +162,7 @@ import {
   writeChartSettings,
   type ChartSettings,
 } from "@/lib/chart/settings";
+import { CallsPreview, PinnedCalls } from "./ChartCalls";
 import { ExtremeTag } from "./ChartMarkers";
 import {
   GRAPH_AXIS_WIDTH,
@@ -239,8 +239,6 @@ const callTone: Record<keyof Calls, StrengthTone> = {
   bearish: "negative",
   other: "neutral",
 };
-const sentimentTone = (sentiment: YouTubeOpinion["sentiment"]): StrengthTone =>
-  sentiment === "bullish" ? "positive" : sentiment === "bearish" ? "negative" : "neutral";
 
 function readIndicators(mode: Mode): IndicatorKey[] {
   try {
@@ -449,6 +447,8 @@ export default function ChartView({
   const setPriceDomainOverride = replay ? replayControls.setPriceDomain : setLivePriceDomain;
   const replayTrigger = useRef<HTMLButtonElement>(null);
   const [active, setActive] = useState<number | null>(null);
+  /** Bars of the creator-call marker the reader tapped; its card stays open until dismissed. */
+  const [pinned, setPinned] = useState<{ bars: number[]; plot: HTMLElement } | null>(null);
   const [tool, setTool] = useState<DrawingTool>("cursor");
   const [color, setColor] = useState(drawingColors[0]);
   const [magnet, setMagnet] = useState(true);
@@ -605,6 +605,7 @@ export default function ChartView({
       setHistoryKey(chartCacheKey);
       setRefreshing(false);
       setActive(null);
+      setPinned(null);
       setLiveView(null);
       setLivePriceDomain(null);
     };
@@ -730,6 +731,7 @@ export default function ChartView({
   function closeReplay() {
     replayControls.close();
     setActive(null);
+    setPinned(null);
     replayTrigger.current?.focus();
   }
 
@@ -937,6 +939,19 @@ export default function ChartView({
   const activeEvents = activeCalls
     ? [...activeCalls.bullish, ...activeCalls.bearish, ...activeCalls.other]
     : [];
+  const pinnedOpinions =
+    pinned && showCalls && !drawing
+      ? [...pinned.bars].reverse().flatMap((index) => {
+          const entry = calls.get(index);
+          return entry ? [...entry.bullish, ...entry.bearish, ...entry.other] : [];
+        })
+      : [];
+  /** Tapping the pinned marker again lets it go, like tapping empty plot. */
+  function pickCalls(next: number[] | null, plot: HTMLElement) {
+    setPinned((previous) =>
+      !next || previous?.bars.join() === next.join() ? null : { bars: next, plot },
+    );
+  }
 
   const nearEvents =
     active === null || !eventBars ? null : eventsNear(eventBars, active, Math.floor(8 / slot));
@@ -2003,57 +2018,21 @@ export default function ChartView({
           )}
         </div>
       )}
-      {activeEvents.length > 0 && !drawing && !drawingEdit.current && active !== null && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-6 z-10 w-64 max-w-[calc(100%-1rem)] rounded-3xl border border-border bg-background/95 p-2.5 text-xs shadow-lg backdrop-blur"
-          style={
-            xOf(active) > plotW / 2
-              ? { right: Math.max(size.width - xOf(active) + 12, 0) }
-              : { left: Math.min(xOf(active) + 12, Math.max(plotW - 256, 0)) }
-          }
-        >
-          <ul className="space-y-2">
-            {activeEvents.slice(0, 4).map((opinion) => (
-              <li key={opinion.id} className="flex min-w-0 gap-2">
-                <CreatorAvatar
-                  name={opinion.channel_title || opinion.channel_id}
-                  avatarUrl={opinion.channel_avatar_url}
-                  size="xs"
-                  className="mt-0.5"
-                />
-                <span className="min-w-0">
-                  <span className="flex min-w-0 items-baseline gap-1.5">
-                    <span className="truncate font-semibold text-foreground">
-                      {opinion.channel_title || opinion.channel_id}
-                    </span>
-                    <span
-                      className={cn(
-                        "shrink-0 font-semibold",
-                        toneText[sentimentTone(opinion.sentiment)],
-                      )}
-                    >
-                      {t(`youtubeOpinions.${opinion.sentiment}`)}
-                    </span>
-                  </span>
-                  {(opinion.summary || opinion.thesis) && (
-                    <span className="mt-0.5 line-clamp-2 leading-4 text-muted-foreground">
-                      {opinion.summary || opinion.thesis}
-                    </span>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-          {activeEvents.length > 4 && (
-            <p className="mt-2 text-muted-foreground">
-              {t("youtubeOpinions.moreCalls", {
-                count: String(activeEvents.length - 4),
-              })}
-            </p>
-          )}
-        </div>
-      )}
+      {activeEvents.length > 0 &&
+        !pinned &&
+        !drawing &&
+        !drawingEdit.current &&
+        active !== null && (
+          <CallsPreview
+            opinions={activeEvents}
+            t={t}
+            style={
+              xOf(active) > plotW / 2
+                ? { right: Math.max(size.width - xOf(active) + 12, 0) }
+                : { left: Math.min(xOf(active) + 12, Math.max(plotW - 256, 0)) }
+            }
+          />
+        )}
     </>
   );
 
@@ -2398,6 +2377,7 @@ export default function ChartView({
       onPriceDomainChange={advanced ? setPriceDomainOverride : undefined}
       drawingLayer={replay ? undefined : drawingLayerNode}
       onPickBar={replay?.choosing ? startReplay : undefined}
+      onPickCalls={replay ? undefined : pickCalls}
       animate={!replay}
       drawingInteraction={
         advanced && !replay
@@ -2552,6 +2532,7 @@ export default function ChartView({
                     if (replay) closeReplay();
                     else {
                       setActive(null);
+                      setPinned(null);
                       replayControls.open(current);
                     }
                   }}
@@ -3124,6 +3105,16 @@ export default function ChartView({
         >
           {renderSidePanels ? renderSidePanels(advancedAiPanel) : advancedAiPanel}
         </aside>
+      )}
+      {pinned && pinnedOpinions.length > 0 && (
+        <PinnedCalls
+          opinions={pinnedOpinions}
+          plot={pinned.plot}
+          x={xOf(pinned.bars[pinned.bars.length - 1])}
+          plotWidth={plotW}
+          onClose={() => setPinned(null)}
+          t={t}
+        />
       )}
     </div>
   );

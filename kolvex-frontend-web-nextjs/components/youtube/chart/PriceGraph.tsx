@@ -71,6 +71,7 @@ import {
 } from "@/lib/chart/graph";
 import type { Anchor } from "../chartDrawings";
 import type { StrengthTone } from "../strength";
+import { callGroupAt, mergeNearbyCalls, type CallCounts } from "@/lib/chart/calls";
 import { eventBadges, type BarEvents } from "@/lib/chart/events";
 import { EventBadge } from "./ChartEvents";
 import { CallMarker, ExtremeTag, PriceTag } from "./ChartMarkers";
@@ -87,7 +88,6 @@ import { Button } from "@/components/ui/button";
 
 type Translate = (key: string, params?: Record<string, string>) => string;
 export type GraphMode = "compact" | "advanced";
-export type CallCounts = { bullish: number; bearish: number; other: number };
 export type PriceRangeOption = { value: PriceRangeKey; label: string; disabled?: boolean };
 export type { GraphView, PriceRangeKey };
 
@@ -98,8 +98,6 @@ const DRAG_THRESHOLD = 5;
 /** One date label per this many px of plot, capped at four. */
 const BARS_PER_LABEL = 84;
 const FADE_MS = 190;
-/** Creator-call markers closer than this many px merge into one. */
-const CALL_MIN_GAP = 20;
 /** Event badges closer than this many px merge into one with a count. */
 const EVENT_MIN_GAP = 26;
 const AXIS_BLOCK = { x: 0, y: 0, w: GRAPH_AXIS_WIDTH, h: 0 };
@@ -401,6 +399,11 @@ export interface PriceGraphProps {
   onOpenAdvanced?: () => void;
   /** A plot tap or Enter selects a bar, while a drag still pans. */
   onPickBar?: (index: number) => void;
+  /**
+   * A plot tap or Enter reports the bars behind the creator-call marker it hit, `null` for none.
+   * `onPickBar` takes precedence.
+   */
+  onPickCalls?: (bars: number[] | null, plot: HTMLElement) => void;
   /** Content above the drawing surface, in the normal layout flow. */
   plotHeader?: ReactNode;
   /** Absolutely positioned nodes inside the plot box. */
@@ -491,6 +494,7 @@ export default function PriceGraph({
   onActiveChange,
   onOpenAdvanced,
   onPickBar,
+  onPickCalls,
   plotHeader,
   overlay,
   drawingLayer,
@@ -955,8 +959,23 @@ export default function PriceGraph({
     showStart(shown, span);
   };
 
+  const pickCalls = (index: number, x: number) => {
+    if (!onPickCalls || !calls || !showCalls) return;
+    onPickCalls(callGroupAt(calls, geometry, index, x)?.bars ?? null, plotRef.current!);
+  };
+
+  const tapPlot = (event: PointerEvent<HTMLDivElement>) => {
+    const { px, index } = indexAtClientX(event.clientX);
+    const py = event.clientY - plotRef.current!.getBoundingClientRect().top;
+    if (px < 0 || py < 0 || py >= geometry.plotHeight) return;
+    if (!onPickBar) pickCalls(index, px);
+    else if (px < geometry.plotWidth && index >= 0 && index < count) onPickBar(index);
+  };
+
   const endGesture = (event: PointerEvent<HTMLDivElement>) => {
     if (axisGesture.current?.pointer === event.pointerId) {
+      // The latest bar sits against the price axis, which a finger aimed at its marker often hits.
+      if (!axisGesture.current.moved && event.type === "pointerup" && !onPickBar) tapPlot(event);
       axisGesture.current = null;
       setDraggingAxis(null);
       return;
@@ -976,20 +995,7 @@ export default function PriceGraph({
     }
     gesture.current = null;
     setDragging(false);
-    if (now?.kind === "pan" && !now.moved && event.type === "pointerup" && onPickBar) {
-      const { px, index } = indexAtClientX(event.clientX);
-      const py = event.clientY - plotRef.current!.getBoundingClientRect().top;
-      if (
-        px >= 0 &&
-        px < geometry.plotWidth &&
-        py >= 0 &&
-        py < geometry.plotHeight &&
-        index >= 0 &&
-        index < count
-      ) {
-        onPickBar(index);
-      }
-    }
+    if (now?.kind === "pan" && !now.moved && event.type === "pointerup") tapPlot(event);
     if (now?.kind === "pan" && now.moved) {
       // A cancelled pointer has no meaningful speed; it only springs back inside the data.
       const velocity =
@@ -1030,6 +1036,8 @@ export default function PriceGraph({
     const base = activeIndex ?? Math.max(Math.min(geometry.lastIndex, count - 1), 0);
     if (event.key === "Enter" && onPickBar && event.target === plotRef.current && count)
       onPickBar(base);
+    else if (event.key === "Enter" && activeIndex !== null && event.target === plotRef.current)
+      pickCalls(activeIndex, geometry.xOf(activeIndex));
     else if (event.key === "ArrowLeft") onActiveChange(Math.max(base - 1, 0));
     else if (event.key === "ArrowRight") onActiveChange(Math.min(base + 1, count - 1));
     else if (event.key === "+" || event.key === "=") zoomBy(0.8, 0.5);
@@ -1317,6 +1325,9 @@ export default function PriceGraph({
       calls={calls}
       events={events}
       activeNote={activeNote}
+      pickable={Boolean(
+        onPickCalls && !onPickBar && showCalls && activeIndex !== null && calls?.has(activeIndex),
+      )}
       t={t}
       extremes={extremes}
       lastBar={lastBar}
@@ -1592,6 +1603,7 @@ export function PriceGraphPlot({
   calls,
   events,
   activeNote,
+  pickable,
   t,
   extremes,
   lastBar,
@@ -1648,6 +1660,8 @@ export function PriceGraphPlot({
   calls?: Map<number, CallCounts>;
   events?: ReadonlyMap<number, BarEvents>;
   activeNote?: string;
+  /** The bar under the pointer has creator calls to open. */
+  pickable: boolean;
   t: Translate;
   extremes: { high: number; low: number } | null;
   lastBar: PriceBar | null;
@@ -1709,6 +1723,7 @@ export function PriceGraphPlot({
         "relative select-none overflow-hidden rounded-2xl focus-visible:outline-none",
         heightClass,
         advanced ? "touch-none cursor-crosshair" : "touch-pan-y",
+        pickable && !dragging && "cursor-pointer",
         dragging && "cursor-grabbing",
         draggingAxis === "time" && "cursor-ew-resize",
         draggingAxis === "price" && "cursor-ns-resize",
@@ -2124,32 +2139,6 @@ export function PriceGraphPlot({
 }
 
 /* -------------------------------------------------------------- sub-views */
-
-/**
- * Visible calls closer than CALL_MIN_GAP px share one marker on the latest bar, with summed
- * counts, so a long window never stacks triangles and numbers on top of each other.
- */
-function mergeNearbyCalls(calls: Map<number, CallCounts>, geometry: GraphGeometry) {
-  const merged: Array<{ index: number; startX: number; entry: CallCounts }> = [];
-  const visible = Array.from(calls.entries())
-    .filter(([index]) => index >= geometry.firstIndex && index <= geometry.lastIndex)
-    .sort(([a], [b]) => a - b);
-  for (const [index, entry] of visible) {
-    const x = geometry.xOf(index);
-    const group = merged[merged.length - 1];
-    if (group && x - group.startX < CALL_MIN_GAP) {
-      group.index = index;
-      group.entry = {
-        bullish: group.entry.bullish + entry.bullish,
-        bearish: group.entry.bearish + entry.bearish,
-        other: group.entry.other + entry.other,
-      };
-    } else {
-      merged.push({ index, startX: x, entry });
-    }
-  }
-  return merged;
-}
 
 /** The line up to the hovered index, drawn solid over the dimmed whole. */
 function lineUntil(points: Array<{ x: number; y: number; index: number }>, active: number) {

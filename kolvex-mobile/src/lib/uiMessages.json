@@ -2523,7 +2523,7 @@
   "观点分歧": "Mixed views",
   "观点动态": "Opinion updates",
   "观点发布后的股价": "Prices after opinions",
-  "观点取财报日（美东时间）前后各 7 个自然日。股价对比财报日前一交易日和财报日后首个已完成交易日的收盘价。EPS 预期来自 Yahoo Finance 提供的历史记录。": "Opinions cover seven calendar days on either side of the release date (ET). The move compares the previous close with the first completed close after the release date. Historical EPS estimates come from Yahoo Finance.",
+  "观点取财报日（美东时间）前后各 7 个自然日。股价对比财报发布前最后一次收盘和发布后第一次收盘：盘前发布看当天，盘后发布看下一个交易日。EPS 预期来自 Yahoo Finance 提供的历史记录。": "Opinions cover seven calendar days on either side of the release date (ET). The move runs from the last close before the report to the first close after it: the same day for a pre-market report, the next session for an after-hours one. Historical EPS estimates come from Yahoo Finance.",
   "观点变化": "Opinion change",
   "观点周期": "Stated horizon",
   "观点字段：ticker、summary、sentiment、direction_score、confidence、opinion_date、thesis、key_points、risks、price_targets、video_title、video_url、video_published_at。": "Opinion fields: ticker, summary, sentiment, direction_score, confidence, opinion_date, thesis, key_points, risks, price_targets, video_title, video_url, video_published_at.",

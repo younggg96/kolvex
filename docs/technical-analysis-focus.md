@@ -118,6 +118,17 @@ enter fullscreen, the chart stays in its regular layout and shows a message. Exi
 same control or Escape. The chart preserves the ticker, period, zoom, drawings and any active
 replay.
 
+### Creator calls (Web, 2026-12-31)
+
+In the advanced chart, hovering a bar with creator calls previews up to four of them. Tapping a
+marker (or Enter on the active bar) pins a card with every call behind it, including the
+neighbouring bars a merged marker stands for (`lib/chart/calls.ts`); the compact chart pins the
+same card. It stays open and follows its bar while the chart pans or zooms, and closes on ×,
+Escape, a tap on empty plot or a second tap on the marker. Each call links to that creator's
+page for the stock, `/dashboard/youtube-opinions?tab=creators&stock=…&creator=…&opinion=<id>`
+(`lib/opinionLinks.ts`), which loads history until the opinion is listed and scrolls to it.
+Replay shows no calls, so nothing can be pinned there.
+
 ### Earnings and rating changes (Web, 2026-12-31)
 
 The compact and advanced charts mark earnings days (财 / E) and analyst upgrades and downgrades

@@ -25,7 +25,9 @@ import {
   bidAskSpread,
   inTheMoney,
   nearStrikes,
+  loadOptionsChain,
   optionsChainKey,
+  OptionsError,
   strikeRows,
   type OptionContract,
   type OptionSide,
@@ -106,26 +108,6 @@ const ALL_COLUMNS: ColumnKey[] = [
 ];
 const NEAR = 12;
 
-class OptionsError extends Error {
-  constructor(
-    public code: string,
-    public status: number,
-  ) {
-    super(code);
-  }
-}
-
-async function loadChain(key: string, signal: AbortSignal): Promise<OptionsChain> {
-  const response = await fetch(key, { signal, cache: "no-store" });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok)
-    throw new OptionsError(
-      typeof body?.error === "string" ? body.error : "unavailable",
-      response.status,
-    );
-  return body;
-}
-
 function useFormat() {
   const { locale } = useTranslation();
   const intl = locale === "zh" ? "zh-CN" : "en-US";
@@ -196,7 +178,7 @@ export default function StockOptionsChain({ symbol }: { symbol: string }) {
   const key = optionsChainKey(symbol, expiration);
   const { data, loading, refreshing, error, refresh } = useCachedResource(
     key,
-    (signal) => loadChain(key, signal),
+    (signal) => loadOptionsChain(key, signal),
     {
       ttl: 60_000,
       timeout: 50_000,
