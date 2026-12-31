@@ -1068,7 +1068,7 @@ export default function Market() {
     if (value === "overview") params.delete("tab");
     else params.set("tab", value);
     // These belong to the heatmap only.
-    for (const key of ["group", "industry", "theme", "period"]) params.delete(key);
+    for (const key of ["group", "industry", "theme", "period", "view"]) params.delete(key);
     router.replace(`${pathname}${params.size ? `?${params.toString()}` : ""}`, { scroll: false });
   }
 

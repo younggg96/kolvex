@@ -16,10 +16,12 @@ import { signedPercent, withSign } from "@/lib/format";
 import {
   INDEX_LABELS,
   bullBearSpread,
+  dailyCounts,
   sharePercent,
   valueSpan,
   type AaiiWeek,
   type ContextPoint,
+  type DailyCounts,
   type IndexKey,
   type LinkedPoint,
   type MarketContext,
@@ -89,7 +91,7 @@ export function MarketBackdrop({
   onIndex,
 }: {
   context: MarketContext | null;
-  /** The sessions to draw; the figures beside the charts are always the latest. */
+  /** The sessions in the chosen range: drawn, and averaged for the two daily counts. */
   points: ContextPoint[];
   /** Drawn sessions on which the chosen index rose while more stocks fell. */
   narrowRallies: string[];
@@ -108,6 +110,19 @@ export function MarketBackdrop({
     value ? (
       <span className="figure text-xs font-normal text-muted-foreground">{date(value, true)}</span>
     ) : null;
+  // Counts over the chosen range name its first and last session instead.
+  const rangeDates = (counts: DailyCounts | null) => {
+    if (!counts) return null;
+    const [from, to] = [counts.days[0].date, counts.days[counts.days.length - 1].date];
+    const short = from.slice(0, 4) === to.slice(0, 4);
+    return (
+      <span className="figure text-xs font-normal text-muted-foreground">
+        {from === to ? date(to, true) : `${date(from, short)} – ${date(to, short)}`}
+      </span>
+    );
+  };
+  const moves = useMemo(() => dailyCounts(points, ["up", "down"]), [points]);
+  const extremes = useMemo(() => dailyCounts(points, ["new_highs", "new_lows"]), [points]);
   const facts = context?.indexes?.[index];
   const breadth = context?.breadth;
   const mood = context?.fear_greed;
@@ -120,8 +135,8 @@ export function MarketBackdrop({
           {c("Market backdrop", "大盘状态")}
           <InfoTip label={c("About the market backdrop", "大盘状态说明")}>
             {c(
-              "Facts, not signals; none of them enters the market risk score. The 52-week high is the highest daily close of the last 252 sessions. Breadth covers US-listed stocks worth $10B or more today, each against its own average; past days use today's list, which leans toward stocks that have risen. Up and down compare a close with the one before; a new high or low is a close beyond every close of the 251 sessions before it. Put/call divides put volume by call volume on Cboe's own exchanges; heavy put trading can be hedging, not a bearish bet. The marks on the small scales are 30 and 70 for RSI, and 1 for put/call, where both sides trade equally. AAII asks its members each week where stocks go over the next six months.",
-              "这些是事实对照，不是买卖信号，也不计入市场风险评分。52 周高点取近 252 个交易日的最高收盘价。市场宽度统计今天市值 100 亿美元以上的美股，看各自是否站上自己的均线；过去的比例也按今天的名单回算，名单偏向已经上涨的股票。涨跌家数比较当天与前一交易日的收盘价；创新高 / 新低指收盘价超过此前 251 个交易日的全部收盘价。看跌/看涨比是 Cboe 旗下交易所的看跌期权成交量除以看涨期权成交量；看跌成交多也可能是对冲，不等于看空。小刻度条上的竖线：RSI 为 30 和 70，看跌/看涨比为 1（两边成交相等）。AAII 每周调查会员对未来六个月股市的看法。",
+              "Facts, not signals; none of them enters the market risk score. The 52-week high is the highest daily close of the last 252 sessions. Breadth covers US-listed stocks worth $10B or more today, each against its own average; past days use today's list, which leans toward stocks that have risen. Up and down compare a close with the one before; a new high or low is a close beyond every close of the 251 sessions before it. The large figures for both are daily averages over the chosen range. Put/call divides put volume by call volume on Cboe's own exchanges; heavy put trading can be hedging, not a bearish bet. The marks on the small scales are 30 and 70 for RSI, and 1 for put/call, where both sides trade equally. AAII asks its members each week where stocks go over the next six months.",
+              "这些是事实对照，不是买卖信号，也不计入市场风险评分。52 周高点取近 252 个交易日的最高收盘价。市场宽度统计今天市值 100 亿美元以上的美股，看各自是否站上自己的均线；过去的比例也按今天的名单回算，名单偏向已经上涨的股票。涨跌家数比较当天与前一交易日的收盘价；创新高 / 新低指收盘价超过此前 251 个交易日的全部收盘价；这两项的大数字是所选区间内每天的平均数。看跌/看涨比是 Cboe 旗下交易所的看跌期权成交量除以看涨期权成交量；看跌成交多也可能是对冲，不等于看空。小刻度条上的竖线：RSI 为 30 和 70，看跌/看涨比为 1（两边成交相等）。AAII 每周调查会员对未来六个月股市的看法。",
             )}
           </InfoTip>
         </h2>
@@ -215,14 +230,15 @@ export function MarketBackdrop({
           </RevealCard>
           <RevealCard className="grid gap-12 p-6 md:p-8 lg:grid-cols-2 lg:gap-14">
             <Reveal rise={false} className="flex min-w-0 flex-col gap-6">
-              <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
+              <h3 className="flex flex-wrap items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
                 {c("Stocks up and down", "涨跌家数")}
-                {ownDate(breadth?.date)}
+                {rangeDates(moves)}
               </h3>
-              {breadth?.moves ? (
+              {breadth?.moves && moves ? (
                 <Moves
-                  moves={breadth.moves}
-                  points={points}
+                  latest={breadth.moves}
+                  latestDate={breadth.date}
+                  counts={moves}
                   index={index}
                   narrowRallies={narrowRallies}
                 />
@@ -231,12 +247,17 @@ export function MarketBackdrop({
               )}
             </Reveal>
             <Reveal rise={false} className="flex min-w-0 flex-col gap-6">
-              <h3 className="flex items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
+              <h3 className="flex flex-wrap items-baseline justify-between gap-2 text-base font-medium text-muted-foreground">
                 {c("52-week highs and lows", "52 周新高与新低")}
-                {ownDate(breadth?.date)}
+                {rangeDates(extremes)}
               </h3>
-              {breadth?.extremes ? (
-                <Extremes extremes={breadth.extremes} points={points} />
+              {breadth?.extremes && extremes ? (
+                <Extremes
+                  latest={breadth.extremes}
+                  latestDate={breadth.date}
+                  counts={extremes}
+                  points={points}
+                />
               ) : (
                 missing
               )}
@@ -481,37 +502,34 @@ function PutCall({
   );
 }
 
-/** Two opposite counts side by side, over the green and red bar they split. */
+/** Two opposite daily averages side by side, over the green and red bar they split. */
 function Versus({
-  sides,
-  rest = 0,
+  labels,
+  average,
+  digits = 0,
 }: {
-  sides: [{ label: string; value: number }, { label: string; value: number }];
-  /** Neither side, such as unchanged stocks. */
-  rest?: number;
+  labels: [string, string];
+  average: DailyCounts["average"];
+  digits?: number;
 }) {
-  const parts = [
-    { value: sides[0].value, fill: "bg-positive-fill" },
-    { value: rest, fill: "bg-foreground/15" },
-    { value: sides[1].value, fill: "bg-negative-fill" },
-  ];
+  const fills = ["bg-positive-fill", "bg-negative-fill"];
   return (
     <div className="space-y-4">
       <dl className="flex justify-between gap-4">
-        {sides.map((side, i) => (
-          <div key={side.label} className={cn("space-y-2", i === 1 && "text-right")}>
-            <dt className="text-sm text-muted-foreground">{side.label}</dt>
+        {labels.map((label, i) => (
+          <div key={label} className={cn("space-y-2", i === 1 && "text-right")}>
+            <dt className="text-sm text-muted-foreground">{label}</dt>
             <dd className="figure text-5xl font-semibold leading-none tracking-tight">
-              <RollingNumber value={side.value} text={String(side.value)} />
+              <RollingNumber value={average[i]} text={average[i].toFixed(digits)} />
             </dd>
           </div>
         ))}
       </dl>
       <div className="data-wipe flex h-2 gap-px overflow-hidden rounded-full bg-muted" aria-hidden>
-        {parts.map(
-          (part) =>
-            part.value > 0 && (
-              <span key={part.fill} className={part.fill} style={{ flex: `${part.value} 1 0%` }} />
+        {fills.map(
+          (fill, i) =>
+            average[i] > 0 && (
+              <span key={fill} className={fill} style={{ flex: `${average[i]} 1 0%` }} />
             ),
         )}
       </div>
@@ -521,49 +539,53 @@ function Versus({
 
 const netCount = (value: number) => withSign(value, String, { digits: 0 });
 
-/** How many stocks took part in the day, and how often the index rose without most of them. */
+const daysOf = (c: Copy, part: number, all: number) =>
+  c(`${part} of ${all} days`, `${all} 天中 ${part} 天`);
+
+/** How many stocks took part each day, and how often the index rose without most of them. */
 function Moves({
-  moves: [up, down, unchanged],
-  points,
+  latest: [up, down, unchanged],
+  latestDate,
+  counts,
   index,
   narrowRallies,
 }: {
-  moves: [number, number, number];
-  points: ContextPoint[];
+  latest: [number, number, number];
+  latestDate: string;
+  counts: DailyCounts;
   index: IndexKey;
   narrowRallies: string[];
 }) {
   const c = useCopy();
   const date = useDate();
   const days = useMemo(
-    () =>
-      points.flatMap(({ date, up, down }) =>
-        up == null || down == null ? [] : [{ date, up, down, value: up - down }],
-      ),
-    [points],
+    () => counts.days.map((day) => ({ ...day, value: day.first - day.second })),
+    [counts],
   );
   const last = narrowRallies[narrowRallies.length - 1];
   const [en, zh] = INDEX_LABELS[index];
   return (
     <>
       <Versus
-        sides={[
-          { label: c("Up", "上涨"), value: up },
-          { label: c("Down", "下跌"), value: down },
-        ]}
-        rest={unchanged}
+        labels={[c("Up, daily average", "日均上涨"), c("Down, daily average", "日均下跌")]}
+        average={counts.average}
       />
       <dl className="space-y-3 text-sm">
-        <Fact label={c("Unchanged", "平盘")}>{unchanged}</Fact>
+        <Fact label={c("More stocks up", "上涨股票更多")}>
+          {daysOf(c, counts.firstAhead, days.length)}
+        </Fact>
         <Fact label={c(`${en} up, more stocks down`, `${zh} 上涨但下跌股票更多`)}>
-          {c(
-            `${narrowRallies.length} of ${days.length} days`,
-            `${days.length} 天中 ${narrowRallies.length} 天`,
-          )}
+          {daysOf(c, narrowRallies.length, days.length)}
           {last && (
             <span className="ml-2 inline-block whitespace-nowrap text-xs font-normal text-muted-foreground">
               {c(`last ${date(last, true)}`, `最近 ${date(last, true)}`)}
             </span>
+          )}
+        </Fact>
+        <Fact label={c(`Latest, ${date(latestDate, true)}`, `最新 ${date(latestDate, true)}`)}>
+          {c(
+            `${up} up, ${down} down, ${unchanged} unchanged`,
+            `涨 ${up}，跌 ${down}，平 ${unchanged}`,
           )}
         </Fact>
       </dl>
@@ -575,8 +597,8 @@ function Moves({
             name={c("Up minus down", "上涨减下跌")}
             format={(value, day) =>
               c(
-                `${netCount(value)} (${day.up} up, ${day.down} down)`,
-                `${netCount(value)}（涨 ${day.up}，跌 ${day.down}）`,
+                `${netCount(value)} (${day.first} up, ${day.second} down)`,
+                `${netCount(value)}（涨 ${day.first}，跌 ${day.second}）`,
               )
             }
           />
@@ -592,24 +614,37 @@ const extremeSeries = (c: Copy): TrendSeries<ContextPoint>[] => [
 ];
 
 function Extremes({
-  extremes: [highs, lows, counted],
+  latest: [highs, lows, counted],
+  latestDate,
+  counts,
   points,
 }: {
-  extremes: [number, number, number];
+  latest: [number, number, number];
+  latestDate: string;
+  counts: DailyCounts;
   points: ContextPoint[];
 }) {
   const c = useCopy();
+  const date = useDate();
   const series = extremeSeries(c);
   return (
     <>
       <Versus
-        sides={[
-          { label: c("New highs", "新高"), value: highs },
-          { label: c("New lows", "新低"), value: lows },
+        labels={[
+          c("New highs, daily average", "日均新高"),
+          c("New lows, daily average", "日均新低"),
         ]}
+        average={counts.average}
+        digits={1}
       />
       <dl className="space-y-3 text-sm">
-        <Fact label={c("Stocks with a year of prices", "有一年价格的股票")}>
+        <Fact label={c("More new highs", "新高更多")}>
+          {daysOf(c, counts.firstAhead, counts.days.length)}
+        </Fact>
+        <Fact label={c(`Latest, ${date(latestDate, true)}`, `最新 ${date(latestDate, true)}`)}>
+          {c(`${highs} highs, ${lows} lows`, `新高 ${highs}，新低 ${lows}`)}
+        </Fact>
+        <Fact label={c("Stocks counted that day", "当天计入的股票")}>
           {c(String(counted), `${counted} 只`)}
         </Fact>
       </dl>
@@ -703,13 +738,22 @@ function Survey({
           </div>
         ))}
       </dl>
-      <div className={TREND}>
-        <SignedColumns
-          points={weeks}
-          name={c("Bullish minus bearish", "看涨减看跌")}
-          format={points}
-        />
-      </div>
+      {weeks.length > 1 ? (
+        <div className={TREND}>
+          <SignedColumns
+            points={weeks}
+            name={c("Bullish minus bearish", "看涨减看跌")}
+            format={points}
+          />
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {c(
+            "One survey a week. Choose 1M or longer to see the trend.",
+            "每周只调查一次，选 1月 或更长可看走势。",
+          )}
+        </p>
+      )}
     </>
   );
 }

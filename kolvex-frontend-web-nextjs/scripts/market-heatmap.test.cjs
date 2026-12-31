@@ -119,6 +119,53 @@ test("a theme's move is the plain average of the stocks that have one", () => {
   assert.equal(groups.averageChange([stock("CBRS", 3e10, null)]), null);
 });
 
+test("only themes have a ranking view", () => {
+  assert.equal(groups.heatmapView("theme", "ranking"), "ranking");
+  assert.equal(groups.heatmapView("theme", "list"), "theme");
+  assert.equal(groups.heatmapView(null, "ranking"), "industry");
+});
+
+test("themes rank by average move, and one without quotes comes last", () => {
+  const themes = [
+    industry("none", [stock("CBRS", 3e10, null)]),
+    industry("down", [stock("AMD", 4e11, -4), stock("INTC", 1e11, 1), stock("ARM", 1e11, null)]),
+    industry("up", [stock("NVDA", 4e12, 3)]),
+  ];
+  const ranked = groups.rankThemes(themes);
+  assert.deepEqual(
+    Array.from(ranked, ({ theme, change, rising, quoted, best, worst }) => [
+      theme.key,
+      change,
+      `${rising}/${quoted}`,
+      best?.symbol ?? null,
+      worst?.symbol ?? null,
+    ]),
+    [
+      ["up", 3, "1/1", "NVDA", null],
+      ["down", -1.5, "1/2", "INTC", "AMD"],
+      ["none", null, "0/0", null, null],
+    ],
+  );
+  assert.equal(themes[0].key, "none", "the map's own order is untouched");
+});
+
+test("ranking bars share one zero line and stay inside the track", () => {
+  const { zero, bars } = groups.changeBars([3, 0, null, -1]);
+  assert.equal(zero, 25);
+  assert.deepEqual(
+    Array.from(bars, ({ left, width }) => [left, width]),
+    [
+      [25, 75],
+      [25, 0],
+      [25, 0],
+      [0, 25],
+    ],
+  );
+  assert.equal(groups.changeBars([2, 1]).zero, 0);
+  assert.equal(groups.changeBars([-2, -1]).zero, 100);
+  assert.equal(groups.changeBars([0, null]).bars[0].width, 0);
+});
+
 test("small-cap themes stay readable beside giants, inside the map", () => {
   const themes = [
     industry("big-tech", [stock("AAPL", 4e12), stock("NVDA", 4e12)]),

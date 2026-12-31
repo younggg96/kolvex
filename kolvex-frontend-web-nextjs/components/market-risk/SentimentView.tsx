@@ -10,12 +10,14 @@ import { ContentLoading } from "@/components/ui/content-loading";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCachedResource } from "@/hooks/useCachedResource";
 import {
+  dailyCounts,
   fetchMarketContext,
   narrowRallies,
   pointsInRange,
+  type ChartRange,
   type IndexKey,
 } from "@/lib/marketContext";
-import { fetchMarketRiskHistory, fetchMarketRiskLatest, type HistoryRange } from "@/lib/marketRisk";
+import { fetchMarketRiskHistory, fetchMarketRiskLatest } from "@/lib/marketRisk";
 import { timingDays, timingPoints, timingReady } from "@/lib/marketTiming";
 
 import { MarketBackdrop } from "./MarketBackdrop";
@@ -24,7 +26,7 @@ import { TermStructure } from "./TermStructure";
 import { TimingTimeline } from "./TimingTimeline";
 
 // AAII and put/call history is a year at most, so longer ranges would be mostly blank.
-const RANGES = ["1M", "3M", "6M", "1Y"] as const;
+const RANGES = ["1W", "1M", "3M", "6M", "1Y"] as const;
 const CACHE = { ttl: 5 * 60_000, maxAge: 30 * 60_000 };
 
 /** Markets tab: backdrop, sentiment gauges and the volatility curve. Each part loads on its own. */
@@ -32,7 +34,7 @@ export function SentimentView({ toolbar }: { toolbar: HTMLElement | null }) {
   const c = useCopy();
   const { setContext } = useDecisionCommand();
   const [index, setIndex] = useState<IndexKey>("SPX");
-  const [range, setRange] = useState<HistoryRange>("1Y");
+  const [range, setRange] = useState<ChartRange>("1Y");
   // One year is loaded once; the switch only changes how much of it the charts draw.
   const backdrop = useCachedResource(
     "market-risk:context:1Y",
@@ -63,10 +65,22 @@ export function SentimentView({ toolbar }: { toolbar: HTMLElement | null }) {
     return { days, points: timingPoints(days), ready: timingReady(days) };
   }, [facts, volatility.data, index]);
 
+  // The averages on screen, so a question about them is answered with the same figures.
+  const breadthAverages = useMemo(() => {
+    const of = (counts: ReturnType<typeof dailyCounts>) =>
+      counts?.average.map((value) => Math.round(value * 10) / 10);
+    return {
+      range,
+      upDown: of(dailyCounts(points, ["up", "down"])),
+      highsLows: of(dailyCounts(points, ["new_highs", "new_lows"])),
+    };
+  }, [points, range]);
+
   const summary = JSON.stringify({
     workspace: "Markets / Sentiment",
     indexes: facts?.indexes,
     breadth: facts?.breadth,
+    breadthDailyAverages: breadthAverages,
     fearGreed: facts?.fear_greed,
     putCall: facts?.put_call,
     aaii: facts?.aaii,

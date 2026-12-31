@@ -11,8 +11,7 @@ import { Reveal, RevealCard } from "@/components/ui/reveal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FEAR_GREED_RATINGS, bandFor } from "@/lib/fearGreed";
 import { signedPercent } from "@/lib/format";
-import { INDEX_LABELS, pointsInRange, type IndexKey } from "@/lib/marketContext";
-import type { HistoryRange } from "@/lib/marketRisk";
+import { INDEX_LABELS, pointsInRange, type ChartRange, type IndexKey } from "@/lib/marketContext";
 import {
   LATER_SESSIONS,
   TIMING_LIMITS,
@@ -72,7 +71,7 @@ export function TimingTimeline({
   /** Every loaded session; null while loading or when a reading is missing. */
   days: TimingDay[] | null;
   timingPoints: TimingPoint[];
-  range: HistoryRange;
+  range: ChartRange;
   failed: boolean;
   onRetry: () => void;
   index: IndexKey;
@@ -124,7 +123,7 @@ function Timeline({
 }: {
   days: TimingDay[];
   timingPoints: TimingPoint[];
-  range: HistoryRange;
+  range: ChartRange;
   index: IndexKey;
 }) {
   const c = useCopy();

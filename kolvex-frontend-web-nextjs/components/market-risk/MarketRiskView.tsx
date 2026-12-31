@@ -54,6 +54,7 @@ import {
   statusTone,
   termCrosses,
   type ChecklistItem,
+  HISTORY_RANGES,
   type HistoryRange,
   type MarketRiskHistory,
   type MarketRiskLatest,
@@ -1125,7 +1126,7 @@ function HistorySection({
     <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xl font-semibold">{c("History", "历史")}</h2>
-        <RangeSwitch range={range} onRange={onRange} />
+        <RangeSwitch ranges={HISTORY_RANGES} range={range} onRange={onRange} />
       </div>
       <Card className="min-w-0 space-y-8 p-6 md:p-8">
         {error ? (

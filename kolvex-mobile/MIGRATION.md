@@ -247,7 +247,8 @@ Missing or different:
 - The Web's theme view (added 2026-12-30, `group=theme`, 31 hand-kept themes) is not ported. Its logic
   is in the Web's `lib/heatmapGroups.ts`, apart from the copied `lib/marketHeatmap.ts`; the API is ready.
   An open theme also lists creators' views on its stocks (`ThemeOpinions.tsx`,
-  `GET /youtube-opinions/themes/{key}`), to be ported with it.
+  `GET /youtube-opinions/themes/{key}`), to be ported with it, as is the theme ranking added
+  2026-12-31 (`view=ranking`, `ThemeRanking.tsx`; `rankThemes` in `lib/heatmapGroups.ts`, no new API).
 - Not verified: Android, a physical device, iPad, VoiceOver, a signed-in session.
 
 See `docs/market-heatmap.md`.

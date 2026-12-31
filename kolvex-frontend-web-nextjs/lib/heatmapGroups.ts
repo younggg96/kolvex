@@ -21,6 +21,17 @@ export type HeatmapGroup = (typeof HEATMAP_GROUPS)[number]["key"];
 export const heatmapGroup = (value: unknown): HeatmapGroup =>
   value === "theme" ? "theme" : "industry";
 
+/** What the heatmap tab shows: a map of either grouping, or the themes ranked by move. */
+export const HEATMAP_VIEWS = [
+  ...HEATMAP_GROUPS,
+  { key: "ranking", en: "Ranking", zh: "排行" },
+] as const;
+export type HeatmapView = (typeof HEATMAP_VIEWS)[number]["key"];
+
+/** The view in a link; only themes have a ranking. */
+export const heatmapView = (group: unknown, view: unknown): HeatmapView =>
+  heatmapGroup(group) === "theme" && view === "ranking" ? "ranking" : heatmapGroup(group);
+
 /** Query for one map; the industry map is the API's default. */
 export const heatmapQuery = (group: HeatmapGroup, period: HeatmapPeriod) =>
   `period=${period}${group === "theme" ? "&group=theme" : ""}`;
@@ -58,6 +69,55 @@ export function averageChange(stocks: readonly HeatmapStock[]): number | null {
     change_percent === null ? [] : [change_percent],
   );
   return moves.length ? moves.reduce((sum, move) => sum + move, 0) / moves.length : null;
+}
+
+export interface RankedTheme {
+  theme: HeatmapIndustry;
+  /** The theme's `averageChange`. */
+  change: number | null;
+  rising: number;
+  /** Stocks that have a move; `rising` is out of these. */
+  quoted: number;
+  best: HeatmapStock | null;
+  /** Null when a single stock has a move: it is already `best`. */
+  worst: HeatmapStock | null;
+}
+
+/** Themes from the largest rise to the largest fall; those without any move come last. */
+export function rankThemes(themes: readonly HeatmapIndustry[]): RankedTheme[] {
+  return themes
+    .map((theme) => {
+      const stocks = theme.stocks
+        .filter((stock) => stock.change_percent !== null)
+        .sort((a, b) => b.change_percent! - a.change_percent!);
+      return {
+        theme,
+        change: averageChange(stocks),
+        rising: stocks.filter((stock) => stock.change_percent! > 0).length,
+        quoted: stocks.length,
+        best: stocks[0] ?? null,
+        worst: stocks.length > 1 ? stocks[stocks.length - 1] : null,
+      };
+    })
+    .sort((a, b) =>
+      a.change === null || b.change === null
+        ? Number(a.change === null) - Number(b.change === null)
+        : b.change - a.change,
+    );
+}
+
+/** Bars from a shared zero line, as percentages of the track's width. */
+export function changeBars(changes: readonly (number | null)[]) {
+  const moves = changes.map((change) => change ?? 0);
+  const low = Math.min(0, ...moves);
+  const span = Math.max(0, ...moves) - low || 1;
+  return {
+    zero: ((0 - low) / span) * 100,
+    bars: moves.map((move) => ({
+      left: ((Math.min(0, move) - low) / span) * 100,
+      width: (Math.abs(move) / span) * 100,
+    })),
+  };
 }
 
 /**

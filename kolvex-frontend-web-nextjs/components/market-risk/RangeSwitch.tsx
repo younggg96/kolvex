@@ -1,24 +1,25 @@
 import { useCopy } from "@/components/decision/shared";
 import { quietTrackClass } from "@/components/ui/card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { HISTORY_RANGES, type HistoryRange } from "@/lib/marketRisk";
+import type { ChartRange } from "@/lib/marketContext";
 import { cn } from "@/lib/utils";
 
 /** A page has one range; each section with charts over time shows the same switch. */
-export function RangeSwitch({
+export function RangeSwitch<Range extends ChartRange>({
   range,
   onRange,
-  ranges = HISTORY_RANGES,
+  ranges,
   fill,
 }: {
-  range: HistoryRange;
-  ranges?: readonly HistoryRange[];
+  range: Range;
+  ranges: readonly Range[];
   /** Spans the toolbar row on phones, like the other Markets tabs. */
   fill?: boolean;
-  onRange: (range: HistoryRange) => void;
+  onRange: (range: Range) => void;
 }) {
   const c = useCopy();
-  const labels: Record<HistoryRange, string> = {
+  const labels: Record<ChartRange, string> = {
+    "1W": c("1W", "1周"),
     "1M": c("1M", "1月"),
     "3M": c("3M", "3月"),
     "6M": c("6M", "6月"),

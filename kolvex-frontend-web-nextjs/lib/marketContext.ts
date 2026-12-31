@@ -100,21 +100,31 @@ export function valueSpan(points: LinkedPoint[], key: keyof ContextPoint) {
   return present.length ? { first: present[0], last: present[present.length - 1] } : null;
 }
 
+/** A stretch of already loaded sessions. The API has no week; it is cut from a longer range. */
+export type ChartRange = "1W" | HistoryRange;
+
 const RANGE_MONTHS = { "1M": 1, "3M": 3, "6M": 6, "1Y": 12, "3Y": 36 } as const;
 
 /** Sessions within the calendar range that ends on the last one; the API sends a few extra. */
 export function pointsInRange<Row extends { date: string }>(
   points: Row[],
-  range: HistoryRange,
+  range: ChartRange,
 ): Row[] {
   if (range === "MAX" || !points.length) return points;
   const start = new Date(`${points[points.length - 1].date}T00:00:00Z`);
   const day = start.getUTCDate();
-  start.setUTCDate(1);
-  start.setUTCMonth(start.getUTCMonth() - RANGE_MONTHS[range]);
-  // The 31st maps to the last day of a shorter month instead of spilling into the next.
-  const days = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0)).getUTCDate();
-  start.setUTCDate(Math.min(day, days));
+  if (range === "1W") {
+    // Seven calendar days hold each weekday once: five sessions, fewer with a holiday.
+    start.setUTCDate(day - 6);
+  } else {
+    start.setUTCDate(1);
+    start.setUTCMonth(start.getUTCMonth() - RANGE_MONTHS[range]);
+    // The 31st maps to the last day of a shorter month instead of spilling into the next.
+    const days = new Date(
+      Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0),
+    ).getUTCDate();
+    start.setUTCDate(Math.min(day, days));
+  }
   const first = start.toISOString().slice(0, 10);
   return points.filter((point) => point.date >= first);
 }
@@ -132,6 +142,30 @@ export function narrowRallies(points: ContextPoint[], index: IndexKey): string[]
     return close > previous && point.down > point.up ? [point.date] : [];
   });
 }
+
+/**
+ * Two opposite daily counts over the given sessions: their averages, and the days on which the
+ * first was larger. Sessions without both counts are left out; null when none has them.
+ */
+export function dailyCounts(
+  points: ContextPoint[],
+  [first, second]: readonly ["up", "down"] | readonly ["new_highs", "new_lows"],
+) {
+  const days = points.flatMap((point) => {
+    const [a, b] = [point[first], point[second]];
+    return a == null || b == null ? [] : [{ date: point.date, first: a, second: b }];
+  });
+  if (!days.length) return null;
+  const mean = (key: "first" | "second") =>
+    days.reduce((sum, day) => sum + day[key], 0) / days.length;
+  return {
+    days,
+    average: [mean("first"), mean("second")] as const,
+    firstAhead: days.filter((day) => day.first > day.second).length,
+  };
+}
+
+export type DailyCounts = NonNullable<ReturnType<typeof dailyCounts>>;
 
 /** A round axis limit that holds every value on both sides of zero. */
 export function signedLimit(values: number[]): number {

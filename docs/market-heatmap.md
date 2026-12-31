@@ -2,7 +2,7 @@
 
 入口：Web `/dashboard?tab=heatmap`（行情页「热力图」标签）· 功能开关 `home`。
 `&industry=<key>` 打开单个行业，如 `industry=semiconductors`；`&period=<区间>` 打开指定区间（`1w`、`1m`、`3m`、`ytd`、`1y`，缺省或无效值为 `1d`）。
-`&group=theme` 按主题分组（仅 Web），`&theme=<key>` 打开单个主题，如 `group=theme&theme=memory`。
+`&group=theme` 按主题分组（仅 Web），`&theme=<key>` 打开单个主题，如 `group=theme&theme=memory`；`&group=theme&view=ranking` 打开主题排行。
 
 ## 用户能做什么
 
@@ -27,6 +27,16 @@
 退市或改代码的股票会从图上消失，后端日志写「Heatmap theme stocks without a quote」，看到后要改名单。退市后 7 天内仍有旧报价，显示为灰色。这种情况不标 `partial`，因为重试没有用。
 
 数据：`GET /api/v1/market/heatmap?group=theme`（缺省 `industry`），响应格式不变，`industries` 里是主题，`sector` 是大类，另有 `group` 字段。前端要求 `group` 与请求一致，旧后端忽略该参数时按失败处理，不会把行业当成主题。报价按代码批量读取（每次 100 只，共 4 个请求），与行业视图各自缓存，一边失败不影响另一边；任何一批失败则整次刷新作废。
+
+### 主题排行
+
+「行业 / 主题 / 排行」里的「排行」把 31 个主题按平均涨跌从高到低列出，跟随同一个涨跌区间。
+
+- 每行：名次、主题名、从零线起的涨跌柱、平均涨跌（与地图上主题名旁的数字相同）、上涨只数 / 有涨跌幅的只数、涨幅最高和最低的成分股。平均涨跌不按市值加权，个别小盘股大涨会拉高整个主题，所以同时列出上涨只数和最强、最弱两只。
+- 点一行打开该主题的热力图和博主观点，返回时回到排行。没有任何涨跌幅的主题排在最后，名次显示「—」。
+- 只有一只股票有涨跌幅时不显示「最弱」。
+- 排行只反映价格涨跌，不是资金流向。
+- 与主题热力图用同一份数据和缓存，切换时不再请求；刷新、`stale`、`partial` 和失败的处理也相同。
 
 ### 博主观点
 
@@ -70,7 +80,7 @@
 | 部分 | 位置 |
 | --- | --- |
 | 后端 | `app/services/market_heatmap.py`、`app/services/market_heatmap_periods.py`（各区间基准价）、`app/services/market_industries.py`、`app/services/market_themes.py`（主题名单）、`app/services/theme_opinions.py`（主题的博主观点，接口在 `app/api/routes/youtube_opinions.py`）、`app/schemas/market_heatmap.py`、`app/api/routes/market_data.py` |
-| Web | `components/decision/MarketHeatmap.tsx`、`components/decision/ThemeOpinions.tsx`（主题的博主观点）、`lib/marketHeatmap.ts`（校验、布局、配色）、`lib/heatmapGroups.ts`（主题分组、平均涨跌和主题布局）、`lib/treemap.ts`、`app/api/market/heatmap/route.ts` |
+| Web | `components/decision/MarketHeatmap.tsx`、`components/decision/ThemeRanking.tsx`（主题排行）、`components/decision/ThemeOpinions.tsx`（主题的博主观点）、`lib/marketHeatmap.ts`（校验、布局、配色）、`lib/heatmapGroups.ts`（主题分组、平均涨跌、排行和主题布局）、`lib/treemap.ts`、`app/api/market/heatmap/route.ts` |
 | 颜色 | 与全站图表共用 `--chart-up` / `--chart-down`，不单独设颜色；深浅由 `app/globals.css` 的 `--heat-strength` 控制（浅色 1、深色 0.65），取文字对比度仍达 AA（4.5:1）的深度，由 `scripts/theme-palettes.test.cjs` 检查 |
 | 测试 | `kolvex-backend-py/tests/test_market_heatmap.py`、`kolvex-backend-py/tests/test_theme_opinions.py`、`kolvex-frontend-web-nextjs/scripts/market-heatmap.test.cjs` |
 
@@ -87,7 +97,7 @@
 - 性能：全图每个行业只有一个可点区域，方块只负责绘制；数据没变的方块不重画。
 - 深链接：`/dashboard?tab=heatmap` 打开完整热力图，带 `&industry=<key>` 打开该行业，带 `&period=<区间>` 打开该区间。
 
-与 Web 的差异：没有主题视图，`group=theme` 的链接打开行业热力图；iPad 窄窗口也先放大行业（Web 640px 以上直接进个股）；没有悬停卡片；宽窗口（≥ 960pt，含 Mac）的探索页不显示预览，但深链接可用。
+与 Web 的差异：没有主题视图和主题排行，`group=theme` 的链接打开行业热力图；iPad 窄窗口也先放大行业（Web 640px 以上直接进个股）；没有悬停卡片；宽窗口（≥ 960pt，含 Mac）的探索页不显示预览，但深链接可用。
 
 | 部分 | 位置 |
 | --- | --- |

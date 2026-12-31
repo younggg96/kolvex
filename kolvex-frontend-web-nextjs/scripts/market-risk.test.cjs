@@ -52,6 +52,14 @@ test("the comparison keeps only sessions inside the calendar range", () => {
     points.map((p) => p.date),
   );
   assert.equal(context.pointsInRange([], "1Y").length, 0);
+  // A week ends on the last session and holds each weekday once, here across a year end.
+  const daily = ["2025-12-26", "2025-12-29", "2025-12-31", "2026-01-02"].map((date) => ({ date }));
+  assert.deepEqual(
+    Array.from(context.pointsInRange(daily, "1W"), (p) => p.date),
+    ["2025-12-29", "2025-12-31", "2026-01-02"],
+  );
+  // The API has no week, so the risk page's own switch must not offer it.
+  assert.ok(!risk.HISTORY_RANGES.includes("1W"));
 });
 
 test("narrow rallies are days the index rose while more stocks fell", () => {
@@ -66,6 +74,32 @@ test("narrow rallies are days the index rose while more stocks fell", () => {
   // The first day has nothing before it, and a missing close or count is never guessed.
   assert.deepEqual(plain(context.narrowRallies(points, "SPX")), ["2026-12-22"]);
   assert.deepEqual(plain(context.narrowRallies(points, "NDX")), ["2026-12-28"]);
+});
+
+test("daily counts average the given sessions and skip those without both counts", () => {
+  const points = [
+    { date: "2026-12-22", up: 600, down: 300 },
+    { date: "2026-12-23", up: 500 },
+    { date: "2026-12-24" },
+    { date: "2026-12-28", up: 0, down: 900, new_highs: 3, new_lows: 0 },
+    { date: "2026-12-29", up: 450, down: 450, new_highs: 0, new_lows: 1 },
+  ];
+  const moves = context.dailyCounts(points, ["up", "down"]);
+  assert.deepEqual(plain(moves.average), [350, 550]);
+  assert.deepEqual(
+    Array.from(moves.days, (day) => day.date),
+    ["2026-12-22", "2026-12-28", "2026-12-29"],
+  );
+  // An even day has neither side ahead.
+  assert.equal(moves.firstAhead, 1);
+  // A shorter range changes the averages, not only the chart.
+  const recent = context.dailyCounts(points.slice(-1), ["up", "down"]);
+  assert.deepEqual(plain(recent.average), [450, 450]);
+  assert.deepEqual(
+    plain(context.dailyCounts(points, ["new_highs", "new_lows"]).average),
+    [1.5, 0.5],
+  );
+  assert.equal(context.dailyCounts(points.slice(1, 3), ["up", "down"]), null);
 });
 
 const timing = compile("lib/marketTiming.ts");

@@ -1206,8 +1206,8 @@ marks each point, and the triangle on the index (up and below the line for buy, 
 Every reading there has a chart of its history below the
 figure (`components/market-risk/TrendLines.tsx`, shared with the market risk history): the index under its dashed
 52-week high, both breadth shares, daily risers minus fallers, new highs beside new lows, Fear & Greed, put/call around 1, weekly AAII columns from zero, and VIX beside
-the 3-month index. One toolbar range (1M / 3M / 6M / 1Y, 1Y first) drives them all, charts in a row share their height
-and time axis, and the session charts of the backdrop move their cursor together. The first line is `--primary`, the second
+the 3-month index. One toolbar range (1W / 1M / 3M / 6M / 1Y, 1Y first) drives them all, charts in a row share their height
+and time axis, and the session charts of the backdrop move their cursor together. Risers against fallers and new highs against new lows also take their large figures and bar from the range, as daily averages: the heading names its first and last session, and the latest session is a row of its own with its date. The first line is `--primary`, the second
 muted. Up against down is the exception, here and in 「市场速览」: risers and fallers, new highs and lows, calls and
 puts, bulls and bears take the market green and red (`--positive-fill` / `--negative-fill`, `--chart-up` /
 `--chart-down`) in every palette, grey is left for unchanged and neutral, and each side keeps its name, sign or number. RSI and the put/call groups also sit on a small scale with their marks explained in the ⓘ. On phones a quote-card strip runs to the screen edge and its cards
@@ -1225,7 +1225,8 @@ root of market cap. Tiles use the shared `--chart-up` / `--chart-down` colours a
 change, then its ticker, before any text is clipped. A segmented control picks the change period
 (1D, 1W, 1M, 3M, YTD, 1Y); the full-colour move widens with the days covered, and the legend always
 shows the current scale. On phones the control takes its own row. A second segmented control
-switches between industries and themes; a theme's name row adds its plain average change, and theme
+switches between industries, themes and the theme ranking (`ThemeRanking`, a `ListCard` sorted by average
+change, bars from one shared zero line, one line per theme from `xl` and stacked below); a theme's name row adds its plain average change, and theme
 areas are evened out so small-cap themes stay readable. See `docs/market-heatmap.md`.
 `/dashboard?tab=macro` restores the selected tab on refresh; other query parameters
 are preserved. Each panel mounts its own data
