@@ -9,7 +9,7 @@ from app.services.public_research import change, number, outcome, positive, pric
 from app.services.trade_os.trading_calendar import NEW_YORK, last_completed_session, session_close
 from app.services.valuation.service import valuation_service
 from app.services.x_content import XContentService
-from app.services.yfinance.client import get_yfinance_service
+from app.services.yfinance.client import get_yfinance_service, report_session
 from app.services.youtube_stock_opinions import YouTubeStockOpinionService
 
 
@@ -67,14 +67,18 @@ def releases(earnings, bars, days, opinions, today):
             stamp = datetime.fromisoformat(row["date"].replace("Z", "+00:00"))
         except (KeyError, AttributeError, ValueError):
             continue
-        day = stamp.astimezone(NEW_YORK).date() if stamp.tzinfo else stamp.date()
+        if stamp.tzinfo:
+            stamp = stamp.astimezone(NEW_YORK)
+        day = stamp.date()
+        # The one session that could react; without a time, the closes on either side of the day.
+        session = report_session(stamp) if stamp.tzinfo else None
         eps = number(row.get("reported_eps"))
         if eps is None or day > today:
             if day >= today and eps is None:
                 upcoming.append(day)
             continue
-        before = max((d for d in days if d < day), default=None)
-        after = min((d for d in days if d > day), default=None)
+        before = max((d for d in days if d < day or (session == "post" and d == day)), default=None)
+        after = min((d for d in days if d > day or (session == "pre" and d == day)), default=None)
         estimate = number(row.get("eps_estimate"))
         history[day] = dict(
             day=str(day),

@@ -658,7 +658,9 @@ regions, using the authored Select. Options show saved time, model and the curre
 marker. Generation retains immutable older versions; viewing does not change the
 saved current pointer. Loading older versions preserves the viewed version.
 Hide only removes overlays from view; selecting any saved version restores them,
-including the same version. Returning to current and setting a historical version
+including the same version and any lines deleted from it. AI drawings can be
+selected and deleted but not moved: no drag handles, a pointer cursor, and a drag
+on one pans the chart. Returning to current and setting a historical version
 as current remain explicit actions. Text analysis retains its history disclosure.
 
 

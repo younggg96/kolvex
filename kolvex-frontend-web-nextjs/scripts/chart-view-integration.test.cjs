@@ -551,6 +551,40 @@ test("advanced manual drawings use pointer coordinates from the live graph", () 
   assert.equal(render({ mode: "compact" }).graph.drawingInteraction, undefined);
 });
 
+test("a drag moves a manual drawing but never an AI one", () => {
+  const plot = graphGeometry({ bars, view: { start: 10, end: 30 }, width: 1200, height: 700 });
+  const price = plot.priceAt(200);
+  const line = (id, source) => ({
+    id,
+    type: "hline",
+    points: [{ time: plot.timeAt(18), price }],
+    color: "rgb(1 2 3)",
+    source,
+  });
+  const changes = [];
+  const { drawingInteraction } = render({
+    mode: "advanced",
+    drawings: [line("mine"), line("ai-v-level-0", "ai")],
+    setDrawings: (next) => changes.push(next),
+  }).graph;
+  const at = (id, y) => ({
+    type: "pointermove",
+    currentTarget: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
+    target: { closest: () => ({ dataset: { drawing: id } }) },
+    clientX: plot.xOf(18),
+    clientY: y,
+  });
+  // `false` leaves the pointer to the graph, so the drag pans.
+  assert.equal(drawingInteraction.onPointerDown(at("ai-v-level-0", 200), plot), false);
+  drawingInteraction.onPointerMove(at("ai-v-level-0", 240), plot);
+  assert.equal(changes.length, 0);
+  assert.equal(drawingInteraction.onPointerDown(at("mine", 200), plot), true);
+  drawingInteraction.onPointerMove(at("mine", 240), plot);
+  assert.equal(changes.length, 1);
+  assert.notEqual(changes[0][0].points[0].price, price);
+  assert.equal(changes[0][1].points[0].price, price);
+});
+
 test("AI drawings render before the host has measured a box and use the live graph coordinates", () => {
   for (const mode of ["compact", "advanced"]) {
     const { initialGraph: initial } = render({ mode });
@@ -698,4 +732,36 @@ test("the drawing layer renders a filled channel and three pitchfork tines", () 
   assert.equal((markup.match(/<polygon/g) || []).length, 1);
   assert.equal((markup.match(/data-drawing="pitchfork"/g) || []).length, 3);
   assert.equal((markup.match(/data-drawing="channel"/g) || []).length, 2);
+});
+
+test("a selected AI drawing has no drag handles; its paths can still be picked", () => {
+  const Layer = compile("components/youtube/ChartDrawingLayer.tsx", {
+    "@/lib/stockApi": { formatChangePercent: String, formatPrice: String },
+  }).default;
+  const markup = (drawing) =>
+    renderToStaticMarkup(
+      React.createElement(Layer, {
+        width: 800,
+        height: 400,
+        drawings: [drawing],
+        draft: null,
+        selectedId: drawing.id,
+        interactive: true,
+        toPx: ({ time, price }) => ({ x: time, y: 400 - price }),
+        barsBetween: () => 0,
+        t: (key) => key,
+      }),
+    );
+  const points = [
+    { time: 0, price: 100 },
+    { time: 100, price: 120 },
+  ];
+  const manual = markup({ id: "m", type: "trend", color: "red", points });
+  assert.equal((manual.match(/data-handle/g) || []).length, 2);
+  assert.match(manual, /cursor-move/);
+  for (const type of ["trend", "polyline"]) {
+    const ai = markup({ id: "a", type, color: "red", source: "ai", group: "trend", points });
+    assert.doesNotMatch(ai, /data-handle|cursor-move/);
+    assert.match(ai, /data-drawing="a"/);
+  }
 });

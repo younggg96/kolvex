@@ -1399,7 +1399,7 @@ export function AdvancedChart({
     return (
       <G key={preview ? "draft" : `${id}:${index}`} opacity={opacity}>
         {body}
-        {(selected || preview) &&
+        {(preview || (selected && !ai)) &&
           pts.map((p, i) => (
             <Circle
               key={i}

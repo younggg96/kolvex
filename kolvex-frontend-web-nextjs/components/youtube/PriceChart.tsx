@@ -24,6 +24,7 @@ import {
   type PriceRange,
 } from "@/lib/chart/range";
 import { useSyncedDrawings, type Drawing } from "./chartDrawings";
+import { keptAiDrawings, restoreAiVersion, storedAfterEdit } from "./removedAiDrawings";
 import SavedAnalysisData from "@/components/decision/SavedAnalysisData";
 import AnalysisHistory, {
   DrawingVersionSelector,
@@ -116,7 +117,8 @@ export default function PriceChart({
   const [hiddenDrawings, setHiddenDrawings] = useState(false);
   const [rerunRequest, setRerunRequest] = useState(0);
   const [viewingHistory, setViewingHistory] = useState<"analysis" | "drawings">("analysis");
-  const [aiOverrides, setAiOverrides] = useState<Drawing[] | null>(null);
+  /** Recoloured AI drawings, for this visit only; their positions are never editable. */
+  const [aiColors, setAiColors] = useState<Record<string, string>>({});
   const [drawingFocus, setDrawingFocus] = useState<TechnicalFocus>(DEFAULT_DRAWING_FOCUS);
   const [technicalFocus, setTechnicalFocus] = useState<TechnicalFocus>(DEFAULT_TECHNICAL_FOCUS);
   const [selectedModel, setSelectedModel] = useState("");
@@ -127,7 +129,7 @@ export default function PriceChart({
   const selectedDrawingId = drawingVersions.selected?.id;
   useEffect(() => {
     setHiddenDrawings(false);
-    setAiOverrides(null);
+    setAiColors({});
   }, [selectedDrawingId]);
   const savedFocus = versions.selected?.payload;
   useEffect(() => {
@@ -170,6 +172,12 @@ export default function PriceChart({
     [planLines, annotationLines],
   );
   const manualDrawings = drawings.filter((item) => item.source !== "ai");
+  const shownAi =
+    !showAi || hiddenDrawings
+      ? []
+      : keptAiDrawings(drawings, aiDrawings).map((item) =>
+          aiColors[item.id] ? { ...item, color: aiColors[item.id] } : item,
+        );
   const loadVersions = versions.load;
   const analysisChanged = useCallback(
     (result: AiTechnicalAnalysis | null) => {
@@ -252,6 +260,7 @@ export default function PriceChart({
   const analysisHistory = {
     ...versions,
     select: async (item: typeof versions.selected) => {
+      restoreVersion(item?.id);
       await selectAnalysis(item);
       setViewingHistory("analysis");
     },
@@ -259,9 +268,10 @@ export default function PriceChart({
   const drawingHistory = {
     ...drawingVersions,
     select: async (item: typeof drawingVersions.selected) => {
+      restoreVersion(item?.id);
       await selectDrawings(item);
       setHiddenDrawings(false);
-      setAiOverrides(null);
+      setAiColors({});
       setViewingHistory("drawings");
     },
   };
@@ -352,6 +362,13 @@ export default function PriceChart({
     storeDrawings(next);
   }
 
+  /** Choosing a saved AI version shows all of it again, including lines deleted earlier. */
+  function restoreVersion(id: string | undefined) {
+    if (!id) return;
+    const next = restoreAiVersion(drawings, id);
+    if (next.length !== drawings.length) setDrawings(next);
+  }
+
   function undo() {
     const previous = history[history.length - 1];
     if (!previous) return;
@@ -373,13 +390,16 @@ export default function PriceChart({
       ? { ...params, interval: historicalSnapshot.payload.interval }
       : params,
     events,
-    drawings: [...manualDrawings, ...(!showAi || hiddenDrawings ? [] : aiOverrides || aiDrawings)],
+    drawings: [...manualDrawings, ...shownAi],
     setDrawings: (next: Drawing[], recordFrom?: Drawing[] | null) => {
-      // Local edits to AI overlays never mutate the saved analysis snapshot.
-      setAiOverrides(next.filter((item) => item.source === "ai"));
+      // Nothing here mutates the saved analysis snapshot: colours stay local, and a deletion is
+      // a marker in the user's own drawings. A drag (`recordFrom` given) never deletes, so AI
+      // lines that arrive while one is in progress are left alone.
+      const colors = next.filter((item) => item.source === "ai").map((d) => [d.id, d.color]);
+      setAiColors((previous) => ({ ...previous, ...Object.fromEntries(colors) }));
       setDrawings(
-        next.filter((item) => item.source !== "ai"),
-        recordFrom === null ? null : recordFrom?.filter((item) => item.source !== "ai"),
+        storedAfterEdit(drawings, recordFrom === undefined ? shownAi : [], next),
+        recordFrom && storedAfterEdit(drawings, [], recordFrom),
       );
     },
     undo,

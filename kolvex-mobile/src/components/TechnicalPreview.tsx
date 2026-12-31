@@ -15,6 +15,8 @@ import { useResource } from "../lib/useResource";
 import { validBars } from "../lib/technicalData";
 import { useStoredState } from "../lib/useStoredState";
 import { analysisDrawings, planDrawings } from "../lib/aiDrawings";
+import { keptAiDrawings } from "../lib/removedAiDrawings";
+import { useStoredDrawings } from "../lib/useSyncedDrawings";
 import {
   latestQuote,
   positive,
@@ -107,12 +109,14 @@ export function TechnicalPreview({ symbol }: { symbol: string }) {
   // Phones start with trend lines and patterns off, as on the Web.
   const layerOn = (g: DrawingGroup) =>
     layerPrefs[g] ?? !(g === "trend" || g === "pattern");
+  const stored = useStoredDrawings(symbol, user);
   const aiDrawings = useMemo(
-    () => [
-      ...(saved.analysis ? planDrawings(saved.analysis) : []),
-      ...(saved.drawings ? analysisDrawings(saved.drawings) : []),
-    ],
-    [saved.analysis, saved.drawings],
+    () =>
+      keptAiDrawings(stored, [
+        ...(saved.analysis ? planDrawings(saved.analysis) : []),
+        ...(saved.drawings ? analysisDrawings(saved.drawings) : []),
+      ]),
+    [stored, saved.analysis, saved.drawings],
   );
   const presentGroups = drawingGroups.filter((g) =>
     aiDrawings.some((d) => d.group === g),

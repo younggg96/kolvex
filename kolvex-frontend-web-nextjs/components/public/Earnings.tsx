@@ -158,8 +158,8 @@ export function EarningsHistory({
         </h2>
         <p className="my-3 text-sm leading-6 text-muted-foreground">
           {c(
-            "EPS surprise uses the absolute estimate as denominator. Price change uses the last close before release day and first completed close after. Expand for each creator’s latest call in each seven-day window, excluding release day.",
-            "预期差以预期绝对值为分母。涨跌幅按发布日前一交易日与发布日后首个已收盘交易日计算。展开查看前后各 7 天每位博主的最新观点，不含发布当天。",
+            "EPS surprise uses the absolute estimate as denominator. Price change runs from the last close before the release to the first close after it: the same day for a pre-market release, the next session for an after-hours one. Expand for each creator’s latest call in each seven-day window, excluding release day.",
+            "预期差以预期绝对值为分母。涨跌幅对比发布前最后一次收盘和发布后第一次收盘：盘前发布看当天，盘后发布看下一个交易日。展开查看前后各 7 天每位博主的最新观点，不含发布当天。",
           )}
         </p>
         {!data.earnings.length && (

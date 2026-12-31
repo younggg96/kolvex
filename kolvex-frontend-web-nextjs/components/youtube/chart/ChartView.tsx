@@ -1032,6 +1032,8 @@ export default function ChartView({
     }
     const handle = target.dataset.handle;
     setSelectedId(target.dataset.drawing);
+    // AI drawings can be selected and deleted but not moved: a drag on one pans the chart.
+    if (drawings.find((item) => item.id === target.dataset.drawing)?.source === "ai") return false;
     drawingEdit.current = {
       id: target.dataset.drawing,
       handle: handle === undefined ? "body" : Number(handle),

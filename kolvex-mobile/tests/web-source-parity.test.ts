@@ -442,6 +442,17 @@ for (const [file, names] of [
     }
   });
 }
+test("deleted AI drawings are stored the same way on both clients", () => {
+  // Only the import of the Drawing type differs.
+  const code = (url: URL) =>
+    ast(url)
+      .statements.filter((node) => !ts.isImportDeclaration(node))
+      .map(canonical);
+  assert.deepEqual(
+    code(new URL("removedAiDrawings.ts", native)),
+    code(new URL("components/youtube/removedAiDrawings.ts", web)),
+  );
+});
 test("native stock mentions follow the Web's ticker rules", () => {
   assert.deepEqual(
     canonical(ast(new URL("stockMentions.ts", native))),

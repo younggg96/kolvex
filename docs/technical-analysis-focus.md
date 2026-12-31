@@ -73,6 +73,20 @@ The selection is saved per browser under `kolvex:chart-indicators:advanced`; def
 volume, VWAP and EMA 20 / 50 / 200. The indicator legend sits above the plot so it
 leaves drawing labels visible, with an expand control in narrow charts.
 
+## Editing drawings
+
+Manual drawings can be moved, recoloured and deleted. AI drawings (the conditional plan's lines
+included) are fixed: they can be selected and deleted, but have no drag handles, and a drag that
+starts on one pans the Web chart. Deleting works with the toolbar's **删除选中画线**, the Delete
+key or **清除全部画线**, and undo brings the lines back.
+
+Saved AI results are shared by all signed-in users and are never changed by this. A deletion is a
+marker in the user's own `user_chart_drawings` row (`source: "ai"`, the line's ID, time 0; see
+`components/youtube/removedAiDrawings.ts`, copied to the App), so it follows the account across
+devices and only affects that user. The newest 100 markers per stock are kept. On the Web,
+choosing a saved AI version from the history shows all of its lines again; the App has no version
+picker, so undo is the way back there. New AI results have new IDs and always show in full.
+
 ## Advanced chart rendering (zoom / pan performance)
 
 Grid, extended-session shading, volume and candles are painted on one `<canvas>`

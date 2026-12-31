@@ -33,6 +33,29 @@ def test_reactions_require_adjacent_sessions_ignore_estimated_and_undated():
     assert rows[0]["move"] == 3 and rows[0]["prior"] is None
 
 
+def test_reaction_follows_the_release_session():
+    # Thu 10, Fri 11, Mon 14 December 2026.
+    days = [date(2026, 12, 10), date(2026, 12, 11), date(2026, 12, 14)]
+    prices = {d: {"close": c} for d, c in zip(days, (100, 110, 99))}
+
+    def move(stamp, known=days):
+        data = {"earnings_dates": [dict(date=stamp, eps_estimate=1, reported_eps=1)]}
+        [row] = releases(data, prices, known, None, TODAY)[0]
+        return row["before"], row["after"], row["move"] and round(row["move"], 2)
+
+    assert move("2026-12-11T08:00:00-05:00") == (days[0], days[1], 10)
+    assert move("2026-12-11T16:00:00-05:00") == (days[1], days[2], -10)
+    # The time is read in New York, whatever offset it was stored with.
+    assert move("2026-12-11T21:00:00+00:00") == (days[1], days[2], -10)
+    # During the session or without a time: the closes on either side of the day.
+    assert move("2026-12-11T12:00:00-05:00") == (days[0], days[2], -1)
+    assert move("2026-12-11") == (days[0], days[2], -1)
+    # A Saturday report has no session of its own.
+    assert move("2026-12-12T08:00:00-05:00") == (days[1], days[2], -10)
+    # An after-hours report waits for the next completed session.
+    assert move("2026-12-11T16:00:00-05:00", days[:2]) == (days[1], None, None)
+
+
 def test_revenue_preserves_basis_and_does_not_guess_yoy():
     rows = [
         {"period": "2026-11-30", "Operating Revenue": 110},

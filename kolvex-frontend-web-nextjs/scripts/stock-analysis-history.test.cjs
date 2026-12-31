@@ -345,6 +345,7 @@ test("PriceChart keeps text analysis and AI overlays in independent history chan
   const slots = [],
     effects = [],
     calls = [];
+  let stored = [];
   const react = {
     useState(initial) {
       const i = cursor++;
@@ -416,7 +417,11 @@ test("PriceChart keeps text analysis and AI overlays in independent history chan
     "lucide-react": { X: "icon" },
     "@/lib/youtubeOpinionsApi": { getYouTubeStockDetail: async () => ({ opinions: [] }) },
     "./chartDrawings": {
-      useSyncedDrawings: () => ({ drawings: [], setDrawings: () => {}, status: "synced" }),
+      useSyncedDrawings: () => ({
+        drawings: stored,
+        setDrawings: (next) => (stored = next),
+        status: "synced",
+      }),
     },
     "@/components/decision/SavedAnalysisData": { default: "data" },
     "@/components/decision/AnalysisHistory": {
@@ -432,6 +437,7 @@ test("PriceChart keeps text analysis and AI overlays in independent history chan
       }),
     },
     "./aiDrawings": drawingModule,
+    "./removedAiDrawings": compile("components/youtube/removedAiDrawings.ts", {}),
     "./chart/ChartView": { default: "chart" },
     "./chart/TechnicalFocusSelector": { default: "focus" },
     "@/lib/technicalFocus": {
@@ -479,6 +485,26 @@ test("PriceChart keeps text analysis and AI overlays in independent history chan
   assert.equal(restored.props.drawings.find((d) => d.group === "levels").points[0].price, 200);
   assert.equal(drawingSelector(restored).props.hidden, false);
   assert.equal(restored.props.savedAnalysis.summary, "text");
+
+  // Deleting an AI line stores only a marker in the user's own drawings, and undo restores it.
+  const chartNow = () => render().props.children.find((node) => node?.type === "chart");
+  const levels = (chart) => chart.props.drawings.filter((d) => d.group === "levels").length;
+  const without = (chart) => chart.props.drawings.filter((d) => d.group !== "levels");
+  // Mid-drag updates never delete.
+  restored.props.setDrawings(without(restored), null);
+  assert.equal(stored.length, 0);
+  chartNow().props.setDrawings(without(chartNow()));
+  assert.equal(stored.length, 1);
+  assert.equal(levels(chartNow()), 0);
+  assert.equal(chartNow().props.drawings.filter((d) => d.group === "plan").length, 3);
+  chartNow().props.undo();
+  assert.equal(stored.length, 0);
+  assert.equal(levels(chartNow()), 1);
+  // Choosing the saved version again brings its deleted lines back.
+  chartNow().props.setDrawings(without(chartNow()));
+  assert.equal(levels(chartNow()), 0);
+  await drawingSelector(chartNow()).props.history.select(drawn);
+  assert.equal(levels(chartNow()), 1);
 });
 
 test("computed moving average paths and candle annotations preserve stored anchors", () => {
@@ -625,4 +651,33 @@ test("mine filter resets paging and cannot be replaced by an old all-users respo
     ["all", "mine"],
   );
   assert.equal(calls[1].offset, 0);
+});
+
+test("removal markers are valid synced drawings and keep to their own AI version", () => {
+  const h = compile("components/youtube/removedAiDrawings.ts", {});
+  const plain = (value) => JSON.parse(JSON.stringify(value));
+  const point = { time: 1_780_000_000_000, price: 100 };
+  const ai = (id) => ({ id, type: "hline", points: [point], color: "rgb(1 2 3)", source: "ai" });
+  const manual = { id: "m", type: "hline", points: [point], color: "rgb(1 2 3)" };
+  const shown = [ai("ai-v1-level-0"), ai("ai-v1-level-1"), ai("ai-v2-plan-stop")];
+
+  const stored = h.storedAfterEdit([manual], shown, [manual, shown[1]]);
+  assert.deepEqual(plain(stored.map((d) => d.id)), ["m", "ai-v1-level-0", "ai-v2-plan-stop"]);
+  // The backend accepts one finite anchor for an hline and an rgb() colour.
+  assert.deepEqual(plain(stored[1]), {
+    id: "ai-v1-level-0",
+    type: "hline",
+    points: [{ time: 0, price: 0 }],
+    color: "rgb(0 0 0)",
+    source: "ai",
+  });
+  assert.deepEqual(plain(h.keptAiDrawings(stored, shown).map((d) => d.id)), ["ai-v1-level-1"]);
+  assert.deepEqual(plain(h.restoreAiVersion(stored, "v1").map((d) => d.id)), [
+    "m",
+    "ai-v2-plan-stop",
+  ]);
+  // AI drawings that early versions stored here are not markers and hide nothing.
+  assert.equal(h.keptAiDrawings([shown[0]], shown).length, 3);
+  const many = Array.from({ length: 150 }, (_, i) => ai(`ai-v3-level-${i}`));
+  assert.equal(h.storedAfterEdit([], many, []).length, 100);
 });

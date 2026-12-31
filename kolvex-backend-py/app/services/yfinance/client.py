@@ -307,6 +307,13 @@ class HistoryRateLimited(Exception):
         self.retry_after = retry_after
 
 
+def report_session(at: datetime) -> Optional[str]:
+    """Whether a report's New York time is before the open or after the close, else None."""
+    if at.hour * 60 + at.minute < 9 * 60 + 30:
+        return "pre"
+    return "post" if at.hour >= 16 else None
+
+
 class YFinanceService:
     """YFinance 数据服务"""
 
@@ -1111,11 +1118,7 @@ class YFinanceService:
         reports = {
             at.date().isoformat(): {
                 "date": at.date().isoformat(),
-                "session": "pre"
-                if at.hour * 60 + at.minute < 9 * 60 + 30
-                else "post"
-                if at.hour >= 16
-                else None,
+                "session": report_session(at),
                 "eps_estimate": _financial_number(row.get("EPS Estimate")),
                 "reported_eps": _financial_number(row.get("Reported EPS")),
                 "surprise_percent": _financial_number(row.get("Surprise(%)")),

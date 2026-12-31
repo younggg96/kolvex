@@ -120,8 +120,14 @@ export default function ChartDrawingLayer({
   const axisTags: AxisRequest[] = [];
 
   function priorityOf(drawing: Drawing) {
-    return drawing.id === selectedId ? 1000 : drawing.priority ?? (drawing.source === "ai" ? 50 : 70);
+    return drawing.id === selectedId
+      ? 1000
+      : (drawing.priority ?? (drawing.source === "ai" ? 50 : 70));
   }
+
+  /** AI drawings are fixed: they can be selected (and deleted), never dragged. */
+  const fixed = new Set(drawings.filter((item) => item.source === "ai").map((item) => item.id));
+  const hitCursor = (id: string) => (fixed.has(id) ? "cursor-pointer" : "cursor-move");
 
   function hitLine(id: string, a: Point, b: Point, key?: string) {
     return (
@@ -135,25 +141,58 @@ export default function ChartDrawingLayer({
         stroke="transparent"
         strokeWidth={12}
         pointerEvents="stroke"
-        className="cursor-move"
+        className={hitCursor(id)}
       />
     );
   }
 
   function displayColor(drawing: Drawing) {
     if (drawing.source !== "ai") return drawing.color;
-    if (drawing.type === "fib" || drawing.color.includes("245 158 11")) return "rgb(var(--chart-level))";
+    if (drawing.type === "fib" || drawing.color.includes("245 158 11"))
+      return "rgb(var(--chart-level))";
     if (drawing.color.includes("negative")) return "rgb(var(--chart-down))";
     if (drawing.color.includes("positive")) return "rgb(var(--chart-up))";
     return drawing.color;
   }
 
   /** A horizontal level: axis tag for the price, a short in-plot name at the right edge. */
-  function levelLabel(drawing: Drawing, key: string, y: number, text: string, price: number, color: string, priority: number, x = width - 4, anchor: "start" | "end" = "end") {
+  function levelLabel(
+    drawing: Drawing,
+    key: string,
+    y: number,
+    text: string,
+    price: number,
+    color: string,
+    priority: number,
+    x = width - 4,
+    anchor: "start" | "end" = "end",
+  ) {
     if (y < 0 || y > height) return;
     if (axisWidth > 0) axisTags.push({ key, drawingId: drawing.id, y, price, color, priority });
-    if (text) labels.push({ key, drawingId: drawing.id, x, y: y - 4, anchor, text, price, color, priority, mergeable: true });
-    else if (!axisWidth) labels.push({ key, drawingId: drawing.id, x, y: y - 4, anchor, text: formatPrice(price), color, priority });
+    if (text)
+      labels.push({
+        key,
+        drawingId: drawing.id,
+        x,
+        y: y - 4,
+        anchor,
+        text,
+        price,
+        color,
+        priority,
+        mergeable: true,
+      });
+    else if (!axisWidth)
+      labels.push({
+        key,
+        drawingId: drawing.id,
+        x,
+        y: y - 4,
+        anchor,
+        text: formatPrice(price),
+        color,
+        priority,
+      });
   }
 
   function render(drawing: Drawing, preview: boolean) {
@@ -167,21 +206,46 @@ export default function ChartDrawingLayer({
     const priority = priorityOf(drawing);
     const stroke = {
       stroke: color,
-      strokeWidth: selected ? 1.75 : tier?.width ?? (ai ? 1 : 1.5),
+      strokeWidth: selected ? 1.75 : (tier?.width ?? (ai ? 1 : 1.5)),
       strokeDasharray: selected ? undefined : tier?.dash,
     };
     /** Phones drop captions on AI trend lines and overlays; colour and selection carry them. */
     const caption = (point: Point, anchor: "start" | "end" = "start", dy = -5) => {
       if (!drawing.label || (compact && ai && !selected)) return;
-      labels.push({ key: id, drawingId: id, x: point.x, y: point.y + dy, anchor, text: drawing.label, color, priority, bold: true, nudge: true });
+      labels.push({
+        key: id,
+        drawingId: id,
+        x: point.x,
+        y: point.y + dy,
+        anchor,
+        text: drawing.label,
+        color,
+        priority,
+        bold: true,
+        nudge: true,
+      });
     };
     let body: ReactNode = null;
 
     switch (drawing.type) {
       case "polyline": {
         const path = drawing.points.map(toPx);
+        const points = path.map((p) => `${p.x},${p.y}`).join(" ");
         if (path.length > 0) caption(path[path.length - 1], "end");
-        body = <polyline points={path.map(p => `${p.x},${p.y}`).join(" ")} fill="none" {...stroke} pointerEvents="none" />;
+        body = (
+          <>
+            <polyline points={points} fill="none" {...stroke} pointerEvents="none" />
+            <polyline
+              data-drawing={id}
+              points={points}
+              fill="none"
+              stroke="transparent"
+              strokeWidth={12}
+              pointerEvents="stroke"
+              className={hitCursor(id)}
+            />
+          </>
+        );
         break;
       }
       case "channel": {
@@ -195,7 +259,13 @@ export default function ChartDrawingLayer({
         caption(shift(a), "start", dy < 0 ? -5 : 12);
         body = (
           <>
-            <polygon points={[a, end, shift(end), shift(a)].map(p => `${p.x},${p.y}`).join(" ")} fill={color} fillOpacity={0.05} stroke="none" pointerEvents="none" />
+            <polygon
+              points={[a, end, shift(end), shift(a)].map((p) => `${p.x},${p.y}`).join(" ")}
+              fill={color}
+              fillOpacity={0.05}
+              stroke="none"
+              pointerEvents="none"
+            />
             <line x1={a.x} y1={a.y} x2={end.x} y2={end.y} {...stroke} />
             <line x1={a.x} y1={a.y + dy} x2={end.x} y2={end.y + dy} {...stroke} />
             {hitLine(id, a, end, "base")}
@@ -213,10 +283,30 @@ export default function ChartDrawingLayer({
         caption(p0, "start");
         body = (
           <>
-            <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={color} strokeWidth={stroke.strokeWidth} strokeOpacity={0.5} strokeDasharray="3 3" />
-            {[[p0, extend(p0)], [p1, extend(p1)], [p2, extend(p2)]].map(([from, to], index) => (
+            <line
+              x1={p1.x}
+              y1={p1.y}
+              x2={p2.x}
+              y2={p2.y}
+              stroke={color}
+              strokeWidth={stroke.strokeWidth}
+              strokeOpacity={0.5}
+              strokeDasharray="3 3"
+            />
+            {[
+              [p0, extend(p0)],
+              [p1, extend(p1)],
+              [p2, extend(p2)],
+            ].map(([from, to], index) => (
               <g key={index}>
-                <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} {...stroke} strokeDasharray={index === 0 ? undefined : stroke.strokeDasharray} />
+                <line
+                  x1={from.x}
+                  y1={from.y}
+                  x2={to.x}
+                  y2={to.y}
+                  {...stroke}
+                  strokeDasharray={index === 0 ? undefined : stroke.strokeDasharray}
+                />
                 {hitLine(id, from, to, String(index))}
               </g>
             ))}
@@ -248,21 +338,34 @@ export default function ChartDrawingLayer({
       }
       case "extended": {
         const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-        const scale = (width + height) * 2 / length;
+        const scale = ((width + height) * 2) / length;
         const start = { x: a.x - (b.x - a.x) * scale, y: a.y - (b.y - a.y) * scale };
         const end = { x: b.x + (b.x - a.x) * scale, y: b.y + (b.y - a.y) * scale };
-        body = <><line x1={start.x} y1={start.y} x2={end.x} y2={end.y} {...stroke} />{hitLine(id, start, end)}</>;
+        body = (
+          <>
+            <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} {...stroke} />
+            {hitLine(id, start, end)}
+          </>
+        );
         break;
       }
       case "vline":
         labels.push({
-          key: id, drawingId: id, x: Math.max(4, Math.min(a.x + 5, width - 80)), y: 14, anchor: "start",
-          text: new Date(pa.time).toLocaleDateString(t("common.intlLocale")), color, priority,
+          key: id,
+          drawingId: id,
+          x: Math.max(4, Math.min(a.x + 5, width - 80)),
+          y: 14,
+          anchor: "start",
+          text: new Date(pa.time).toLocaleDateString(t("common.intlLocale")),
+          color,
+          priority,
         });
-        body = <>
-          <line x1={a.x} x2={a.x} y1={0} y2={height} {...stroke} strokeDasharray="4 3" />
-          {hitLine(id, { x: a.x, y: 0 }, { x: a.x, y: height })}
-        </>;
+        body = (
+          <>
+            <line x1={a.x} x2={a.x} y1={0} y2={height} {...stroke} strokeDasharray="4 3" />
+            {hitLine(id, { x: a.x, y: 0 }, { x: a.x, y: height })}
+          </>
+        );
         break;
       case "hline":
         levelLabel(drawing, id, a.y, drawing.label ?? "", pa.price, color, priority);
@@ -287,7 +390,7 @@ export default function ChartDrawingLayer({
             fill={color}
             fillOpacity={ai ? 0.06 : 0.1}
             pointerEvents="all"
-            className="cursor-move"
+            className={hitCursor(id)}
             {...stroke}
           />
         );
@@ -298,9 +401,14 @@ export default function ChartDrawingLayer({
         const left = Math.min(a.x, b.x);
         const right = Math.max(a.x, b.x);
         const extension = drawing.type === "fibext";
-        const priceAt = (level: number) => extension ? pa.price + (pb.price - pa.price) * level : pb.price + (pa.price - pb.price) * level;
+        const priceAt = (level: number) =>
+          extension
+            ? pa.price + (pb.price - pa.price) * level
+            : pb.price + (pa.price - pb.price) * level;
         // Phones keep the key ratios only; the golden-pocket band stands in for the rest.
-        const levels = (extension ? [1, 1.272, 1.618, 2, 2.618] : fibLevels).filter((level) => extension || !compact || selected || KEY_FIB.includes(level));
+        const levels = (extension ? [1, 1.272, 1.618, 2, 2.618] : fibLevels).filter(
+          (level) => extension || !compact || selected || KEY_FIB.includes(level),
+        );
         const zoneTop = priceY(priceAt(0.382));
         const zoneBottom = priceY(priceAt(0.618));
         const lineRight = extension ? width : right;
@@ -322,7 +430,17 @@ export default function ChartDrawingLayer({
               const y = priceY(price);
               const edge = level === 0 || level === 1;
               const key = level === 0.5 || edge;
-              levelLabel(drawing, `${id}-${level}`, y, String(level), price, color, priority - (key ? 0 : 5) - (edge ? 0 : 2), Math.max(4, left + 4), "start");
+              levelLabel(
+                drawing,
+                `${id}-${level}`,
+                y,
+                String(level),
+                price,
+                color,
+                priority - (key ? 0 : 5) - (edge ? 0 : 2),
+                Math.max(4, left + 4),
+                "start",
+              );
               return (
                 <g key={level}>
                   <line
@@ -349,10 +467,20 @@ export default function ChartDrawingLayer({
         const x = Math.min(a.x, b.x);
         const y = Math.min(a.y, b.y);
         labels.push({
-          key: id, drawingId: id, x: (a.x + b.x) / 2, y: b.y + (b.y >= a.y ? 15 : -7), anchor: "middle", color: tone, bold: true, priority,
-          text: `${formatChangePercent(change)} · ${formatPrice(pb.price - pa.price)} · ${t("youtubeOpinions.measureBars", {
-            count: String(Math.abs(barsBetween(pa, pb))),
-          })}`,
+          key: id,
+          drawingId: id,
+          x: (a.x + b.x) / 2,
+          y: b.y + (b.y >= a.y ? 15 : -7),
+          anchor: "middle",
+          color: tone,
+          bold: true,
+          priority,
+          text: `${formatChangePercent(change)} · ${formatPrice(pb.price - pa.price)} · ${t(
+            "youtubeOpinions.measureBars",
+            {
+              count: String(Math.abs(barsBetween(pa, pb))),
+            },
+          )}`,
         });
         body = (
           <>
@@ -365,20 +493,34 @@ export default function ChartDrawingLayer({
               fill={tone}
               fillOpacity={0.14}
               pointerEvents="all"
-              className="cursor-move"
+              className={hitCursor(id)}
             />
-            <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={tone} strokeWidth={1.5} strokeDasharray="4 3" />
+            <line
+              x1={a.x}
+              y1={a.y}
+              x2={b.x}
+              y2={b.y}
+              stroke={tone}
+              strokeWidth={1.5}
+              strokeDasharray="4 3"
+            />
           </>
         );
         break;
       }
     }
 
-    const opacity = preview ? 0.8 : focused && !selected ? 0.25 : tier && drawing.type !== "fib" ? tier.opacity : 1;
+    const opacity = preview
+      ? 0.8
+      : focused && !selected
+        ? 0.25
+        : tier && drawing.type !== "fib"
+          ? tier.opacity
+          : 1;
     return (
       <g key={preview ? "draft" : id} opacity={opacity}>
         {body}
-        {(selected || preview) &&
+        {(preview || (selected && !ai)) &&
           drawing.points.map((_, index) => {
             const point = toPx(drawing.points[index]);
             return (
@@ -404,15 +546,23 @@ export default function ChartDrawingLayer({
   const bodies = visible.map((drawing) => render(drawing, false));
   const draftBody = draft ? render(draft, true) : null;
   const { placedTags, placedLabels } = placeLabels(labels, axisTags, {
-    width, height, compact, axisWidth, lastY: lastPrice === undefined ? undefined : priceY(lastPrice),
+    width,
+    height,
+    compact,
+    axisWidth,
+    lastY: lastPrice === undefined ? undefined : priceY(lastPrice),
   });
-  const dimmed = (drawingId: string) => focused && drawingId !== selectedId && drawingId !== draft?.id;
+  const dimmed = (drawingId: string) =>
+    focused && drawingId !== selectedId && drawingId !== draft?.id;
 
   return (
     <svg
       width={width + axisWidth}
       height={height}
-      className={cn("absolute inset-0 overflow-hidden tabular-nums", !interactive && "pointer-events-none")}
+      className={cn(
+        "absolute inset-0 overflow-hidden tabular-nums",
+        !interactive && "pointer-events-none",
+      )}
       style={{ pointerEvents: interactive ? undefined : "none" }}
     >
       <defs>
@@ -443,8 +593,22 @@ export default function ChartDrawingLayer({
       <g pointerEvents="none">
         {placedTags.map((tag) => (
           <g key={tag.key} opacity={dimmed(tag.drawingId) ? 0.35 : 1}>
-            <rect x={width + 1} y={tag.y - TAG_HEIGHT / 2} width={axisWidth - 2} height={TAG_HEIGHT} rx={5} fill={tag.color} />
-            <text x={width + axisWidth / 2} y={tag.y + 3.75} textAnchor="middle" fontSize={10.5} fontWeight={600} fill="white">
+            <rect
+              x={width + 1}
+              y={tag.y - TAG_HEIGHT / 2}
+              width={axisWidth - 2}
+              height={TAG_HEIGHT}
+              rx={5}
+              fill={tag.color}
+            />
+            <text
+              x={width + axisWidth / 2}
+              y={tag.y + 3.75}
+              textAnchor="middle"
+              fontSize={10.5}
+              fontWeight={600}
+              fill="white"
+            >
               {tag.price.toFixed(Math.abs(tag.price) >= 1000 ? 0 : 2)}
             </text>
           </g>
@@ -465,7 +629,9 @@ function visibleDrawings(
   compact: boolean,
   lastPrice: number | undefined,
 ) {
-  const shown = drawings.filter((item) => item.id === selectedId || !item.group || !hiddenGroups?.has(item.group));
+  const shown = drawings.filter(
+    (item) => item.id === selectedId || !item.group || !hiddenGroups?.has(item.group),
+  );
   if (!compact || lastPrice === undefined) return shown;
   let above: Drawing | null = null;
   let below: Drawing | null = null;
@@ -475,7 +641,9 @@ function visibleDrawings(
     if (price >= lastPrice && (!above || price < above.points[0].price)) above = item;
     if (price < lastPrice && (!below || price > below.points[0].price)) below = item;
   }
-  return shown.filter((item) => item.group !== "levels" || item === above || item === below || item.id === selectedId);
+  return shown.filter(
+    (item) => item.group !== "levels" || item === above || item === below || item.id === selectedId,
+  );
 }
 
 /**
@@ -486,10 +654,17 @@ function visibleDrawings(
 function placeLabels(
   labels: LabelRequest[],
   tags: AxisRequest[],
-  { width, height, compact, axisWidth, lastY }: { width: number; height: number; compact: boolean; axisWidth: number; lastY?: number },
+  {
+    width,
+    height,
+    compact,
+    axisWidth,
+    lastY,
+  }: { width: number; height: number; compact: boolean; axisWidth: number; lastY?: number },
 ) {
   const tagBoxes: Array<{ y1: number; y2: number }> = [];
-  if (lastY !== undefined) tagBoxes.push({ y1: lastY - TAG_HEIGHT / 2 - 1, y2: lastY + TAG_HEIGHT / 2 + 1 });
+  if (lastY !== undefined)
+    tagBoxes.push({ y1: lastY - TAG_HEIGHT / 2 - 1, y2: lastY + TAG_HEIGHT / 2 + 1 });
   const placedTags: AxisRequest[] = [];
   const tagged = new Set<string>();
   if (axisWidth > 0) {
@@ -506,16 +681,21 @@ function placeLabels(
   const placed: Array<LabelRequest & { box: Box }> = [];
   const boxFor = (label: LabelRequest, text: string, y: number): Box => {
     const w = textWidth(text);
-    let x1 = label.anchor === "start" ? label.x : label.anchor === "end" ? label.x - w : label.x - w / 2;
+    let x1 =
+      label.anchor === "start" ? label.x : label.anchor === "end" ? label.x - w : label.x - w / 2;
     x1 = Math.min(Math.max(x1, 2), Math.max(width - w - 2, 2));
     return { x1, y1: y - LINE_HEIGHT + 2, x2: x1 + w, y2: y + 2 };
   };
-  const anchorX = (label: LabelRequest, box: Box) => label.anchor === "start" ? box.x1 : label.anchor === "end" ? box.x2 : (box.x1 + box.x2) / 2;
+  const anchorX = (label: LabelRequest, box: Box) =>
+    label.anchor === "start" ? box.x1 : label.anchor === "end" ? box.x2 : (box.x1 + box.x2) / 2;
 
   for (const request of [...labels].sort((a, b) => b.priority - a.priority)) {
     // Untagged levels carry their price in-plot; phones skip it for bare Fib ratios to save width.
     const fibRatio = !Number.isNaN(Number(request.text));
-    const withPrice = request.price !== undefined && !tagged.has(request.key) && !(compact && fibRatio && request.priority < 1000);
+    const withPrice =
+      request.price !== undefined &&
+      !tagged.has(request.key) &&
+      !(compact && fibRatio && request.priority < 1000);
     const text = withPrice ? `${request.text} ${formatPrice(request.price!)}` : request.text;
     const label = { ...request, text };
     const offsets = label.nudge ? [0, -LINE_HEIGHT, LINE_HEIGHT] : [0];

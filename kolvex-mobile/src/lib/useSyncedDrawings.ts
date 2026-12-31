@@ -3,6 +3,7 @@
 // The newer side wins, and edits are pushed after a short pause.
 import { useCallback, useEffect, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useFocusEffect } from "expo-router";
 import { apiRequest } from "./http";
 import type { Drawing } from "./technicalTypes";
 
@@ -89,6 +90,35 @@ function writeLocal(symbol: string, record: LocalRecord) {
 }
 
 type Remote = { drawings: Drawing[]; updated_at: string | null };
+
+/** The same drawings for a read-only chart: re-read on every focus, never written. */
+export function useStoredDrawings(symbol: string, user: string | undefined) {
+  const [drawings, setDrawings] = useState<Drawing[]>([]);
+  useFocusEffect(
+    useCallback(() => {
+      const controller = new AbortController();
+      void (async () => {
+        const local = await readLocal(symbol);
+        if (controller.signal.aborted) return;
+        setDrawings(local.drawings);
+        // Unsent edits on this device are newer than the server's copy.
+        if (!user || local.dirty) return;
+        const remote = await apiRequest<Remote>(
+          `/chart-drawings/${encodeURIComponent(symbol)}`,
+          {
+            signal: controller.signal,
+            authenticated: true,
+            expectedUser: user,
+          },
+        ).catch(() => null);
+        if (remote && !controller.signal.aborted)
+          setDrawings(clean(remote.drawings));
+      })();
+      return () => controller.abort();
+    }, [symbol, user]),
+  );
+  return drawings;
+}
 
 export function useSyncedDrawings(symbol: string, user: string | undefined) {
   const [drawings, setState] = useState<Drawing[]>([]);

@@ -75,6 +75,7 @@ import {
   type ChartInterval,
 } from "../lib/chartTimeframes";
 import { analysisDrawings, planDrawings } from "../lib/aiDrawings";
+import { keptAiDrawings, storedAfterEdit } from "../lib/removedAiDrawings";
 import { useSyncedDrawings, syncLabels } from "../lib/useSyncedDrawings";
 import { klineForecast, type KlineForecast } from "../lib/stockExtrasApi";
 import { Button, Chip, Copy } from "./UI";
@@ -583,18 +584,26 @@ export function TechnicalChartWorkspace({
     return () => controller.abort();
   }, [symbol, user]);
   const aiDrawings = useMemo(
-    () => [
-      ...(analysis ? planDrawings(analysis) : []),
-      ...(aiDrawingsResult ? analysisDrawings(aiDrawingsResult) : []),
-    ],
-    [analysis, aiDrawingsResult],
+    () =>
+      keptAiDrawings(synced.drawings, [
+        ...(analysis ? planDrawings(analysis) : []),
+        ...(aiDrawingsResult ? analysisDrawings(aiDrawingsResult) : []),
+      ]),
+    [synced.drawings, analysis, aiDrawingsResult],
   );
   const manual = synced.drawings.filter((d) => d.source !== "ai");
-  const allDrawings = drawingsHidden ? manual : [...manual, ...aiDrawings];
+  const shownAi = drawingsHidden ? [] : aiDrawings;
+  const allDrawings = [...manual, ...shownAi];
+  // Deleting an AI line stores a marker in the user's own drawings. A drag (`recordFrom` given)
+  // never deletes, so AI lines that arrive while one is in progress are left alone.
   const setDrawings = (next: Drawing[], recordFrom?: Drawing[] | null) =>
     synced.setDrawings(
-      next.filter((d) => d.source !== "ai"),
-      recordFrom === null ? null : recordFrom?.filter((d) => d.source !== "ai"),
+      storedAfterEdit(
+        synced.drawings,
+        recordFrom === undefined ? shownAi : [],
+        next,
+      ),
+      recordFrom && storedAfterEdit(synced.drawings, [], recordFrom),
     );
   const selected = allDrawings.find((d) => d.id === selectedId) ?? null;
 
@@ -811,7 +820,7 @@ export function TechnicalChartWorkspace({
     } else if (key === "undo") {
       if (synced.canUndo) synced.undo();
     } else if (key === "delete") {
-      if (selected && selected.source !== "ai") removeSelected();
+      removeSelected();
     } else if (key === "escape") {
       if (tool !== "cursor") setTool("cursor");
       else if (selectedId) setSelectedId(null);
@@ -1008,9 +1017,9 @@ export function TechnicalChartWorkspace({
         }}
         canUndo={synced.canUndo}
         onUndo={synced.undo}
-        canDelete={!!selectedId && selected?.source !== "ai"}
+        canDelete={!!selected}
         onDelete={removeSelected}
-        canClear={manual.length > 0}
+        canClear={allDrawings.length > 0}
         onClear={clearDrawings}
       />
       <View
@@ -1378,13 +1387,13 @@ export function TechnicalChartWorkspace({
           <IconButton
             icon="xmark"
             label="删除选中画线"
-            disabled={!selectedId || selected?.source === "ai"}
+            disabled={!selected}
             onPress={removeSelected}
           />
           <IconButton
             icon="trash"
             label="清除全部画线"
-            disabled={!manual.length}
+            disabled={!allDrawings.length}
             onPress={clearDrawings}
           />
           <IconButton
