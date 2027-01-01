@@ -1204,7 +1204,8 @@ put/call and AAII splits, with the share above the 200-day average and
 seven days with a dot per important event; and odds bars. Colours follow the tab each picture comes from, every
 picture has its number or a text label, and names cut short keep the full text in `title`.
 Each figure appears once on the overview: no separate summary row repeats the cards. The pictures in a row stretch to its tallest card. It is a four-column grid
-from `xl` and a peeking strip below. On phones the strip has two rows of cards 45% wide, so four show at once and
+from `xl` and a peeking strip below. Card strips here scroll sideways only (`overflow-x-auto overflow-y-hidden`): cards waiting
+to rise sit 14px low, and that overflow would otherwise trap a vertical swipe meant for the page. On phones the strip has two rows of cards 45% wide, so four show at once and
 the next column peeks in; there the cards use short labels, nine heat tiles and two predictions. The full reading of a figure lives only in its own tab. Sentiment (`tab=sentiment`) holds the market backdrop, the
 put/call and AAII panels, the buy and sell point timeline and the volatility curve. The timeline
 (`components/market-risk/TimingTimeline.tsx`) stacks the index, Fear & Greed, VIX and RSI on one time axis: figure and limits on

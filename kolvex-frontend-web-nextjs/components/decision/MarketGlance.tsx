@@ -892,7 +892,7 @@ export default function MarketGlance({
         role="region"
         aria-label={c("At a glance, scroll horizontally", "市场速览，可横向滚动")}
         tabIndex={0}
-        className="flex snap-x snap-proximity gap-4 max-md:grid max-md:auto-cols-[45%] max-md:grid-flow-col max-md:grid-rows-2 max-md:gap-3 overflow-x-auto overscroll-x-contain scrollbar-hide max-md:-mx-[16px] max-md:scroll-px-[16px] max-md:px-[16px] xl:grid xl:grid-cols-4 focus-visible:outline-none"
+        className="flex snap-x snap-proximity gap-4 max-md:grid max-md:auto-cols-[45%] max-md:grid-flow-col max-md:grid-rows-2 max-md:gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain scrollbar-hide max-md:-mx-[16px] max-md:scroll-px-[16px] max-md:px-[16px] xl:grid xl:grid-cols-4 focus-visible:outline-none"
       >
         <TrendsGlance title={title("trends")} />
         <HeatmapGlance title={title("heatmap")} />

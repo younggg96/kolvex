@@ -34,6 +34,15 @@ test("the overview gives each figure once, in the glance cards", () => {
     assert.equal(cards.split(figure).length, 2, figure);
 });
 
+test("card strips scroll sideways only, so a vertical swipe moves the page", () => {
+  // Cards waiting to rise sit 14px low; `overflow-x-auto` alone makes that scrollable.
+  for (const file of ["Market", "MarketGlance"]) {
+    const strips = read(`components/decision/${file}.tsx`).match(/"flex snap-x [^"]*"/g);
+    assert.equal(strips?.length, 1, file);
+    assert.match(strips[0], /overflow-x-auto overflow-y-hidden/, file);
+  }
+});
+
 test("the largest companies come first, one tile per company", () => {
   const stock = (symbol, name, market_cap) => ({ symbol, name, market_cap });
   const industries = [

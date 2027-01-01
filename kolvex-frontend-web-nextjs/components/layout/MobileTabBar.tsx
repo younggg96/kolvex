@@ -15,53 +15,10 @@ import { MAIN_NAV_ITEMS, SEARCH_HREF, isMainNavItemActive, isNavItemActive } fro
 
 /** Dock tabs, left to right; everything else lives in the menu. */
 const DOCK_TAB_HREFS = ["/dashboard/chat", "/dashboard", "/dashboard/youtube-opinions"];
-/** Rounding and iOS rubber-banding can leave a scroller just short of its exact end. */
-const SCROLL_END_TOLERANCE_PX = 2;
 /** Pages portal a dock accessory (e.g. Explore's search field) into this slot. */
 export const MOBILE_DOCK_SLOT_ID = "mobile-dock-slot";
 /** Option value for the dock's menu toggle. */
 const MENU_VALUE = "__menu";
-
-/**
- * Reports whether the page scroller last moved vertically is between its top and bottom.
- * Horizontal tables and charts don't count, and each route starts back at the top.
- */
-function useIsMidScroll(pathname: string, onScroll: () => void) {
-  const [midScroll, setMidScroll] = useState(false);
-  const latestOnScroll = useRef(onScroll);
-  latestOnScroll.current = onScroll;
-
-  useEffect(() => {
-    setMidScroll(false);
-  }, [pathname]);
-
-  useEffect(() => {
-    const positions = new WeakMap<Element, number>();
-    const handleScroll = (event: Event) => {
-      // Document scrolls and portaled popups are excluded: iOS pans the document when
-      // the keyboard opens, and a closed popup could never report reaching its end.
-      if (
-        !(event.target instanceof Element) ||
-        !event.target.closest(".mobile-nav-inset") ||
-        event.target.closest("[data-mobile-dock]")
-      )
-        return;
-      const { scrollTop, scrollHeight, clientHeight } = event.target;
-      const moved = scrollTop !== (positions.get(event.target) ?? 0);
-      positions.set(event.target, scrollTop);
-      if (!moved) return;
-      latestOnScroll.current();
-      setMidScroll(
-        scrollTop > SCROLL_END_TOLERANCE_PX &&
-          scrollTop + clientHeight < scrollHeight - SCROLL_END_TOLERANCE_PX,
-      );
-    };
-    document.addEventListener("scroll", handleScroll, { capture: true, passive: true });
-    return () => document.removeEventListener("scroll", handleScroll, { capture: true });
-  }, []);
-
-  return midScroll;
-}
 
 interface MobileTabBarProps {
   /** The page floats its own composer on the dock, so the shell skips reserving space for it. */
@@ -85,7 +42,6 @@ export default function MobileTabBar({ compact = false }: MobileTabBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const dock = useRef<HTMLDivElement>(null);
   const panelContent = useRef<HTMLDivElement>(null);
-  useIsMidScroll(pathname, () => setMenuOpen(false));
   const searchActive = isNavItemActive(pathname, SEARCH_HREF);
 
   const enabledItems = MAIN_NAV_ITEMS.filter((item) => isProductFeatureEnabled(item.featureId));
@@ -109,7 +65,10 @@ export default function MobileTabBar({ compact = false }: MobileTabBarProps) {
 
   useEffect(() => {
     if (!menuOpen) return;
-    const closeOnOutsidePress = (event: PointerEvent) => {
+    // A new touch scroll starts with a press outside the dock and a mouse scroll with the
+    // wheel. Don't listen for `scroll`: iOS keeps coasting after a tap on the dock, so those
+    // events would close the menu that tap just opened.
+    const closeOnOutsideInput = (event: PointerEvent | WheelEvent) => {
       if (event.target instanceof Node && !dock.current?.contains(event.target)) setMenuOpen(false);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -119,10 +78,12 @@ export default function MobileTabBar({ compact = false }: MobileTabBarProps) {
         ?.querySelector<HTMLElement>("[data-slot=segmented-control] button:last-child")
         ?.focus({ preventScroll: true });
     };
-    document.addEventListener("pointerdown", closeOnOutsidePress);
+    document.addEventListener("pointerdown", closeOnOutsideInput);
+    document.addEventListener("wheel", closeOnOutsideInput, { passive: true });
     document.addEventListener("keydown", closeOnEscape);
     return () => {
-      document.removeEventListener("pointerdown", closeOnOutsidePress);
+      document.removeEventListener("pointerdown", closeOnOutsideInput);
+      document.removeEventListener("wheel", closeOnOutsideInput);
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [menuOpen]);
@@ -134,7 +95,7 @@ export default function MobileTabBar({ compact = false }: MobileTabBarProps) {
     }
     // Mount the visible panel before moving focus. Its opening animation starts
     // at zero height while the dock also scales up: default focus scrolling can
-    // pan an ancestor and trigger useIsMidScroll's close-on-scroll handler.
+    // pan an ancestor.
     flushSync(() => setMenuOpen(true));
     panelContent.current?.querySelector<HTMLElement>("a, button")?.focus({ preventScroll: true });
   }

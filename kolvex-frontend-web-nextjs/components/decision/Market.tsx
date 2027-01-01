@@ -728,7 +728,7 @@ function MarketCharts({
               aria-label={c(`${group.en}, scroll horizontally`, `${group.zh}，可横向滚动`)}
               tabIndex={0}
               // On phones the strip runs to the screen edge and the next card always peeks in.
-              className="flex snap-x snap-proximity gap-4 overflow-x-auto overscroll-x-contain scrollbar-hide max-md:-mx-[16px] max-md:scroll-px-[16px] max-md:px-[16px] xl:grid xl:grid-cols-5 focus-visible:outline-none"
+              className="flex snap-x snap-proximity gap-4 overflow-x-auto overflow-y-hidden overscroll-x-contain scrollbar-hide max-md:-mx-[16px] max-md:scroll-px-[16px] max-md:px-[16px] xl:grid xl:grid-cols-5 focus-visible:outline-none"
             >
               {group.instruments.map((item, i) => (
                 <MarketInstrumentCard
