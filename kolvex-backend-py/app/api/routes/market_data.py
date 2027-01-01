@@ -5,6 +5,7 @@
 
 import asyncio
 import logging
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, List, Literal, Optional
 from uuid import UUID
@@ -14,7 +15,9 @@ from pydantic import BaseModel, Field
 
 from app.api.dependencies.auth import get_current_user_id
 from app.core.supabase import get_supabase_service
+from app.schemas.earnings_calendar import EarningsCalendarResponse
 from app.schemas.market_heatmap import MarketHeatmapResponse
+from app.services import earnings_calendar
 from app.services.market_heatmap import HeatmapGroup, HeatmapUnavailable, get_market_heatmap
 from app.services.market_heatmap_periods import HeatmapPeriod
 from app.services.market_performance import TooManySymbolsError, get_stock_performance
@@ -30,6 +33,7 @@ from app.services.yfinance.client import HistoryRateLimited, get_yfinance_servic
 from app.services.yfinance.overview_metrics import get_overview_metrics
 from app.services.yfinance.valuation_metrics import TooManySymbolsError as ValuationTooManySymbols
 from app.services.yfinance.valuation_metrics import get_valuations
+from supabase import Client
 
 logger = logging.getLogger(__name__)
 
@@ -514,6 +518,18 @@ def get_heatmap(
         return get_market_heatmap(period, group)
     except HeatmapUnavailable as error:
         raise HTTPException(status_code=503, detail="Market heatmap unavailable") from error
+
+
+@router.get(
+    "/earnings-calendar",
+    response_model=EarningsCalendarResponse,
+    summary="未来四周的财报日程，附近 30 天博主观点人数",
+)
+def get_earnings_calendar(db: Client = Depends(get_supabase_service)):
+    try:
+        return earnings_calendar.upcoming(db, datetime.now(timezone.utc))
+    except HeatmapUnavailable as error:
+        raise HTTPException(status_code=503, detail="Earnings calendar unavailable") from error
 
 
 @router.get(
@@ -1196,6 +1212,43 @@ class AiFundamentalsRequest(BaseModel):
     model: str = Field(min_length=1, max_length=100)
     locale: Literal["zh", "en"] = "zh"
     regenerate: bool = False
+
+
+@router.post("/move-reason/{symbol}", summary="AI 说明最近一个交易日为什么涨跌")
+async def move_reason(
+    body: AiFundamentalsRequest,
+    symbol: str = Path(..., pattern=r"^[A-Za-z0-9][A-Za-z0-9.\-]{0,11}$"),
+    user_id: str = Depends(get_current_user_id),
+    api_keys: UserApiKeysService = Depends(get_user_api_keys_service),
+):
+    """The user's own model reads dated news and names the reason, or says none was found."""
+    from app.services import move_reason as service
+
+    try:
+        return await service.explain(
+            symbol,
+            user_id=user_id,
+            model_id=body.model,
+            locale=body.locale,
+            regenerate=body.regenerate,
+            user_api_keys=await api_keys.get_keys_dict(user_id),
+        )
+    except AiNotConfigured as exc:
+        raise HTTPException(503, "ai_not_configured") from exc
+    except service.KeyRejected as exc:
+        raise HTTPException(400, "ai_key_rejected") from exc
+    except service.RateLimited as exc:
+        raise HTTPException(429, "ai_rate_limited") from exc
+    except service.DataUnavailable as exc:
+        raise HTTPException(422, "move_unavailable") from exc
+    except service.Invalid as exc:
+        raise HTTPException(502, "ai_answer_invalid") from exc
+    except TimeoutError as exc:
+        raise HTTPException(504, "ai_analysis_timeout") from exc
+    except Exception as exc:
+        # Provider errors can echo request details; clients get a stable code.
+        logger.warning("Move reason unavailable for %s (%s)", symbol.upper(), type(exc).__name__)
+        raise HTTPException(503, "ai_unavailable") from exc
 
 
 @router.post("/ai-fundamentals/{symbol}", summary="AI 个股基本面分析")

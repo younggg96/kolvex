@@ -3,7 +3,13 @@
 import { DataTableSkeleton } from "@/components/decision/StockTabSkeletons";
 import { useState } from "react";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { freeResearchKey, type RevenueOutlook, type SecFilings } from "@/lib/freeResearch";
+import { announcementLabels } from "@/lib/companyAnnouncements";
+import {
+  freeResearchKey,
+  type Filing,
+  type RevenueOutlook,
+  type SecFilings,
+} from "@/lib/freeResearch";
 import { cn } from "@/lib/utils";
 import { SecLink, SecState, SourceNote, useFreeResearch } from "./SecData";
 import { useFinancialFormat } from "./StockFinancialData";
@@ -118,12 +124,14 @@ function EarningsFilings({ symbol }: { symbol: string }) {
   const resource = useFreeResearch<SecFilings>(freeResearchKey(symbol, "filings"));
   const filings = resource.data?.filings ?? [];
   const rows = scope === "earnings" ? filings.filter((row) => row.earnings) : filings;
-  const describe = (form: string, items: string[] = []) => {
+  const describe = ({ form, items = [] }: Filing) => {
     if (form.startsWith("10-K") || form.startsWith("20-F")) return c("Annual report", "年度报告");
     if (form.startsWith("10-Q")) return c("Quarterly report", "季度报告");
     if (items.includes("2.02"))
       return c("Earnings release (Item 2.02); see exhibits", "财报发布（Item 2.02），新闻稿见附件");
-    return c("Current report", "临时报告");
+    return announcementLabels({ form, items })
+      .map((label) => c(...label))
+      .join(c("; ", "；"));
   };
   return (
     <section aria-labelledby="earnings-filings-title" className="space-y-4">
@@ -184,9 +192,7 @@ function EarningsFilings({ symbol }: { symbol: string }) {
                   <td className="px-4 py-4 font-medium">
                     <SecLink href={row.source_url}>{row.form}</SecLink>
                   </td>
-                  <td className="px-4 py-4 text-muted-foreground">
-                    {describe(row.form, row.items)}
-                  </td>
+                  <td className="px-4 py-4 text-muted-foreground">{describe(row)}</td>
                   <td className={bodyCell}>{row.period ? f.date(row.period) : "—"}</td>
                 </tr>
               ))}

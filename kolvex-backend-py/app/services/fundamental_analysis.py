@@ -306,7 +306,7 @@ def validate(result):
     return result
 
 
-async def _structured_call(llm, messages):
+async def _structured_call(llm, messages, schema=AiFundamentals):
     last = None
     for method in STRUCTURED_METHODS:
         prompt = list(messages)
@@ -315,11 +315,11 @@ async def _structured_call(llm, messages):
                 (
                     "system",
                     "Reply with one JSON object only, matching this JSON schema:\n"
-                    + json.dumps(AiFundamentals.model_json_schema(), ensure_ascii=False),
+                    + json.dumps(schema.model_json_schema(), ensure_ascii=False),
                 )
             )
         try:
-            result = await llm.with_structured_output(AiFundamentals, method=method).ainvoke(prompt)
+            result = await llm.with_structured_output(schema, method=method).ainvoke(prompt)
         except ValidationError:
             raise
         except Exception as exc:
@@ -329,10 +329,10 @@ async def _structured_call(llm, messages):
                 raise
             last = exc
             continue
-        if isinstance(result, AiFundamentals):
+        if isinstance(result, schema):
             return result
         if isinstance(result, dict):
-            return AiFundamentals.model_validate(result)
+            return schema.model_validate(result)
         last = ValueError(f"No structured result via {method}")
     raise last or ValueError("No structured result")
 

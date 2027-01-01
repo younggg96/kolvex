@@ -107,6 +107,24 @@ Web 个股财报页与 Mac、移动 App 的「盈利表现」页可按明确的�
 
 代码：`lib/earningsMoves.ts`、`components/decision/StockEarningsMoves.tsx`，共用口径在 `lib/earningsReview.ts`；测试 `scripts/earnings-moves.test.cjs`。App 只同步了涨跌口径，没有这份列表。
 
+## 公司公告（Web，2027-01-01）
+
+个股「新闻」页在新闻下面列出公司向 SEC 提交的公告，最新在前，先显示 8 条，最多 40 条，链接到 SEC 原文。
+
+- 数据：`GET /api/v1/market/free-research/{symbol}/filings` 的 `announcements`。收录 8-K、6-K、S-1、S-3、S-3ASR、424B4、424B5、DEF 14A；不收 10-K / 10-Q（在「盈利表现」页），不收 424B2（银行每天发很多），不收 13D（可能是公司持有别家股票的申报）。原有 `filings` 字段不变，App 仍在用。
+- 说明文字由 `lib/companyAnnouncements.ts` 按 8-K 的项目编号生成，不用 AI；9.01 只表示有附件，不显示。6-K 没有项目编号，只能写「境外公司临时公告」，要点开原文才知道内容。
+- 指数不显示这一块；旧后端没有 `announcements` 时也不显示。
+
+## 为什么涨跌（Web，2027-01-01）
+
+个股页头的「为什么涨跌？」用**用户自己的模型和 API Key** 读新闻，写一句原因并附来源。
+
+- 只有用户点「查找原因」才调用模型，不自动运行，也不自动重跑；面板写明每次查找计费。回答不合格时，同一次点击里最多再问模型一次。
+- `POST /api/v1/market/move-reason/{symbol}`（需登录，正文与 AI 基本面分析相同）。服务在 `app/services/move_reason.py`，与 AI 基本面分析共用每用户的次数限制，同一用户、股票、模型、语言的结果缓存 30 分钟，用量记为 `move_reason`。
+- 解释的是最近一个常规交易时段，面板写出日期，并列出该股、标普 500 和所属行业平均涨跌。只读上一交易日收盘后发布的新闻（最多 20 篇）；一篇都没有时不调用模型。
+- 有原因就必须引用至少一篇给定的新闻，否则拒绝这个回答。没有报道写明原因时直接说没有，不猜。
+- 不落库，刷新页面后需要重新点。
+
 ## Latest creator video feed
 
 The YouTube overview's 博主最新视频 preview uses `latest_videos` from the dashboard

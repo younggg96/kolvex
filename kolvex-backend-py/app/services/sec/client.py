@@ -25,6 +25,20 @@ from .parsers import (
 )
 
 FINANCIALS_TTL = 21600
+# What a company announces between its periodic reports: current reports, share offerings and
+# shareholder meetings. Banks' structured-note supplements (424B2) would fill the list, and a 13D
+# here may be the company's own stake in another one, so both are left out.
+ANNOUNCEMENT_FORMS = {
+    "8-K",
+    "8-K/A",
+    "6-K",
+    "S-1",
+    "S-3",
+    "S-3ASR",
+    "424B4",
+    "424B5",
+    "DEF 14A",
+}
 
 
 class SecUnavailable(Exception):
@@ -158,9 +172,10 @@ class SecClient:
     async def filings(self, symbol):
         company = await self.company(symbol)
         submissions = await self.submissions(company["cik"])
+        recent = filings_from(submissions)
         rows = [
             {**r, "earnings": is_earnings_filing(r)}
-            for r in filings_from(submissions)
+            for r in recent
             if r["form"]
             in {"10-K", "10-Q", "8-K", "10-K/A", "10-Q/A", "8-K/A", "20-F", "20-F/A", "6-K"}
         ][:40]
@@ -168,6 +183,7 @@ class SecClient:
             **company,
             **self.meta(),
             "filings": rows,
+            "announcements": [r for r in recent if r["form"] in ANNOUNCEMENT_FORMS][:40],
             "coverage": "Recent SEC filings only. 8-K filings may include earnings releases and exhibits; transcripts and slides are not guaranteed.",
         }
 

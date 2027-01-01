@@ -41,6 +41,8 @@ export interface SecFinancials extends SecMeta {
 }
 export interface SecFilings extends SecMeta {
   filings: Filing[];
+  /** Everything but annual and quarterly reports; absent from an older backend. */
+  announcements?: Filing[];
 }
 export interface InsiderTransaction {
   owner: string;

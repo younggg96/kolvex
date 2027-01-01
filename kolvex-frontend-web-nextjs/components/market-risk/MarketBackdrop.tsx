@@ -2,7 +2,9 @@
 
 import { ArrowUpRight } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useCopy } from "@/components/decision/shared";
+import Link from "next/link";
+import { HeldMark, useCopy, WatchedMark } from "@/components/decision/shared";
+import { useMyStocks } from "@/components/decision/useMyStocks";
 import { Button } from "@/components/ui/button";
 import { Card, quietTrackClass } from "@/components/ui/card";
 import { ContentLoading } from "@/components/ui/content-loading";
@@ -30,6 +32,7 @@ import {
 } from "@/lib/marketContext";
 import { useTranslation } from "@/lib/i18n/LanguageProvider";
 import { stageSpans } from "@/lib/marketRisk";
+import { marketStockHref } from "@/lib/stockLinks";
 import { cn } from "@/lib/utils";
 
 import { MoodBar } from "./MoodBar";
@@ -254,6 +257,7 @@ export function MarketBackdrop({
               {breadth?.extremes && extremes ? (
                 <Extremes
                   latest={breadth.extremes}
+                  stocks={breadth.extreme_stocks}
                   latestDate={breadth.date}
                   counts={extremes}
                   points={points}
@@ -613,19 +617,73 @@ const extremeSeries = (c: Copy): TrendSeries<ContextPoint>[] => [
   { key: "new_lows", name: c("New lows", "新低"), color: DOWN_COLOR, format: String },
 ];
 
+type ExtremeStocks = NonNullable<NonNullable<MarketContext["breadth"]>["extreme_stocks"]>;
+
+/** A broad sell-off sets a hundred new lows; the largest companies come first. */
+const NAMED = 12;
+
+function ExtremeNames({ label, stocks }: { label: string; stocks: ExtremeStocks["highs"] }) {
+  const c = useCopy();
+  const { marks } = useMyStocks();
+  const [open, setOpen] = useState(false);
+  if (!stocks.length) return null;
+  return (
+    <div>
+      <h4 className="text-xs text-muted-foreground">
+        {label} · {stocks.length}
+      </h4>
+      <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
+        {(open ? stocks : stocks.slice(0, NAMED)).map(({ symbol, name }) => {
+          const mark = marks.get(symbol);
+          return (
+            <li key={symbol}>
+              <Link
+                href={marketStockHref(symbol)}
+                prefetch={false}
+                title={name}
+                className="rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+              >
+                {symbol}
+              </Link>
+              {mark === "held" ? <HeldMark /> : mark === "watched" ? <WatchedMark /> : null}
+            </li>
+          );
+        })}
+        {stocks.length > NAMED && (
+          <li>
+            <Button
+              variant="text"
+              className="text-xs"
+              aria-expanded={open}
+              onClick={() => setOpen((value) => !value)}
+            >
+              {open
+                ? c("Show less", "收起")
+                : c(`Show all ${stocks.length}`, `显示全部 ${stocks.length} 只`)}
+            </Button>
+          </li>
+        )}
+      </ul>
+    </div>
+  );
+}
+
 function Extremes({
   latest: [highs, lows, counted],
+  stocks,
   latestDate,
   counts,
   points,
 }: {
   latest: [number, number, number];
+  stocks?: ExtremeStocks | null;
   latestDate: string;
   counts: DailyCounts;
   points: ContextPoint[];
 }) {
   const c = useCopy();
   const date = useDate();
+  const day = date(latestDate, true);
   const series = extremeSeries(c);
   return (
     <>
@@ -641,13 +699,19 @@ function Extremes({
         <Fact label={c("More new highs", "新高更多")}>
           {daysOf(c, counts.firstAhead, counts.days.length)}
         </Fact>
-        <Fact label={c(`Latest, ${date(latestDate, true)}`, `最新 ${date(latestDate, true)}`)}>
+        <Fact label={c(`Latest, ${day}`, `最新 ${day}`)}>
           {c(`${highs} highs, ${lows} lows`, `新高 ${highs}，新低 ${lows}`)}
         </Fact>
         <Fact label={c("Stocks counted that day", "当天计入的股票")}>
           {c(String(counted), `${counted} 只`)}
         </Fact>
       </dl>
+      {stocks && (
+        <div className="space-y-4">
+          <ExtremeNames label={c(`New highs, ${day}`, `${day}创新高`)} stocks={stocks.highs} />
+          <ExtremeNames label={c(`New lows, ${day}`, `${day}创新低`)} stocks={stocks.lows} />
+        </div>
+      )}
       <div className="mt-auto space-y-3">
         <TrendLegend items={series} />
         <div className={TREND}>

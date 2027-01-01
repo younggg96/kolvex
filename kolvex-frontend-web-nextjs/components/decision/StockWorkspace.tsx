@@ -23,6 +23,8 @@ import { useStockResearch } from "./useStockResearch";
 import { useResearchTranslation } from "@/hooks/useResearchTranslation";
 import { ResearchTranslationNotice } from "@/components/trading-analysis/ResearchTranslationNotice";
 import CreatorIntelligence from "./CreatorIntelligence";
+import StockAnnouncements from "./StockAnnouncements";
+import StockMoveReason from "./StockMoveReason";
 import StockNews from "./StockNews";
 import StockThemes from "./StockThemes";
 import dynamic from "next/dynamic";
@@ -382,6 +384,7 @@ export default function StockWorkspace({
                 )}
                 <StockThemes themes={themes} session={themesResource.data?.session_date ?? ""} />
               </div>
+              {!benchmark && <StockMoveReason symbol={ticker} />}
               {!!errors.length && (
                 <div
                   role="alert"
@@ -835,6 +838,12 @@ export default function StockWorkspace({
                   className="stock-tab-panel min-w-0 pt-2 data-[state=inactive]:hidden [&>section>header]:border-0 [&>section>header>div>h2]:sr-only"
                 >
                   <StockNews key={ticker} ticker={ticker} />
+                  {!benchmark && (activeTab === "news" || visitedTabs.has("news")) && (
+                    // Wrapped, so the tab's rule that hides its own title does not hide this one.
+                    <div>
+                      <StockAnnouncements key={ticker} symbol={ticker} />
+                    </div>
+                  )}
                 </TabsContent>
                 <TabsContent
                   value="creators"

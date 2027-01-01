@@ -355,7 +355,8 @@ the theme colour (`--primary`); new visitors stack on top in a neutral grey.
   The stock links to its existing reports, relevant comparisons, the calculator
   and earnings history.
 - `/earnings` uses `GET /api/v1/discovery/earnings` for the three Eastern weeks
-  around today. See [earnings dates](market-events.md#公开财报日历).
+  around today and `GET /api/v1/market/earnings-calendar` for dated reports of the
+  next weeks; if the second fails the page says so and keeps the published events. See [earnings dates](market-events.md#公开财报日历).
   `/earnings/{ticker}` uses the company endpoint. Empty earnings histories
   have noindex. The sitemap lists histories for company-style symbols with
   at least ten recorded opinions. The calendar and creator rankings are also

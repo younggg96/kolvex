@@ -76,6 +76,8 @@ export interface MarketContext {
     moves: [number, number, number] | null;
     /** [52-week closing highs, lows, stocks with a year of history] */
     extremes: [number, number, number] | null;
+    /** The latest session's new highs and lows, largest first; absent from an older backend. */
+    extreme_stocks?: Record<"highs" | "lows", { symbol: string; name: string }[]> | null;
   } | null;
   fear_greed: { date: string; score: number } | null;
   put_call: (PutCallDay & { previous: PutCallDay | null }) | null;

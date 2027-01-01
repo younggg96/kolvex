@@ -5,6 +5,7 @@ import type { TradingAnalysis, TradingAnalysisListResponse } from "@/lib/trading
 import type { YouTubeOpinionDashboard } from "@/lib/youtubeOpinionsApi";
 import { validReportId, validTicker } from "@/lib/publicRoutes";
 import { BACKEND_API_URL } from "@/lib/config/backend";
+import { isEarningsCalendar } from "@/lib/earningsCalendar";
 import type { RedditCommunity, RedditRanking } from "@/lib/redditOpinions";
 import type { XCreator } from "@/lib/xContentApi";
 import type { XhsDay, XhsDaySummary } from "@/lib/xhsSentiment";
@@ -164,6 +165,11 @@ export const getComparison = cache((pair: string) =>
 export const getEarningsCalendar = cache(() =>
   readPublic<import("./publicEquity").Calendar>("discovery/earnings"),
 );
+/** Null when it cannot be read: the published events still show without it. */
+export const getUpcomingEarnings = cache(async () => {
+  const data = await readPublic<unknown>("market/earnings-calendar").catch(() => null);
+  return isEarningsCalendar(data) ? data : null;
+});
 export const getEquity = cache((ticker: string) =>
   readPublic<import("./publicEquity").Equity>("discovery/equity/" + encodeURIComponent(ticker)),
 );

@@ -83,6 +83,8 @@ def test_moves_and_new_highs_count_only_stocks_that_can_be_compared():
     facts = context.breadth_facts(breadth_input(), DAY)
     # NEW has 60 sessions: it moves every day but has no year to set a high in.
     assert facts["moves"][-1] == [SESSIONS[-1], [4, 1, 0], [3, 1, 4]]
+    # The latest session's names match its counts.
+    assert facts["extreme_symbols"] == {"highs": ["UP1", "UP2", "UP3"], "lows": ["DOWN"]}
     # The first session has nothing to compare with; the year's window fills at the 239th.
     assert facts["moves"][0] == [SESSIONS[-259], [3, 1, 0], None]
     assert [row[0] for row in facts["moves"] if row[2]][0] == SESSIONS[-260:][238]
@@ -159,14 +161,36 @@ def test_daily_part_is_computed_once_and_failures_pause(monkeypatch):
 
     asyncio.run(run())
     assert calls == ["fail", "ok"]
-    assert list(redis.values) == [f"market-risk:context:v3:indexes:{DAY}"]
+    assert list(redis.values) == [f"market-risk:context:v4:indexes:{DAY}"]
+
+
+def test_new_highs_are_named_largest_company_first(monkeypatch):
+    from app.services import market_heatmap, market_heatmap_periods
+
+    closes = breadth_input()
+    caps = {"UP1": 1, "UP2": 3, "UP3": 2, "DOWN": 9, "NEW": 4}
+    stocks = [{"symbol": s, "name": f"{s} Inc", "market_cap": cap} for s, cap in caps.items()]
+    monkeypatch.setattr(
+        market_heatmap,
+        "get_market_heatmap",
+        lambda: {"partial": False, "industries": [{"stocks": stocks}]},
+    )
+    monkeypatch.setattr(
+        market_heatmap_periods, "read_closes", lambda symbols, end: {s: closes[s] for s in symbols}
+    )
+    named = context._read_breadth(DAY)["extreme_stocks"]
+    assert [stock["symbol"] for stock in named["highs"]] == ["UP2", "UP3", "UP1"]
+    assert named["lows"] == [{"symbol": "DOWN", "name": "DOWN Inc"}]
+
+
+EXTREMES = {"highs": [{"symbol": "UP1", "name": "UP1 Inc"}], "lows": []}
 
 
 def loaded(**patches):
     facts = context.index_facts(rows([100.0] * len(SESSIONS)), DAY)
     return {
         "indexes": {"SPX": facts, "NDX": facts},
-        "breadth": context.breadth_facts(breadth_input(), DAY),
+        "breadth": {**context.breadth_facts(breadth_input(), DAY), "extreme_stocks": EXTREMES},
         "fear_greed": [{"date": SESSIONS[-1], "score": 52.2, "rating": "neutral"}],
         "put_call": [
             {"date": SESSIONS[-2], "total": 0.61, "equity": 0.44},
@@ -201,6 +225,7 @@ def test_context_payload(client):
     assert "history" not in body["indexes"]["SPX"]
     assert body["breadth"]["above_200"] == [3, 4]
     assert (body["breadth"]["moves"], body["breadth"]["extremes"]) == ([4, 1, 0], [3, 1, 4])
+    assert body["breadth"]["extreme_stocks"] == EXTREMES
     assert len(body["points"]) == 31
     last = body["points"][-1]
     assert (last["spx"], last["above_50"], last["above_200"], last["fear_greed"]) == (

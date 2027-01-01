@@ -30,6 +30,7 @@ from app.services.market_heatmap_periods import (
 )
 from app.services.market_industries import INDUSTRIES
 from app.services.market_themes import THEMES
+from app.services.yfinance.client import report_session
 from app.services.yfinance.overview_metrics import number
 
 logger = logging.getLogger(__name__)
@@ -143,6 +144,25 @@ def _refresh_members(clock: float) -> None:
             _members[industry.key] = (clock, symbols)
 
 
+def _next_report(row: dict) -> dict | None:
+    """The stock's next earnings date in New York, as Yahoo lists it on the quote."""
+    start = number(row.get("earningsTimestampStart"))
+    if start is None:
+        return None
+    at = datetime.fromtimestamp(start, NEW_YORK)
+    end = number(row.get("earningsTimestampEnd"))
+    # Yahoo fills dates the company has not announced with its own guess, or with a range.
+    estimated = bool(row.get("isEarningsDateEstimate")) or (
+        end is not None and datetime.fromtimestamp(end, NEW_YORK).date() != at.date()
+    )
+    return {
+        "date": at.date(),
+        # A guessed date carries a placeholder time.
+        "session": None if estimated else report_session(at),
+        "estimated": estimated,
+    }
+
+
 def _normalize(row: object, now: float, minimum_cap: int) -> dict | None:
     if not isinstance(row, dict):
         return None
@@ -166,6 +186,7 @@ def _normalize(row: object, now: float, minimum_cap: int) -> dict | None:
         "market_cap": cap,
         "previous_close": number(row.get("regularMarketPreviousClose")),
         "session": datetime.fromtimestamp(stamp, NEW_YORK).date().isoformat(),
+        "next_report": _next_report(row),
     }
 
 
@@ -302,6 +323,20 @@ _snapshots: dict[HeatmapGroup, _Snapshot] = {
     "industry": _Snapshot(_load_industries),
     "theme": _Snapshot(_load_themes),
 }
+
+
+def listed_stocks() -> tuple[dict[str, dict], bool]:
+    """Every stock of both maps by symbol, and whether both were read in full just now."""
+    maps = [_snapshots["industry"].read()]
+    try:
+        maps.append(_snapshots["theme"].read())
+    except HeatmapUnavailable:
+        logger.warning("Theme stocks unavailable; large caps only")
+    stocks = {
+        s["symbol"]: s for data in maps for group in data["industries"] for s in group["stocks"]
+    }
+    complete = len(maps) == len(_snapshots) and not any(m["stale"] or m["partial"] for m in maps)
+    return stocks, complete
 
 
 def get_market_heatmap(period: HeatmapPeriod = "1d", group: HeatmapGroup = "industry") -> dict:

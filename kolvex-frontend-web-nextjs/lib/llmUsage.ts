@@ -51,6 +51,7 @@ const FEATURES: Record<string, Label> = {
   daily_research: ["Daily public research", "每日公开研究"],
   technical_analysis: ["Technical analysis", "技术分析"],
   fundamentals: ["Fundamentals", "基本面分析"],
+  move_reason: ["Why it moved", "涨跌原因"],
   valuation: ["Valuation", "估值假设"],
   portfolio_insights: ["Portfolio insights", "持仓分析"],
   position_plan: ["Position plan", "仓位计划"],

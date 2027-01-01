@@ -5,43 +5,85 @@ import { Button } from "@/components/ui/button";
 import { useCopy } from "@/components/decision/shared";
 import { calendarDays, eventTime, eventOrder } from "@/lib/marketEvents";
 import { companyTicker, type Calendar, type Equity, type Voice } from "@/lib/publicEquity";
+import {
+  reportDays,
+  weekLabel,
+  type EarningsCalendar,
+  type ReportDay,
+} from "@/lib/earningsCalendar";
 import { signedPercent, withSign } from "@/lib/format";
 import { NextEarnings } from "./EquityOverview";
 import { sourceVideoUrl } from "@/lib/creatorSharing";
 
-export function EarningsAgenda({ data }: { data: Calendar }) {
+/** Event tickers may be written BRK.B where Yahoo writes BRK-B. */
+const yahoo = (ticker: string) => ticker.toUpperCase().replace(".", "-");
+/** A busy day has dozens of companies; the largest come first. */
+const SHOWN = 12;
+
+export function EarningsAgenda({
+  data,
+  upcoming,
+}: {
+  data: Calendar;
+  /** Dates read from Yahoo; null when they could not be loaded. */
+  upcoming: EarningsCalendar | null;
+}) {
   const c = useCopy();
-  const [week, setWeek] = useState(1);
-  const days = calendarDays(data.start_date, week * 7);
+  // Last, this and next week of published events, then the rest of the dated reports.
+  const weeks = [0, 1, 2, 3, 4].map((index) => calendarDays(data.start_date, index * 7));
+  // Open on the next week with something ahead: on a Friday this one is often over.
+  const [week, setWeek] = useState(() => {
+    const ahead = [
+      ...data.events.map((event) => event.event_date),
+      ...(upcoming?.reports ?? []).map((report) => report.date),
+    ].filter((day) => day >= data.today);
+    return Math.max(
+      1,
+      weeks.findIndex((days) => days.some((day) => ahead.includes(day))),
+    );
+  });
+  const days = weeks[week];
   const events = data.events.filter((e) => days.includes(e.event_date));
+  const published = new Set(events.flatMap((e) => e.tickers.map(yahoo)));
+  const reports = reportDays(
+    (upcoming?.reports ?? []).filter((report) => !published.has(report.symbol)),
+    days,
+  );
   return (
     <>
       <div className="flex flex-wrap items-center gap-2 mb-6">
-        {[c("Last week", "上周"), c("This week", "本周"), c("Next week", "下周")].map(
-          (label, i) => (
-            <Button
-              key={label}
-              size="sm"
-              variant={week === i ? "secondary" : "ghost"}
-              aria-pressed={week === i}
-              onClick={() => setWeek(i)}
-            >
-              {label}
-            </Button>
-          ),
-        )}
+        {weeks.map(([monday], i) => (
+          <Button
+            key={monday}
+            size="sm"
+            variant={week === i ? "secondary" : "ghost"}
+            aria-pressed={week === i}
+            onClick={() => setWeek(i)}
+          >
+            {c(...weekLabel(monday, data.today))}
+          </Button>
+        ))}
         <span className="ml-auto text-sm tabular-nums text-muted-foreground">
           {days[0]} – {days[6]}
         </span>
       </div>
-      {events.length === 0 && (
-        <p>{c("No published events for this week.", "该周暂无已公开的财报日程。")}</p>
+      {!upcoming && (
+        <p role="status" className="mb-6 text-sm text-muted-foreground">
+          {c(
+            "The full schedule could not be loaded. Only events published on Kolvex are shown.",
+            "完整日程暂时无法加载，目前只显示 Kolvex 已发布的日程。",
+          )}
+        </p>
+      )}
+      {!events.length && !reports.length && (
+        <p>{c("No earnings listed for this week.", "这一周暂无财报日程。")}</p>
       )}
       {days.map((day) => {
         const rows = events
           .filter((e) => e.event_date === day)
           .sort((a, b) => eventOrder(a) - eventOrder(b));
-        if (!rows.length) return null;
+        const dated = reports.find((report) => report.day === day);
+        if (!rows.length && !dated) return null;
         return (
           <section key={day} className="grid gap-4 mb-9 md:grid-cols-[160px_minmax(0,1fr)]">
             <h2 className="font-semibold">
@@ -90,11 +132,73 @@ export function EarningsAgenda({ data }: { data: Calendar }) {
                   </details>
                 </article>
               ))}
+              {dated && <DatedReports key={`${week}-${day}`} day={dated} />}
             </div>
           </section>
         );
       })}
     </>
+  );
+}
+
+function DatedReports({ day }: { day: ReportDay }) {
+  const c = useCopy();
+  const [open, setOpen] = useState(false);
+  const sessions = {
+    pre: c("Before open", "盘前"),
+    post: c("After close", "盘后"),
+    unknown: c("Time not known", "时间待定"),
+  };
+  let left = open ? Infinity : SHOWN;
+  return (
+    <div className="space-y-5">
+      {day.groups.map(({ session, reports }) => {
+        const shown = reports.slice(0, left);
+        left -= shown.length;
+        if (!shown.length) return null;
+        return (
+          <div key={session}>
+            <h3 className="text-xs text-muted-foreground">
+              {sessions[session ?? "unknown"]} · {reports.length}
+            </h3>
+            <ul className="mt-2 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
+              {shown.map((report) => (
+                <li key={report.symbol} className="min-w-0 truncate">
+                  {/* Only stocks Kolvex covers have a history page. */}
+                  {report.creators && /^[A-Z]{1,5}$/.test(report.symbol) ? (
+                    <Link
+                      prefetch={false}
+                      className="font-bold hover:underline"
+                      href={"/earnings/" + report.symbol}
+                    >
+                      {report.symbol} →
+                    </Link>
+                  ) : (
+                    <span className="font-bold">{report.symbol}</span>
+                  )}{" "}
+                  <span className="text-muted-foreground" title={report.name}>
+                    {report.estimated && c("Estimated date · ", "日期为预计 · ")}
+                    {report.name}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+      {day.count > SHOWN && (
+        <Button
+          variant="text"
+          className="text-xs"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          {open
+            ? c("Show less", "收起")
+            : c(`Show all ${day.count}`, `显示全部 ${day.count} 家`)}
+        </Button>
+      )}
+    </div>
   );
 }
 

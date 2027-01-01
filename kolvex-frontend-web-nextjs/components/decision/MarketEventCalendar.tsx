@@ -16,6 +16,7 @@ import {
   type MarketCalendar,
 } from "@/lib/marketEvents";
 import { cn } from "@/lib/utils";
+import EarningsSchedule from "./EarningsSchedule";
 import { MarketEventCalendarSkeleton } from "./MarketEventCalendarSkeleton";
 import { MarketInfoButton, MarketRefreshButton, MarketToolbarControls } from "./MarketToolbar";
 import { useCopy } from "./shared";
@@ -53,7 +54,7 @@ export default function MarketEventCalendar({ toolbar }: { toolbar: HTMLElement 
   const c = useCopy();
   const english = c("en", "zh") === "en";
   const [week, setWeek] = useState("1");
-  const [view, setView] = useState<"calendar" | "list">("calendar");
+  const [view, setView] = useState<"calendar" | "list" | "earnings">("calendar");
   const [pickedDay, setPickedDay] = useState<string | null>(null);
   const isCalendar = view === "calendar";
   const calendarRoot = useRef<HTMLElement>(null);
@@ -144,20 +145,43 @@ export default function MarketEventCalendar({ toolbar }: { toolbar: HTMLElement 
           options={[
             { value: "calendar", label: c("Calendar", "日历") },
             { value: "list", label: c("List", "列表") },
+            { value: "earnings", label: c("Earnings", "财报") },
           ]}
         />
-        <MarketRefreshButton
-          refreshing={refreshing}
-          disabled={loading || refreshing}
-          onClick={refresh}
-        />
+        {view !== "earnings" && (
+          <MarketRefreshButton
+            refreshing={refreshing}
+            disabled={loading || refreshing}
+            onClick={refresh}
+          />
+        )}
       </MarketToolbarControls>
-      {Boolean(error) && data && (
+      {/* The Markets toolbar is hidden on phones, which show the calendar one day at a time. */}
+      <div className="mb-4 md:hidden">
+        <SegmentedControl
+          size="toolbar"
+          label={c("Event view", "事件视图")}
+          value={view === "earnings" ? "earnings" : "calendar"}
+          onChange={setView}
+          className={quietTrackClass}
+          options={[
+            { value: "calendar", label: c("Events", "重大事件") },
+            { value: "earnings", label: c("Earnings", "财报") },
+          ]}
+        />
+      </div>
+      {view === "earnings" && <EarningsSchedule toolbar={toolbar} />}
+      {view !== "earnings" && Boolean(error) && data && (
         <p role="status" className="mb-3 text-sm text-muted-foreground">
           {c("Refresh failed. Showing the previous calendar.", "刷新失败，正在显示上次的日历。")}
         </p>
       )}
-      <Card className="p-2.5 sm:p-4 max-md:!border-0 max-md:!bg-transparent max-md:!p-0 max-md:!shadow-none">
+      <Card
+        className={cn(
+          "p-2.5 sm:p-4 max-md:!border-0 max-md:!bg-transparent max-md:!p-0 max-md:!shadow-none",
+          view === "earnings" && "hidden",
+        )}
+      >
         {error && !data ? (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-3 p-2">
             <p className="text-sm">

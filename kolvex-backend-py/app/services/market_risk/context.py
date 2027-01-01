@@ -89,7 +89,8 @@ def breadth_facts(closes: dict[str, list[tuple[str, float]]], day: date) -> dict
     `history` rows are [day, above 50, above 200] as [above, counted]. `moves` rows are
     [day, [up, down, unchanged], [new highs, new lows, counted]]. A new high is a close above
     every close of the 251 sessions before it, so a stock without a year of history is not
-    counted. A figure that covers too little of the universe is None.
+    counted. A figure that covers too little of the universe is None. `extreme_symbols` names the
+    latest session's new highs and lows.
     """
     frame = pd.DataFrame({symbol: dict(bars) for symbol, bars in closes.items() if bars})
     first = date.fromisoformat(min(frame.index))
@@ -104,9 +105,10 @@ def breadth_facts(closes: dict[str, list[tuple[str, float]]], day: date) -> dict
     earlier = frame.shift(1).rolling(YEAR - 1, min_periods=int((YEAR - 1) * MIN_WINDOW))
     high, low = earlier.max(), earlier.min()
     moved = [(change > 0).sum(axis=1), (change < 0).sum(axis=1), (change == 0).sum(axis=1)]
+    at_high, at_low = frame > high, frame < low
     extremes = [
-        (frame > high).sum(axis=1),
-        (frame < low).sum(axis=1),
+        at_high.sum(axis=1),
+        at_low.sum(axis=1),
         (high.notna() & frame.notna()).sum(axis=1),
     ]
 
@@ -135,6 +137,10 @@ def breadth_facts(closes: dict[str, list[tuple[str, float]]], day: date) -> dict
         "universe": len(closes),
         "history": history,
         "moves": [row for row in moves if row[1] or row[2]],
+        "extreme_symbols": {
+            "highs": list(frame.columns[at_high.iloc[-1]]),
+            "lows": list(frame.columns[at_low.iloc[-1]]),
+        },
     }
 
 
@@ -158,13 +164,20 @@ def _read_breadth(day: date) -> dict:
     heatmap = get_market_heatmap()
     if heatmap["partial"]:
         raise ValueError("Universe is incomplete")
-    symbols = [s["symbol"] for industry in heatmap["industries"] for s in industry["stocks"]]
-    return breadth_facts(read_closes(symbols, (day + timedelta(days=1)).isoformat()), day)
+    stocks = [stock for industry in heatmap["industries"] for stock in industry["stocks"]]
+    stocks.sort(key=lambda stock: (-stock["market_cap"], stock["symbol"]))
+    names = {stock["symbol"]: stock["name"] for stock in stocks}
+    facts = breadth_facts(read_closes(list(names), (day + timedelta(days=1)).isoformat()), day)
+    facts["extreme_stocks"] = {
+        side: [{"symbol": s, "name": name} for s, name in names.items() if s in symbols]
+        for side, symbols in facts.pop("extreme_symbols").items()
+    }
+    return facts
 
 
 async def _daily(part: str, day: date, read: Callable[[date], dict]) -> dict | None:
     """One computation per session, shared through Redis; a failure pauses retries briefly."""
-    key = f"market-risk:context:v3:{part}:{day}"
+    key = f"market-risk:context:v4:{part}:{day}"
     async with _locks[part]:
         cached = _cache.get(part)
         if cached and cached[0] == key:
@@ -310,6 +323,10 @@ def build(data: dict, range_key: str) -> dict:
             "above_200": latest_breadth[2],
             "moves": latest_moves and latest_moves[1],
             "extremes": latest_moves and latest_moves[2],
+            # Largest companies first.
+            "extreme_stocks": breadth["extreme_stocks"]
+            if latest_moves and latest_moves[2]
+            else None,
         },
         "fear_greed": fear_greed[-1] if fear_greed else None,
         "put_call": _with_previous(put_call),

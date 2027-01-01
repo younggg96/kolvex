@@ -309,3 +309,14 @@ The Web overview dropped card outlines and secondary text: index cards keep the 
 The same treatment now covers every Web page (rules in the Web `DESIGN.md`, "Quiet surfaces"): no card outlines or row dividers, statuses as plain coloured text, 12px minimum text and larger headline figures. On Market risk the score breakdown is folded, stage meanings moved into the ⓘ, per-indicator percentile lines were removed, and only the current band is coloured. The CTA page moved its two notes into ⓘ and its caveat into the footer. The App keeps its earlier layout.
 
 Since 2026-12-30 the Web Markets pages also animate their data: cards rise in as they are opened or scrolled to, changed digits roll, and charts draw in and move to new data (Web `DESIGN.md`, "Data motion"). The App has none of this yet; port it with Reanimated and keep the same rules (no made-up values in between, no replay on polling, off under reduced motion).
+
+## 2027-01-01 · Earnings schedule, new-high names, company announcements, why it moved (Web first, not ported)
+
+Four Web additions; the App keeps working because no existing response field changed:
+
+- Calendar: a third view 「财报」 (`components/decision/EarningsSchedule.tsx`, `lib/earningsCalendar.ts`) lists dated reports for four weeks from `GET /market/earnings-calendar`. Port it into `/calendar`.
+- Market backdrop: the stocks behind the latest 52-week highs and lows (`breadth.extreme_stocks`), for whenever the App ports the backdrop.
+- Stock news: 「公司公告」 from `announcements` in the existing `filings` response, labelled by `lib/companyAnnouncements.ts`.
+- Stock header: 「为什么涨跌？」 (`POST /market/move-reason/{symbol}`) runs the user's own model on a tap only and shows the cost note first. Keep both rules.
+
+See [market events](../docs/market-events.md) and the [stock workspace](../docs/decision-workspace.md).
